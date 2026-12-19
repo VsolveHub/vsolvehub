@@ -25,6 +25,13 @@ export function roomConfigurationFacilities(attributes: unknown): string[] {
 }
 
 export interface StayFilterParams {
+  layout?:string;
+  furnishing?:StayFurnishing;
+  amenities?:string;
+  attached_bathroom?:boolean;
+  available_now?:boolean;
+  check_in?:string;
+  check_out?:string;
   q?: string;
   location?: string;
   sharing_count?: number;
@@ -131,6 +138,8 @@ export function getEnquiryStatusBadge(status?: string): {
       return { label: "Booked", tone: "success" };
     case "WITHDRAWN":
       return { label: "Withdrawn", tone: "neutral" };
+    case "COMPLETED": return {label:"Stay completed",tone:"success"};
+    case "NO_SHOW": return {label:"Didn't move in",tone:"neutral"};
     case "EXPIRED":
       return { label: "Expired", tone: "neutral" };
     default:
@@ -180,6 +189,8 @@ export function getVisitStatusBadge(status?: string): {
       return { label: "🔴 Schedule not accepted", tone: "danger" };
     case "CANCELLED":
       return { label: "Cancelled", tone: "neutral" };
+    case "COMPLETED": return {label:"Stay completed",tone:"success"};
+    case "NO_SHOW": return {label:"Didn't move in",tone:"neutral"};
     case "EXPIRED":
       return { label: "Expired", tone: "neutral" };
     default:
@@ -243,3 +254,55 @@ export const SORT_OPTIONS = [
   { value: "price_desc", label: "Price: High to Low" },
   { value: "rating_desc", label: "Top Rated" },
 ] as const;
+
+export type StayFurnishing = "furnished" | "semi" | "unfurnished";
+
+/** The extra search filters: layout, furnishing, bathroom, amenities and move-in today. */
+export interface StayExtraFilters {
+  layout?: string;
+  furnishing?: StayFurnishing;
+  attachedBathroom: boolean;
+  availableNow: boolean;
+  amenities: string[];
+}
+
+export const EMPTY_EXTRA_FILTERS: StayExtraFilters = {
+  attachedBathroom: false,
+  availableNow: false,
+  amenities: [],
+};
+
+export const STAY_LAYOUTS = ["1 RK", "1 BHK", "2 BHK", "3 BHK"] as const;
+export const STAY_FURNISHING: { value: StayFurnishing; label: string }[] = [
+  { value: "furnished", label: "Furnished" },
+  { value: "semi", label: "Semi-furnished" },
+  { value: "unfurnished", label: "Unfurnished" },
+];
+export const STAY_AMENITY_FILTERS: { key: string; label: string }[] = [
+  { key: "wifi", label: "Wi-Fi" },
+  { key: "parking", label: "Parking" },
+  { key: "lift", label: "Lift" },
+  { key: "power_backup", label: "Power backup" },
+];
+
+/** The search parameters for the extra filters; an unset filter sends nothing. */
+export function extraFilterParams(extras: StayExtraFilters): Partial<StayFilterParams> {
+  return {
+    layout: extras.layout || undefined,
+    furnishing: extras.furnishing,
+    attached_bathroom: extras.attachedBathroom || undefined,
+    amenities: extras.amenities.length ? extras.amenities.join(",") : undefined,
+    available_now: extras.availableNow || undefined,
+  };
+}
+
+/** How many extra filters are on, for the "filters" count. */
+export function extraFilterCount(extras: StayExtraFilters): number {
+  return (
+    (extras.layout ? 1 : 0) +
+    (extras.furnishing ? 1 : 0) +
+    (extras.attachedBathroom ? 1 : 0) +
+    (extras.availableNow ? 1 : 0) +
+    extras.amenities.length
+  );
+}

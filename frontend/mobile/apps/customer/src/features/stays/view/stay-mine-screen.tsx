@@ -1,19 +1,23 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { COLOR_TOKENS, Button, EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
 import { describeError, usePagedList } from "@vsolve/query/native";
 import { useAuthStore } from "@vsolve/mobile-core";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { CalendarClock, MessageSquare } from "lucide-react-native";
+import { CalendarClock, MessageSquare, Unlock } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
+import { CONTACT_BALANCE_KEY, CONTACT_PACKAGES_KEY, MY_UNLOCKS_KEY } from "../contact-queries";
 import { fetchMyStayEnquiriesPage, fetchMyStayVisitsPage } from "../queries";
 import { StayEnquiryCard } from "./stay-enquiry-card";
 import { StaySignInCard } from "./stay-sign-in-card";
 import { StayVisitCard } from "./stay-visit-card";
+import { UnlockedContacts } from "./unlocked-contacts";
 
-type Tab = "enquiries" | "visits";
+type Tab = "enquiries" | "visits" | "unlocked";
 
 const TABS = [
+  { key: "unlocked", label: "Unlocked", Icon: Unlock },
   { key: "enquiries", label: "Enquiries", Icon: MessageSquare },
   { key: "visits", label: "Visits", Icon: CalendarClock },
 ] as const;
@@ -25,7 +29,7 @@ const TABS = [
 export function StayMineScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<Tab>(params?.tab === "visits" ? "visits" : "enquiries");
+  const [tab, setTab] = useState<Tab>(params?.tab==="enquiries" || params?.tab==="visits" ? params.tab : "unlocked");
   const status = useAuthStore((state) => state.status);
   const signedIn = status === "signedIn";
 
@@ -35,13 +39,22 @@ export function StayMineScreen() {
   const visits = usePagedList(["my-stay-visits"], (cursor) => fetchMyStayVisitsPage(cursor), {
     enabled: signedIn && tab === "visits",
   });
+  const queryClient = useQueryClient();
   const active = tab === "enquiries" ? enquiries : visits;
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     if (!signedIn) return;
     setRefreshing(true);
     try {
-      await active.refetch();
+      if (tab === "unlocked") {
+        await Promise.all(
+          [MY_UNLOCKS_KEY, CONTACT_BALANCE_KEY, CONTACT_PACKAGES_KEY].map((queryKey) =>
+            queryClient.invalidateQueries({ queryKey }),
+          ),
+        );
+      } else {
+        await active.refetch();
+      }
     } finally {
       setRefreshing(false);
     }
@@ -52,8 +65,8 @@ export function StayMineScreen() {
   if (status === "loading") {
     body = <Skeleton className="h-40 w-full" />;
   } else if (!signedIn) {
-    body = <StaySignInCard title="Sign in to see your stays" message="Your enquiries and visits appear here." />;
-  } else if (active.error) {
+    body = <StaySignInCard title="Sign in to see your stays" message="Your unlocked owners, enquiries and visits appear here." />;
+  } else if(tab==="unlocked"){body=<UnlockedContacts enabled={signedIn}/>;} else if (active.error) {
     body = (
       <ErrorState
         title="Could not load your stays"
@@ -67,6 +80,7 @@ export function StayMineScreen() {
   } else if (count === 0) {
     body = (
       <EmptyState
+        borderStyle="solid"
         title={tab === "enquiries" ? "No enquiries yet" : "No visits yet"}
         description="Find a room and contact its owner."
       />
@@ -110,12 +124,12 @@ export function StayMineScreen() {
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               onPress={() => setTab(key)}
-              className={`min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-control px-3 ${
+              className={`min-h-11 min-w-0 flex-1 flex-row items-center justify-center gap-2 rounded-control px-3 ${
                 selected ? "bg-surface shadow-xs" : ""
               }`}
             >
               <Icon size={16} color={selected ? COLOR_TOKENS.action : COLOR_TOKENS.textSecondary} />
-              <Text className={`text-sm font-bold ${selected ? "text-action" : "text-text-secondary"}`}>{label}</Text>
+              <Text className={`shrink text-sm font-bold ${selected ? "text-action" : "text-text-secondary"}`}>{label}</Text>
             </Pressable>
           );
         })}

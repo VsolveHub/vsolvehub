@@ -1,3 +1,5 @@
+import { PlanLimitLink } from "./plan-limit-link";
+import {planErrorText} from "./plan-errors";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, COLOR_TOKENS, Dialog, Input, Text, useT } from "@vsolve/mobile-ui";
 import * as ImagePicker from "expo-image-picker";
@@ -10,10 +12,8 @@ import {
   type StayLook,
   type StayUnit,
 } from "../model";
-import {
-  addPartnerStayRoom,
-  uploadPartnerStayPhoto,
-} from "../queries";
+import { addPartnerStayRoom } from "../queries";
+import { uploadConfigurationPhoto } from "../room-management-queries";
 import { THEME_COLORS } from "../theme-colors";
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -99,7 +99,7 @@ export function AddRoomSheet({
       reset();
       onOpenChange(false);
     },
-    onError: (err: unknown) => setError(getErrorMessage(err, t("stays.addRoom.errorUnexpected"))),
+    onError: (err: unknown) => setError(planErrorText(err,t) ?? getErrorMessage(err, t("stays.addRoom.errorUnexpected"))),
   });
 
   const handlePickPhotos = async () => {
@@ -114,18 +114,11 @@ export function AddRoomSheet({
     setError(null);
     try {
       for (const asset of result.assets) {
-        if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) {
-          setError(t("stays.photos.tooLarge"));
-          continue;
-        }
-        const uploaded = await uploadPartnerStayPhoto(
-          asset.uri,
-          asset.fileName || "look-room.jpg",
-        );
+        const uploaded = await uploadConfigurationPhoto(asset);
         setPhotos((prev) => [...prev, uploaded.url]);
       }
     } catch (err: unknown) {
-      setError(getErrorMessage(err, t("stays.addRoom.errorUnexpected")));
+      setError(planErrorText(err,t) ?? getErrorMessage(err, t("stays.addRoom.errorUnexpected")));
     } finally {
       setUploading(false);
     }
@@ -315,6 +308,7 @@ export function AddRoomSheet({
           {error ? (
             <View className="rounded-lg bg-rose-50 border border-rose-200 p-2.5">
               <Text className="text-xs font-semibold text-rose-700">{error}</Text>
+              <PlanLimitLink error={add.error} onClose={() => onOpenChange(false)} />
             </View>
           ) : null}
 

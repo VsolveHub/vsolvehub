@@ -31,7 +31,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={appFont.variable} suppressHydrationWarning>
       <body className="antialiased" suppressHydrationWarning>
-        <QueryProvider>
+        {/* The console has no /login: signed out, its front page is the sign-in form. */}
+        <QueryProvider signInPath={process.env.NEXT_PUBLIC_BASE_PATH || "/"}>
           <SessionSync />
           {children}
         </QueryProvider>

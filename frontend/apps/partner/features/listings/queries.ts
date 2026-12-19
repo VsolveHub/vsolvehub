@@ -152,8 +152,13 @@ export async function fetchListingApplications(listingId: string) {
         params: { path: { listing_id: listingId } },
       }),
     );
-  } catch (err: any) {
-    if (err?.status === 404 || err?.statusCode === 404 || err?.message?.includes("404")) {
+  } catch (err: unknown) {
+    const failure = err as { status?: number; statusCode?: number; message?: string } | null;
+    if (
+      failure?.status === 404 ||
+      failure?.statusCode === 404 ||
+      failure?.message?.includes("404")
+    ) {
       return [];
     }
     throw err;

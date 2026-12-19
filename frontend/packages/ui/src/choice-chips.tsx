@@ -58,6 +58,11 @@ export interface ChoiceChipsProps {
    * catalogue.
    */
   layout?: "wrap" | "bar";
+  /**
+   * `pill` — fully rounded chips with a check on the chosen one. For setup questions where
+   * the answer is the whole screen; the default keeps the compact square chip.
+   */
+  appearance?: "default" | "pill";
   disabled?: boolean;
   className?: string;
 }
@@ -82,6 +87,7 @@ export function ChoiceChips({
   value,
   onChange,
   layout = "wrap",
+  appearance = "default",
   disabled = false,
   className,
 }: ChoiceChipsProps) {
@@ -92,7 +98,7 @@ export function ChoiceChips({
       role="radiogroup"
       aria-labelledby={labelId}
       className={cn(
-        layout === "wrap" ? "flex flex-wrap gap-2" : "flex w-full",
+        layout === "wrap" ? (appearance === "pill" ? "flex flex-wrap gap-2.5" : "flex flex-wrap gap-2") : "flex w-full",
         className,
       )}
     >
@@ -114,7 +120,9 @@ export function ChoiceChips({
               BASE,
               checked ? SELECTED : UNSELECTED,
               layout === "wrap"
-                ? cn(
+                ? appearance === "pill"
+                  ? cn("min-h-11 rounded-full border px-5 py-2 text-sm", checked && "shadow-xs ring-1 ring-selected")
+                  : cn(
                     "min-h-11 rounded-control border px-4 py-2 text-sm",
                     option.description ? "flex-col items-start gap-0.5 text-left" : "",
                   )
@@ -142,6 +150,11 @@ export function ChoiceChips({
               // which would take the arrow keys and the focus ring with it.
               className="sr-only"
             />
+            {appearance === "pill" && layout === "wrap" && checked ? (
+              <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="-ml-1 size-4 shrink-0 text-navy-700">
+                <path d="M3.5 8.5l3 3 6-6.5" />
+              </svg>
+            ) : null}
             <span>{option.label}</span>
             {option.description && layout === "wrap" ? (
               <span className="text-xs font-normal leading-5 text-text-secondary">

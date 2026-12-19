@@ -291,6 +291,8 @@ class OpsReportPresetListCreateView(generics.ListCreateAPIView[OpsReportPreset])
     serializer_class = OpsReportPresetSerializer
 
     def get_queryset(self) -> QuerySet[OpsReportPreset]:
+        if getattr(self, "swagger_fake_view", False):
+            return OpsReportPreset.objects.none()
         return OpsReportPreset.objects.filter(operator=cast(User, self.request.user))
 
     def perform_create(self, serializer: BaseSerializer[OpsReportPreset]) -> None:

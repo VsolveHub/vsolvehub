@@ -1,8 +1,9 @@
 "use client";
 
-import type { Schemas } from "@vsolve/api-client";
 import { describeError } from "@vsolve/query";
 import { useEffect, useState } from "react";
+
+import type { RequirementAddress, RequirementAddressRequest } from "../adapters";
 
 import {
   useAddresses,
@@ -81,8 +82,8 @@ export function RequirementAddressPicker({
 
   /** Writes the address the Customer checked on the form. Null keeps the form open. */
   async function create(
-    request: Schemas["AddressRequest"],
-  ): Promise<Schemas["Address"] | null> {
+    request: RequirementAddressRequest,
+  ): Promise<RequirementAddress | null> {
     try {
       return await createAddress.mutateAsync({
         ...request,

@@ -11,6 +11,7 @@ export interface EmptyStateProps {
   action?: ReactNode;
   icon?: ReactNode;
   compact?: boolean;
+  borderStyle?: "solid" | "dashed";
   className?: string;
 }
 
@@ -20,12 +21,14 @@ export function EmptyState({
   action,
   icon,
   compact = false,
+  borderStyle = "dashed",
   className,
 }: EmptyStateProps) {
   return (
     <View
       className={cn(
-        "items-center rounded-card border border-dashed border-line bg-surface",
+        "items-center rounded-card border border-line bg-surface",
+        borderStyle === "solid" ? "border-solid" : "border-dashed",
         compact ? "gap-2 px-4 py-6" : "gap-3 px-6 py-12",
         className,
       )}

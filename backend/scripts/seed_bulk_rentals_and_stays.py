@@ -23,7 +23,7 @@ from apps.partners.models import PartnerProfile
 from apps.rental.models import RentalAsset
 from apps.rental.services import create_asset
 from apps.stay.models import Property
-from apps.stay.services import create_property
+from apps.stay.services import create_property, share_host_contact
 
 LOCALITIES = [
     {
@@ -861,6 +861,7 @@ def seed_stays(host: PartnerProfile, count: int = 100):
             image_urls=[photo, STAY_PHOTOS[(i + 1) % len(STAY_PHOTOS)]],
             pin=(final_lat, final_lng),
         )
+        share_host_contact(host=host)
 
         prop.moderation_status = Property.ModerationStatus.APPROVED
         prop.listing_status = Property.ListingStatus.LIVE

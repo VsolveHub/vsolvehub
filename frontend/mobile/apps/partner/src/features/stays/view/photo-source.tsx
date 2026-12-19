@@ -5,13 +5,14 @@
 import * as ImagePicker from "expo-image-picker";
 import { COLOR_TOKENS, Sheet, Text, useT } from "@vsolve/mobile-ui";
 import { Camera, Images, type LucideIcon } from "lucide-react-native";
-import { useState } from "react";
-import { Linking, Pressable, View } from "react-native";
+import { useRef, useState } from "react";
+import { Linking, Platform, Pressable, View } from "react-native";
 
 import { roomError } from "./room-management-ui";
 import { Button } from "./stays-controls";
 
 export type PickedPhoto = ImagePicker.ImagePickerAsset;
+type PhotoSource = "camera" | "gallery";
 
 /** `limit` is how many more photos fit; leave it out when there is no limit. */
 export function usePhotoSource({ limit, onPicked }: { limit?: number; onPicked: (photos: PickedPhoto[]) => void }) {
@@ -19,53 +20,74 @@ export function usePhotoSource({ limit, onPicked }: { limit?: number; onPicked: 
   const [open, setOpen] = useState(false);
   const [denied, setDenied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pendingSource = useRef<PhotoSource | null>(null);
+  const picking = useRef(false);
 
-  async function fromCamera() {
+  async function pick(source: PhotoSource) {
     try {
-      // Asked while the sheet is still up, so a "no" can be explained right there.
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) return setDenied(true);
-      setOpen(false);
-      const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 });
-      const photo = result.canceled ? undefined : result.assets[0];
-      if (photo) onPicked([photo]);
+      if (source === "camera") {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          setDenied(true);
+          setOpen(true);
+          return;
+        }
+        setOpen(false);
+        const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 });
+        const photo = result.canceled ? undefined : result.assets[0];
+        if (photo) onPicked([photo]);
+      } else {
+        setOpen(false);
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ["images"],
+          // 0 is the picker's "no limit".
+          allowsMultipleSelection: limit === undefined || limit > 1,
+          selectionLimit: limit === undefined ? 0 : Math.max(limit, 1),
+          quality: 0.8,
+        });
+        if (!result.canceled && result.assets.length > 0) onPicked(result.assets);
+      }
     } catch (reason) {
       setOpen(false);
       setError(roomError(reason));
+    } finally {
+      picking.current = false;
     }
   }
 
-  async function fromGallery() {
-    setOpen(false);
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        // 0 is the picker's "no limit".
-        allowsMultipleSelection: limit === undefined || limit > 1,
-        selectionLimit: limit === undefined ? 0 : Math.max(limit, 1),
-        quality: 0.8,
-      });
-      if (!result.canceled && result.assets.length > 0) onPicked(result.assets);
-    } catch (reason) {
-      setError(roomError(reason));
+  function choose(source: PhotoSource) {
+    if (picking.current) return;
+    picking.current = true;
+    if (Platform.OS === "ios") {
+      // UIKit can keep the sheet's native window active during its closing animation.
+      pendingSource.current = source;
+      setOpen(false);
+    } else {
+      void pick(source);
     }
+  }
+
+  function onSheetDismissed() {
+    const source = pendingSource.current;
+    pendingSource.current = null;
+    if (source !== null) void pick(source);
   }
 
   const sheet = (
-    <Sheet open={open} onOpenChange={setOpen} title={t("stays.photos.add")}>
+    <Sheet open={open} onOpenChange={setOpen} onDismiss={onSheetDismissed} title={t("stays.photos.add")}>
       <View className="gap-4 pb-2">
         <View className="flex-row gap-3">
           <SourceTile
             Icon={Camera}
             label={t("stays.photos.camera")}
             accessibilityLabel={t("screens.takePhotoWithCamera")}
-            onPress={() => void fromCamera()}
+            onPress={() => choose("camera")}
           />
           <SourceTile
             Icon={Images}
             label={t("stays.photos.gallery")}
             accessibilityLabel={t("screens.chooseFromPhotoLibrary")}
-            onPress={() => void fromGallery()}
+            onPress={() => choose("gallery")}
           />
         </View>
         {denied ? (
@@ -82,6 +104,7 @@ export function usePhotoSource({ limit, onPicked }: { limit?: number; onPicked: 
 
   return {
     open: () => {
+      if (picking.current) return;
       setDenied(false);
       setError(null);
       setOpen(true);

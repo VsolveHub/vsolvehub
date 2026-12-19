@@ -48,6 +48,48 @@ export function usePagedList<T>(
   };
 }
 
+/**
+ * A paged list whose newest rows already came with the page, such as a property's reviews.
+ *
+ * Nothing is fetched until the reader asks for more. The first page of the list is then the rows
+ * they already see, so the first `loadMore` reads past it: a button that adds nothing looks broken.
+ */
+export function useRestOfList<T extends { id: string }>(
+  queryKey: QueryKey,
+  /** The rows already shown, and how many there are in all. */
+  shown: { rows: readonly T[]; total: number },
+  fetchPage: (cursor: string | undefined) => Promise<Page<T>>,
+) {
+  const query = useInfiniteQuery({
+    queryKey,
+    queryFn: ({ pageParam }) => fetchPage(pageParam || undefined),
+    initialPageParam: "",
+    getNextPageParam: (last: Page<T> | undefined | null) =>
+      last && last.next ? cursorFromNextUrl(last.next) : undefined,
+    enabled: false,
+  });
+  const seen = new Set(shown.rows.map((row) => row.id));
+  const items = [
+    ...shown.rows,
+    ...flattenPages(query.data?.pages).filter((row) => !seen.has(row.id)),
+  ];
+  const loadMore = async () => {
+    if (!query.data) {
+      const first = await query.refetch();
+      // Failed, or the first page already held something new.
+      if (!first.data || flattenPages(first.data.pages).some((row) => !seen.has(row.id))) return;
+    }
+    await query.fetchNextPage();
+  };
+  return {
+    items,
+    hasMore: items.length < shown.total && (!query.data || query.hasNextPage),
+    loadMore: () => void loadMore(),
+    loadingMore: query.isFetching,
+    error: query.error,
+  };
+}
+
 /** Rows per public browse page; the server's default and the size the client asks for. */
 export const BROWSE_PAGE_SIZE = 24;
 

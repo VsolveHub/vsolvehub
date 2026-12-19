@@ -1,9 +1,11 @@
 // Ported from frontend/packages/ui/src/choice-chips.tsx
 import { useId } from "react";
 import { Pressable, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
 import { cn } from "./cn";
 import { Text } from "./text";
+import { COLOR_TOKENS } from "./tokens";
 
 export interface ChoiceChipOption {
   value: string;
@@ -18,6 +20,8 @@ export interface ChoiceChipsProps {
   value: string | null;
   onChange: (value: string) => void;
   layout?: "wrap" | "bar";
+  /** `pill`: fully rounded chips with a check on the chosen one (setup questions). */
+  appearance?: "default" | "pill";
   disabled?: boolean;
   className?: string;
 }
@@ -32,6 +36,7 @@ export function ChoiceChips({
   value,
   onChange,
   layout = "wrap",
+  appearance = "default",
   disabled = false,
   className,
 }: ChoiceChipsProps) {
@@ -40,7 +45,7 @@ export function ChoiceChips({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      className={cn(layout === "wrap" ? "flex-row flex-wrap gap-2" : "w-full flex-row", className)}
+      className={cn(layout === "wrap" ? (appearance === "pill" ? "flex-row flex-wrap gap-2.5" : "flex-row flex-wrap gap-2") : "w-full flex-row", className)}
     >
       <Text nativeID={labelId} className="sr-only">
         {label}
@@ -62,10 +67,15 @@ export function ChoiceChips({
               "min-h-11 items-center justify-center border px-3 py-2",
               checked ? SELECTED : UNSELECTED,
               layout === "wrap"
-                ? "rounded-control px-4"
+                ? appearance === "pill" ? "flex-row gap-1.5 rounded-full px-5" : "rounded-control px-4"
                 : cn("flex-1", isFirst && "rounded-l-control", isLast && "rounded-r-control"),
             )}
           >
+            {appearance === "pill" && layout === "wrap" && checked ? (
+              <Svg width={16} height={16} viewBox="0 0 16 16" fill="none" stroke={COLOR_TOKENS.textLink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M3.5 8.5l3 3 6-6.5" />
+              </Svg>
+            ) : null}
             <Text className={cn("text-center text-sm", checked ? "font-semibold text-text" : "font-medium text-text-secondary")}>
               {option.label}
             </Text>

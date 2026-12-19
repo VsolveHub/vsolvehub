@@ -16,8 +16,9 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { Badge, Button, Dialog, ErrorState, Sheet, Skeleton, Textarea } from "@vsolve/ui";
+import { Badge, Button, Dialog, ErrorState, Sheet, Skeleton, Textarea, formatDate } from "@vsolve/ui";
 import { MapEmbed } from "@vsolve/ui/map-embed";
+import { friendlyErrorMessage, useRestOfList } from "@vsolve/query";
 
 import {
   MAX_PHOTO_BYTES,
@@ -36,6 +37,7 @@ import {
 } from "@/features/stays/model";
 import {
   fetchStayProperty,
+  fetchStayReviewsPage,
   fetchStays,
   submitStayReview,
   uploadStayReviewPhoto,
@@ -79,6 +81,13 @@ export default function StayDetailPage() {
   });
   useCanonicalSlug(STAYS_HREF, pageKey, property?.slug, () =>
     queryClient.setQueryData(["stay-property", property?.slug], property),
+  );
+
+  // The page carries the newest reviews; older ones page in.
+  const reviewList = useRestOfList(
+    ["stay-property-reviews", property?.id],
+    { rows: property?.reviews ?? [], total: property?.review_count ?? 0 },
+    (cursor) => fetchStayReviewsPage(property?.id ?? "", cursor),
   );
 
   const reviewMutation = useMutation({
@@ -162,11 +171,10 @@ export default function StayDetailPage() {
   const amenities = property.amenities ?? [];
   const highlights = property.highlights ?? [];
 
-  const reviews = property.reviews ?? [];
-  const averageRating =
-    reviews.length > 0
-      ? (reviews.reduce((acc: number, r: { rating?: number | null }) => acc + (r.rating || 0), 0) / reviews.length).toFixed(1)
-      : null;
+  // Count and average come from the server, over every published review.
+  const reviews = reviewList.items;
+  const reviewCount = property.review_count ?? reviews.length;
+  const averageRating = property.average_rating != null ? Number(property.average_rating).toFixed(1) : null;
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 pb-32 lg:pb-8">
@@ -221,7 +229,7 @@ export default function StayDetailPage() {
             </h1>
 
             <p className="mt-1 text-xs text-text-secondary font-medium">
-              Hosted by <strong className="text-text font-bold">{property.host_name}</strong>
+              Listed by a <strong className="text-text font-bold">verified owner</strong>
             </p>
 
             {property.location_text && (
@@ -368,7 +376,7 @@ export default function StayDetailPage() {
               <div className="flex items-center gap-2">
                 <Star className="size-5 fill-amber-400 text-amber-400" />
                 <h3 className="text-base font-extrabold text-text">
-                  {averageRating ? `${averageRating} · ${reviews.length} Review${reviews.length === 1 ? "" : "s"}` : "Guest Reviews"}
+                  {averageRating ? `${averageRating} · ${reviewCount} Review${reviewCount === 1 ? "" : "s"}` : "Guest Reviews"}
                 </h3>
               </div>
               {property.can_review ? (
@@ -381,6 +389,10 @@ export default function StayDetailPage() {
                   <MessageSquare className="size-3.5" />
                   Write a review
                 </Button>
+              ) : property.review_opens_on ? (
+                <p className="text-xs text-text-secondary">
+                  You can review after you move in on {formatDate(`${property.review_opens_on}T12:00:00`)}.
+                </p>
               ) : null}
             </div>
 
@@ -427,6 +439,16 @@ export default function StayDetailPage() {
                 No guest reviews yet.
               </p>
             )}
+            {reviewList.error ? (
+              <p role="alert" className="text-xs text-danger-text">
+                {friendlyErrorMessage(reviewList.error)}
+              </p>
+            ) : null}
+            {reviewList.hasMore ? (
+              <Button size="sm" variant="ghost" loading={reviewList.loadingMore} onClick={reviewList.loadMore}>
+                Show more reviews
+              </Button>
+            ) : null}
           </div>
 
         </div>
@@ -451,10 +473,10 @@ export default function StayDetailPage() {
 
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
         <p className="min-w-0 flex-1 text-sm font-bold text-text">{startingPriceText(property)}</p>
-        <Button className="min-h-11" onClick={() => { setActionMode("enquire"); setActionOpen(true); }}>Enquire</Button>
+        <Button className="min-h-11" onClick={() => { setActionMode("enquire"); setActionOpen(true); }}>Contact Owner</Button>
         <Button variant="secondary" className="min-h-11" disabled={!property.visits_offered} onClick={() => { setActionMode("visit"); setActionOpen(true); }}>Visit</Button>
       </div>
-      <Sheet open={actionOpen} onOpenChange={setActionOpen} title={actionMode === "visit" ? "Book a visit" : "Enquire"}>
+      <Sheet open={actionOpen} onOpenChange={setActionOpen} title={actionMode === "visit" ? "Book a visit" : "Contact the owner"}>
         <StayActionPanel key={`${actionMode}-${selectedUnitId}`} property={property} initialUnitId={selectedUnitId} initialLookId={selectedLookId} initialMode={actionMode} embedded />
       </Sheet>
 

@@ -52,16 +52,19 @@ export function useBookableRooms(propertyId: string | undefined, preferUnitId?: 
     const units = [...(property?.units ?? [])].sort((a, b) =>
       a.id === preferUnitId ? -1 : b.id === preferUnitId ? 1 : 0,
     );
+    // Bookings take dates, so a room booked today can still be booked for later; the server
+    // refuses dates that clash. Rooms switched off take no new bookings.
     return units.flatMap((unit) =>
       [...(unit.rooms ?? [])]
-        .filter((room) => room.status !== "BOOKED")
+        .filter((room) => room.status !== "UNAVAILABLE")
         .sort(byRoomNumber)
         .map((room) => ({
           id: room.id,
           label:
-            room.status === "UNAVAILABLE"
-              ? t("stays.roomChoice.optionOff", { number: room.number, name: unit.name })
+            room.status === "BOOKED"
+              ? t("stays.roomChoice.optionBookedNow", { number: room.number, name: unit.name })
               : `${room.number} · ${unit.name}`,
+          bedCount: Math.max(unit.sharing_count ?? 1, 1),
         })),
     );
   }, [properties.data, propertyId, preferUnitId, t]);
@@ -72,7 +75,7 @@ export function RoomChoice({
   value,
   onChange,
 }: {
-  rooms: Array<{ id: string; label: string }>;
+  rooms: Array<{ id: string; label: string; bedCount?: number }>;
   value: string;
   onChange: (id: string) => void;
 }) {
@@ -549,6 +552,8 @@ export const STAY_ENQUIRY_STATUS_LABELS: Record<string, string> = {
   CANCELLED: "stays.enquiryStatus.cancelled",
   WITHDRAWN: "stays.enquiryStatus.withdrawn",
   EXPIRED: "stays.enquiryStatus.expired",
+  COMPLETED: "stays.enquiryStatus.completed",
+  NO_SHOW: "stays.enquiryStatus.noShow",
 };
 
 export function stayEnquiryStatusLabel(status: string | undefined, t: Translate): string {
@@ -560,7 +565,7 @@ export function stayEnquiryStatusLabel(status: string | undefined, t: Translate)
 export function stayEnquiryTone(status: string | undefined): "success" | "neutral" | "danger" | "info" {
   if (status === "SUBMITTED") return "info";
   if (status === "CONFIRMED") return "success";
-  if (status === "DECLINED" || status === "CANCELLED") return "danger";
+  if (status === "DECLINED" || status === "CANCELLED" || status === "NO_SHOW") return "danger";
   return "neutral";
 }
 

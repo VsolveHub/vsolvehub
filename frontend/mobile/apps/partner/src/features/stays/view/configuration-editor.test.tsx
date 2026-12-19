@@ -10,7 +10,8 @@ const mockCreate = jest.fn().mockResolvedValue({ id: "configuration" });
 const mockSetFloors = jest.fn();
 const mockAddRooms = jest.fn().mockResolvedValue([]);
 const mockFetch = jest.fn();
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, replace: mockPush }), useLocalSearchParams: () => ({}) }));
+let mockParams: Record<string, string> = {};
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, replace: mockPush }), useLocalSearchParams: () => mockParams }));
 jest.mock("@vsolve/mobile-core", () => ({ getApiClient: jest.fn() }));
 jest.mock("../room-management-queries", () => ({ ...jest.requireActual("../room-management-queries"), createRoomConfiguration: (...args: unknown[]) => mockCreate(...args), setRoomFloors: (...args: unknown[]) => mockSetFloors(...args), addConfigurationRooms: (...args: unknown[]) => mockAddRooms(...args), fetchRoomProperties: () => mockFetch(), refreshRooms: jest.fn().mockResolvedValue(undefined) }));
 jest.mock("./configuration-photos", () => ({ RoomPhotos: ({ onChange }: { onChange: (urls: string[]) => void }) => { const { Button } = jest.requireActual("@vsolve/mobile-ui"); return <Button onPress={() => onChange(["https://example.test/room.jpg"])}>Pick fixture photo</Button>; } }));
@@ -21,7 +22,36 @@ function mount(children: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
 }
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  mockParams = {};
+  jest.clearAllMocks();
+});
+
+it("copies the selected sibling's terms and only replaces its photos in the new draft", async () => {
+  mockParams = { roomType: "root", copyFrom: "garden" };
+  const prices = [{ period: "MONTH", amount_paise: 850000 }, { period: "NIGHT", amount_paise: 55000 }];
+  const garden = {
+    id: "garden", room_type: "root", name: "Double Sharing", configuration_name: "AC Garden",
+    prices, price_basis: "PER_BED", deposit_paise: 700000, custom_features: ["Reading light"],
+    attributes: { ac: "AC", facilities: ["Geyser"], size_sqft: 220 },
+    media: [{ url: "garden.jpg" }], rooms: [{ number: "201" }],
+  };
+  const listing = { ...property, room_style: "SHARED", units: [
+    { id: "root", name: "Double Sharing", configuration_name: "Economy", max_guests: 2, sharing_count: 2 },
+    garden,
+  ] } as StayProperty;
+  await mount(<ConfigurationEditor property={listing} />);
+  expect(screen.getByDisplayValue("AC Garden 2")).toBeTruthy();
+  await fireEvent.press(screen.getByText("Pick fixture photo"));
+  await fireEvent.press(screen.getByText("Create configuration"));
+  await waitFor(() => expect(mockCreate).toHaveBeenCalledWith("property", expect.objectContaining({
+    room_type_id: "root", configuration_name: "AC Garden 2", quantity: 0, prices,
+    deposit_paise: 700000, price_basis: "PER_BED", custom_features: ["Reading light"],
+    attributes: expect.objectContaining(garden.attributes), image_urls: ["https://example.test/room.jpg"],
+  })));
+  expect(mockAddRooms).not.toHaveBeenCalled();
+  expect(garden.media[0]?.url).toBe("garden.jpg");
+});
 it("creates a room type with selected facilities, explicit price, photos and physical inventory", async () => {
   await mount(<ConfigurationEditor property={property} />);
   await fireEvent.press(screen.getAllByText("Other")[0]!);

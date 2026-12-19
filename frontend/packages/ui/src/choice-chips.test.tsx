@@ -109,4 +109,14 @@ describe("ChoiceChips", () => {
 
     for (const radio of screen.getAllByRole("radio")) expect(radio).toBeDisabled();
   });
+
+  it("pill appearance is still a radiogroup and marks only the chosen chip with a check", () => {
+    const { container } = render(
+      <ChoiceChips appearance="pill" label="Parking" name="parking" options={OPTIONS} value="lift" onChange={() => {}} />,
+    );
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    expect(screen.getByRole("radio", { name: "Lift" })).toBeChecked();
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+    expect(screen.getByText("Lift").closest("label")).toHaveClass("rounded-full");
+  });
 });

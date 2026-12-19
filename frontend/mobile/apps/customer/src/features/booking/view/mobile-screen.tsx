@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/booking/view/mobile-screen.tsx
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
-import type { ReactElement, ReactNode } from "react";
+import { COLOR_TOKENS, Text, ErrorScrollScope, useScrollToError } from "@vsolve/mobile-ui";
+import { useRef, type ComponentRef, type ReactElement, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -54,6 +54,9 @@ export function MobileScreen({
   children,
 }: MobileScreenProps) {
   const insets = useSafeAreaInsets();
+  // A form on this screen goes to its first error with `useShowFirstError`.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const errorScroll = useScrollToError(scrollRef);
   const reassuranceLine =
     reassurance === undefined ? null : (
       <Text className="text-center text-xs leading-5 text-text-muted">{reassurance}</Text>
@@ -108,13 +111,14 @@ export function MobileScreen({
       </View>
 
       <ScrollView
+        ref={scrollRef}
         className="flex-1"
         contentContainerClassName="gap-4 px-3.5 py-4"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         refreshControl={refreshControl}
       >
-        {children}
+        <ErrorScrollScope scroll={errorScroll}>{children}</ErrorScrollScope>
       </ScrollView>
 
       {action !== undefined || reassurance !== undefined ? (

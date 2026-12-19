@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/stays/view/schema-questions.tsx
-import { ChoiceChips, Field, useT } from "@vsolve/mobile-ui";
+import { ChoiceChips, Field, useT, ErrorAnchor } from "@vsolve/mobile-ui";
 import { View } from "react-native";
 
 import { labelFor, schemaPropertyMap, schemaRequiredKeys } from "./stay-form-helpers";
@@ -34,12 +34,14 @@ export function SchemaQuestions({
   if (keys.length === 0) return null;
 
   return (
-    <View className="gap-4">
+    <View className="gap-6">
       {keys.map((key) => {
         const spec = props[key] ?? {};
         const enums = Array.isArray(spec.enum) ? spec.enum.map(String) : null;
         const label = labelFor(key, t);
         const set = (value: string) => onChange({ ...answers, [key]: value });
+        // Marked, so a failed Continue can go to the first question still to be answered.
+        const unanswered = required.has(key) && !answers[key]?.trim();
         if (enums || spec.type === "boolean") {
           const options = (enums ?? ["true", "false"]).map((option) => ({
             value: option,
@@ -50,19 +52,23 @@ export function SchemaQuestions({
                 : option,
           }));
           return (
-            <Field key={key} label={label} required={required.has(key)} showOptional={false}>
+            <ErrorAnchor key={key} active={unanswered}>
+            <Field label={label} required={required.has(key)} showOptional={false}>
               {options.length <= MAX_CHIP_OPTIONS ? (
-                <ChoiceChips name={`${idPrefix}-${key}`} label={label} options={options} value={answers[key] ?? null} onChange={set} />
+                <ChoiceChips appearance="pill" name={`${idPrefix}-${key}`} label={label} options={options} value={answers[key] ?? null} onChange={set} />
               ) : (
                 <Select placeholder={label} value={answers[key] ?? ""} options={[{ value: "", label: t("stays.schema.select") }, ...options]} onChange={(e) => set(e.target.value)} />
               )}
             </Field>
+            </ErrorAnchor>
           );
         }
         return (
-          <Field key={key} label={label} required={required.has(key)} showOptional={false}>
+          <ErrorAnchor key={key} active={unanswered}>
+          <Field label={label} required={required.has(key)} showOptional={false}>
             <Input accessibilityLabel={label} keyboardType={spec.type === "number" ? "number-pad" : "default"} value={answers[key] ?? ""} onChangeText={set} />
           </Field>
+          </ErrorAnchor>
         );
       })}
     </View>

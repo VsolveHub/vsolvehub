@@ -1,3 +1,4 @@
+import { FeaturedTag } from "./featured-tag";
 import { Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -30,7 +31,6 @@ export function StayCard({ property }: { property: StayPropertySummary }) {
   // The listing's own photo and host, or nothing, as on the web: never a stand-in.
   const imageUrl = resolveImageUrl(hero || undefined);
 
-  const hostName = property.host_name || null;
 
   const fields = property.structured_fields as { tenant_preference?: unknown } | null | undefined;
   const rawPref = typeof fields?.tenant_preference === "string" ? fields.tenant_preference : undefined;
@@ -59,7 +59,7 @@ export function StayCard({ property }: { property: StayPropertySummary }) {
     <Pressable
       accessibilityLabel={`View ${property.title}`}
       onPress={handlePress}
-      className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xs active:border-line-strong active:shadow-raised"
+      className={`overflow-hidden rounded-2xl border bg-surface shadow-xs active:border-line-strong active:shadow-raised ${property.is_featured ? "border-site-featured-line ring-1 ring-site-featured-ring" : "border-line"}`}
     >
       {/* Cover Image */}
       {imageUrl ? (
@@ -113,14 +113,13 @@ export function StayCard({ property }: { property: StayPropertySummary }) {
 
         {/* Title and Host */}
         <View>
+          {property.is_featured ? <FeaturedTag /> : null}
           <Text numberOfLines={1} className="text-base font-extrabold text-navy-900">
             {property.title}
           </Text>
-          {hostName ? (
-            <Text className="mt-0.5 text-xs text-text-secondary">
-              Hosted by <Text className="font-semibold text-navy-900">{hostName}</Text>
+          <Text className="mt-0.5 text-xs text-text-secondary">
+              Listed by a <Text className="font-semibold text-navy-900">verified owner</Text>
             </Text>
-          ) : null}
         </View>
 
         {/* Description line-clamp */}

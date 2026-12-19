@@ -112,6 +112,11 @@ export type VisitSlotInput = {
 };
 
 export interface StayProperty {
+  public_state?: string;
+  address?: string;
+  is_featured?: boolean;
+  contact_consent_at?: string | null;
+  unlocks_30d?: number;
   id: string;
   title: string;
   slug?: string;
@@ -198,35 +203,13 @@ export interface PartnerStayVisit {
   note?: string;
 }
 
-export interface StayReservation {
-  id: string;
-  property?: string;
-  property_title?: string;
-  unit?: string;
-  unit_name?: string;
-  customer?: string;
-  customer_name?: string;
-  customer_phone?: string;
-  status: string;
-  check_in: string;
-  check_out: string;
-  guest_count?: number;
-  adult_count?: number;
-  child_count?: number;
-  nights?: number;
-  total_paise?: number;
-  checked_in_at?: string | null;
-  checked_out_at?: string | null;
-  cancelled_at?: string | null;
-  cancellation_reason?: string | null;
-  reviews?: { rating?: number }[];
-  created_at?: string;
-}
+export type StayReservation = import("@vsolve/api-client").Schemas["StayReservation"];
 
 export type StayReservationAction = "check_in" | "check_out" | "no_show" | "cancel";
 
 const RESERVATION_STATUS_KEYS: Record<string, string> = {
   HELD: "held",
+  AWAITING_APPROVAL: "awaitingApproval",
   PAYMENT_PENDING: "paymentPending",
   CONFIRMED: "confirmed",
   CHECKED_IN: "checkedIn",
@@ -259,7 +242,7 @@ export const STAY_SECTIONS = [
 ] as const;
 export type StaySectionId = (typeof STAY_SECTIONS)[number]["id"];
 
-export type StayPropertyAction = "publish" | "pause" | "resume" | "archive" | "restore";
+export type StayPropertyAction = "publish" | "pause" | "resume" | "archive" | "restore" | "share-contact";
 
 export function formatPaise(paise?: number | null): string {
   if (paise == null) return "₹0";

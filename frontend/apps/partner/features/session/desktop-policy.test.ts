@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isPhoneOnlyTrack, jobDesktopRoutes } from "./desktop-policy";
+import { isDeskRoute, isPhoneOnlyTrack, jobDesktopRoutes } from "./desktop-policy";
 
 describe("desktop job review", () => {
   it("limits field access to the job overview and the exact day record", () => {
@@ -28,5 +28,15 @@ describe("which partners get the workspace on a computer", () => {
     expect(isPhoneOnlyTrack("SERVICES")).toBe(true);
     expect(isPhoneOnlyTrack(undefined)).toBe(true);
     expect(isPhoneOnlyTrack("SOMETHING_NEW")).toBe(true);
+  });
+
+  it("opens Stays, Rentals and Careers on a computer for every track", () => {
+    expect(isDeskRoute("/stays")).toBe(true);
+    expect(isDeskRoute("/stays/enquiries")).toBe(true);
+    expect(isDeskRoute("/rentals/bookings")).toBe(true);
+    expect(isDeskRoute("/listings/post")).toBe(true);
+    expect(isDeskRoute("/work")).toBe(false);
+    expect(isDeskRoute("/staysx")).toBe(false);
+    expect(isDeskRoute(null)).toBe(false);
   });
 });

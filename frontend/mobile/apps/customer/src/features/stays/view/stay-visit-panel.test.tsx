@@ -128,4 +128,15 @@ describe("StayVisitPanel", () => {
     await screen.findByText("Pick a day");
     expect(screen.queryByText("Room you're interested in (optional)")).toBeNull();
   });
+
+  it("opens the optional room choices as a dropdown and closes on an outside tap", async () => {
+    const base = mockProperty({ visits_offered: true });
+    await renderPanel(mockProperty({ visits_offered: true, units: [base.units[0]!, { ...base.units[0]!, id: "unit-2", name: "Private room" }] }));
+    await screen.findByText("Pick a day");
+    await fireEvent.press(screen.getByText("Any room"));
+    expect(screen.getByTestId("select-dropdown")).toBeTruthy();
+    expect(screen.getByText(/Private room/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Close options"));
+    expect(screen.queryByTestId("select-dropdown")).toBeNull();
+  });
 });

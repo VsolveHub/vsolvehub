@@ -48,6 +48,7 @@ function refusal(code: string, message = "Refusal message", status = 400) {
 function mockProperty(overrides: Partial<StayProperty> = {}): StayProperty {
   return {
     id: "prop-1",
+    is_featured: false,
     slug: "demo-pg",
     title: "Green Villa PG",
     variant: "variant-1",
@@ -68,6 +69,9 @@ function mockProperty(overrides: Partial<StayProperty> = {}): StayProperty {
     amenities: [],
     highlights: [],
     can_review: false,
+    review_opens_on: null,
+    review_count: 0,
+    average_rating: null,
     visits_offered: false,
     area_latitude: null,
     area_longitude: null,

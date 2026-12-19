@@ -194,9 +194,11 @@ describe("PayScreen", () => {
     const view = await render(<PayScreen groupId="group-1" />, { wrapper: QueryWrapper });
 
     expect(await view.findByText("Amount")).toBeTruthy();
-    expect(await view.findByText("Coin discount")).toBeTruthy();
-    const discounts = await view.findAllByText("-₹50");
+    expect(await view.findByText("Paid with V Coins")).toBeTruthy();
+    const discounts = await view.findAllByText("−₹50");
     expect(discounts.length).toBe(2);
-    expect(await view.findByText("Paid from wallet")).toBeTruthy();
+    expect(await view.findByText("From your wallet")).toBeTruthy();
+    expect(view.getByText("Left to pay online")).toBeTruthy();
+    expect(view.getByText("₹400")).toBeTruthy();
   });
 });

@@ -9,9 +9,11 @@ an import cycle.
 
 from collections.abc import Iterable
 from datetime import date
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Max, Sum
 from django.utils import timezone
 
@@ -36,6 +38,9 @@ PAYMENT_FINAL_STATES = {
     PaymentAttempt.Status.PARTIALLY_REFUNDED,
     PaymentAttempt.Status.REFUNDED,
 }
+
+if TYPE_CHECKING:
+    from apps.payouts.models import PartnerLedgerEntry
 
 
 def _allocate_exact(total: int, weights: list[int]) -> list[int]:
@@ -289,7 +294,9 @@ def _issue_document(
     return document
 
 
-def allocate_document_number(*, kind: str, issued_on: date | None = None) -> tuple[str, int]:
+def allocate_document_number(
+    *, kind: str, issued_on: date | None = None, series_prefix: str = "M2A"
+) -> tuple[str, int]:
     """Take the next number in one document series, for a record that is not a `TaxDocument`.
 
     M2 access fees need a durable, gapless receipt reference (`M2-BE-415`) and have no `Order`, so
@@ -298,7 +305,7 @@ def allocate_document_number(*, kind: str, issued_on: date | None = None) -> tup
     keeps one numbering authority instead of a second counter that could collide with it.
     """
     financial_year = _financial_year(issued_on or timezone.localdate())
-    series = f"M2A-{financial_year}"
+    series = f"{series_prefix}-{financial_year}"
     sequence, _created = DocumentSequence.objects.select_for_update().get_or_create(
         legal_entity_code=settings.PAYMENT_LEGAL_ENTITY_CODE,
         financial_year=financial_year,
@@ -363,8 +370,61 @@ def _cancel_domain_booking_on_refund(*, attempt: PaymentAttempt, refund: Refund)
         "id", flat=True
     )
     for booking_id in set(booking_ids):
-        reverse_booking_earning_for_refund(
+        reversal = reverse_booking_earning_for_refund(
             booking_id=booking_id,
             refund_id=refund.id,
             actor=refund.requested_by,
         )
+        if reversal is not None:
+            _alert_if_partner_already_paid(reversal=reversal, booking_id=booking_id, refund=refund)
+
+
+#: A refund took back an earning the Partner had already been paid, or was being paid.
+REFUND_AFTER_PARTNER_PAID_CODE = "refund_after_partner_paid"
+
+
+@transaction.atomic
+def _alert_if_partner_already_paid(
+    *, reversal: "PartnerLedgerEntry", booking_id: UUID, refund: Refund
+) -> None:
+    """Put a refund that reaches back past a payout in front of Operations.
+
+    The reversal is right — the Partner keeps no money for a refunded job — but the money left
+    with an earlier payout, so it is recovered from the Partner's next earnings and the balance
+    can show below zero. Nobody should find that out from a negative number.
+    """
+    from apps.payouts.models import PartnerLedgerEntry  # noqa: PLC0415 - payouts imports commerce
+    from apps.payouts.selectors import partner_balance  # noqa: PLC0415
+
+    earning = reversal.corrects
+    if earning is None or earning.status not in (
+        PartnerLedgerEntry.Status.PAID,
+        PartnerLedgerEntry.Status.RESERVED,
+    ):
+        return
+    balance = partner_balance(partner_id=reversal.partner_id, now=timezone.now())
+    Refund.objects.select_for_update().get(pk=refund.pk)
+    exception, _ = FinancialException.objects.select_for_update().get_or_create(
+        kind=FinancialException.Kind.RECONCILIATION_MISMATCH,
+        code=REFUND_AFTER_PARTNER_PAID_CODE,
+        payment_attempt=refund.payment_attempt,
+        refund=refund,
+        defaults={"context": {"bookings": [], "reversed_paise": 0}},
+    )
+    bookings = exception.context.get("bookings", [])
+    if any(row.get("reversal_id") == str(reversal.id) for row in bookings):
+        return
+    bookings.append(
+        {
+            "reversal_id": str(reversal.id),
+            "partner_id": str(reversal.partner_id),
+            "booking_id": str(booking_id),
+            "reversed_paise": -reversal.net_paise,
+            "partner_available_paise": balance.available_paise,
+        }
+    )
+    exception.context = {
+        "bookings": bookings,
+        "reversed_paise": sum(row["reversed_paise"] for row in bookings),
+    }
+    exception.save(update_fields=("context",))

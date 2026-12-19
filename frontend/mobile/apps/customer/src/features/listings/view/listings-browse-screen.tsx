@@ -11,14 +11,14 @@ import {
   type JobFilters,
 } from "@vsolve/query/native";
 import { COLOR_TOKENS, EmptyState, Skeleton, Text } from "@vsolve/mobile-ui";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Sparkles, UserRound } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSavedItems } from "../../stays/use-saved-items";
-import { fetchJobOptions, fetchListings, fetchMyApplications, type Listing } from "../queries";
+import { fetchJobOptions, fetchListing, fetchListings, fetchMyApplications, type Listing } from "../queries";
 import { fetchJobsForYou, fetchMyJobProfile, type JobMatch } from "../seeker-queries";
 import { DesktopListingsBrowse } from "./desktop-listings-browse";
 import { JobApplyPanel } from "./job-apply-panel";
@@ -48,6 +48,9 @@ const matchesCategory = (listing: Listing, category: string) =>
 
 function PhoneListingsBrowseScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ service?: string; apply?: string }>();
+  const service = params.service ?? "";
+  const applySlug = params.apply ?? "";
   const insets = useSafeAreaInsets();
   // From 768px the app shell draws a header.
   const isTablet = useIsDesktop();
@@ -58,13 +61,35 @@ function PhoneListingsBrowseScreen() {
 
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(service);
+  const [previousService, setPreviousService] = useState(service);
+  if (previousService !== service) {
+    setPreviousService(service);
+    setCategory(service);
+  }
   const [filters, setFilters] = useState<JobFilters>(NO_JOB_FILTERS);
   const [draft, setDraft] = useState<JobFilters | null>(null);
   const [sort, setSort] = useState("latest");
   // Saved jobs are kept on the device, so this works signed out too.
   const [showSavedOnly, setSavedOnly] = useState(false);
-  const [openListing, setOpenListing] = useState<Listing | null>(null);
+  const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
+  const activeListing = selectedListing?.slug === applySlug ? selectedListing : null;
+  const linkedListing = useQuery({
+    queryKey: ["listing", applySlug],
+    queryFn: () => fetchListing(applySlug),
+    enabled: Boolean(applySlug && !activeListing),
+  });
+  const openListing = applySlug ? activeListing ?? linkedListing.data ?? null : null;
+
+  function openJob(listing: Listing) {
+    setSelectedListing(listing);
+    router.setParams({ apply: listing.slug });
+  }
+
+  function closeJob() {
+    setSelectedListing(null);
+    router.setParams({ apply: undefined });
+  }
 
   const listingsQuery = useInfiniteQuery({
     queryKey: ["listings", query, location, filters, sort],
@@ -199,8 +224,8 @@ function PhoneListingsBrowseScreen() {
     }
     if (item.kind === "count") {
       return (
-        <Text accessibilityLiveRegion="polite" className="text-sm font-semibold text-text-secondary">
-          Showing <Text className="text-sm font-bold text-action-strong">{shown.length}</Text>{" "}
+        <Text accessibilityLiveRegion="polite" className="text-[13px] font-semibold text-text-secondary">
+          Showing <Text className="font-bold text-action-strong">{shown.length}</Text>{" "}
           {shown.length === 1 ? "job" : "jobs"}
           {location ? ` in ${location}` : ""}
         </Text>
@@ -211,7 +236,7 @@ function PhoneListingsBrowseScreen() {
         <View className="flex-row items-center gap-3 rounded-2xl border border-action-line bg-action-surface px-3.5 py-3">
           <UserRound size={20} color={COLOR_TOKENS.actionStrong} />
           <View className="min-w-0 flex-1">
-            <Text className="text-sm font-bold text-text">Make your job profile once</Text>
+            <Text className="text-[13px] font-bold text-text">Make your job profile once</Text>
             <Text className="text-xs text-text-secondary">
               See matching jobs and apply in one tap.
             </Text>
@@ -221,7 +246,7 @@ function PhoneListingsBrowseScreen() {
             onPress={() => router.push("/listings/profile" as never)}
             className="min-h-11 justify-center rounded-xl border border-line bg-surface px-3.5"
           >
-            <Text className="text-sm font-bold text-text">Create</Text>
+            <Text className="text-[13px] font-bold text-text">Create</Text>
           </Pressable>
         </View>
       );
@@ -236,7 +261,7 @@ function PhoneListingsBrowseScreen() {
             isSaved={saved.isSaved(listing.id)}
             isApplied={appliedIds.has(listing.id)}
             onToggleSaved={saved.toggle}
-            onView={setOpenListing}
+            onView={openJob}
           />
         ))}
         {item.items.length < perRow ? <View className="flex-1" /> : null}
@@ -250,7 +275,7 @@ function PhoneListingsBrowseScreen() {
       onPress={onPress}
       className="min-h-11 justify-center rounded-xl bg-action px-5 active:bg-action-active"
     >
-      <Text className="text-sm font-extrabold text-action-text">{label}</Text>
+      <Text className="text-[13px] font-extrabold text-action-text">{label}</Text>
     </Pressable>
   );
 
@@ -266,6 +291,7 @@ function PhoneListingsBrowseScreen() {
   ) : loadFailed ? (
     <View accessibilityRole="alert">
       <EmptyState
+        className="rounded-[20px] border-dashed"
         title="Could not load job listings"
         description="Check your connection and try again."
         action={stateButton("Try again", () => void listingsQuery.refetch())}
@@ -275,6 +301,7 @@ function PhoneListingsBrowseScreen() {
     <View className="gap-3">
       {shown.length === 0 ? (
         <EmptyState
+          className="rounded-[20px] border-dashed"
           title="No career listings match these filters"
           description="Try different keywords, another city, or reset the filters."
           action={stateButton("Reset all filters", reset)}
@@ -304,9 +331,9 @@ function PhoneListingsBrowseScreen() {
         }
         renderItem={renderRow}
         contentContainerStyle={{
-          paddingTop: 8,
+          paddingTop: width >= 640 ? 24 : 12,
           paddingHorizontal: 16,
-          paddingBottom: Math.max(insets.bottom + 24, 40),
+          paddingBottom: Math.max(insets.bottom, width >= 640 ? 24 : 48),
         }}
         contentContainerClassName="gap-3"
         keyboardShouldPersistTaps="handled"
@@ -348,7 +375,7 @@ function PhoneListingsBrowseScreen() {
         listing={openListing}
         isSaved={openListing ? saved.isSaved(openListing.id) : false}
         onToggleSaved={saved.toggle}
-        onClose={() => setOpenListing(null)}
+        onClose={closeJob}
       />
     </View>
   );

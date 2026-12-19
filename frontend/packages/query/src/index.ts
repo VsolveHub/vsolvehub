@@ -46,6 +46,7 @@ export {
   nextBrowseOffset,
   useBrowseList,
   usePagedList,
+  useRestOfList,
 } from "./paged-list";
 export type { Page } from "./paged-list";
 
@@ -728,3 +729,6 @@ export type {
 
 
 export * from "./job-board";
+
+export { walletTransactionStatus } from "./wallet-status";
+export type { WalletTransactionStatus } from "./wallet-status";

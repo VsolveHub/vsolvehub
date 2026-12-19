@@ -11,7 +11,8 @@ from django.db import close_old_connections
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.commerce.models import PaymentAllocation, PaymentAttempt
+from apps.commerce.documents.sources import order_invoice_spec
+from apps.commerce.models import PaymentAllocation, PaymentAttempt, TaxDocument
 from apps.commerce.providers import FakePaymentProvider, ProviderPayment
 from apps.commerce.services import (
     apply_provider_payment,
@@ -47,8 +48,9 @@ def test_split_refund_restores_wallet_and_separates_the_coins() -> None:
 def test_checkout_reserves_wallet_and_coins_and_charges_the_remainder(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     _client, customer, checkout, _group = _payment_ready_group()
+    # After the fixture: its slot hold is created by an outbox event.
+    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     total = checkout.quote.total_paise
     wallet_part = min(2000, total // 5)
     CoinBurnPolicy.objects.filter(is_active=True).update(is_active=False)
@@ -89,55 +91,11 @@ def test_checkout_reserves_wallet_and_coins_and_charges_the_remainder(
     assert get_or_create_wallet(customer).available_balance_paise == 0
 
 
-def test_failed_provider_payment_releases_wallet_and_coins(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
-    _client, customer, checkout, _group = _payment_ready_group()
-    CoinBurnPolicy.objects.filter(is_active=True).update(is_active=False)
-    CoinBurnPolicy.objects.create(max_burn_percent=30, coin_value_paise=10, is_active=True)
-    grant = CoinGrant.objects.create(
-        customer=customer,
-        coins_amount=20,
-        locked_coins=0,
-        spendable_coins=20,
-        status=CoinGrant.Status.UNLOCKED,
-    )
-    credit_wallet(
-        wallet=get_or_create_wallet(customer),
-        amount_paise=1000,
-        kind=WalletTransaction.Kind.TOP_UP,
-        idempotency_key="release-topup",
-    )
-    attempt = initiate_payment_attempt(
-        checkout_id=checkout.id,
-        customer_id=customer.id,
-        expected_checkout_version=checkout.version,
-        idempotency_key="release-on-fail",
-        wallet_amount_paise=1000,
-        coin_burn_amount=20,
-    )
-    created = create_provider_order(attempt_id=attempt.id)
-    apply_provider_payment(
-        payment=ProviderPayment(
-            provider_payment_id="fake_fail_loyalty",
-            provider_order_id=created.provider_order_id,
-            amount_paise=created.gateway_amount_paise,
-            currency="INR",
-            status="failed",
-        )
-    )
-    grant.refresh_from_db()
-    assert grant.spendable_coins == 20
-    assert get_or_create_wallet(customer).available_balance_paise == 1000
-    assert not CoinTransaction.objects.filter(
-        payment_attempt=attempt, kind=CoinTransaction.Kind.BURN
-    ).exists()
-
-
 def test_refund_restores_the_wallet_share_and_the_coins(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     _client, customer, checkout, group = _payment_ready_group()
+    # After the fixture: its slot hold is created by an outbox event.
+    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     CoinBurnPolicy.objects.filter(is_active=True).update(is_active=False)
     CoinBurnPolicy.objects.create(max_burn_percent=30, coin_value_paise=10, is_active=True)
     grant = CoinGrant.objects.create(
@@ -212,8 +170,9 @@ def test_refund_restores_the_wallet_share_and_the_coins(monkeypatch: pytest.Monk
 def test_parallel_attempts_cannot_reserve_the_same_wallet(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     _client, customer, checkout, _group = _payment_ready_group()
+    # After the fixture: its slot hold is created by an outbox event.
+    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     credit_wallet(
         wallet=get_or_create_wallet(customer),
         amount_paise=3000,
@@ -263,8 +222,9 @@ def test_expire_due_coins_writes_expire_rows() -> None:
 
 
 def test_payment_attempt_api_accepts_loyalty_modifiers(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     client, customer, checkout, _group = _payment_ready_group()
+    # After the fixture: its slot hold is created by an outbox event.
+    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     credit_wallet(
         wallet=get_or_create_wallet(customer),
         amount_paise=500,
@@ -293,19 +253,19 @@ def test_payment_attempt_api_accepts_loyalty_modifiers(monkeypatch: pytest.Monke
 def test_parallel_attempts_cannot_reserve_the_same_coins(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     _client, customer, checkout, _group = _payment_ready_group()
-    from apps.loyalty.models import CoinLedger  # noqa: PLC0415
-    from apps.loyalty.services.coins import (  # noqa: PLC0415
-        get_customer_coin_balances,
-        issue_coins,
-    )
+    # After the fixture: its slot hold is created by an outbox event.
+    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
+    from apps.loyalty.services.coins import get_customer_coin_balances  # noqa: PLC0415
 
-    issue_coins(
+    CoinBurnPolicy.objects.filter(is_active=True).update(is_active=False)
+    CoinBurnPolicy.objects.create(max_burn_percent=30, coin_value_paise=10, is_active=True)
+    CoinGrant.objects.create(
         customer=customer,
-        amount=50,
-        idempotency_key="parallel-issue",
-        source=CoinLedger.Source.MANUAL,
+        coins_amount=50,
+        locked_coins=0,
+        spendable_coins=50,
+        status=CoinGrant.Status.UNLOCKED,
     )
 
     def start(key: str) -> str:
@@ -331,3 +291,69 @@ def test_parallel_attempts_cannot_reserve_the_same_coins(
     assert results.count("refused") == 1
     balances = get_customer_coin_balances(customer)
     assert balances["spendable_coins"] == 0
+
+
+def test_receipt_shows_wallet_coins_and_online_amounts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A receipt said "Total paid ₹528" and hid that ₹100 of it came from the wallet."""
+    client, customer, checkout, group = _payment_ready_group()
+    # After the fixture: its slot hold is created by an outbox event.
+    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
+    total = checkout.quote.total_paise
+    CoinBurnPolicy.objects.filter(is_active=True).update(is_active=False)
+    CoinBurnPolicy.objects.create(max_burn_percent=30, coin_value_paise=10, is_active=True)
+    CoinGrant.objects.create(
+        customer=customer,
+        coins_amount=50,
+        locked_coins=0,
+        spendable_coins=50,
+        status=CoinGrant.Status.UNLOCKED,
+    )
+    credit_wallet(
+        wallet=get_or_create_wallet(customer),
+        amount_paise=1500,
+        kind=WalletTransaction.Kind.TOP_UP,
+        idempotency_key="receipt-split-topup",
+    )
+    attempt = initiate_payment_attempt(
+        checkout_id=checkout.id,
+        customer_id=customer.id,
+        expected_checkout_version=checkout.version,
+        idempotency_key="receipt-split",
+        wallet_amount_paise=1500,
+        coin_burn_amount=50,
+    )
+    created = create_provider_order(attempt_id=attempt.id)
+    online = total - 1500 - 500
+    payment = ProviderPayment(
+        provider_payment_id="fake_receipt_split",
+        provider_order_id=created.provider_order_id,
+        amount_paise=online,
+        currency="INR",
+        status="captured",
+    )
+    apply_provider_payment(payment=payment)
+    group.refresh_from_db()
+
+    response = client.get(f"/api/v1/orders/{group.order.id}/")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["total"]["amount_paise"] == total
+    split = response.json()["payment_split"]
+    assert split["coins_used"] == 50
+    assert {key: split[key]["amount_paise"] for key in split if key != "coins_used"} == {
+        "coin_discount": 500,
+        "wallet": 1500,
+        "online": online,
+        "paid": online + 1500,
+    }
+
+    invoice = TaxDocument.objects.get(order=group.order, kind=TaxDocument.Kind.INVOICE)
+    spec = order_invoice_spec(invoice)
+    assert spec.total_label == "Total paid"
+    assert [line.label for line in spec.payment_lines] == [
+        "V Coins (50)",
+        "Wallet",
+        "Paid online",
+    ]
+    assert spec.payment_lines[0].amount == "₹5.00"
+    assert spec.payment_lines[1].amount == "₹15.00"

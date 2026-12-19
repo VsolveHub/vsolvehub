@@ -41,6 +41,17 @@ const SITE_COLORS = {
   coin: "#D97706",
   "coin-deep": "#B45309",
   "coin-bright": "#F59E0B",
+  /** Featured Stays badge and card, matching the website's amber palette. */
+  "featured-bg": "#FFFBEB",
+  "featured-line": "#FCD34D",
+  "featured-ring": "#FDE68A",
+  "featured-ink": "#92400E",
+  /** The amber-400 stars in the stay review section and dialog. */
+  "review-star": "#FBBF24",
+  /** Unlocked owner card, matching the website's emerald palette. */
+  "unlocked-bg": "#ECFDF5",
+  "unlocked-line": "#A7F3D0",
+  "unlocked-ink": "#047857",
 };
 
 module.exports = { SITE_COLORS };

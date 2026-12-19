@@ -24,7 +24,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockFetch.mockResolvedValue({ results: [row], next: null });
   mockUpdate.mockResolvedValue({}); mockBook.mockResolvedValue({});
-  mockProperties.mockResolvedValue([{ id: "property-1", units: [{ id: "unit-2", name: "Deluxe", rooms: [{ id: "room-2", number: "202", status: "AVAILABLE" }] }, { id: "unit-1", name: "Single Room", rooms: [{ id: "room-1", number: "101", status: "AVAILABLE" }, { id: "booked-room", number: "102", status: "BOOKED" }] }] }]);
+  mockProperties.mockResolvedValue([{ id: "property-1", price_period:"MONTH", units: [{ id: "unit-2", name: "Deluxe", rooms: [{ id: "room-2", number: "202", status: "AVAILABLE" }] }, { id: "unit-1", name: "Single Room", rooms: [{ id: "room-1", number: "101", status: "AVAILABLE" }, { id: "booked-room", number: "102", status: "BOOKED" }] }] }]);
 });
 it("shows the website's compact empty state without dashboard controls", async () => {
   mockFetch.mockResolvedValue({ results: [], next: null }); await mount();
@@ -63,7 +63,7 @@ it("sends decline only after confirmation with optional reason and trimmed note"
 });
 it("requests the correct closed statuses", async () => {
   await mount(); await screen.findByText("Rajesh"); await fireEvent.press(screen.getByText("Closed"));
-  await waitFor(() => expect(mockFetch).toHaveBeenCalledWith("DECLINED,CANCELLED,EXPIRED", undefined));
+  await waitFor(() => expect(mockFetch).toHaveBeenCalledWith("DECLINED,CANCELLED,EXPIRED,COMPLETED,NO_SHOW", undefined));
 });
 it("books the requested type's room with its visit ID after confirmation", async () => {
   mockFetch.mockImplementation(async (status: string) => ({ results: status === "ACCEPTED" ? [{ ...row, status: "ACCEPTED" }] : [], next: null }));
@@ -71,8 +71,19 @@ it("books the requested type's room with its visit ID after confirmation", async
   await screen.findByText("Rajesh"); await fireEvent.press(screen.getByText("Mark as Booked"));
   expect(mockBook).not.toHaveBeenCalled(); expect(await screen.findByText("101 · Single Room")).toBeTruthy();
   await fireEvent.press(screen.getByText(/Yes.*Mark Room Booked/));
-  await waitFor(() => expect(mockBook).toHaveBeenCalledWith("room-1", "visit-1"));
+  await waitFor(() => expect(mockBook).toHaveBeenCalledWith("room-1", "visit-1",{room_id:"room-1",bed:null,check_in:expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),check_out:null}));
   await waitFor(() => expect(screen.queryByText("Booking confirmed?")).toBeNull());
+});
+it("opens Bookings instead of letting the host book a converted visit twice", async () => {
+  mockFetch.mockResolvedValue({
+    results: [{ ...row, status: "ACCEPTED", booked_at: "2026-12-08T10:30:00Z", message: "" }],
+    next: null,
+  });
+  await mount();
+  expect(await screen.findByText("Booked")).toBeTruthy();
+  expect(screen.queryByText("Mark as Booked")).toBeNull();
+  await fireEvent.press(screen.getByRole("button", { name: "Bookings" }));
+  expect(mockPush).toHaveBeenCalledWith("/stays/bookings");
 });
 it("disables room confirmation when every room is booked", async () => {
   mockProperties.mockResolvedValue([{ id: "property-1", units: [] }]);

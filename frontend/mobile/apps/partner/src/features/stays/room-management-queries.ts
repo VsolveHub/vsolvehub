@@ -4,6 +4,7 @@ import { getApiClient } from "@vsolve/mobile-core";
 import type { QueryClient } from "@tanstack/react-query";
 import { Platform } from "react-native";
 import type { ImagePickerAsset } from "expo-image-picker";
+import { discardTemporaryStayPhoto, prepareNativeStayPhoto } from "./stay-photo-file";
 
 export type StayProperty = Schemas["PartnerProperty"];
 export type StayUnit = Schemas["PartnerUnit"];
@@ -43,15 +44,23 @@ export async function editConfigurationRoom(id: string, input: Schemas["PatchedU
 }
 export async function uploadConfigurationPhoto(asset: ImagePickerAsset): Promise<Schemas["StayPhotoUpload"]> {
   const form = new FormData();
+  const send = () => request(() => getApiClient().POST<Schemas["StayPhotoUpload"]>("/api/v1/partner/stays/photos", { body: form, bodySerializer: () => form }));
   if (Platform.OS === "web") {
     // This fetch reads the local picker blob, never the API or an authenticated URL.
     const file = asset.file ?? await fetch(asset.uri).then(response => response.blob());
     if (!file) throw new Error("The selected photo could not be read. Select it again.");
     form.append("file", file, asset.fileName || "room.jpg");
-  } else {
-    form.append("file", { uri: asset.uri, name: asset.fileName || "room.jpg", type: asset.mimeType || "image/jpeg" } as unknown as Blob);
+    return send();
   }
-  return request(() => getApiClient().POST<Schemas["StayPhotoUpload"]>("/api/v1/partner/stays/photos", { body: form, bodySerializer: () => form }));
+
+  const { file, temporary } = await prepareNativeStayPhoto(asset);
+  try {
+    // Expo fetch serializes a File through bytes(). URI-only objects cannot be encoded.
+    form.append("file", file);
+    return await send();
+  } finally {
+    if (temporary) discardTemporaryStayPhoto(temporary);
+  }
 }
 
 /** The beds inside each room, for the "2 beds" line (same endpoint as the website). */

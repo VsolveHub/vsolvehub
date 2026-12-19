@@ -1,3 +1,4 @@
+import { Spinner } from "@vsolve/mobile-ui";
 import { useLocalSearchParams } from "expo-router";
 
 import { usePartnerWorkspaceGrants } from "@/features/workspace/queries";
@@ -13,6 +14,9 @@ export default function HomeScreen() {
   const resolved = resolveWorkspaces(grants.grants ?? []);
   const specialty = specialtyShellHome(resolved);
   const effectiveSpecialty = searchParams.specialty || specialty;
+
+  // Avoid mounting the general work dashboard before a host's workspace is known.
+  if (grants.isPending && !searchParams.specialty) return <Spinner />;
 
   if (effectiveSpecialty === "rentals") {
     return <RentalHome />;

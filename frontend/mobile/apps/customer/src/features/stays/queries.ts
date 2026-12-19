@@ -9,6 +9,7 @@ import type {
   StayPropertySummary,
   StayQuote,
   StayReservation,
+  StayReview,
   StayTaxonomyCategory,
   StayVisit,
   StayVisitSlot,
@@ -32,6 +33,13 @@ export function fetchStays(params?: StayFilterParams): Promise<StayPropertySumma
       params: {
         query: {
           q: params?.q,
+          layout: params?.layout,
+          furnishing: params?.furnishing,
+          amenities: params?.amenities,
+          attached_bathroom: params?.attached_bathroom,
+          available_now: params?.available_now,
+          check_in: params?.check_in,
+          check_out: params?.check_out,
           location: params?.location,
           service: params?.service,
           sharing_count: params?.sharing_count,
@@ -197,6 +205,15 @@ export function canCancelStayReservation(status?: string): boolean {
 export function canCancelStayVisit(status?: string): boolean {
   const value = (status ?? "").toUpperCase();
   return value === "REQUESTED" || value === "ACCEPTED";
+}
+
+/** One page of a property's published reviews, newest first (10 a page). */
+export function fetchStayReviewsPage(propertyId: string, cursor?: string): Promise<Page<StayReview>> {
+  return request(() =>
+    getApiClient().GET("/api/v1/stays/{property_id}/reviews", {
+      params: { path: { property_id: propertyId }, query: { cursor } },
+    }),
+  );
 }
 
 export function submitStayReview(payload: {

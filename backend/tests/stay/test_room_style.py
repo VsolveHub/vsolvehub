@@ -156,7 +156,13 @@ def test_partner_api_reports_room_style_and_applies_it(world):
 
     created = client.post(
         f"/api/v1/partner/stays/properties/{hotel.id}/units",
-        {"name": "Deluxe", "nightly_rate_paise": RATE, "max_guests": DOUBLE_SHARING},
+        {
+            "name": "Deluxe",
+            "nightly_rate_paise": RATE,
+            "prices": [{"period": "NIGHT", "amount_paise": RATE}],
+            "price_basis": "PER_ROOM",
+            "max_guests": DOUBLE_SHARING,
+        },
         format="json",
     )
     assert created.status_code == status.HTTP_201_CREATED

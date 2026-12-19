@@ -91,6 +91,23 @@ describe("Stays at phone width", () => {
     expect(view.getByText("Enquire")).toBeTruthy();
   });
 
+  it("reserves the measured Featured pill inline and stacks it on narrow cards", async () => {
+    mockStays = [{ ...PG, is_featured: true }];
+    const view = await renderRoute();
+    const badge = await view.findByText("Featured");
+    expect(badge.parent?.props.className).toContain("rounded-full");
+    const pill = badge.parent!;
+    const box = pill.parent!.parent!;
+    await fireEvent(pill, "layout", { nativeEvent: { layout: { width: 86, height: 20 } } });
+    await fireEvent(box, "layout", { nativeEvent: { layout: { width: 155 } } });
+    expect(pill.parent?.props.className).toContain("absolute");
+    expect(view.getByText(PG.title).children[0]).toMatchObject({ props: { style: { width: 92, height: 20 } } });
+    await fireEvent(box, "layout", { nativeEvent: { layout: { width: 90 } } });
+    expect(pill.parent?.props.className).not.toContain("absolute");
+    expect(view.getByText(PG.title).props.numberOfLines).toBe(2);
+    expect(view.getByText("Enquire")).toBeTruthy();
+  });
+
   it("hides My stays from a signed-out visitor, as the website does", async () => {
     const view = await renderRoute();
     await view.findByText("1 property available");
@@ -111,6 +128,7 @@ describe("Stays at phone width", () => {
     expect(mockFetchStays.mock.calls[0]?.[0]?.price_period).toBeUndefined();
 
     await fireEvent.press(view.getByText("All periods"));
+    expect(view.getByTestId("select-dropdown")).toBeTruthy();
     await fireEvent.press(view.getByText("Per month"));
 
     expect(await view.findByText("Per month")).toBeTruthy();

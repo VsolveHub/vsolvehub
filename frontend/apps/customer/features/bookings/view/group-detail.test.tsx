@@ -759,8 +759,7 @@ describe("paid booking presentation", () => {
   });
 
   it("opens the matching visit from each multi-visit card", async () => {
-    client.GET.mockResolvedValue(
-      ok(
+    const detail = ok(
         group({
           status: "BOOKED",
           recovery_action: "NONE",
@@ -783,8 +782,12 @@ describe("paid booking presentation", () => {
             }),
           ],
         }),
-      ),
-    );
+      );
+    client.GET.mockImplementation((path: string) => {
+      if (path === "/api/v1/booking-groups/{group_id}/") return Promise.resolve(detail);
+      if (path === "/api/v1/bookings/{booking_id}/") return Promise.resolve(ok(customerVisit("CONFIRMED")));
+      return Promise.resolve(refusal("not_found", 404));
+    });
 
     renderDetail();
 

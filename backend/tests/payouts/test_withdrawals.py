@@ -658,6 +658,25 @@ def test_a_failed_withdrawal_reads_as_failed_with_the_money_back() -> None:
 
 
 @WITHDRAWALS_ON
+def test_a_withdrawal_the_bank_reversed_no_longer_reads_as_paid() -> None:
+    """Paid, then returned by the bank: the money is back, so neither side may see "Paid"."""
+    client, partner, entry = _ready_partner()
+    item = request_withdrawal(partner=partner, actor=partner.user)
+    _paid(item)
+    apply_payout_result(item_id=item.id, status="reversed", failure_reason="Account closed")
+
+    assert PayoutBatch.objects.get(id=item.batch_id).status == PayoutBatch.Status.FAILED
+    entry.refresh_from_db()
+    assert entry.status == PartnerLedgerEntry.Status.RELEASED
+    row = client.get(WITHDRAWALS_URL).json()["results"][0]
+    assert row["status"] != "PAID"
+    assert "back in your balance" in row["failure_message"]
+    # A late "processed" for the same transfer changes nothing.
+    _paid(item)
+    assert PayoutBatch.objects.get(id=item.batch_id).status == PayoutBatch.Status.FAILED
+
+
+@WITHDRAWALS_ON
 def test_the_operations_queue_lists_withdrawals_waiting_and_approval_needs_a_step_up() -> None:
     _, partner, _ = _ready_partner(paid_before=False)
     batch = request_withdrawal(partner=partner, actor=partner.user).batch

@@ -26,6 +26,8 @@ const SKIP_FILES = new Set(["packages/ui/src/tokens.ts"]);
 // width, so they use the website's text sizes and its line limits (line-clamp → numberOfLines).
 // A path ending in "/" covers its whole folder.
 const WEB_PARITY_PATHS = [
+  // Owner-directed Partner Stays shell and dock parity, 17 December 2026.
+  "apps/partner/app/(app)/(tabs)/_layout.tsx",
   // Owner-directed Money, notifications and Me parity, 7 December 2026.
   "apps/partner/src/features/earnings/view/",
   "apps/partner/src/features/session/view/me-home.tsx",
@@ -46,6 +48,9 @@ const WEB_PARITY_PATHS = [
   "apps/customer/src/features/stays/",
   "apps/customer/app/(tabs)/rentals/",
   "apps/customer/app/(tabs)/stays/",
+  // Customer listings use the website's phone-width job-card typography.
+  "apps/customer/src/features/listings/view/job-card.tsx",
+  "apps/customer/src/features/listings/view/listings-browse-screen.tsx",
   // Owner approval, 8 December 2026: the service page, the header and tab bar, and the cart's
   // "Add to the same visit" cards.
   "apps/customer/app/(tabs)/_layout.tsx",

@@ -147,12 +147,78 @@ def _left_to_refund(attempt: PaymentAttempt) -> RefundSplit:
     )
     # Worked out from the rest, so it also covers old refunds whose coin share was not stored.
     coin = prior["amount"] - prior["wallet"] - prior["gateway"] - prior["coupon"]
+    wallet_held, coins_held = funding_held(attempt)
     return RefundSplit(
-        wallet_paise=attempt.wallet_reserved_paise - prior["wallet"],
+        wallet_paise=attempt.wallet_reserved_paise - prior["wallet"] if wallet_held else 0,
         gateway_paise=attempt.gateway_amount_paise - prior["gateway"],
         coupon_paise=attempt.coupon_discount_paise - prior["coupon"],
-        coin_paise=attempt.coin_discount_paise - coin,
+        coin_paise=attempt.coin_discount_paise - coin if coins_held else 0,
     )
+
+
+def funding_held(attempt: PaymentAttempt) -> tuple[bool, bool]:
+    """Whether the payment still holds its wallet share and its coins (reserved or spent).
+
+    An attempt that expired or failed gave both back. If its payment lands later and nothing
+    took them again, a refund must not return them a second time. A part counts as given back
+    only when its released record exists and nothing holds it again.
+    """
+    from apps.loyalty.models import CoinTransaction  # noqa: PLC0415
+
+    if attempt._state.adding:
+        return True, True
+    wallet_rows = WalletTransaction.objects.filter(
+        payment_attempt=attempt, kind=WalletTransaction.Kind.CHECKOUT_DEBIT
+    )
+    wallet_held = not (
+        wallet_rows.filter(status=WalletTransaction.Status.RELEASED).exists()
+        and not wallet_rows.filter(
+            status__in=(WalletTransaction.Status.RESERVED, WalletTransaction.Status.CAPTURED)
+        ).exists()
+    )
+    coin_rows = CoinTransaction.objects.filter(
+        payment_attempt=attempt,
+        kind__in=(CoinTransaction.Kind.RESERVE, CoinTransaction.Kind.BURN),
+    )
+    coins_held = not (
+        coin_rows.filter(status=CoinTransaction.Status.RELEASED).exists()
+        and not coin_rows.filter(
+            status__in=(CoinTransaction.Status.RESERVED, CoinTransaction.Status.CAPTURED)
+        ).exists()
+    )
+    return wallet_held, coins_held
+
+
+def retake_released_funding(*, attempt: PaymentAttempt) -> bool:
+    """Hold again the wallet share and coins an expired or failed attempt gave back.
+
+    Called when that attempt's payment lands after all and its booking is still payable.
+    Returns False when the Customer no longer has them; then nothing is held, and the capture
+    must be refunded rather than booked as if paid in full.
+    """
+    wallet_held, coins_held = funding_held(attempt)
+    if wallet_held and coins_held:
+        return True
+    customer = attempt.checkout.customer if attempt.checkout_id else None
+    if customer is None:
+        return False
+    try:
+        with transaction.atomic():
+            if not wallet_held:
+                reserve_wallet(
+                    wallet=get_or_create_wallet(customer),
+                    amount_paise=attempt.wallet_reserved_paise,
+                    # Its own key: the first reservation's key names the released row.
+                    idempotency_key=f"checkout-retake:{attempt.id}",
+                    payment_attempt=attempt,
+                )
+            if not coins_held:
+                reserve_coins(
+                    customer=customer, coins_amount=attempt.coins_burned, payment_attempt=attempt
+                )
+    except (InsufficientWalletBalanceError, InsufficientCoinsError):
+        return False
+    return True
 
 
 def split_refund_amounts(
@@ -257,7 +323,9 @@ def release_payment_funding(*, attempt: PaymentAttempt) -> None:
         WalletTransaction.objects.select_for_update()
         .filter(
             payment_attempt=attempt,
-            kind=WalletTransaction.Kind.CHECKOUT_DEBIT,
+            # For a top-up this is the credit that never arrived; a payment that lands later
+            # still credits it (`complete_wallet_top_up_payment` accepts a released row).
+            kind__in=(WalletTransaction.Kind.CHECKOUT_DEBIT, WalletTransaction.Kind.TOP_UP),
             status=WalletTransaction.Status.RESERVED,
         )
         .first()

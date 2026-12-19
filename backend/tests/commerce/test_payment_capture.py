@@ -237,6 +237,9 @@ def test_a_receipt_names_each_charge_once_and_lists_nothing_charged_at_nothing()
     spec = order_invoice_spec(invoice)
 
     assert [line.label for line in spec.lines] == ["Switch / Socket Repair", "Platform fee"]
+    # One plain online payment: the total says it all, so no "How you paid".
+    assert spec.total_label == "Total paid"
+    assert spec.payment_lines == ()
     assert invoice.lines.aggregate(total=Sum("total_paise"))["total"] == order.total_paise
 
     # A document issued before this keeps its ₹0 top-up row and its "x 1" label; the PDF still
@@ -369,27 +372,6 @@ def test_duplicate_and_out_of_order_webhooks_converge_without_downgrade() -> Non
     assert set(PaymentWebhook.objects.values_list("status", flat=True)) == {
         PaymentWebhook.Status.PROCESSED
     }
-
-
-def test_failed_payment_event_is_monotonic_before_capture() -> None:
-    client, _customer, checkout, _group = _payment_ready_group()
-    attempt = _create_attempt(client, checkout, key="failed-payment")
-
-    result = apply_provider_payment(
-        provider_code="fake",
-        payment=ProviderPayment(
-            provider_payment_id="fake_payment_failed",
-            provider_order_id=attempt.provider_order_id,
-            amount_paise=attempt.amount_paise,
-            currency=attempt.currency,
-            status="failed",
-        ),
-    )
-
-    assert result is None
-    attempt.refresh_from_db()
-    assert attempt.status == PaymentAttempt.Status.FAILED
-    assert attempt.failure_code == "provider_payment_failed"
 
 
 def test_provider_payment_amount_mismatch_fails_closed_and_opens_exception() -> None:

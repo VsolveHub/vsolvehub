@@ -4,15 +4,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Text, WholePhoto, useT } from "@vsolve/mobile-ui";
 import { Camera, Smartphone, X } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, View, useWindowDimensions } from "react-native";
+import { Platform, Pressable, View, useWindowDimensions } from "react-native";
 
 import { addPartnerStayPropertyMedia, deletePartnerStayPropertyMedia } from "../queries";
 import { refreshRooms, uploadConfigurationPhoto } from "../room-management-queries";
+import { MAX_PHOTO_BYTES } from "../stay-photo-file";
 import { usePhotoSource, type PickedPhoto } from "./photo-source";
 import { ink, roomError } from "./room-management-ui";
 
 export const MAX_PHOTOS = 8;
-export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 export type PhotoDraft = {
   localId: string;
@@ -25,7 +25,8 @@ export type PhotoDraft = {
 
 /** The photos that fit, as previews marked "Uploading…", and whether any was too large. */
 export function draftsFor(picked: readonly PickedPhoto[], room: number) {
-  const fits = picked.filter((photo) => !photo.fileSize || photo.fileSize <= MAX_PHOTO_BYTES);
+  // Native uploads check the exported file, since picker source metadata can be stale.
+  const fits = Platform.OS === "web" ? picked.filter((photo) => !photo.fileSize || photo.fileSize <= MAX_PHOTO_BYTES) : picked;
   const stamp = Date.now();
   const chosen = fits.slice(0, Math.max(room, 0)).map((photo, index) => ({
     photo,

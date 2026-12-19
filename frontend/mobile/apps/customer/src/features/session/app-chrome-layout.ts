@@ -40,6 +40,10 @@ const REQUEST_CHROME_LAYOUT: AppChromeLayout = {
 
 export function appChromeLayout(pathname: string): AppChromeLayout {
   const normalized = pathname.replace(/\/\([^)]+\)/g, "");
+  // The property action bar takes the bottom safe area on detail routes only.
+  if (/^\/stays\/(?!mine\/?$)[^/]+\/?$/.test(normalized)) {
+    return { ...DEFAULT_CHROME_LAYOUT, hideMobileFooter: true };
+  }
   if (normalized === "/cart") return CART_CHROME_LAYOUT;
   if (normalized === "/checkout") return CHECKOUT_CHROME_LAYOUT;
   if (

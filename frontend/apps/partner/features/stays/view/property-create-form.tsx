@@ -273,8 +273,9 @@ function AboutPage({
 }) {
   const t = useT();
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-7">
       <SchemaQuestions
+        columns={1}
         idPrefix="stay-field"
         schema={variant?.property_schema}
         answers={draft.answers}
@@ -284,6 +285,7 @@ function AboutPage({
         <Field label={t("stays.property.tenantLabel")} showOptional>
           <ChoiceChips
             name="stay-tenant"
+            appearance="pill"
             label={t("stays.property.tenantLabel")}
             options={TENANT_OPTIONS.map(([value, key]) => ({ value, label: t(key) }))}
             value={draft.tenantPreference}

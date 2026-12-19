@@ -26,3 +26,18 @@ class StayStateApiError(APIException):
         self.default_code = code
         self.safe_message = reason
         super().__init__(detail=reason, code=code)
+
+
+class StayStateError(ValueError):
+    """Domain refusal. ``code`` is a stable machine token for the API envelope."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str = "stay_state_invalid",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.api_details = details

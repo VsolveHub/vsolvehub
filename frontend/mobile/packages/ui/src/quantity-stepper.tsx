@@ -19,6 +19,7 @@ export interface QuantityStepperProps {
   className?: string;
   hideLabel?: boolean;
   size?: "sm" | "md";
+  roundedButtons?: boolean;
 }
 
 export function QuantityStepper({
@@ -35,6 +36,7 @@ export function QuantityStepper({
   className,
   hideLabel = false,
   size = "md",
+  roundedButtons = false,
 }: QuantityStepperProps) {
   const labelId = useId();
   const atMin = value <= min;
@@ -57,7 +59,7 @@ export function QuantityStepper({
         <View
           accessibilityRole="none"
           accessibilityLabel={label}
-          className="flex-row items-center gap-1"
+          className={cn("flex-row items-center", roundedButtons ? "gap-3" : "gap-1")}
         >
           <Pressable
             accessibilityRole="button"
@@ -65,8 +67,9 @@ export function QuantityStepper({
             disabled={disabled || atMin}
             onPress={() => onChange(Math.max(min, value - 1))}
             className={cn(
-              "items-center justify-center rounded-control border border-line-strong bg-surface active:bg-surface-hover",
-              isSm ? "min-h-9 w-9" : "min-h-10 w-10",
+              "items-center justify-center border bg-surface active:bg-surface-hover",
+              roundedButtons ? "size-11 rounded-full border-line" : "rounded-control border-line-strong",
+              !roundedButtons && (isSm ? "min-h-9 w-9" : "min-h-10 w-10"),
               (disabled || atMin) && "opacity-40",
             )}
           >
@@ -76,7 +79,7 @@ export function QuantityStepper({
             accessibilityLiveRegion="polite"
             className={cn(
               "text-center font-bold tabular-nums text-text",
-              isSm ? "min-w-8 text-sm" : "min-w-9 text-base",
+              roundedButtons ? "min-w-4 text-sm" : isSm ? "min-w-8 text-sm" : "min-w-9 text-base",
             )}
           >
             {unit ? `${value} ${unit}` : String(value)}
@@ -87,8 +90,9 @@ export function QuantityStepper({
             disabled={disabled || atMax}
             onPress={() => onChange(max === undefined ? value + 1 : Math.min(max, value + 1))}
             className={cn(
-              "items-center justify-center rounded-control border border-line-strong bg-surface active:bg-surface-hover",
-              isSm ? "min-h-9 w-9" : "min-h-10 w-10",
+              "items-center justify-center border bg-surface active:bg-surface-hover",
+              roundedButtons ? "size-11 rounded-full border-line" : "rounded-control border-line-strong",
+              !roundedButtons && (isSm ? "min-h-9 w-9" : "min-h-10 w-10"),
               (disabled || atMax) && "opacity-40",
             )}
           >

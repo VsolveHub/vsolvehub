@@ -1,8 +1,8 @@
 """Customer wallet DRF views (Proposal 0020)."""
 
+import logging
 from typing import cast
 
-from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status
 from rest_framework.exceptions import ValidationError
@@ -12,7 +12,6 @@ from rest_framework.views import APIView
 
 from apps.identity.models import User
 from apps.partners.permissions import IsOperationsUser
-from apps.wallet.excel import workbook_bytes
 from apps.wallet.models import WalletAccount, WalletTransaction
 from apps.wallet.serializers import (
     WalletAccountSerializer,
@@ -28,6 +27,8 @@ from apps.wallet.services import (
     initiate_wallet_top_up,
 )
 from common.pagination import CURSOR_PARAMETER, page_serializer, paginated
+
+logger = logging.getLogger(__name__)
 
 
 class CustomerWalletView(APIView):
@@ -55,14 +56,16 @@ class CustomerWalletView(APIView):
             for txn in pending_topups:
                 if txn.payment_attempt and txn.payment_attempt.provider == "fake":
                     try:
-                        from apps.commerce.services.simulation import simulate_capture  # noqa: PLC0415
+                        from apps.commerce.services.simulation import (  # noqa: PLC0415
+                            simulate_capture,
+                        )
 
                         simulate_capture(
                             attempt_id=txn.payment_attempt.id,
                             customer_id=user.id,
                         )
                     except Exception:
-                        pass
+                        logger.exception("wallet_simulated_topup_capture_failed")
             if pending_topups:
                 wallet.refresh_from_db()
 
@@ -96,14 +99,16 @@ class CustomerWalletTransactionsView(APIView):
             for txn in pending_topups:
                 if txn.payment_attempt and txn.payment_attempt.provider == "fake":
                     try:
-                        from apps.commerce.services.simulation import simulate_capture  # noqa: PLC0415
+                        from apps.commerce.services.simulation import (  # noqa: PLC0415
+                            simulate_capture,
+                        )
 
                         simulate_capture(
                             attempt_id=txn.payment_attempt.id,
                             customer_id=user.id,
                         )
                     except Exception:
-                        pass
+                        logger.exception("wallet_simulated_topup_capture_failed")
 
         return paginated(request, self, wallet.transactions.all(), WalletTransactionSerializer)
 
@@ -162,35 +167,3 @@ class OpsWalletLiabilityView(APIView):
                 "active_wallets_count": count,
             }
         )
-
-
-class OpsWalletLiabilityExcelView(APIView):
-    """Operations download of captured wallet rows. Excluded from the JSON contract."""
-
-    permission_classes = (permissions.IsAuthenticated, IsOperationsUser)
-
-    @extend_schema(exclude=True)
-    def get(self, request: Request) -> HttpResponse:  # noqa: ARG002
-        rows: list[list[object]] = [
-            [
-                str(txn.wallet.customer.id),
-                txn.kind,
-                txn.status,
-                txn.amount_paise,
-                txn.created_at.isoformat(),
-            ]
-            for txn in WalletTransaction.objects.select_related("wallet__customer").order_by(
-                "-created_at"
-            )[:5000]
-        ]
-        payload = workbook_bytes(
-            sheet_name="Wallet ledger",
-            headers=["customer_id", "kind", "status", "amount_paise", "created_at"],
-            rows=rows,
-        )
-        response = HttpResponse(
-            payload,
-            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        )
-        response["Content-Disposition"] = 'attachment; filename="wallet-ledger.xlsx"'
-        return response

@@ -226,8 +226,10 @@ class OpsReferralAttributionSerializer(serializers.ModelSerializer[ReferralAttri
 
     referrer_id = serializers.UUIDField(read_only=True)
     referrer_phone = serializers.CharField(source="referrer.phone_number", read_only=True)
+    referrer_name = serializers.CharField(source="referrer.full_name", read_only=True)
     referee_id = serializers.UUIDField(read_only=True)
     referee_phone = serializers.CharField(source="referee.phone_number", read_only=True)
+    referee_name = serializers.CharField(source="referee.full_name", read_only=True)
     program_version_code = serializers.CharField(
         source="program_version.version_code", read_only=True
     )
@@ -242,8 +244,10 @@ class OpsReferralAttributionSerializer(serializers.ModelSerializer[ReferralAttri
             "id",
             "referrer_id",
             "referrer_phone",
+            "referrer_name",
             "referee_id",
             "referee_phone",
+            "referee_name",
             "program_version_code",
             "terms_snapshot",
             "status",
@@ -331,16 +335,6 @@ class OpsCoinTransactionSerializer(serializers.ModelSerializer[CoinTransaction])
         )
 
 
-class OpsWalletTransactionSerializer(serializers.Serializer[dict[str, object]]):
-    id = serializers.UUIDField()
-    amount_paise = serializers.IntegerField()
-    kind = serializers.CharField()
-    status = serializers.CharField()
-    notes = serializers.CharField()
-    order_id = serializers.UUIDField(allow_null=True)
-    created_at = serializers.DateTimeField()
-
-
 class OpsCustomerLedgerSerializer(serializers.Serializer[dict[str, object]]):
     customer_id = serializers.UUIDField()
     phone_number = serializers.CharField()
@@ -350,7 +344,6 @@ class OpsCustomerLedgerSerializer(serializers.Serializer[dict[str, object]]):
     referral_code = serializers.CharField(allow_blank=True)
     referred_by = OpsReferralAttributionSerializer(allow_null=True)
     referrals_made = OpsReferralAttributionSerializer(many=True)
-    wallet_transactions = OpsWalletTransactionSerializer(many=True)
     coin_transactions = OpsCoinTransactionSerializer(many=True)
 
 

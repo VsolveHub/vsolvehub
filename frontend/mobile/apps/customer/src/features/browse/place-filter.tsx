@@ -202,7 +202,7 @@ export function PlaceFilter({
             onSubmit?.();
           }}
           returnKeyType="search"
-          className="ml-2 flex-1 text-xs text-navy-900 h-9"
+          className="ml-2 min-w-0 flex-1 text-xs text-navy-900 h-9"
         />
 
         {value.name ? (

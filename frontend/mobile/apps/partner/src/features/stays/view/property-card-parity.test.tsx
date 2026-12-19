@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
+import { Platform } from "react-native";
 
 import type { StayProperty, StayTaxonomyVariant } from "../model";
 import { addPartnerStayPropertyMedia, partnerStayPropertyAction } from "../queries";
@@ -46,8 +47,11 @@ const photo = { uri: "file:///gate.jpg", width: 1200, height: 900, fileSize: 200
 
 async function renderCard(property: StayProperty) {
   const handlers = { onManageRooms: jest.fn(), onVisitingHours: jest.fn() };
+  const client = new QueryClient({
+    defaultOptions: { queries: { gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
   await render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <PropertyCard property={property} variant={variant} {...handlers} />
     </QueryClientProvider>,
   );
@@ -57,6 +61,27 @@ async function renderCard(property: StayProperty) {
 async function openFromManage(item: string) {
   await fireEvent.press(screen.getByText("Manage"));
   await fireEvent.press(screen.getByText(item));
+}
+
+async function pickAfterIOSSheetDismisses(label: string) {
+  const os = jest.replaceProperty(Platform, "OS", "ios");
+  try {
+    const [sheet] = screen.container.queryAll(
+      (node) => node.props.animationType === "slide" && typeof node.props.onDismiss === "function",
+    );
+    expect(sheet).toBeDefined();
+    await fireEvent.press(screen.getByLabelText(label));
+    expect(ImagePicker.requestCameraPermissionsAsync).not.toHaveBeenCalled();
+    expect(ImagePicker.launchCameraAsync).not.toHaveBeenCalled();
+    expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    await act(async () => {
+      sheet!.props.onDismiss();
+      // A duplicate callback must not open a second system picker.
+      sheet!.props.onDismiss();
+    });
+  } finally {
+    os.restore();
+  }
 }
 
 beforeEach(() => jest.clearAllMocks());
@@ -71,7 +96,8 @@ it("shows Rooms, and the other actions under Manage", async () => {
   expect(screen.getByText("Pause")).toBeTruthy();
   expect(screen.getByText("Building photos")).toBeTruthy();
   await fireEvent.press(screen.getByText("Visiting hours"));
-  expect(handlers.onVisitingHours).toHaveBeenCalledWith(live);
+  expect(screen.getByText("Save visiting hours")).toBeTruthy();
+  expect(handlers.onVisitingHours).not.toHaveBeenCalled();
 });
 
 it("opens Edit details inside the card with the website's fields, and closes it on Cancel", async () => {
@@ -88,8 +114,12 @@ it("opens Edit details inside the card with the website's fields, and closes it 
 });
 
 it("saves the website's fields and keeps the saved 'Who can stay here?'", async () => {
-  await renderCard(live);
+  await renderCard({ ...live, is_featured: true, address: "Flat 101" });
+  expect(screen.getByText("Featured")).toBeTruthy();
   await openFromManage("Edit details");
+  const address = screen.getByLabelText(/^Full address/);
+  expect(address.props.value).toBe("Flat 101");
+  await fireEvent.changeText(address, "  Flat 102  ");
   await fireEvent.changeText(screen.getByLabelText(/^House rules/), "  No smoking  ");
   await fireEvent.changeText(screen.getByLabelText(/^Minimum stay \(months\)/), "3");
   await fireEvent.press(screen.getByText("Save details"));
@@ -97,6 +127,7 @@ it("saves the website's fields and keeps the saved 'Who can stay here?'", async 
     expect(updateSetupProperty).toHaveBeenCalledWith("property", {
       title: "Lakeview",
       location_text: "Hyderabad",
+      address: "Flat 102",
       description: "",
       house_rules: "No smoking",
       min_stay_nights: 3,
@@ -134,25 +165,29 @@ it("asks Camera or Gallery, and a camera photo is uploaded the moment it is take
   await fireEvent.press(screen.getByText("Add photo"));
   expect(screen.getByText("Camera")).toBeTruthy();
   expect(screen.getByText("Gallery")).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText("Take photo with camera"));
+  await pickAfterIOSSheetDismisses("Take photo with camera");
 
   await waitFor(() =>
     expect(addPartnerStayPropertyMedia).toHaveBeenCalledWith("property", { url: "https://cdn.test/gate.jpg", display_order: 0 }),
   );
   expect(uploadConfigurationPhoto).toHaveBeenCalledWith(photo);
+  expect(ImagePicker.launchCameraAsync).toHaveBeenCalledTimes(1);
   expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
 });
 
 it("lets the gallery pick several photos, up to the 8 a property can have", async () => {
+  jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({ canceled: false, assets: [photo] } as never);
   await renderCard(live);
   await openFromManage("Building photos");
   await fireEvent.press(screen.getByText("Add photo"));
-  await fireEvent.press(screen.getByLabelText("Choose from photo library"));
+  await pickAfterIOSSheetDismisses("Choose from photo library");
   await waitFor(() =>
     expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith(
       expect.objectContaining({ allowsMultipleSelection: true, selectionLimit: 8 }),
     ),
   );
+  expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
+  expect(uploadConfigurationPhoto).toHaveBeenCalledWith(photo);
   expect(ImagePicker.launchCameraAsync).not.toHaveBeenCalled();
 });
 
@@ -161,10 +196,42 @@ it("explains a refused camera and offers the phone's settings", async () => {
   await renderCard(live);
   await openFromManage("Building photos");
   await fireEvent.press(screen.getByText("Add photo"));
-  await fireEvent.press(screen.getByLabelText("Take photo with camera"));
+  await pickAfterIOSSheetDismisses("Take photo with camera");
   expect(await screen.findByText("Camera or photo access is off. Allow it in settings, then try again.")).toBeTruthy();
   expect(screen.getByText("Open settings")).toBeTruthy();
   expect(ImagePicker.launchCameraAsync).not.toHaveBeenCalled();
+});
+
+it("allows another photo attempt after the iOS picker is cancelled", async () => {
+  await renderCard(live);
+  await openFromManage("Building photos");
+  await fireEvent.press(screen.getByText("Add photo"));
+  await pickAfterIOSSheetDismisses("Choose from photo library");
+  expect(uploadConfigurationPhoto).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByText("Add photo"));
+  expect(screen.getByLabelText("Take photo with camera")).toBeTruthy();
+  expect(screen.getByLabelText("Choose from photo library")).toBeTruthy();
+});
+
+it.each([
+  ["Take photo with camera", ImagePicker.launchCameraAsync],
+  ["Choose from photo library", ImagePicker.launchImageLibraryAsync],
+] as const)("starts the Android picker directly for %s and uploads the selected file", async (label, launch) => {
+  const os = jest.replaceProperty(Platform, "OS", "android");
+  try {
+    const asset = { ...photo, fileSize: 15_000_000 };
+    jest.mocked(launch).mockResolvedValueOnce({ canceled: false, assets: [asset] });
+    await renderCard(live);
+    await openFromManage("Building photos");
+    await fireEvent.press(screen.getByText("Add photo"));
+    await fireEvent.press(screen.getByLabelText(label));
+    await waitFor(() => expect(uploadConfigurationPhoto).toHaveBeenCalledWith(asset));
+    expect(launch).toHaveBeenCalledTimes(1);
+    expect(addPartnerStayPropertyMedia).toHaveBeenCalledWith("property", expect.objectContaining({ url: "https://cdn.test/gate.jpg" }));
+  } finally {
+    os.restore();
+  }
 });
 
 it("pauses from the menu", async () => {
@@ -172,6 +239,29 @@ it("pauses from the menu", async () => {
   await renderCard(live);
   await openFromManage("Pause");
   expect(partnerStayPropertyAction).toHaveBeenCalledWith("property", "pause");
+});
+
+it("shares contact through the checkbox and sends the same action as the website", async () => {
+  jest.mocked(partnerStayPropertyAction).mockResolvedValue(live);
+  await renderCard(live);
+  const checkbox = screen.getByRole("checkbox");
+  expect(checkbox.props.accessibilityState.checked).toBe(false);
+  await fireEvent.press(checkbox);
+  expect(partnerStayPropertyAction).toHaveBeenCalledWith("property", "share-contact");
+});
+
+it("does not offer withdrawing contact consent once the owner agreed", async () => {
+  await renderCard({...live, contact_consent_at:"2026-12-01T00:00:00Z"});
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(partnerStayPropertyAction).not.toHaveBeenCalled();
+});
+
+it.each([
+  { ...live, listing_status: "ARCHIVED" },
+  { ...live, moderation_status: "DRAFT" },
+])("does not ask for consent on archived or unapproved cards", async (property) => {
+  await renderCard(property as StayProperty);
+  expect(screen.queryByRole("checkbox")).toBeNull();
 });
 
 it("offers only Restore on an archived property", async () => {

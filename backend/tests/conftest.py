@@ -1,6 +1,8 @@
 """Fixtures shared across app test packages."""
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
+from django.utils import timezone
 from pytest_django.fixtures import SettingsWrapper
 
 #: Wider than the furthest bookable visit (`M1_SCHEDULED_MAX_DAYS`) plus slack.
@@ -24,3 +26,52 @@ def partner_gates_open(settings: SettingsWrapper) -> None:
 
     settings.M1_EN_ROUTE_OPENS_MINUTES = _WIDE_OPEN_MINUTES
     settings.M1_ARRIVAL_OPENS_MINUTES = _WIDE_OPEN_MINUTES
+
+
+@pytest.fixture(autouse=True)
+def _stay_contact_gate_off(request: pytest.FixtureRequest, monkeypatch: MonkeyPatch) -> None:
+    """Let Stays tests about bookings skip the unlock step.
+
+    Enquiries and visit requests are free; a paid reservation still needs the owner's contact
+    unlocked first. Most flow tests are about what happens after that, so the check is off for
+    them. Tests of the gate itself are marked ``@pytest.mark.contact_gate`` and keep it on
+    (`tests/stay/test_contact_unlock.py`).
+    """
+    if request.node.get_closest_marker("contact_gate"):
+        return
+
+    def _allow(_customer: object, _prop: object) -> None:
+        return None
+
+    for module in ("apps.stay.services", "apps.stay.platform", "apps.stay.visits"):
+        monkeypatch.setattr(f"{module}.require_unlocked", _allow)
+
+
+@pytest.fixture(autouse=True)
+def _stay_plan_limits_off(request: pytest.FixtureRequest, monkeypatch: MonkeyPatch) -> None:
+    """Let Stays tests list as many properties and rooms as they need.
+
+    The free plan allows one property and two rooms. Flow tests are not about plans, so the
+    limits are off for them. Tests of the limits are marked ``@pytest.mark.plan_limits`` and keep
+    them on (`tests/stay/test_stay_subscriptions.py`, `tests/stay/test_stay_pricing.py`).
+    """
+    if request.node.get_closest_marker("plan_limits"):
+        return
+
+    def _no_limits(_host: object) -> tuple[None, None]:
+        return (None, None)
+
+    monkeypatch.setattr("apps.stay.monetisation._plan_limits", _no_limits)
+
+
+@pytest.fixture(autouse=True)
+def _stay_contact_consent_given(request: pytest.FixtureRequest, monkeypatch: MonkeyPatch) -> None:
+    """Let Stays tests publish without first agreeing to share the owner's number.
+
+    An owner agrees once, on their first publish. Tests of that permission are marked
+    ``@pytest.mark.contact_consent`` and keep it on (`tests/stay/test_stay_pricing.py`).
+    """
+    if request.node.get_closest_marker("contact_consent"):
+        return
+
+    monkeypatch.setattr("apps.stay.services.host_contact_consent", lambda _host: timezone.now())

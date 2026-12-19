@@ -9,7 +9,7 @@ import { OwnerContact } from "./owner-contact";
 
 const STEPS = ["The owner calls", "Visit the room first", "The owner marks it booked"];
 
-/** What the guest sees the moment their enquiry is sent: who the owner is, and their number. */
+/** What the guest sees once their enquiry is sent, with the owner's number if they unlocked it. */
 export function StayEnquirySent({
   enquiry,
   onViewProperty,

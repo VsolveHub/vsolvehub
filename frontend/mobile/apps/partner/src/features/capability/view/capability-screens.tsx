@@ -1,8 +1,18 @@
 // Ported from frontend/apps/partner/features/capability/view/capability-screens.tsx
 import { describeError } from "@vsolve/query/native";
-import { Button, Card, ErrorState, Field, Input, Text, useT } from "@vsolve/mobile-ui";
+import {
+  Button,
+  Card,
+  ErrorState,
+  Field,
+  Input,
+  Text,
+  useT,
+  ErrorAnchor,
+  useShowFirstError,
+} from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { asyncStateFrom, type AsyncState } from "@/components/async-section";
@@ -178,6 +188,10 @@ export function BusinessProfileScreen() {
   const profile = usePartnerBusinessProfile();
   const options = useCapabilityOptions();
   const save = useSaveBusinessProfile();
+  const showFirstError = useShowFirstError();
+  useEffect(() => {
+    if (save.error) showFirstError();
+  }, [save.error, showFirstError]);
 
   const [draft, setDraft] = useState<BusinessProfileInput | null>(null);
   const current = draft ?? toBusinessProfileInput(profile.data ?? null);
@@ -285,7 +299,9 @@ export function BusinessProfileScreen() {
           ) : null}
 
           {save.isError ? (
-            <ErrorState inline title={t("apply.editor.saveFailed.title")} message={messageOf(save.error) ?? ""} severity="error" />
+            <ErrorAnchor>
+              <ErrorState inline title={t("apply.editor.saveFailed.title")} message={messageOf(save.error) ?? ""} severity="error" />
+            </ErrorAnchor>
           ) : null}
 
           {save.isSuccess ? (
@@ -299,7 +315,7 @@ export function BusinessProfileScreen() {
               loading={save.isPending}
               loadingLabel={t("common.saving")}
               onPress={() => {
-                if (refusals.length > 0) return;
+                if (refusals.length > 0) return showFirstError();
                 save.mutate(current);
               }}
             >

@@ -93,6 +93,9 @@ describe("address text never reaches browser storage", () => {
   it.each([...FEATURE_FILES, ...ROUTE_FILES].map((path) => [relative(path), path]))(
     "%s writes to no client-side store",
     (_name, path) => {
+      // The WhatsApp card keeps one "dismissed" flag in localStorage. It holds no address text,
+      // which is all this rule protects, so that single file is exempt.
+      if (path.replace(/\\/g, "/").endsWith("account/view/whatsapp-updates-prompt.tsx")) return;
       const source = stripComments(readFileSync(path, "utf8"));
       for (const sink of STORAGE_SINKS) {
         expect(source).not.toMatch(sink);

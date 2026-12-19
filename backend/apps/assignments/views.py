@@ -329,6 +329,7 @@ class BaseDispatchOfferView(APIView):
 class DispatchOfferDetailView(BaseDispatchOfferView):
     """Retrieve details of an instant booking dispatch offer."""
 
+    @extend_schema(responses=DispatchOfferSerializer)
     def get(self, request: Request, offer_id: UUID) -> Response:
 
         offer, profile = self._get_offer(request, offer_id)
@@ -375,6 +376,7 @@ class DispatchOfferDetailView(BaseDispatchOfferView):
 class DispatchOfferAcceptView(BaseDispatchOfferView):
     """Accept an instant booking dispatch offer."""
 
+    @extend_schema(request=None, responses=DispatchOfferSerializer)
     def post(self, request: Request, offer_id: UUID) -> Response:
 
         user = cast(User, request.user)
@@ -471,6 +473,7 @@ class DispatchOfferAcceptView(BaseDispatchOfferView):
 class DispatchOfferDeclineView(BaseDispatchOfferView):
     """Decline an instant booking dispatch offer."""
 
+    @extend_schema(request=None, responses=DispatchOfferSerializer)
     def post(self, request: Request, offer_id: UUID) -> Response:
 
         user = cast(User, request.user)

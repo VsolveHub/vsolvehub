@@ -1,6 +1,16 @@
 import { describeError, isFieldError } from "@vsolve/query/native";
-import { COLOR_TOKENS, Badge, Button, Disclosure, Field, Input, Text } from "@vsolve/mobile-ui";
-import { useState } from "react";
+import {
+  COLOR_TOKENS,
+  Badge,
+  Button,
+  Disclosure,
+  Field,
+  Input,
+  Text,
+  ErrorAnchor,
+  useShowFirstError,
+} from "@vsolve/mobile-ui";
+import { useState, useEffect } from "react";
 import { Pressable, View } from "react-native";
 import { Check } from "lucide-react-native";
 
@@ -121,6 +131,10 @@ export function AccountAddressForm({
   formattedAddress,
 }: AccountAddressFormProps) {
   const [touched, setTouched] = useState(false);
+  const showFirstError = useShowFirstError();
+  useEffect(() => {
+    if (error) showFirstError();
+  }, [error, showFirstError]);
   const localErrors = touched ? missingFields(draft) : {};
   const fieldErrors = { ...localErrors, ...serverFieldErrors(error) };
 
@@ -130,7 +144,7 @@ export function AccountAddressForm({
 
   function handleSubmit() {
     setTouched(true);
-    if (Object.keys(missingFields(draft)).length > 0) return;
+    if (Object.keys(missingFields(draft)).length > 0) return showFirstError();
     onSubmit();
   }
 
@@ -225,9 +239,11 @@ export function AccountAddressForm({
       ) : null}
 
       {error && !isFieldError(error) ? (
-        <Text accessibilityRole="alert" className="mt-4 text-sm font-medium text-danger-text">
-          {describeError(error, "mutation").message}
-        </Text>
+        <ErrorAnchor>
+          <Text accessibilityRole="alert" className="mt-4 text-sm font-medium text-danger-text">
+            {describeError(error, "mutation").message}
+          </Text>
+        </ErrorAnchor>
       ) : null}
 
       <View className="mt-5 flex-row flex-wrap gap-2">

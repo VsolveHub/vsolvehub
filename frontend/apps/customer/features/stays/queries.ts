@@ -26,6 +26,11 @@ export function fetchStays(params?: StayFilterParams) {
           max_price: params?.max_price,
           price_period: params?.price_period,
           tenant_preference: params?.tenant_preference,
+          layout: params?.layout,
+          furnishing: params?.furnishing,
+          attached_bathroom: params?.attached_bathroom,
+          amenities: params?.amenities,
+          available_now: params?.available_now,
           sort: params?.sort,
           lat: params?.lat,
           lng: params?.lng,
@@ -228,4 +233,14 @@ export async function uploadStayReviewPhoto(file: File): Promise<{ upload_id: st
     }),
   );
   return data as { upload_id: string; url: string };
+}
+
+
+/** One page of a property's published reviews, newest first (10 a page). */
+export function fetchStayReviewsPage(propertyId: string, cursor?: string) {
+  return request(() =>
+    getApiClient().GET("/api/v1/stays/{property_id}/reviews", {
+      params: { path: { property_id: propertyId }, query: { cursor } },
+    }),
+  );
 }

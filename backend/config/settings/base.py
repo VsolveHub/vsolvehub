@@ -318,6 +318,9 @@ REST_FRAMEWORK = {
 M1_PARTNER_SEARCH_TIMEOUT_SECONDS = 180
 # The payment window for rentals, stays and other one-off payments.
 M1_PAYMENT_WINDOW_SECONDS = 300
+# How long an unpaid wallet top-up stays open. Longer than a booking because it holds nobody's time
+# or stock; long enough to finish a slow bank page or retry a declined card.
+WALLET_TOP_UP_WINDOW_SECONDS = 1800
 # How long a professional found for a home-visit booking is held for the Customer to pay (owner
 # decision 2026-11-29: 10 minutes; 5 left too many found professionals released unpaid). The
 # checkout and its payment follow this hold, so they expire with it. Tunable per environment.
@@ -486,7 +489,7 @@ BOOKING_FEE_GST_BASIS_POINTS = 1_800
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.145.0",
+    "VERSION": "1.152.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -1251,6 +1254,22 @@ CELERY_BEAT_SCHEDULE = {
     "reconcile-booking-group-dispatch": {
         "task": "apps.assignments.tasks.reconcile_booking_group_dispatch",
         "schedule": 10.0,
+    },
+    "stays-process-monetisation": {
+        "task": "apps.stay.tasks.process_stay_monetisation",
+        "schedule": 3600.0,
+    },
+    "stays-expire-stale-enquiries": {
+        "task": "apps.stay.tasks.expire_stale_stay_enquiries",
+        "schedule": 3600.0,
+    },
+    "stays-expire-stale-visits": {
+        "task": "apps.stay.tasks.expire_stale_stay_visits",
+        "schedule": 3600.0,
+    },
+    "stays-process-bookings": {
+        "task": "apps.stay.tasks.process_stay_bookings",
+        "schedule": 3600.0,
     },
     "rides-expire-captain-passes": {
         "task": "apps.rides.tasks.expire_captain_passes",
