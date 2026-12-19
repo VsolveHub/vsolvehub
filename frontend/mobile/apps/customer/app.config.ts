@@ -73,7 +73,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
   // receipt's Download PDF (expo-file-system + expo-sharing) add native modules. With the
   // `appVersion` runtime policy this keeps their JS off 1.0.0 binaries, which would crash on it.
   // 1.0.0 updates are published from the commit before this one.
-  version: "1.1.0",
+  version: "1.2.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
   // The window behind every screen. Without it Android paints its own dark-theme grey on a phone
