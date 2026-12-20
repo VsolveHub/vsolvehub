@@ -206,13 +206,24 @@ class StayBrowseView(APIView):
             OpenApiParameter("q", OpenApiTypes.STR, OpenApiParameter.QUERY),
             OpenApiParameter("location", OpenApiTypes.STR, OpenApiParameter.QUERY),
             OpenApiParameter("service", OpenApiTypes.STR, OpenApiParameter.QUERY),
-            OpenApiParameter("sharing_count", OpenApiTypes.INT, OpenApiParameter.QUERY),
+            OpenApiParameter(
+                "sharing_count",
+                OpenApiTypes.INT,
+                OpenApiParameter.QUERY,
+                description="Guests to a room. 4 means four or more.",
+            ),
             OpenApiParameter("ac", OpenApiTypes.BOOL, OpenApiParameter.QUERY),
             OpenApiParameter("food", OpenApiTypes.BOOL, OpenApiParameter.QUERY),
             OpenApiParameter("min_price", OpenApiTypes.INT, OpenApiParameter.QUERY),
             OpenApiParameter("max_price", OpenApiTypes.INT, OpenApiParameter.QUERY),
             OpenApiParameter("price_period", OpenApiTypes.STR, OpenApiParameter.QUERY),
-            OpenApiParameter("tenant_preference", OpenApiTypes.STR, OpenApiParameter.QUERY),
+            OpenApiParameter(
+                "tenant_preference",
+                OpenApiTypes.STR,
+                OpenApiParameter.QUERY,
+                description="ANY, BACHELOR_MALE, BACHELOR_FEMALE, FAMILY, WORKING_PROFESSIONAL or "
+                "STUDENT. Also matches the gender and occupant a PG or hostel gives.",
+            ),
             OpenApiParameter(
                 "layout",
                 OpenApiTypes.STR,
@@ -242,6 +253,13 @@ class StayBrowseView(APIView):
                 OpenApiTypes.BOOL,
                 OpenApiParameter.QUERY,
                 description="Only listings with a free room that can be moved into today.",
+            ),
+            OpenApiParameter(
+                "floor",
+                OpenApiTypes.STR,
+                OpenApiParameter.QUERY,
+                enum=["ground", "1", "2", "3", "4plus"],
+                description="Only listings with a room on this floor.",
             ),
             OpenApiParameter(
                 "sort",
@@ -308,6 +326,7 @@ class StayBrowseView(APIView):
                 if part.strip()
             ),
             available_now=request.query_params.get("available_now") in _TRUE,
+            floor=request.query_params.get("floor", ""),
             sort=sort_param,
             near=point_from(request),
             limit=limit,

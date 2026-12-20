@@ -24,6 +24,7 @@ export function roomConfigurationFacilities(attributes: unknown): string[] {
 }
 
 export interface StayFilterParams {
+  floor?: StayFloor;
   q?: string;
   location?: string;
   sharing_count?: number;
@@ -46,17 +47,25 @@ export interface StayFilterParams {
   /** Comma-separated amenity keys, such as "wifi,parking". */
   amenities?: string;
   available_now?: boolean;
+  check_in?: string;
+  check_out?: string;
 }
 
 export type StayFurnishing = "furnished" | "semi" | "unfurnished";
 
-/** The extra search filters: layout, furnishing, bathroom, amenities and move-in today. */
+/** The extra search filters: room, floor, dates, layout, furnishing, bathroom and amenities. */
 export interface StayExtraFilters {
   layout?: string;
   furnishing?: StayFurnishing;
   attachedBathroom: boolean;
   availableNow: boolean;
   amenities: string[];
+  /** Guests to a room; 4 means four or more. */
+  sharing?: number;
+  floor?: StayFloor;
+  /** "YYYY-MM-DD". Move-out only counts with a move-in. */
+  checkIn?: string;
+  checkOut?: string;
 }
 
 export const EMPTY_EXTRA_FILTERS: StayExtraFilters = {
@@ -71,31 +80,70 @@ export const STAY_FURNISHING: { value: StayFurnishing; label: string }[] = [
   { value: "semi", label: "Semi-furnished" },
   { value: "unfurnished", label: "Unfurnished" },
 ];
+/** Today in the guest's own time zone, as "YYYY-MM-DD" for date inputs. */
+export function localIsoDate(now: Date = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+export type StayFloor = "ground" | "1" | "2" | "3" | "4plus";
+
+export const STAY_FLOORS: { value: StayFloor; label: string }[] = [
+  { value: "ground", label: "Ground" },
+  { value: "1", label: "1st" },
+  { value: "2", label: "2nd" },
+  { value: "3", label: "3rd" },
+  { value: "4plus", label: "4th+" },
+];
+
+export const STAY_SHARING: { value: number; label: string }[] = [
+  { value: 1, label: "Single" },
+  { value: 2, label: "Double" },
+  { value: 3, label: "Triple" },
+  { value: 4, label: "4+ Sharing" },
+];
+
 export const STAY_AMENITY_FILTERS: { key: string; label: string }[] = [
   { key: "wifi", label: "Wi-Fi" },
   { key: "parking", label: "Parking" },
   { key: "lift", label: "Lift" },
   { key: "power_backup", label: "Power backup" },
+  { key: "cctv", label: "CCTV" },
+  { key: "housekeeping", label: "Housekeeping" },
+  { key: "laundry", label: "Laundry" },
+  { key: "hot_water", label: "Hot water" },
+  { key: "breakfast", label: "Breakfast" },
 ];
 
 /** The search parameters for the extra filters; an unset filter sends nothing. */
 export function extraFilterParams(extras: StayExtraFilters): Partial<StayFilterParams> {
+  const checkOut = extras.checkIn && extras.checkOut && extras.checkOut > extras.checkIn
+    ? extras.checkOut
+    : undefined;
   return {
     layout: extras.layout || undefined,
     furnishing: extras.furnishing,
     attached_bathroom: extras.attachedBathroom || undefined,
     amenities: extras.amenities.length ? extras.amenities.join(",") : undefined,
     available_now: extras.availableNow || undefined,
+    sharing_count: extras.sharing,
+    floor: extras.floor,
+    check_in: extras.checkIn || undefined,
+    check_out: checkOut,
   };
 }
 
-/** How many extra filters are on, for the "filters" count. */
+/** How many extra filters are on, for the "filters" count. Dates count as one. */
 export function extraFilterCount(extras: StayExtraFilters): number {
   return (
     (extras.layout ? 1 : 0) +
     (extras.furnishing ? 1 : 0) +
     (extras.attachedBathroom ? 1 : 0) +
     (extras.availableNow ? 1 : 0) +
+    (extras.sharing ? 1 : 0) +
+    (extras.floor ? 1 : 0) +
+    (extras.checkIn ? 1 : 0) +
     extras.amenities.length
   );
 }

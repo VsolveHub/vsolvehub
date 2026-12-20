@@ -1,5 +1,15 @@
 # API Contract Changelog
 
+## 1.154.0 - Stays search: floor, "4+" sharing and students (20 December 2026)
+
+- `GET /api/v1/stays` takes `floor`: `ground`, `1`, `2`, `3` or `4plus`. It keeps listings with a
+  room on that floor, read from the floor names hosts give rooms ("Ground floor", "1st floor").
+  With `available_now`, the same room must be free.
+- `sharing_count=4` now means four or more guests to a room.
+- `tenant_preference` takes `STUDENT`. Every choice also reads the `gender` (Gents, Ladies,
+  Unisex) and `occupant` (Students, Working professionals) a PG or hostel gives, so "Ladies" no
+  longer shows a Gents PG. `FAMILY` leaves out PGs and hostels.
+
 ## 1.153.0 - Service detail: equipment per option; policy kinds CUSTOMER_PROVIDES and FAQ (20 December 2026)
 
 - `GET /services/{slug}/` (and `/configuration/`): each `variants[]` row adds `equipment`, the

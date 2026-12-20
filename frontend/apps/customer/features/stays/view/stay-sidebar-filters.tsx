@@ -10,9 +10,12 @@ import { hasPoint } from "@/features/browse/nearby";
 import { GOOGLE_MAPS_KEY } from "@/lib/google-maps";
 import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 import {
+  localIsoDate,
   STAY_AMENITY_FILTERS,
+  STAY_FLOORS,
   STAY_FURNISHING,
   STAY_LAYOUTS,
+  STAY_SHARING,
   type StayExtraFilters,
 } from "../model";
 
@@ -108,6 +111,7 @@ const TENANT_OPTIONS = [
   { value: "BACHELOR_FEMALE", label: "Ladies" },
   { value: "FAMILY", label: "Family" },
   { value: "WORKING_PROFESSIONAL", label: "Professional" },
+  { value: "STUDENT", label: "Students" },
 ] as const;
 
 export interface StaySidebarFiltersProps {
@@ -187,6 +191,7 @@ export function StaySidebarFilters({
     if (extras && onExtrasChange) onExtrasChange({ ...extras, ...patch });
   };
   const sortId = useId();
+  const today = localIsoDate();
 
   return (
     <div className="rounded-[1.25rem] border border-[#e7e2da] bg-white px-3.5 pb-4 pt-3.5 flex flex-col gap-3.5">
@@ -365,6 +370,70 @@ export function StaySidebarFilters({
                 {label}
               </button>
             ))}
+          </div>
+          <span className="mt-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+            Room sharing
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {STAY_SHARING.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={extras.sharing === value}
+                onClick={() => setExtras({ sharing: extras.sharing === value ? undefined : value })}
+                className={chip(extras.sharing === value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="mt-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+            Floor
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {STAY_FLOORS.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={extras.floor === value}
+                onClick={() => setExtras({ floor: extras.floor === value ? undefined : value })}
+                className={chip(extras.floor === value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="mt-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+            Dates
+          </span>
+          <div className="grid grid-cols-2 gap-1.5">
+            <label className="flex flex-col gap-1 text-[11px] font-semibold text-navy-800">
+              Move-in
+              <input
+                type="date"
+                min={today}
+                value={extras.checkIn ?? ""}
+                onChange={(event) => {
+                  const checkIn = event.target.value || undefined;
+                  setExtras({
+                    checkIn,
+                    checkOut: checkIn && extras.checkOut && extras.checkOut > checkIn ? extras.checkOut : undefined,
+                  });
+                }}
+                className="h-8 rounded-lg border border-[#e7e2da] bg-[#FAF9F7] px-2 text-[12px] text-navy-900"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-[11px] font-semibold text-navy-800">
+              Move-out
+              <input
+                type="date"
+                min={extras.checkIn ?? today}
+                disabled={!extras.checkIn}
+                value={extras.checkOut ?? ""}
+                onChange={(event) => setExtras({ checkOut: event.target.value || undefined })}
+                className="h-8 rounded-lg border border-[#e7e2da] bg-[#FAF9F7] px-2 text-[12px] text-navy-900 disabled:opacity-50"
+              />
+            </label>
           </div>
         </div>
       ) : null}

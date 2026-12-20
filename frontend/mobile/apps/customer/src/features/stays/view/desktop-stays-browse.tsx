@@ -26,6 +26,7 @@ const TENANT_OPTIONS = [
   { value: "BACHELOR_FEMALE", label: "Ladies" },
   { value: "FAMILY", label: "Family" },
   { value: "WORKING_PROFESSIONAL", label: "Professional" },
+  { value: "STUDENT", label: "Students" },
 ] as const;
 
 const SORT_OPTIONS = [

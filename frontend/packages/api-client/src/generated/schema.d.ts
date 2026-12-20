@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.153.0)
- * Checksum: 4e7b041c284e8fb3
+ * Source:   contracts/openapi/v1.yaml (version 1.154.0)
+ * Checksum: 65f122695d550a2a
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -53101,6 +53101,8 @@ export interface operations {
                 check_in?: string;
                 /** @description Move-out (the leaving day). Without it, free from move-in on. */
                 check_out?: string;
+                /** @description Only listings with a room on this floor. */
+                floor?: "1" | "2" | "3" | "4plus" | "ground";
                 food?: boolean;
                 furnishing?: "furnished" | "semi" | "unfurnished";
                 /** @description Searched point. Send with `lng`: results are listings within 25 km, nearest first, with `distance_km` set. */
@@ -53116,9 +53118,11 @@ export interface operations {
                 price_period?: string;
                 q?: string;
                 service?: string;
+                /** @description Guests to a room. 4 means four or more. */
                 sharing_count?: number;
                 /** @description newest, price_asc, price_desc or rating_desc. With a place or Near Me, nearest first. */
                 sort?: string;
+                /** @description ANY, BACHELOR_MALE, BACHELOR_FEMALE, FAMILY, WORKING_PROFESSIONAL or STUDENT. Also matches the gender and occupant a PG or hostel gives. */
                 tenant_preference?: string;
             };
             header?: never;

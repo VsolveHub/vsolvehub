@@ -1945,6 +1945,68 @@ def respond_enquiry(
     return enquiry
 
 
+#: A guest's sharing choice at or above this means "this many or more" ("4+").
+SHARING_OR_MORE = 4
+
+#: Floor choices a guest can pick, as patterns over the floor names hosts give rooms
+#: ("Ground floor", "1st floor", "3", "First floor"). `\\y` is a Postgres word boundary.
+_FLOOR_PATTERNS: dict[str, str] = {
+    "ground": r"^\s*(ground|g|0)\y",
+    "1": r"^\s*(1(st)?|first)\y",
+    "2": r"^\s*(2(nd)?|second)\y",
+    "3": r"^\s*(3(rd)?|third)\y",
+    "4plus": (
+        r"^\s*([4-9]|[1-9][0-9]+)(st|nd|rd|th)?\y"
+        r"|^\s*(fourth|fifth|sixth|seventh|eighth|ninth|tenth)\y"
+    ),
+}
+
+
+def _field_is_not(key: str, value: str) -> models.Q:
+    """The property's answer for `key` is anything but `value`, or it has none."""
+    field = f"structured_fields__{key}"
+    return (
+        ~models.Q(structured_fields__has_key=key)
+        | models.Q(**{f"{field}__isnull": True})
+        | ~models.Q(**{f"{field}__iexact": value})
+    )
+
+
+def _tenant_match(pref: str) -> models.Q:
+    """Listings open to this kind of guest.
+
+    Most stay types store who may stay as `tenant_preference`. PGs and hostels ask it
+    themselves instead: `gender` (Gents, Ladies or Unisex) and `occupant` (Students or Working
+    professionals). A listing that says nothing is open to everyone.
+    """
+    says = models.Q(structured_fields__has_key="tenant_preference") & ~models.Q(
+        structured_fields__tenant_preference__isnull=True
+    )
+    open_to = {
+        "BACHELOR_MALE": ("BACHELOR_MALE", "ANY"),
+        "BACHELOR_FEMALE": ("BACHELOR_FEMALE", "ANY"),
+        "FAMILY": ("FAMILY", "ANY"),
+        "WORKING_PROFESSIONAL": ("WORKING_PROFESSIONAL", "ANY"),
+        # Students are bachelors; a listing for single men or women takes them too.
+        "STUDENT": ("STUDENT", "BACHELOR_MALE", "BACHELOR_FEMALE", "ANY"),
+    }.get(pref, (pref, "ANY"))
+    tenant_ok = ~says
+    for value in open_to:
+        tenant_ok |= models.Q(structured_fields__tenant_preference__iexact=value)
+    if pref == "BACHELOR_MALE":
+        return tenant_ok & _field_is_not("gender", "Ladies")
+    if pref == "BACHELOR_FEMALE":
+        return tenant_ok & _field_is_not("gender", "Gents")
+    if pref == "FAMILY":
+        # A PG or hostel lets beds to single guests, not homes to families.
+        return tenant_ok & ~models.Q(structured_fields__has_key="gender")
+    if pref == "STUDENT":
+        return tenant_ok & _field_is_not("occupant", "Working professionals")
+    if pref == "WORKING_PROFESSIONAL":
+        return tenant_ok & _field_is_not("occupant", "Students")
+    return tenant_ok
+
+
 def public_properties(  # noqa: PLR0912, PLR0915
     *,
     query: str = "",
@@ -1962,6 +2024,7 @@ def public_properties(  # noqa: PLR0912, PLR0915
     attached_bathroom: bool = False,
     amenities: tuple[str, ...] = (),
     available_now: bool = False,
+    floor: str = "",
     sort: str = "newest",
     near: Point | None = None,
     limit: int | None = None,
@@ -1978,11 +2041,22 @@ def public_properties(  # noqa: PLR0912, PLR0915
     """
     rooms = Unit.objects.filter(property=models.OuterRef("pk"), is_active=True)
     if sharing_count is not None:
-        rooms = rooms.filter(sharing_count=sharing_count)
+        # The last choice a guest sees is "4+": four or more to a room.
+        if sharing_count >= SHARING_OR_MORE:
+            rooms = rooms.filter(sharing_count__gte=sharing_count)
+        else:
+            rooms = rooms.filter(sharing_count=sharing_count)
     if attached_bathroom:
         rooms = rooms.filter(attributes__bathroom="Attached")
+    floor_pattern = _FLOOR_PATTERNS.get(floor.strip().lower()) if floor else None
+    # One room must be both free and on the floor asked for, so both go in one filter.
+    room_match: dict[str, Any] = {}
     if available_now:
-        rooms = rooms.filter(rooms__status=Room.Status.AVAILABLE)
+        room_match["rooms__status"] = Room.Status.AVAILABLE
+    if floor_pattern is not None:
+        room_match["rooms__floor__iregex"] = floor_pattern
+    if room_match:
+        rooms = rooms.filter(**room_match)
     # Without dates nothing is filtered by bookings: a room booked today may be free next
     # month. With a move-in (and optional move-out) only types with a room or bed free then.
     if check_in is not None:
@@ -2036,6 +2110,7 @@ def public_properties(  # noqa: PLR0912, PLR0915
             sharing_count is not None,
             attached_bathroom,
             available_now,
+            floor_pattern is not None,
             check_in is not None,
             has_ac is True,
             food_included is True,
@@ -2128,15 +2203,7 @@ def public_properties(  # noqa: PLR0912, PLR0915
         today = timezone.localdate()
         qs = qs.filter(models.Q(available_from__isnull=True) | models.Q(available_from__lte=today))
     if tenant_preference and tenant_preference.strip().upper() not in ("", "ANY", "ALL"):
-        pref = tenant_preference.strip().upper()
-        qs = qs.filter(
-            models.Q(structured_fields__tenant_preference=pref)
-            | models.Q(structured_fields__tenant_preference__iexact=pref)
-            | models.Q(structured_fields__tenant_preference="ANY")
-            | models.Q(structured_fields__tenant_preference__iexact="ANY")
-            | models.Q(structured_fields__tenant_preference__isnull=True)
-            | ~models.Q(structured_fields__has_key="tenant_preference")
-        )
+        qs = qs.filter(_tenant_match(tenant_preference.strip().upper()))
     qs = with_priority(with_featured(with_starting_price(qs)))
     if not match_rooms:
         qs = qs.filter(**price_filters)

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.153.0
+  version: 1.154.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -27557,6 +27557,17 @@ paths:
           format: date
         description: Move-out (the leaving day). Without it, free from move-in on.
       - in: query
+        name: floor
+        schema:
+          type: string
+          enum:
+          - '1'
+          - '2'
+          - '3'
+          - 4plus
+          - ground
+        description: Only listings with a room on this floor.
+      - in: query
         name: food
         schema:
           type: boolean
@@ -27621,6 +27632,7 @@ paths:
         name: sharing_count
         schema:
           type: integer
+        description: Guests to a room. 4 means four or more.
       - in: query
         name: sort
         schema:
@@ -27631,6 +27643,8 @@ paths:
         name: tenant_preference
         schema:
           type: string
+        description: ANY, BACHELOR_MALE, BACHELOR_FEMALE, FAMILY, WORKING_PROFESSIONAL
+          or STUDENT. Also matches the gender and occupant a PG or hostel gives.
       tags:
       - stays
       security:

@@ -38,6 +38,7 @@ export function fetchStays(params?: StayFilterParams): Promise<StayPropertySumma
           amenities: params?.amenities,
           attached_bathroom: params?.attached_bathroom,
           available_now: params?.available_now,
+          floor: params?.floor,
           check_in: params?.check_in,
           check_out: params?.check_out,
           location: params?.location,

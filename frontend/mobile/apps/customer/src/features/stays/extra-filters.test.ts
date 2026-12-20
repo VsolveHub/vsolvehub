@@ -9,6 +9,10 @@ describe("stay extra filters", () => {
       attached_bathroom: undefined,
       amenities: undefined,
       available_now: undefined,
+      sharing_count: undefined,
+      floor: undefined,
+      check_in: undefined,
+      check_out: undefined,
     });
     expect(extraFilterCount(EMPTY_EXTRA_FILTERS)).toBe(0);
   });
@@ -27,8 +31,39 @@ describe("stay extra filters", () => {
       attached_bathroom: true,
       amenities: "wifi,parking",
       available_now: true,
+      sharing_count: undefined,
+      floor: undefined,
+      check_in: undefined,
+      check_out: undefined,
     });
     expect(extraFilterCount(extras)).toBe(6);
+  });
+
+  it("sends room sharing, floor and dates, counting the dates once", () => {
+    const extras = {
+      ...EMPTY_EXTRA_FILTERS,
+      sharing: 4,
+      floor: "ground" as const,
+      checkIn: "2027-01-10",
+      checkOut: "2027-02-10",
+    };
+    expect(extraFilterParams(extras)).toMatchObject({
+      sharing_count: 4,
+      floor: "ground",
+      check_in: "2027-01-10",
+      check_out: "2027-02-10",
+    });
+    expect(extraFilterCount(extras)).toBe(3);
+  });
+
+  it("drops a move-out that is not after the move-in, or has no move-in", () => {
+    expect(
+      extraFilterParams({ ...EMPTY_EXTRA_FILTERS, checkIn: "2027-01-10", checkOut: "2027-01-10" }),
+    ).toMatchObject({ check_in: "2027-01-10", check_out: undefined });
+    expect(extraFilterParams({ ...EMPTY_EXTRA_FILTERS, checkOut: "2027-01-10" })).toMatchObject({
+      check_in: undefined,
+      check_out: undefined,
+    });
   });
 });
 
