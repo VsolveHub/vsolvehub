@@ -85,6 +85,8 @@ def test_cancel_before_the_visit_runs_at_once_and_refunds_the_visit(world: M2Wor
     assert share.status == VisitPlanShare.Status.REFUNDED
     visit.refresh_from_db()
     assert visit.status == SiteVisit.Status.CANCELLED
+    invitation = VendorInvitation.objects.get(requested_visit_share=share, partner=world.vendor)
+    assert invitation.status == VendorInvitation.Status.WITHDRAWN
     assert not Reservation.objects.filter(
         site_visit=visit,
         status__in=(Reservation.Status.TENTATIVE, Reservation.Status.CONFIRMED),

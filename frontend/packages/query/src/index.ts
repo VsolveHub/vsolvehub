@@ -101,6 +101,7 @@ export {
   awaitsPartnerAnswer,
   cancellationQueryKey,
   customerCancellationNotice,
+  customerCancellationResult,
   isProjectCancellable,
   isRequestCancellable,
   readLiveCancellation,

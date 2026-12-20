@@ -49,10 +49,12 @@ from apps.requirements.models import (
     RequirementCancellation,
     ShiftAttendance,
     SiteVisit,
+    VendorInvitation,
     VisitPlan,
     VisitPlanShare,
 )
 
+CUSTOMER_CANCEL_REASON = "customer_cancelled"
 A3 = ServiceVariant.BookingArchetype.A3_TIME_BLOCK
 A5 = ServiceVariant.BookingArchetype.A5_CUSTOM_PROJECT
 
@@ -743,6 +745,7 @@ def _execute_a5(
     # nobody earned. Earned shares are untouched — the vendor visited. `refund_share` is idempotent
     # by state, so a re-driven execution refunds each share once.
     _cancel_open_site_visits(requirement)
+    _withdraw_open_invitations(requirement)
     open_shares = VisitPlanShare.objects.filter(
         plan__requirement=requirement,
         plan__status__in=VisitPlan.CHARGED_STATUSES,
@@ -756,6 +759,20 @@ def _execute_a5(
             )
         else:
             access.refund_share(share_id=share.id, reason_code="m2_requirement_cancelled")
+
+
+def _withdraw_open_invitations(requirement: CustomerRequirement) -> None:
+    """The Partner's open offer or booked visit goes away, and with it the estimate to write."""
+    from apps.requirements import matching  # noqa: PLC0415 - matching imports this package
+
+    open_ids = VendorInvitation.objects.filter(
+        requirement=requirement,
+        status__in=(VendorInvitation.Status.INVITED, VendorInvitation.Status.ACCEPTED),
+    ).values_list("id", flat=True)
+    for invitation_id in list(open_ids):
+        matching.withdraw_invitation(
+            invitation_id=invitation_id, reason_code=CUSTOMER_CANCEL_REASON
+        )
 
 
 def _cancel_open_site_visits(requirement: CustomerRequirement) -> None:
