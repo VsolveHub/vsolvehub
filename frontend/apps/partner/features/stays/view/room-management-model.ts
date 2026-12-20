@@ -278,63 +278,55 @@ function ordinal(n: number): string {
   return `${n}${(tens >= 11 && tens <= 13) ? "th" : ORDINAL_SUFFIX[n % 10] ?? "th"}`;
 }
 
-const FLOOR_WORD_NUMBERS: Record<string, number> = Object.fromEntries(
-  [
-    ["zero"], ["one", "first"], ["two", "second"], ["three", "third"], ["four", "fourth"], ["five", "fifth"],
-    ["six", "sixth"], ["seven", "seventh"], ["eight", "eighth"], ["nine", "ninth"], ["ten", "tenth"],
-    ["eleven", "eleventh"], ["twelve", "twelfth"], ["thirteen", "thirteenth"], ["fourteen", "fourteenth"],
-    ["fifteen", "fifteenth"], ["sixteen", "sixteenth"], ["seventeen", "seventeenth"], ["eighteen", "eighteenth"],
-    ["nineteen", "nineteenth"], ["twenty", "twentieth"],
-  ].flatMap((words, index) => words.map((word) => [word, index] as const)),
-);
-const FLOOR_WORDS = "(?:floor|flr|fl|level|lvl|storey|story)";
-const NUMBERED_FLOOR = new RegExp(`^(?:${FLOOR_WORDS}\\s*(?:no\\.?|number|#)?\\s*)?(\\d{1,3}|[a-z]+)\\s*(?:st|nd|rd|th)?(?:\\s*${FLOOR_WORDS})?$`);
-const BASEMENT_FLOOR = /^(?:b|basement|cellar)\s*(\d{0,2})(?:\s*floor)?$/;
-const NAMED_FLOORS: Record<string, string> = {
-  ...Object.fromEntries(["g", "gf", "grd", "ground", "ground floor", "ground level", "g floor", "gr"].map((k) => [k, "Ground floor"])),
-  ...Object.fromEntries(["lg", "lgf", "lower ground", "lower ground floor"].map((k) => [k, "Lower ground floor"])),
-  ...Object.fromEntries(["ug", "ugf", "upper ground", "upper ground floor"].map((k) => [k, "Upper ground floor"])),
-  ...Object.fromEntries(["terrace", "roof", "rooftop", "roof top", "terrace floor", "roof floor"].map((k) => [k, "Terrace"])),
-};
+/**
+ * Every floor a room can be on, lowest first: the same fixed list the server accepts
+ * (`backend/apps/stay/floors.py` FLOOR_NAMES). Floors are picked, never typed, so one floor is
+ * always spelled one way.
+ */
+export const ALL_FLOORS: readonly string[] = [
+  "Basement 2",
+  "Basement",
+  "Lower ground floor",
+  "Ground floor",
+  "Upper ground floor",
+  ...Array.from({ length: 50 }, (_, index) => `${ordinal(index + 1)} floor`),
+  "Terrace",
+];
+/** Floors shown before "More floors…": what most buildings have. */
+const COMMON_FLOORS = new Set(["Basement", "Ground floor", ...Array.from({ length: 10 }, (_, index) => `${ordinal(index + 1)} floor`), "Terrace"]);
 
 /**
- * One spelling per floor, the same rule the server saves with (`backend/apps/stay/floors.py`):
- * "floor 1", "1 floor", "first floor" and "1ST FLR" are all "1st floor"; "G" is "Ground floor".
+ * The floors to offer, in building order: the common ones plus any this property already uses
+ * (and the room's own), or every floor once the host asks for more.
  */
-export function standardFloor(name: string): string {
-  const cleaned = name.replace(/-/g, " ").replace(/\s+/g, " ").trim().replace(/^[ .,]+|[ .,]+$/g, "");
-  if (!cleaned) return "";
-  const key = cleaned.toLowerCase();
-  if (NAMED_FLOORS[key]) return NAMED_FLOORS[key];
-  const basement = BASEMENT_FLOOR.exec(key);
-  if (basement) {
-    const level = Number(basement[1] || 1);
-    return level <= 1 ? "Basement" : `Basement ${level}`;
-  }
-  const numbered = NUMBERED_FLOOR.exec(key);
-  if (numbered) {
-    const token = numbered[1]!;
-    const number = /^\d+$/.test(token) ? Number(token) : FLOOR_WORD_NUMBERS[token];
-    if (number === 0) return "Ground floor";
-    if (number !== undefined && number <= 200) return `${ordinal(number)} floor`;
-  }
-  return cleaned[0]!.toUpperCase() + cleaned.slice(1);
+export function floorChoices(managed: readonly string[] | null | undefined, current = "", showAll = false): string[] {
+  if (showAll) return [...ALL_FLOORS];
+  const used = new Set([...(managed ?? []), current]);
+  return ALL_FLOORS.filter((floor) => COMMON_FLOORS.has(floor) || used.has(floor));
 }
 
-/** Floors offered for a room without typing: ground to 10th, as hosts usually name them. */
-export const PRESET_FLOORS = ["Ground floor", ...Array.from({ length: 10 }, (_, index) => `${ordinal(index + 1)} floor`)];
-
-/** The floors a room can be put on: the presets, then any the property already uses. */
-export function floorChoices(managed: readonly string[] | null | undefined, current = ""): string[] {
-  const seen = new Set<string>();
-  return [...PRESET_FLOORS, ...(managed ?? []), ...(current ? [current] : [])]
-    .map(standardFloor)
-    .filter((floor) => {
-      if (!floor || seen.has(floor)) return false;
-      seen.add(floor);
-      return true;
-    });
+/** Whether "More floors…" would show anything new. */
+export function hasMoreFloors(managed: readonly string[] | null | undefined, current = ""): boolean {
+  return floorChoices(managed, current).length < ALL_FLOORS.length;
 }
+
+/** "Not assigned": rooms saved without a floor. */
+export const NO_FLOOR = "__none__";
+
+/**
+ * The floor tabs over the Rooms page: every floor that has rooms, lowest first, with its room
+ * count; "No floor" last when some rooms have none. Tapping one shows only that floor's rooms.
+ */
+export function floorTabs(units: readonly StayUnit[]): { floor: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const room of units.flatMap((unit) => unit.rooms ?? [])) {
+    const floor = room.floor || NO_FLOOR;
+    counts.set(floor, (counts.get(floor) ?? 0) + 1);
+  }
+  const order = (floor: string) => (floor === NO_FLOOR ? ALL_FLOORS.length + 1 : ALL_FLOORS.indexOf(floor) === -1 ? ALL_FLOORS.length : ALL_FLOORS.indexOf(floor));
+  return [...counts].map(([floor, count]) => ({ floor, count })).sort((a, b) => order(a.floor) - order(b.floor));
+}
+
 
 /** A new room's floor until the host picks another: the property's first floor, else ground. */
 export function defaultRoomFloor(managed: readonly string[] | null | undefined): string {

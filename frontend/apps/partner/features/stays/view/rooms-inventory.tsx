@@ -13,7 +13,7 @@ import { useId, useState } from "react";
 import { RoomBookingLines } from "./room-booking-lines";
 import { AddBookingDialog } from "./stay-bookings-list";
 import { addPartnerStayRooms, byRoomNumber, partnerStayRoomAction, periodKey, setPartnerStayFloors, unitPrices, updatePartnerStayRoom, type StayProperty, type StayRoom, type StaySpace, type StayUnit } from "../queries";
-import { MAX_ROOMS_PER_ENTRY, configName, defaultRoomFloor, floorChoices, standardFloor, configurationErrorMessage, configurationFacilities, matchingRooms, parseRoomNumbers, roomGroups, RoomNumberError } from "./room-management-model";
+import { MAX_ROOMS_PER_ENTRY, configName, defaultRoomFloor, floorChoices, hasMoreFloors, configurationErrorMessage, configurationFacilities, matchingRooms, parseRoomNumbers, roomGroups, RoomNumberError } from "./room-management-model";
 import { roomsPath } from "./rooms-workspace";
 
 export function RoomsInventory({ property, spaces, query, status, floor, groupBy, onAdd }: { property: StayProperty; spaces: StaySpace[]; query: string; status: string; floor: string; groupBy: string; onAdd: (rootId: string, unitId?: string) => void }) {
@@ -119,56 +119,39 @@ function roomsOnFloor(property: StayProperty, floor: string): number {
  */
 export function FloorPicker({ property, floors, onChange, busy = false }: { property: StayProperty; floors: string[]; onChange: (next: string[]) => void; busy?: boolean }) {
   const t = useT();
-  const [custom, setCustom] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState("");
-  const choices = [...new Set(["Ground floor", "1st floor", "2nd floor", "3rd floor", "4th floor", "5th floor", ...floors])];
+  const choices = floorChoices(floors, "", showAll);
   function toggle(name: string) {
     const count = roomsOnFloor(property, name);
     if (floors.includes(name) && count > 0) return setError(t("stays.floors.hasRooms", { floor: name, count }));
     setError("");
     onChange(floors.includes(name) ? floors.filter((f) => f !== name) : [...floors, name]);
   }
-  function addCustom() {
-    const name = standardFloor(custom);
-    if (!name) return setError(t("stays.floors.nameMissing"));
-    if (floors.some((f) => f.toLocaleLowerCase() === name.toLocaleLowerCase())) return setError(t("stays.floors.duplicate"));
-    setCustom(""); setError(""); onChange([...floors, name]);
-  }
   return <div className="space-y-5">
-    <div className="flex flex-wrap gap-2">{choices.map((name) => { const on = floors.includes(name); const count = roomsOnFloor(property, name); return <button key={name} type="button" aria-pressed={on} disabled={busy} onClick={() => toggle(name)} className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition ${on ? "border-selected bg-selected-surface text-navy-700" : "border-line bg-surface text-text-secondary hover:border-selected"}`}>{on ? <Check className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}{name}{on && count > 0 ? <span className="rounded-full bg-surface px-2 text-xs font-bold text-text-muted">{t("stays.floors.roomCount", { count })}</span> : null}</button>; })}</div>
-    <div className="flex gap-2"><Input aria-label={t("stays.rooms.addAnotherFloor55")} placeholder={t("stays.floors.otherPlaceholder")} value={custom} maxLength={60} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} /><Button variant="outline" className="shrink-0" disabled={busy} onClick={addCustom}>{t("stays.rooms.add57")}</Button></div>
+    <div className="flex flex-wrap gap-2">{choices.map((name) => { const on = floors.includes(name); const count = roomsOnFloor(property, name); return <button key={name} type="button" aria-pressed={on} disabled={busy} onClick={() => toggle(name)} className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition ${on ? "border-selected bg-selected-surface text-navy-700" : "border-line bg-surface text-text-secondary hover:border-selected"}`}>{on ? <Check className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}{name}{on && count > 0 ? <span className="rounded-full bg-surface px-2 text-xs font-bold text-text-muted">{t("stays.floors.roomCount", { count })}</span> : null}</button>; })}
+      {!showAll && hasMoreFloors(floors) ? <button type="button" disabled={busy} onClick={() => setShowAll(true)} className="inline-flex min-h-11 items-center rounded-full border border-dashed border-line px-4 text-sm font-semibold text-text-link">{t("stays.floors.moreFloors")}</button> : null}
+    </div>
     {error ? <p role="alert" className="text-sm text-danger-text">{error}</p> : null}
   </div>;
 }
 
-const OTHER_FLOOR = "__other__";
+const MORE_FLOORS = "__more__";
 
 /**
- * One room's floor: a pick from ground to 10th (and any floor the property already uses), or a
- * name the host types, such as "Terrace". A new floor joins the property's floors when the room
- * is saved, so there is no separate floors step.
+ * One room's floor, picked from the fixed list (never typed): the common floors and any the
+ * property already uses, then every floor after "More floors…". A floor the property does not
+ * list yet joins it when the room is saved, so there is no separate floors step.
  */
 export function RoomFloorChoice({ property, value, onChange, allowNone = false }: { property: StayProperty; value: string; onChange: (floor: string) => void; allowNone?: boolean }) {
   const t = useT();
-  const [typing, setTyping] = useState(false);
-  const [custom, setCustom] = useState("");
-  const choices = floorChoices(property.managed_floors, value);
-  function addCustom() {
-    const name = standardFloor(custom);
-    if (!name) return;
-    onChange(name);
-    setCustom("");
-    setTyping(false);
-  }
+  const [showAll, setShowAll] = useState(false);
   const options = [
     ...(allowNone ? [{ value: "", label: t("stays.floors.none") }] : []),
-    ...choices.map((floor) => ({ value: floor, label: floor })),
-    { value: OTHER_FLOOR, label: t("stays.floors.otherOption") },
+    ...floorChoices(property.managed_floors, value, showAll).map((floor) => ({ value: floor, label: floor })),
+    ...(!showAll && hasMoreFloors(property.managed_floors, value) ? [{ value: MORE_FLOORS, label: t("stays.floors.moreFloors") }] : []),
   ];
-  return <div className="space-y-2">
-    <ChoiceChips name={`room-floor-${useId()}`} appearance="pill" label={t("stays.rooms.floor37")} options={options} value={typing ? OTHER_FLOOR : value} onChange={(next) => { if (next === OTHER_FLOOR) return setTyping(true); setTyping(false); onChange(next); }} />
-    {typing ? <div className="flex gap-2"><Input autoFocus aria-label={t("stays.rooms.addAnotherFloor55")} placeholder={t("stays.floors.otherPlaceholder")} value={custom} maxLength={60} onChange={(event) => setCustom(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addCustom(); } }} /><Button variant="outline" className="shrink-0" onClick={addCustom}>{t("stays.rooms.add57")}</Button></div> : null}
-  </div>;
+  return <ChoiceChips name={`room-floor-${useId()}`} appearance="pill" label={t("stays.rooms.floor37")} options={options} value={value} onChange={(next) => (next === MORE_FLOORS ? setShowAll(true) : onChange(next))} />;
 }
 
 export function FloorManager({ property, open, onOpenChange }: { property: StayProperty; open: boolean; onOpenChange: (open: boolean) => void }) {

@@ -8,9 +8,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-import { fetchPartnerStayProperties, fetchStaySpaces, fetchStayTaxonomy, stayListingStatus, stayPropertyTypes, type StayProperty } from "../queries";
+import { fetchPartnerStayProperties, fetchStaySpaces, fetchStayTaxonomy, stayListingStatus, stayPropertyTypes, type StayProperty, type StayUnit } from "../queries";
 import { ConfigurationEditor } from "./configuration-editor";
 import { FloorManager, RoomEditor, RoomsInventory } from "./rooms-inventory";
+import { NO_FLOOR, floorTabs } from "./room-management-model";
 import { GuestPreview } from "./guest-preview";
 import { roomGroups } from "./room-management-model";
 import { stepPath, type FlowStep } from "./setup-status";
@@ -101,12 +102,12 @@ function RoomsDashboard({ property }: { property: StayProperty }) {
           <div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold tracking-tight text-navy-900 sm:text-lg">{t("stays.rooms.yourRoomTypes91")}<span className="ml-1 rounded border border-line bg-surface px-1.5 py-0.5 align-middle text-[11px] font-medium text-text-muted">{groups.length}</span></h2></div>
 
           {groups.length ? <>
+            <FloorTabs units={units} value={floor} onChange={setFloor} />
             <div className="space-y-4 rounded-card border border-line bg-surface p-4">
               <div className="relative"><Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-text-muted" /><Input aria-label={t("stays.rooms.searchRoomsOrFacilities93")} className="h-11 pl-9" placeholder={t("stays.rooms.searchRoomsNumbersOrFacilities94")} value={query} onChange={(event) => setQuery(event.target.value)} /></div>
-              <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 items-end gap-3">
                 <label className="grid min-w-0 gap-1.5 text-xs font-medium text-text-secondary">{t("stays.rooms.availability95")}<Select value={filter} onChange={(event) => setFilter(event.target.value)} className="h-11 text-sm"><option value="">All rooms</option><option value="AVAILABLE">Available</option><option value="BOOKED">Booked</option><option value="UNAVAILABLE">Unavailable</option></Select></label>
-                <label className="grid min-w-0 gap-1.5 text-xs font-medium text-text-secondary">{t("stays.rooms.floor37")}<Select value={floor} onChange={(event) => setFloor(event.target.value)} className="h-11 text-sm"><option value="">All floors</option>{(property.managed_floors ?? []).map((name) => <option key={name}>{name}</option>)}<option value="__none__">Not assigned</option></Select></label>
-                <label className="col-span-2 grid min-w-0 gap-1.5 text-xs font-medium text-text-secondary sm:col-span-1">{t("stays.rooms.groupInventoryBy96")}<Select value={groupBy} onChange={(event) => setGroupBy(event.target.value)} className="h-11 text-sm"><option value="configuration">Configuration</option><option value="floor">{t("stays.rooms.floor37")}</option></Select></label>
+                                <label className="col-span-2 grid min-w-0 gap-1.5 text-xs font-medium text-text-secondary sm:col-span-1">{t("stays.rooms.groupInventoryBy96")}<Select value={groupBy} onChange={(event) => setGroupBy(event.target.value)} className="h-11 text-sm"><option value="configuration">Configuration</option><option value="floor">{t("stays.rooms.floor37")}</option></Select></label>
               </div>
               <div className="flex items-center justify-between gap-3 border-t border-line pt-2"><p className="text-[11px] text-text-muted">{(property.managed_floors ?? []).length} managed {(property.managed_floors ?? []).length === 1 ? "floor" : "floors"}</p><Button size="sm" variant="ghost" onClick={() => setFloorsOpen(true)}>{t("stays.rooms.manageFloors53")}<ArrowRight className="size-3.5" /></Button></div>
             </div>
@@ -129,4 +130,16 @@ function RoomsDashboard({ property }: { property: StayProperty }) {
       <Dialog open={preview} onOpenChange={setPreview} title={t("stays.rooms.guestListingPreview47")} description={`${property.title} · ${status.label}`} className="max-w-lg">{shown ? <div className="space-y-5"><Select aria-label={t("stays.rooms.previewRoomConfiguration108")} value={shown.id} onChange={(event) => setPreviewId(event.target.value)}>{units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}{unit.configuration_name ? ` · ${unit.configuration_name}` : ""}</option>)}</Select><GuestPreview property={property} unit={shown} /></div> : <p className="text-sm text-text-secondary">{t("stays.rooms.addARoomTypeToPreviewItsListing109")}</p>}</Dialog>
     </>
   );
+}
+
+/** Tabs over the rooms: all floors, then each floor that has rooms, with how many. */
+function FloorTabs({ units, value, onChange }: { units: StayUnit[]; value: string; onChange: (floor: string) => void }) {
+  const t = useT();
+  const tabs = floorTabs(units);
+  if (!tabs.length) return null;
+  const total = tabs.reduce((sum, tab) => sum + tab.count, 0);
+  const all = [{ floor: "", label: t("stays.rooms.allFloors"), count: total }, ...tabs.map((tab) => ({ ...tab, label: tab.floor === NO_FLOOR ? t("stays.rooms.noFloor") : tab.floor }))];
+  return <div role="group" aria-label={t("stays.rooms.floorTabsLabel")} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+    {all.map((tab) => { const on = value === tab.floor; return <button key={tab.floor || "all"} type="button" aria-pressed={on} onClick={() => onChange(tab.floor)} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition ${on ? "border-selected bg-selected-surface text-navy-700" : "border-line bg-surface text-text-secondary hover:border-selected"}`}>{tab.label}<span className={`rounded-full px-2 text-xs font-bold ${on ? "bg-surface text-navy-700" : "bg-canvas text-text-muted"}`}>{tab.count}</span></button>; })}
+  </div>;
 }

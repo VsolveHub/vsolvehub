@@ -1,4 +1,11 @@
-"""One spelling per floor, whoever types it and however.
+"""The floors a room can be on: one fixed list, picked from, never typed.
+
+``FLOOR_NAMES`` is the whole list, in building order. Partner apps show only these as taps and
+the server accepts only these, so one floor is always spelled one way and the guests' floor
+filter never misses a room. ``standard_floor`` maps older or API spellings ("Floor 1", "G")
+onto the list; anything it cannot place is refused.
+
+The rest of this note describes how ``standard_floor`` reads a spelling.
 
 Hosts name floors freely ("Floor 1", "1 floor", "first floor", "1st Flr", "G", "B1"). Stored
 as typed, those would be different floors: the host's Rooms page would split one floor into
@@ -19,6 +26,8 @@ from __future__ import annotations
 import re
 
 MAX_NUMBERED_FLOOR = 200
+#: The highest numbered floor offered. Taller buildings are rare enough for a later change.
+TOP_FLOOR = 50
 
 _WORD_NUMBERS = {
     word: index
@@ -105,3 +114,26 @@ def _numbered(key: str) -> str | None:
     if number is None or number > MAX_NUMBERED_FLOOR:
         return None
     return "Ground floor" if number == 0 else f"{ordinal(number)} floor"
+
+
+#: Every floor a room can be on, lowest first.
+FLOOR_NAMES: tuple[str, ...] = (
+    "Basement 2",
+    "Basement",
+    "Lower ground floor",
+    "Ground floor",
+    "Upper ground floor",
+    *(f"{ordinal(number)} floor" for number in range(1, TOP_FLOOR + 1)),
+    "Terrace",
+)
+_FLOOR_ORDER = {name: index for index, name in enumerate(FLOOR_NAMES)}
+
+
+def listed_floor(name: str) -> str | None:
+    """The listed floor ``name`` means, or None when it is not one of them."""
+    floor = standard_floor(name)
+    return floor if floor in _FLOOR_ORDER else None
+
+
+def in_building_order(floors: list[str]) -> list[str]:
+    return sorted(floors, key=lambda floor: _FLOOR_ORDER.get(floor, len(_FLOOR_ORDER)))

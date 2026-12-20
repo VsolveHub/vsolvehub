@@ -11,65 +11,38 @@ import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { formatPaise, unitPrices } from "../model";
 import { addConfigurationRooms, editConfigurationRoom, refreshRooms, roomsKey, roomsPath, setRoomFloors, type StayProperty, type StayRoom, type StayUnit } from "../room-management-queries";
-import { MAX_ROOMS_PER_ENTRY, RoomNumberError, configName, configurationFacilities, defaultRoomFloor, floorChoices, standardFloor, parseRoomNumbers } from "./room-management-model";
+import { MAX_ROOMS_PER_ENTRY, RoomNumberError, configName, configurationFacilities, defaultRoomFloor, floorChoices, hasMoreFloors, parseRoomNumbers } from "./room-management-model";
 
-const OTHER_FLOOR = "__other__";
+const MORE_FLOORS = "__more__";
 
 /**
- * One room's floor: a tap from ground to 10th (and any floor the property already uses), or a
- * name the host types, such as "Terrace". A new floor joins the property's floors when the room
- * is saved, so there is no separate floors step.
+ * One room's floor, picked from the fixed list (never typed): the common floors and any the
+ * property already uses, then every floor after "More floors…". A floor the property does not
+ * list yet joins it when the room is saved, so there is no separate floors step.
  */
 export function RoomFloorChoice({ property, value, onChange, name, allowNone = false }: { property: StayProperty; value: string; onChange: (floor: string) => void; name: string; allowNone?: boolean }) {
   const t = useT();
-  const [typing, setTyping] = useState(false);
-  const [custom, setCustom] = useState("");
-  const choices = floorChoices(property.managed_floors, value);
+  const [showAll, setShowAll] = useState(false);
   const options = [
     ...(allowNone ? [{ value: "", label: t("stays.floors.none") }] : []),
-    ...choices.map((floor) => ({ value: floor, label: floor })),
-    { value: OTHER_FLOOR, label: t("stays.floors.otherOption") },
+    ...floorChoices(property.managed_floors, value, showAll).map((floor) => ({ value: floor, label: floor })),
+    ...(!showAll && hasMoreFloors(property.managed_floors, value) ? [{ value: MORE_FLOORS, label: t("stays.floors.moreFloors") }] : []),
   ];
-  function addCustom() {
-    const typed = standardFloor(custom);
-    if (!typed) return;
-    onChange(typed);
-    setCustom("");
-    setTyping(false);
-  }
-  return (
-    <View className="gap-2">
-      <ChoiceChips name={name} label={t("stays.rooms.floor37")} options={options} value={typing ? OTHER_FLOOR : value} onChange={(next) => { if (next === OTHER_FLOOR) return setTyping(true); setTyping(false); onChange(next); }} />
-      {typing ? (
-        <View className="flex-row gap-2">
-          <View className="flex-1"><Input accessibilityLabel={t("stays.rooms.addAnotherFloor55")} placeholder={t("stays.floors.otherPlaceholder")} value={custom} maxLength={60} onChangeText={setCustom} onSubmitEditing={addCustom} /></View>
-          <Button variant="outline" onPress={addCustom}>{t("stays.rooms.add57")}</Button>
-        </View>
-      ) : null}
-    </View>
-  );
+  return <ChoiceChips name={name} label={t("stays.rooms.floor37")} options={options} value={value} onChange={(next) => (next === MORE_FLOORS ? setShowAll(true) : onChange(next))} />;
 }
 
 /** The setup page's floor chips: each tap is saved by the caller. */
 export function FloorPicker({ property, floors, onChange, busy = false }: { property: StayProperty; floors: string[]; onChange: (next: string[]) => void; busy?: boolean }) {
   const t = useT();
-  const [custom, setCustom] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState("");
-  const choices = [...new Set(["Ground floor", "1st floor", "2nd floor", "3rd floor", "4th floor", "5th floor", ...floors])];
+  const choices = floorChoices(floors, "", showAll);
   const roomsOn = (floor: string) => (property.units ?? []).reduce((n, u) => n + (u.rooms ?? []).filter((r) => r.floor === floor).length, 0);
   function toggle(name: string) {
     const count = roomsOn(name);
     if (floors.includes(name) && count > 0) return setError(t("stays.floors.hasRooms", { floor: name, count }));
     setError("");
     onChange(floors.includes(name) ? floors.filter((f) => f !== name) : [...floors, name]);
-  }
-  function addCustom() {
-    const name = standardFloor(custom);
-    if (!name) return setError(t("stays.floors.nameMissing"));
-    if (floors.some((f) => f.toLocaleLowerCase() === name.toLocaleLowerCase())) return setError(t("stays.floors.duplicate"));
-    setCustom("");
-    setError("");
-    onChange([...floors, name]);
   }
   return (
     <View className="gap-5">
@@ -86,12 +59,11 @@ export function FloorPicker({ property, floors, onChange, busy = false }: { prop
             </Pressable>
           );
         })}
-      </View>
-      <View className="flex-row gap-2">
-        <View className="min-w-0 flex-1">
-          <Input accessibilityLabel={t("stays.rooms.addAnotherFloor55")} placeholder={t("stays.floors.otherPlaceholder")} value={custom} maxLength={60} onChangeText={setCustom} onSubmitEditing={addCustom} />
-        </View>
-        <Button variant="outline" disabled={busy} onPress={addCustom}>{t("stays.rooms.add57")}</Button>
+        {!showAll && hasMoreFloors(floors) ? (
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => setShowAll(true)} className="min-h-11 flex-row items-center rounded-full border border-dashed border-line px-4">
+            <Text className="text-sm font-semibold text-text-link">{t("stays.floors.moreFloors")}</Text>
+          </Pressable>
+        ) : null}
       </View>
       <ErrorNote message={error} />
     </View>

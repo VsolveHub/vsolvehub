@@ -6,11 +6,9 @@ from uuid import UUID
 from django.db import models, transaction
 from django.db.models.expressions import RawSQL
 
-from apps.stay.floors import standard_floor
+from apps.stay.floors import in_building_order, listed_floor
 from apps.stay.models import Property, Room, StayReservation, StaySpace, Unit
 
-MAX_MANAGED_FLOORS = 100
-MAX_FLOOR_NAME = 60
 PRICE_PERIODS = ("HOUR", "DAY", "NIGHT", "WEEK", "MONTH")
 STARTING_PERIODS = ("MONTH", "WEEK", "NIGHT", "DAY", "HOUR")
 MAX_PRICE_PAISE = 100000000
@@ -184,30 +182,25 @@ def add_rooms(
 
 
 def validate_floor(prop: Property, floor: str) -> str:
-    """The room's floor, spelled as the property already has it.
+    """The room's floor, one of the listed floors (``apps.stay.floors.FLOOR_NAMES``).
 
     Hosts pick a room's floor where they add the room, so a floor the property does not list
-    yet ("6th floor", "Terrace") joins its floors here. The list drives the Rooms page grouping
-    and the guests' floor filter.
+    yet joins its floors here. The list drives the Rooms page grouping and the guests' floor
+    filter.
     """
     from apps.stay.services import StayStateError  # noqa: PLC0415
 
-    cleaned = standard_floor(floor)
-    if not cleaned:
-        return cleaned
-    if len(cleaned) > MAX_FLOOR_NAME:
-        raise StayStateError("A floor name can be up to 60 characters.", code="floor_invalid")
+    if not floor.strip():
+        return ""
+    cleaned = listed_floor(floor)
+    if cleaned is None:
+        raise StayStateError("Pick a floor from the list.", code="floor_invalid")
     with transaction.atomic():
         locked = Property.objects.select_for_update().get(id=prop.id)
         floors = list(locked.managed_floors or [])
-        known = next((name for name in floors if name.casefold() == cleaned.casefold()), None)
-        if known is not None:
-            prop.managed_floors = floors
-            return known
-        if len(floors) >= MAX_MANAGED_FLOORS:
-            raise StayStateError("A property can list up to 100 floors.", code="floor_invalid")
-        locked.managed_floors = [*floors, cleaned]
-        locked.save(update_fields=("managed_floors", "updated_at"))
+        if cleaned not in floors:
+            locked.managed_floors = in_building_order([*floors, cleaned])
+            locked.save(update_fields=("managed_floors", "updated_at"))
         prop.managed_floors = locked.managed_floors
     return cleaned
 
@@ -249,12 +242,11 @@ def set_floors(*, prop: Property, host: Any, floors: list[str]) -> Property:
     if prop.host_id != host.id:
         raise PermissionError("Not your property.")
     prop = Property.objects.select_for_update().get(id=prop.id)
-    cleaned = [standard_floor(floor) for floor in floors]
-    if len(cleaned) > MAX_MANAGED_FLOORS or any(
-        not floor or len(floor) > MAX_FLOOR_NAME for floor in cleaned
-    ):
-        raise StayStateError("Add up to 100 floors, each with a name of 1-60 characters.")
-    if len({floor.casefold() for floor in cleaned}) != len(cleaned):
+    picked = [listed_floor(floor) for floor in floors]
+    if None in picked:
+        raise StayStateError("Pick floors from the list.", code="floor_invalid")
+    cleaned = in_building_order([floor for floor in picked if floor])
+    if len(set(cleaned)) != len(cleaned):
         raise StayStateError("Each floor must have a unique name.", code="floor_duplicate")
     occupied = (
         Room.objects.filter(property=prop)
