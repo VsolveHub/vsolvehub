@@ -88,9 +88,10 @@ function RentalsBrowseContent() {
     router.replace(nextHref, { scroll: false });
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setAppliedQuery(draftQuery);
+  // `query` carries words newer than the draft state (voice).
+  const handleSearchSubmit = (e?: React.FormEvent, query?: string) => {
+    e?.preventDefault();
+    setAppliedQuery(query ?? draftQuery);
     setAppliedPlace(draftPlace);
   };
 

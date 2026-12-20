@@ -35,6 +35,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 import { useSavedItems } from "../../stays/use-saved-items";
 import {
   fetchJobOptions,
@@ -82,11 +83,31 @@ export function DesktopListingsBrowse() {
   const [drawerListing, setDrawerListing] = useState<Listing | null>(null);
   const initialSlugCheckedRef = useRef(false);
 
-  const handleSearchSubmit = useCallback(() => {
-    setAppliedQuery(draftQuery.trim());
-    setAppliedLocation(draftLocation.trim());
-    setLocFocused(false);
-  }, [draftLocation, draftQuery]);
+  // `next` carries words newer than the draft state (voice).
+  const handleSearchSubmit = useCallback(
+    (next?: { query?: string; location?: string }) => {
+      setAppliedQuery((next?.query ?? draftQuery).trim());
+      setAppliedLocation((next?.location ?? draftLocation).trim());
+      setLocFocused(false);
+    },
+    [draftLocation, draftQuery],
+  );
+
+  // Speech fills each box as it is heard and the finished words search at once.
+  const queryVoice = useVoiceInput({
+    onPartial: setDraftQuery,
+    onFinal: (text) => {
+      setDraftQuery(text);
+      handleSearchSubmit({ query: text });
+    },
+  });
+  const locationVoice = useVoiceInput({
+    onPartial: setDraftLocation,
+    onFinal: (text) => {
+      setDraftLocation(text);
+      handleSearchSubmit({ location: text });
+    },
+  });
 
   const handleToggleWorkMode = useCallback((mode: string) => {
     setWorkModes((prev) => toggleJobFilter(prev, mode));
@@ -319,33 +340,36 @@ export function DesktopListingsBrowse() {
             style={{ zIndex: 40 }}
             className="mt-5 flex-row items-center gap-2 rounded-2xl border border-line bg-canvas p-2"
           >
-            <View
-              style={{ flex: 1.4, minWidth: 0 }}
-              className={cn(
-                "min-h-[46px] flex-row items-center gap-2.5 rounded-xl border bg-surface px-3.5",
-                queryFocused ? "border-navy-900" : "border-line",
-              )}
-            >
-              <Search size={16} color={COLOR_TOKENS.textMuted} />
-              <TextInput
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                value={draftQuery}
-                onChangeText={setDraftQuery}
-                onFocus={() => setQueryFocused(true)}
-                onBlur={() => setQueryFocused(false)}
-                onSubmitEditing={handleSearchSubmit}
-                returnKeyType="search"
-                placeholder="Job title or skill — Tally, Nurse, Full Stack"
-                placeholderTextColor={COLOR_TOKENS.textMuted}
-                accessibilityLabel="Job title or skill"
-                className="min-w-0 flex-1 bg-transparent p-0 text-sm font-semibold text-text focus:outline-none"
-              />
+            <View style={{ flex: 1.4, minWidth: 0 }}>
+              <View
+                className={cn(
+                  "min-h-[46px] flex-row items-center gap-2.5 rounded-xl border bg-surface pl-3.5 pr-1.5",
+                  queryFocused ? "border-navy-900" : "border-line",
+                )}
+              >
+                <Search size={16} color={COLOR_TOKENS.textMuted} />
+                <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  value={draftQuery}
+                  onChangeText={setDraftQuery}
+                  onFocus={() => setQueryFocused(true)}
+                  onBlur={() => setQueryFocused(false)}
+                  onSubmitEditing={() => handleSearchSubmit()}
+                  returnKeyType="search"
+                  placeholder={voicePlaceholder(queryVoice.listening, "Job title or skill — Tally, Nurse, Full Stack", "electrician")}
+                  placeholderTextColor={COLOR_TOKENS.textMuted}
+                  accessibilityLabel="Job title or skill"
+                  className="min-w-0 flex-1 bg-transparent p-0 text-sm font-semibold text-text focus:outline-none"
+                />
+                <VoiceMicButton voice={queryVoice} size="sm" />
+              </View>
+              <VoiceMessage voice={queryVoice} className="px-1" />
             </View>
 
             <View style={{ flex: 1, minWidth: 0, zIndex: 50 }} className="relative">
               <View
                 className={cn(
-                  "min-h-[46px] flex-row items-center gap-2.5 rounded-xl border bg-surface px-3.5",
+                  "min-h-[46px] flex-row items-center gap-2.5 rounded-xl border bg-surface pl-3.5 pr-1.5",
                   locFocused ? "border-navy-900" : "border-line",
                 )}
               >
@@ -356,14 +380,16 @@ export function DesktopListingsBrowse() {
                   onChangeText={setDraftLocation}
                   onFocus={() => setLocFocused(true)}
                   onBlur={() => setTimeout(() => setLocFocused(false), 150)}
-                  onSubmitEditing={handleSearchSubmit}
+                  onSubmitEditing={() => handleSearchSubmit()}
                   returnKeyType="search"
-                  placeholder="City or district — Hyderabad, Suryapet..."
+                  placeholder={voicePlaceholder(locationVoice.listening, "City or district — Hyderabad, Suryapet...", "Hyderabad")}
                   placeholderTextColor={COLOR_TOKENS.textMuted}
                   accessibilityLabel="City or district"
                   className="min-w-0 flex-1 bg-transparent p-0 text-sm font-semibold text-text focus:outline-none"
                 />
+                <VoiceMicButton voice={locationVoice} size="sm" />
               </View>
+              <VoiceMessage voice={locationVoice} className="px-1" />
 
               {locFocused && citySuggestions.length > 0 ? (
                 <View className="absolute left-0 right-0 top-[50px] z-50 rounded-xl border border-line bg-surface py-1 shadow-lg">
@@ -390,7 +416,7 @@ export function DesktopListingsBrowse() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Search jobs"
-              onPress={handleSearchSubmit}
+              onPress={() => handleSearchSubmit()}
               className="min-h-[46px] shrink-0 items-center justify-center rounded-xl bg-action px-6 shadow-xs hover:bg-action-hover active:bg-action-active cursor-pointer"
             >
               <Text className="text-sm font-extrabold text-action-text">

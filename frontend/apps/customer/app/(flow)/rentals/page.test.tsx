@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { FakeRecognition } from "@/features/voice/fake-recognition";
 
 const api = vi.hoisted(() => {
   let user: Record<string, unknown> | null = null;
@@ -11,10 +13,11 @@ const api = vi.hoisted(() => {
       user = next;
     },
     client: {
-      GET: (path: string) =>
+      GET: vi.fn((path: string) =>
         path === "/api/v1/auth/session/"
           ? ok({ user, active_role: user ? "customer" : null })
           : ok([]),
+      ),
       POST: vi.fn(),
     },
   };
@@ -58,5 +61,26 @@ describe("rentals browse", () => {
     expect(links.length).toBeGreaterThan(0);
     expect(links[0]).toHaveAttribute("href", "/activity?type=rentals");
   });
-});
 
+  it("searches with spoken words at once, with no Apply press", async () => {
+    FakeRecognition.install();
+    try {
+      renderPage();
+      await screen.findByRole("heading", { level: 1, name: /all equipment/i });
+
+      fireEvent.click(screen.getAllByRole("button", { name: "Search by voice" })[0]!);
+      act(() => FakeRecognition.last!.hear("drill machine", true));
+
+      await waitFor(() =>
+        expect(api.client.GET).toHaveBeenCalledWith(
+          "/api/v1/rentals",
+          expect.objectContaining({
+            params: expect.objectContaining({ query: expect.objectContaining({ q: "drill machine" }) }),
+          }),
+        ),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

@@ -25,6 +25,7 @@ import {
 import { EmptyState, ErrorState, LoadMore, Skeleton, useHydrated } from "@vsolve/ui";
 
 import { useSavedItems } from "@/features/part-a";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 import {
   fetchJobOptions,
   fetchListing,
@@ -80,6 +81,21 @@ function HeroSearchBar({
 }) {
   const [q, setQ] = useState(initialQuery);
   const [loc, setLoc] = useState(initialLocation);
+  // Speech fills each box as it is heard; the finished words search at once.
+  const queryVoice = useVoiceInput({
+    onPartial: setQ,
+    onFinal: (text) => {
+      setQ(text);
+      onSearch(text.trim(), loc.trim());
+    },
+  });
+  const locationVoice = useVoiceInput({
+    onPartial: setLoc,
+    onFinal: (text) => {
+      setLoc(text);
+      onSearch(q.trim(), text.trim());
+    },
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,31 +107,39 @@ function HeroSearchBar({
       onSubmit={handleSubmit}
       className="mt-5 grid grid-cols-1 md:grid-cols-[1.4fr_1fr_auto] gap-2 rounded-2xl border border-[#E8E3DE] bg-[#FAF9F7] p-2"
     >
-      <label className="flex items-center gap-2.5 rounded-xl border border-[#E8E3DE] bg-white px-3.5 min-h-[46px] focus-within:border-[#15264D] focus-within:ring-2 focus-within:ring-[#15264D]/10 transition">
-        <Search className="size-4 text-[#5F6B7E] shrink-0" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Job title or skill — Tally, Nurse, Full Stack"
-          className="w-full bg-transparent text-sm font-semibold text-[#15264D] placeholder-[#5F6B7E] outline-none"
-        />
-      </label>
+      <div className="relative">
+        <label className="flex items-center gap-2.5 rounded-xl border border-[#E8E3DE] bg-white pl-3.5 pr-1.5 min-h-[46px] focus-within:border-[#15264D] focus-within:ring-2 focus-within:ring-[#15264D]/10 transition">
+          <Search className="size-4 text-[#5F6B7E] shrink-0" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={voicePlaceholder(queryVoice.listening, "Job title or skill — Tally, Nurse, Full Stack", "electrician")}
+            className="w-full min-w-0 bg-transparent text-sm font-semibold text-[#15264D] placeholder-[#5F6B7E] outline-none"
+          />
+          <VoiceMicButton voice={queryVoice} className="size-8" />
+        </label>
+        <VoiceMessage voice={queryVoice} />
+      </div>
 
-      <label className="flex items-center gap-2.5 rounded-xl border border-[#E8E3DE] bg-white px-3.5 min-h-[46px] focus-within:border-[#15264D] focus-within:ring-2 focus-within:ring-[#15264D]/10 transition">
-        <MapPin className="size-4 text-[#5F6B7E] shrink-0" />
-        <input
-          list="telangana-cities"
-          value={loc}
-          onChange={(e) => setLoc(e.target.value)}
-          placeholder="City or district — Hyderabad, Suryapet..."
-          className="w-full bg-transparent text-sm font-semibold text-[#15264D] placeholder-[#5F6B7E] outline-none"
-        />
-        <datalist id="telangana-cities">
-          {CITIES.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
-      </label>
+      <div className="relative">
+        <label className="flex items-center gap-2.5 rounded-xl border border-[#E8E3DE] bg-white pl-3.5 pr-1.5 min-h-[46px] focus-within:border-[#15264D] focus-within:ring-2 focus-within:ring-[#15264D]/10 transition">
+          <MapPin className="size-4 text-[#5F6B7E] shrink-0" />
+          <input
+            list="telangana-cities"
+            value={loc}
+            onChange={(e) => setLoc(e.target.value)}
+            placeholder={voicePlaceholder(locationVoice.listening, "City or district — Hyderabad, Suryapet...", "Hyderabad")}
+            className="w-full min-w-0 bg-transparent text-sm font-semibold text-[#15264D] placeholder-[#5F6B7E] outline-none"
+          />
+          <VoiceMicButton voice={locationVoice} className="size-8" />
+          <datalist id="telangana-cities">
+            {CITIES.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </label>
+        <VoiceMessage voice={locationVoice} />
+      </div>
 
       <button
         type="submit"

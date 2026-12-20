@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 
 import { useCustomerSession } from "@/features/session/queries";
 import { openSignIn } from "@/features/session/view/sign-in-gate";
+import { joinSpoken, useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 
 import {
   assistantName,
@@ -397,15 +398,34 @@ function AssistantPanel({
     inputRef.current?.focus();
   }, []);
 
+  // Speaking adds to what is already typed. The words stay in the box for the customer to check
+  // and send: the assistant can book, and recognisers mishear dates and times.
+  const typedBeforeSpeaking = useRef("");
+  const hearMessage = useCallback(
+    (spoken: string) => setDraft(joinSpoken(typedBeforeSpeaking.current, spoken).slice(0, MAX_MESSAGE_LENGTH)),
+    [],
+  );
+  const voice = useVoiceInput({ purpose: "message", onPartial: hearMessage, onFinal: hearMessage });
+  const { cancel: cancelVoice } = voice;
+  const micVoice = {
+    ...voice,
+    toggle: () => {
+      if (!voice.listening) typedBeforeSpeaking.current = draft;
+      voice.toggle();
+    },
+  };
+
   const sendText = useCallback(
     (text: string) => {
       const trimmed = text.trim().slice(0, MAX_MESSAGE_LENGTH);
       if (!trimmed || !token || send.isPending) return;
+      // Sent while still speaking: later words must not refill the box.
+      cancelVoice();
       setPending(trimmed);
       setDraft("");
       send.mutate(trimmed, { onSettled: () => setPending(null) });
     },
-    [send, token],
+    [cancelVoice, send, token],
   );
 
   const onSubmit = (event: FormEvent) => {
@@ -527,6 +547,7 @@ function AssistantPanel({
         ) : null}
       </div>
 
+      <VoiceMessage voice={voice} placement="inline" className="mt-0 border-t border-slate-200 px-3 pt-2" />
       <form onSubmit={onSubmit} className="flex items-end gap-2 border-t border-slate-200 p-3">
         <textarea
           ref={inputRef}
@@ -540,10 +561,15 @@ function AssistantPanel({
           }}
           rows={1}
           maxLength={MAX_MESSAGE_LENGTH}
-          placeholder={mode === "ai" ? PLACEHOLDER.ai : PLACEHOLDER.guided}
+          placeholder={voicePlaceholder(
+            voice.listening,
+            mode === "ai" ? PLACEHOLDER.ai : PLACEHOLDER.guided,
+            mode === "ai" ? "AC not cooling, tomorrow evening" : "AC repair",
+          )}
           aria-label="Your message"
           className="max-h-28 flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-[#00112e]"
         />
+        <VoiceMicButton voice={micVoice} className="size-10" />
         <button
           type="submit"
           disabled={!draft.trim() || !token || send.isPending}

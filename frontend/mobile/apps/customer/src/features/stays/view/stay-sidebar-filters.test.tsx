@@ -1,8 +1,11 @@
 import { FontScaleCap } from "@vsolve/mobile-ui";
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { EMPTY_PLACE } from "@/features/browse/nearby";
+import { ExpoSpeechRecognitionModule as speech, heard, resetSpeech } from "@/test/fake-speech-recognition";
 import { StaySidebarFilters, type StaySidebarFiltersProps } from "./stay-sidebar-filters";
+
+jest.mock("expo-speech-recognition", () => jest.requireActual("@/test/fake-speech-recognition"));
 
 async function renderFilters(overrides: Partial<StaySidebarFiltersProps> = {}) {
   const props: StaySidebarFiltersProps = {
@@ -41,6 +44,31 @@ async function renderFilters(overrides: Partial<StaySidebarFiltersProps> = {}) {
 }
 
 describe("StaySidebarFilters", () => {
+  beforeEach(resetSpeech);
+
+  it("searches with spoken words at once, with no Apply press, for the name and the place", async () => {
+    const { props, getAllByLabelText } = await renderFilters();
+    const [nameMic, placeMic] = getAllByLabelText("Search by voice");
+
+    await act(async () => {
+      fireEvent.press(nameMic!);
+    });
+    await act(async () => {
+      heard("PG", true);
+      speech.emit("end");
+    });
+    expect(props.onDraftQueryChange).toHaveBeenCalledWith("PG");
+    expect(props.onSearchSubmit).toHaveBeenCalledWith("PG");
+
+    await act(async () => {
+      fireEvent.press(placeMic!);
+    });
+    await act(async () => heard("Gachibowli", false));
+    expect(props.onPlaceChange).toHaveBeenLastCalledWith({ ...EMPTY_PLACE, name: "Gachibowli" }, false);
+    await act(async () => heard("Gachibowli", true));
+    expect(props.onPlaceChange).toHaveBeenLastCalledWith({ ...EMPTY_PLACE, name: "Gachibowli" }, true);
+  });
+
   it("keeps inputs at website scale inside FontScaleCap and clears search immediately", async () => {
     const { props, getByLabelText } = await renderFilters({ draftQuery: "sunrise" });
 
