@@ -298,6 +298,14 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
             "earned has been issued.",
         ),
     ),
+    # Partner · High priority
+    "m2_cancellation_executed_partner": (
+        Route(
+            WHATSAPP,
+            "V Solve Hub: Customer cancelled\n\nThe customer cancelled this job. Any visit fee you "
+            "have already earned is safe.",
+        ),
+    ),
     # Customer · High priority
     "m2_engagement_capability_suspended": (
         Route(

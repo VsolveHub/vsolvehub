@@ -299,6 +299,10 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "The cancellation went through",
         "This job is cancelled. Any refund it earned has been issued.",
     ),
+    "m2_cancellation_executed_partner": (
+        "Customer cancelled",
+        "The customer cancelled this job. Any visit fee you have already earned is safe.",
+    ),
     "m2_cancellation_disputed": (
         "The cancellation is disputed",
         "Our team is looking at it. Nothing moves and no money changes hands until they decide.",

@@ -359,7 +359,7 @@ NOTIFICATION_ROUTES: tuple[NotificationRoute, ...] = (
         purpose="m2.cancellation.executed",
         audience=Audience.BOTH,
         customer_template="m2_cancellation_executed",
-        partner_template="m2_cancellation_executed",
+        partner_template="m2_cancellation_executed_partner",
     ),
     NotificationRoute(
         event_type="m2.cancellation.disputed",
