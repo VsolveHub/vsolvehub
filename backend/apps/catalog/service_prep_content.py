@@ -5,14 +5,24 @@
 service policies. Rules the content follows, and that `validate_content()` enforces:
 
 1. **Tools are a promise and an instruction.** The customer sees them before booking, and the same
-   list is copied into the partner's job offer as its requirements. List only the core kit every
-   vetted professional of that trade carries for that job. Never parts, materials or anything that
-   is charged: those stay in "Not included".
+   list is copied into the partner's job offer as its requirements. So list only what a real
+   partner of that trade brings, judged four ways:
+   - *Portable:* it comes with them on a two-wheeler, in a kit bag. A ladder, stool, ironing board
+     or lawn mower is the customer's, under "Please keep ready"; `validate_content()` refuses one.
+   - *Universal:* every vetted partner of the trade owns it, not only the best equipped. No
+     thermal cameras, electronic gas detectors or laptops where a phone does the job.
+   - *Consistent:* it matches the service's live "Included" and "Not included" lines. A machine
+     appears only where the service itself is the machine (deep cleaning, sofa shampooing, marble
+     polishing, mosquito fogging) or the page promises it (a "portable tester").
+   - *Honest:* no brand promise ("Salon-grade products", as the pages say "professional-grade"),
+     no part or material the customer pays for, nothing a shop does at its bench.
 2. **Keep-ready lists only what the customer controls:** access, power, water, space, papers, a
    part they bought, a decision (sizes, ideas). Never something the professional brings.
-3. **Short noun phrases that fit a tile.** Each label sits under an icon in a four-column grid,
-   two lines at 11px: at most 22 characters, words of at most 11 letters, two lines of about 12
-   characters on a 360px phone. No full stops. At most five tools and four keep-ready items.
+3. **Short noun phrases, read at a glance.** Each label sits beside its icon in a checklist, two
+   columns on a phone and one with large text, and always shows in full. Short labels keep it to
+   one or two lines there: at most 22 characters, words of at most 11 letters (a word that long
+   still fits a phone column), about 12 characters a line. No full stops. At most five tools and
+   four keep-ready items.
 4. **One spelling per item.** A label used in more than one place is a constant below.
 5. **Nothing is invented to fill a section.** A cook brings no tools, so that section stays
    hidden. Job listings, stays and rentals are not visits and get nothing.
@@ -47,12 +57,17 @@ MAX_TOOLS: Final = 5
 MAX_KEEP_READY: Final = 4
 MAX_LABEL_LENGTH: Final = 22
 MAX_WORD_LENGTH: Final = 11
+#: Roughly how many characters a phone column holds per line, and how many lines a label may use.
 TILE_LINE_LENGTH: Final = 12
 TILE_MAX_LINES: Final = 2
 
 # --- Keep-ready labels used in more than one place -------------------------------------------
 
 POWER = "Power socket nearby"
+LADDER = "Ladder or stool"
+IRONING_TABLE = "Table to iron on"
+#: A gardener on a two-wheeler cannot bring a mower; they use yours or cut by hand.
+MOWER = "Lawn mower, if any"
 RUNNING_WATER = "Running water"
 WATER_TAP = "Water tap nearby"
 CLEAR_AREA = "Clear work area"
@@ -144,40 +159,44 @@ ELECTRICAL: Final = ("Screwdriver set", "Voltage tester", "Combination pliers")
 PLUMBING: Final = ("Pipe wrench", "Adjustable spanner")
 CARPENTRY: Final = ("Drill", "Screwdriver set", "Measuring tape", "Hammer", "Spirit level")
 HYGIENE: Final = ("Disposable sheets", "Sanitiser")
+#: The live beauty pages promise "professional-grade products", not a brand.
+SALON_PRODUCTS: Final = "Salon-grade products"
+TROWEL: Final = "Hand trowel"
+GRASS_SHEARS: Final = "Grass shears"
 
 # --- Trade defaults: (category slug, subcategory slug) -> Prep -------------------------------
 
 SUBCATEGORY_DEFAULTS: Final[dict[tuple[str, str], Prep]] = {
     # AC services
     ("ac-services", "ac-install-shifting"): Prep(
-        tools=("Drill", "Spirit level", "Vacuum pump", "Gauge manifold", "Ladder"),
-        keep_ready=("AC unit & stand", AC_SOCKET, CLEAR_WALL),
+        tools=("Drill", "Spirit level", "Vacuum pump", "Gauge manifold"),
+        keep_ready=("AC unit & stand", AC_SOCKET, CLEAR_WALL, LADDER),
     ),
     ("ac-services", "ac-projects"): Prep(keep_ready=(PLAN_PHOTOS, "Area in sq ft", BUDGET)),
     ("ac-services", "ac-repair-gas"): Prep(
-        tools=("Gauge manifold", "Leak detector", "Multimeter", "Screwdriver set"),
-        keep_ready=(SPACE_BELOW_AC, POWER, "AC warranty card"),
+        tools=("Gauge manifold", "Multimeter", "Screwdriver set"),
+        keep_ready=(SPACE_BELOW_AC, POWER, "AC warranty card", LADDER),
     ),
     ("ac-services", "ac-service-cleaning"): Prep(
-        tools=("Jet pump", "Coil cleaner", "Screwdriver set", "Ladder"),
-        keep_ready=(SPACE_BELOW_AC, POWER, WATER_TAP),
+        tools=("Jet pump", "Coil cleaner", "Screwdriver set"),
+        keep_ready=(SPACE_BELOW_AC, POWER, WATER_TAP, LADDER),
     ),
     # Beautician
     ("beautician", "advanced-skin-care"): Prep(
-        tools=("Skin care kit", "Facial steamer", *HYGIENE),
+        tools=("Skin care kit", *HYGIENE),
         keep_ready=(POWER, TOWELS, ALLERGIES),
     ),
     ("beautician", "bleach-detan"): Prep(
-        tools=("Branded products", "Spatula & bowl", *HYGIENE),
+        tools=(SALON_PRODUCTS, "Spatula & bowl", *HYGIENE),
         keep_ready=(TOWELS, SEATING),
     ),
     ("beautician", "body-care"): Prep(
-        tools=("Branded products", "Massage oil", *HYGIENE),
+        tools=(SALON_PRODUCTS, "Massage oil", *HYGIENE),
         keep_ready=(TOWELS, "Bed or mat space", BATHROOM),
     ),
     ("beautician", "bridal-events"): Prep(keep_ready=(EVENT, OUTFIT, REFERENCE_PHOTOS)),
     ("beautician", "face-care"): Prep(
-        tools=("Facial kit", "Facial steamer", *HYGIENE),
+        tools=("Facial kit", *HYGIENE),
         keep_ready=(POWER, TOWELS),
     ),
     ("beautician", "hair-services"): Prep(
@@ -201,7 +220,7 @@ SUBCATEGORY_DEFAULTS: Final[dict[tuple[str, str], Prep]] = {
         keep_ready=(SEATING, WASHED_FACE),
     ),
     ("beautician", "waxing"): Prep(
-        tools=("Wax heater", "Branded wax", "Wax strips", "Sanitiser"),
+        tools=("Wax heater", "Wax & strips", *HYGIENE),
         keep_ready=(POWER, TOWELS),
     ),
     # Construction
@@ -233,13 +252,13 @@ SUBCATEGORY_DEFAULTS: Final[dict[tuple[str, str], Prep]] = {
         keep_ready=("Doorbell, if bought", POWER),
     ),
     ("electrician", "fans"): Prep(
-        tools=(*ELECTRICAL, "Drill", "Ladder"),
-        keep_ready=("New fan, if bought", MCB, FLOOR_BELOW),
+        tools=(*ELECTRICAL, "Drill"),
+        keep_ready=("New fan, if bought", MCB, FLOOR_BELOW, LADDER),
     ),
     ("electrician", "hire-by-the-day"): Prep(keep_ready=(JOBS, MATERIALS, MCB)),
     ("electrician", "lighting"): Prep(
-        tools=(*ELECTRICAL, "Drill", "Ladder"),
-        keep_ready=("New light, if bought", MCB, FLOOR_BELOW),
+        tools=(*ELECTRICAL, "Drill"),
+        keep_ready=("New light, if bought", MCB, FLOOR_BELOW, LADDER),
     ),
     ("electrician", "mcb-fuse-inverter"): Prep(
         tools=("Screwdriver set", "Voltage tester", "Multimeter", "Combination pliers", "Drill"),
@@ -282,11 +301,11 @@ SUBCATEGORY_DEFAULTS: Final[dict[tuple[str, str], Prep]] = {
     ),
     ("home-services", "chimney-exhaust"): Prep(
         tools=("Degreasing chemical", "Screwdriver set", "Scrub brushes", "Plastic sheets"),
-        keep_ready=(COUNTER, POWER, RUNNING_WATER),
+        keep_ready=(COUNTER, POWER, RUNNING_WATER, LADDER),
     ),
     ("home-services", "elder-care"): Prep(keep_ready=(MEDICINES, DOCTOR, "Daily routine")),
     ("home-services", "gardening"): Prep(
-        tools=("Pruning shears", "Rake & shovel", "Garden gloves", "Waste bags"),
+        tools=("Pruning shears", TROWEL, "Garden gloves", "Waste bags"),
         keep_ready=(GARDEN, WATER_TAP),
     ),
     ("home-services", "hire-by-the-day"): Prep(
@@ -297,15 +316,15 @@ SUBCATEGORY_DEFAULTS: Final[dict[tuple[str, str], Prep]] = {
         keep_ready=(RUNNING_WATER, POWER, "Valuables put away"),
     ),
     ("home-services", "home-inspection"): Prep(
-        tools=("Moisture meter", "Thermal camera", "Voltage tester", "Torch"),
+        tools=("Moisture meter", "Voltage tester", "Torch"),
         keep_ready=(ALL_ROOMS, "Property papers"),
     ),
     ("home-services", "home-maintenance"): Prep(
-        tools=("Drill", "Screwdriver set", "Voltage tester", "Pipe wrench", "Ladder"),
-        keep_ready=(JOBS, "Parts, if bought"),
+        tools=("Drill", "Screwdriver set", "Voltage tester", "Pipe wrench"),
+        keep_ready=(JOBS, "Parts, if bought", LADDER),
     ),
     ("home-services", "home-organization"): Prep(
-        tools=("Measuring tape", "Label maker", "Microfibre cloths"),
+        tools=("Measuring tape", "Microfibre cloths"),
         keep_ready=("Storage boxes", "Decide what to keep"),
     ),
     ("home-services", "home-shifting"): Prep(keep_ready=(ITEMS, NEW_ADDRESS, LIFT_PARKING)),
@@ -319,7 +338,7 @@ SUBCATEGORY_DEFAULTS: Final[dict[tuple[str, str], Prep]] = {
         keep_ready=("Rooms to paint", "Shade ideas", "Photos of walls"),
     ),
     ("home-services", "septic-tank-services"): Prep(
-        tools=("Suction tanker", "Suction pipes", "Safety gear", "Gas detector"),
+        tools=("Suction tanker", "Suction pipes", "Safety gear"),
         keep_ready=("Tank lid access", "Tanker parking"),
     ),
     ("home-services", "sofa-carpet-cleaning"): Prep(
@@ -330,8 +349,8 @@ SUBCATEGORY_DEFAULTS: Final[dict[tuple[str, str], Prep]] = {
         keep_ready=(ITEMS, "Pickup address", "Storage duration"),
     ),
     ("home-services", "swimming-pool-services"): Prep(
-        tools=("Pool vacuum", "Skimmer net", "Pool brush", "Water test kit"),
-        keep_ready=("Pool area access", "Pump room access"),
+        tools=("Water test kit",),
+        keep_ready=("Pool area access", "Pump room access", "Pool cleaning kit"),
     ),
     ("home-services", "water-tank-cleaning"): Prep(
         tools=("Submersible pump", "Jet washer", "Wet vacuum", "Safety gear"),
@@ -388,7 +407,7 @@ SUBCATEGORY_DEFAULTS: Final[dict[tuple[str, str], Prep]] = {
     ("plumber", "consultation"): Prep(keep_ready=(ISSUES, ISSUE_PHOTOS)),
     ("plumber", "hire-by-the-day"): Prep(keep_ready=(JOBS, MATERIALS, MAIN_VALVE)),
     ("plumber", "leaks-pressure"): Prep(
-        tools=(*PLUMBING, "Pipe cutter", "Pressure gauge"),
+        tools=(*PLUMBING, "Pipe cutter"),
         keep_ready=(MAIN_VALVE, "Leak area cleared"),
     ),
     ("plumber", "renovation-projects"): Prep(keep_ready=(PLAN_PHOTOS, FITTINGS, MAIN_VALVE)),
@@ -403,27 +422,27 @@ SUBCATEGORY_DEFAULTS: Final[dict[tuple[str, str], Prep]] = {
     # Technician
     ("technician", "carpenter"): Prep(tools=CARPENTRY, keep_ready=(CLEAR_AREA, FITTINGS)),
     ("technician", "cctv-technician"): Prep(
-        tools=("Drill", "Ladder", "Crimping tool", "Cable tester", "Screwdriver set"),
-        keep_ready=("Camera spots decided", POWER, "Router access"),
+        tools=("Drill", "Crimping tool", "Cable tester", "Screwdriver set"),
+        keep_ready=("Camera spots decided", POWER, "Router access", LADDER),
     ),
     ("technician", "computer-technician"): Prep(
-        tools=("Bootable USB drive", "Diagnostic software"),
+        tools=("Bootable USB drive",),
         keep_ready=(DEVICE_CHARGER, LOGIN, BACKED_UP),
     ),
     ("technician", "fire-safety-technician"): Prep(
-        tools=("Drill", "Ladder", "Screwdriver set", "Measuring tape"),
-        keep_ready=(CLEAR_WALL, "Floor plan, if any"),
+        tools=("Drill", "Screwdriver set", "Measuring tape"),
+        keep_ready=(CLEAR_WALL, "Floor plan, if any", LADDER),
     ),
     ("technician", "gas-stove-technician"): Prep(
-        tools=("Spanner set", "Screwdriver set", "Leak detector"),
+        tools=("Spanner set", "Screwdriver set"),
         keep_ready=(CYLINDER, COUNTER),
     ),
     ("technician", "home-automation-technician"): Prep(
-        tools=("Screwdriver set", "Voltage tester", "Drill", "Ladder"),
-        keep_ready=(DEVICES, WIFI, POWER),
+        tools=("Screwdriver set", "Voltage tester", "Drill"),
+        keep_ready=(DEVICES, WIFI, POWER, LADDER),
     ),
     ("technician", "internet-technician"): Prep(
-        tools=("Crimping tool", "LAN tester", "Laptop"),
+        tools=("Crimping tool", "LAN tester"),
         keep_ready=("Router & ISP details", WIFI, POWER),
     ),
     ("technician", "lift-technician"): Prep(
@@ -443,11 +462,11 @@ SUBCATEGORY_DEFAULTS: Final[dict[tuple[str, str], Prep]] = {
         keep_ready=("Water inlet access", POWER, "Clear space under sink"),
     ),
     ("technician", "solar-technician"): Prep(
-        tools=("Insulated multimeter", "DC clamp meter", "Soft solar brush", "Safety harness"),
-        keep_ready=(ROOF, "Water tap on roof"),
+        tools=("Multimeter", "Clamp meter", "Spanner set", "Screwdriver set"),
+        keep_ready=(ROOF, "Inverter access"),
     ),
     ("technician", "watch-repair-services"): Prep(
-        tools=("Case opener", "Spring bar tool", "Screwdriver set", "Pressure tester"),
+        tools=("Case opener", "Spring bar tool", "Screwdriver set"),
         keep_ready=(WARRANTY,),
     ),
 }
@@ -463,15 +482,15 @@ _HAIR_STYLING = Prep(
     keep_ready=(POWER, "Washed, dry hair"),
 )
 _HAIR_COLOUR = Prep(
-    tools=("Colour bowl & brush", "Branded products", "Gloves", "Salon cape"),
+    tools=("Colour bowl & brush", SALON_PRODUCTS, "Gloves", "Salon cape"),
     keep_ready=(POWER, "Old T-shirt to wear", BATHROOM),
 )
 _HAIR_TREATMENT = Prep(
-    tools=("Branded products", "Hair steamer", "Salon cape", "Sanitiser"),
+    tools=(SALON_PRODUCTS, "Salon cape", "Sanitiser"),
     keep_ready=(POWER, BATHROOM, TOWELS),
 )
 _HAIR_CHEMICAL = Prep(
-    tools=("Branded products", "Flat iron", "Hair dryer", "Salon cape"),
+    tools=(SALON_PRODUCTS, "Flat iron", "Hair dryer", "Salon cape"),
     keep_ready=(POWER, BATHROOM, ALLERGIES),
 )
 _PEDICURE = Prep(
@@ -479,8 +498,8 @@ _PEDICURE = Prep(
     keep_ready=("Warm water", TOWELS, SEATING),
 )
 _DEEP_CLEANING = Prep(
-    tools=("Scrubbing machine", "Vacuum cleaner", "Cleaning chemicals", "Mops & buckets", "Ladder"),
-    keep_ready=(RUNNING_WATER, POWER, "Valuables put away"),
+    tools=("Scrubbing machine", "Vacuum cleaner", "Cleaning chemicals", "Mops & buckets"),
+    keep_ready=(RUNNING_WATER, POWER, "Valuables put away", LADDER),
 )
 _FLOOR_CLEANING = Prep(
     tools=("Scrubbing machine", "Cleaning chemicals", "Wet vacuum"),
@@ -491,8 +510,8 @@ _OUTDOOR_CLEANING = Prep(
     keep_ready=(RUNNING_WATER, "Plants moved aside"),
 )
 _GLASS_CLEANING = Prep(
-    tools=("Glass squeegee", "Glass cleaner", "Microfibre cloths", "Ladder"),
-    keep_ready=(RUNNING_WATER, "Window area cleared"),
+    tools=("Glass squeegee", "Glass cleaner", "Microfibre cloths"),
+    keep_ready=(RUNNING_WATER, "Window area cleared", LADDER),
 )
 _HARDWARE_REPAIR = Prep(
     tools=("Screwdriver set", "Anti-static strap", "Pry tools", "Multimeter"),
@@ -528,12 +547,12 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
         keep_ready=(AC_SOCKET, "Window area cleared"),
     ),
     "ac-uninstallation": Prep(
-        tools=("Gauge manifold", "Spanner set", "Screwdriver set", "Ladder"),
-        keep_ready=(SPACE_BELOW_AC, "Outdoor unit access"),
+        tools=("Gauge manifold", "Spanner set", "Screwdriver set"),
+        keep_ready=(SPACE_BELOW_AC, "Outdoor unit access", LADDER),
     ),
     "ac-water-leakage-fix": Prep(
-        tools=("Jet pump", "Screwdriver set", "Spirit level", "Ladder"),
-        keep_ready=(SPACE_BELOW_AC, POWER, WATER_TAP),
+        tools=("Jet pump", "Screwdriver set", "Spirit level"),
+        keep_ready=(SPACE_BELOW_AC, POWER, WATER_TAP, LADDER),
     ),
     # Beautician
     "beauty-hydra-facial": Prep(
@@ -586,7 +605,7 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
     ),
     # Construction
     "civil-site-inspection": Prep(
-        tools=("Laser meter", "Crack gauge", "Moisture meter", "Camera"),
+        tools=("Laser meter", "Crack gauge", "Moisture meter"),
         keep_ready=("Building plan, if any", "Access to all areas"),
     ),
     "construction-estimation-costing": _PROJECT_ESTIMATE,
@@ -601,8 +620,8 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
     "tiling-flooring-work": Prep(keep_ready=(SIZES, "Tile choice, if made", AREA_PHOTOS)),
     # Electrician
     "electrician-fan-repair": Prep(
-        tools=("Screwdriver set", "Voltage tester", "Multimeter", "Ladder"),
-        keep_ready=(MCB, FLOOR_BELOW),
+        tools=("Screwdriver set", "Voltage tester", "Multimeter"),
+        keep_ready=(MCB, FLOOR_BELOW, LADDER),
     ),
     "electrician-fuse-replacement": Prep(
         tools=("Screwdriver set", "Voltage tester", "Multimeter", "Combination pliers"),
@@ -629,8 +648,8 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
         keep_ready=("Generator access", MCB),
     ),
     "electrician-general-works": Prep(
-        tools=(*ELECTRICAL, "Drill", "Ladder"),
-        keep_ready=(JOBS, MCB, "Parts, if bought"),
+        tools=(*ELECTRICAL, "Drill"),
+        keep_ready=(JOBS, MCB, "Parts, if bought", LADDER),
     ),
     # Events
     "pre-wedding-shoot": _PERSONAL_SHOOT,
@@ -681,20 +700,20 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
     "nanny-service": _CHILD_CARE,
     "newborn-care": Prep(keep_ready=("Baby supplies", "Feeding routine", DOCTOR)),
     "garden-lawn-mowing": Prep(
-        tools=("Lawn mower", "Edge trimmer", "Rake & shovel"),
-        keep_ready=(GARDEN, POWER),
+        tools=(GRASS_SHEARS, "Garden gloves", "Waste bags"),
+        keep_ready=(GARDEN, MOWER),
     ),
     "garden-plant-maintenance": Prep(
-        tools=("Pruning shears", "Garden gloves", "Watering can"),
+        tools=("Pruning shears", TROWEL, "Garden gloves"),
         keep_ready=(GARDEN, WATER_TAP),
     ),
     "garden-tree-trimming": Prep(
-        tools=("Pruning saw", "Ladder", "Safety gloves"),
-        keep_ready=(GARDEN, "Area below cleared"),
+        tools=("Pruning saw", "Safety gloves"),
+        keep_ready=(GARDEN, "Area below cleared", LADDER),
     ),
     "garden-landscape-maintenance": Prep(
-        tools=("Lawn mower", "Hedge trimmer", "Pruning shears", "Rake & shovel"),
-        keep_ready=(GARDEN, WATER_TAP, POWER),
+        tools=("Pruning shears", GRASS_SHEARS, TROWEL, "Garden gloves"),
+        keep_ready=(GARDEN, WATER_TAP, MOWER),
     ),
     "home-deep-cleaning": _DEEP_CLEANING,
     "home-move-in-cleaning": _DEEP_CLEANING,
@@ -715,12 +734,12 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
     "home-window-cleaning": _GLASS_CLEANING,
     "home-glass-cleaning": _GLASS_CLEANING,
     "home-fan-cleaning": Prep(
-        tools=("Ladder", "Microfibre cloths", "Cleaning chemicals"),
-        keep_ready=(FLOOR_BELOW,),
+        tools=("Microfibre cloths", "Cleaning chemicals"),
+        keep_ready=(FLOOR_BELOW, LADDER),
     ),
     "home-wall-cleaning": Prep(
-        tools=("Ladder", "Microfibre cloths", "Wall cleaner", "Sponges"),
-        keep_ready=(RUNNING_WATER, "Frames taken down"),
+        tools=("Microfibre cloths", "Wall cleaner", "Sponges"),
+        keep_ready=(RUNNING_WATER, "Frames taken down", LADDER),
     ),
     "home-floor-scrubbing": _FLOOR_CLEANING,
     "home-tile-cleaning": _FLOOR_CLEANING,
@@ -729,7 +748,7 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
         keep_ready=(RUNNING_WATER, POWER, FLOOR_CLEARED),
     ),
     "inspection-rental": Prep(
-        tools=("Moisture meter", "Thermal camera", "Voltage tester", "Torch"),
+        tools=("Moisture meter", "Voltage tester", "Torch"),
         keep_ready=(ALL_ROOMS, "Rental agreement"),
     ),
     "home-maintenance-amc": Prep(keep_ready=("List of appliances", "Home size (BHK)")),
@@ -739,12 +758,12 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
     "furniture-shifting": Prep(keep_ready=("List of furniture", NEW_ADDRESS, LIFT_PARKING)),
     "office-shifting": Prep(keep_ready=("Inventory list", "New office address", LIFT_PARKING)),
     "laundry-ironing": Prep(
-        tools=("Steam iron", "Ironing board"),
-        keep_ready=("Clothes to iron", POWER),
+        tools=("Steam iron",),
+        keep_ready=("Clothes to iron", POWER, IRONING_TABLE),
     ),
     "laundry-steam-iron": Prep(
-        tools=("Steam iron", "Ironing board"),
-        keep_ready=("Clothes to iron", POWER),
+        tools=("Steam iron",),
+        keep_ready=("Clothes to iron", POWER, IRONING_TABLE),
     ),
     "laundry-dry-cleaning": Prep(keep_ready=("Clothes sorted", "Stains pointed out")),
     "laundry-shoe-cleaning": Prep(
@@ -775,28 +794,28 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
         keep_ready=(FOOD_PACKED, KIDS_PETS),
     ),
     "septic-drain-cleaning": Prep(
-        tools=("Jetting machine", "Drain rods", "Safety gear"),
+        tools=("Drain rods", "Safety gear"),
         keep_ready=(DRAIN_COVER, WATER_TAP),
     ),
     "septic-sewer-line-cleaning": Prep(
-        tools=("Jetting machine", "Drain rods", "Safety gear"),
+        tools=("Drain rods", "Safety gear"),
         keep_ready=(DRAIN_COVER, WATER_TAP),
     ),
     "curtain-cleaning": Prep(
-        tools=("Steam cleaner", "Wet vacuum", "Ladder"),
-        keep_ready=(POWER, RUNNING_WATER),
+        tools=("Steam cleaner", "Wet vacuum"),
+        keep_ready=(POWER, RUNNING_WATER, LADDER),
     ),
     "mattress-cleaning": Prep(
         tools=("Wet vacuum", "Fabric cleaner", "Steam cleaner"),
         keep_ready=(POWER, BED_LINEN, DRYING_SPACE),
     ),
     "pool-water-treatment": Prep(
-        tools=("Water test kit", "Skimmer net"),
-        keep_ready=("Pool area access", "Pump room access"),
+        tools=("Water test kit",),
+        keep_ready=("Pool area access", "Pump room access", "Pool cleaning kit"),
     ),
     "tank-overhead-cleaning": Prep(
-        tools=("Submersible pump", "Jet washer", "Wet vacuum", "Safety gear", "Ladder"),
-        keep_ready=(TANK, "Water stored for use"),
+        tools=("Submersible pump", "Jet washer", "Wet vacuum", "Safety gear"),
+        keep_ready=(TANK, "Water stored for use", LADDER),
     ),
     # Manpower
     "maintenance-workers": Prep(keep_ready=(WORK_LOCATION, JOBS, MATERIALS)),
@@ -832,11 +851,11 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
         keep_ready=(MAIN_VALVE, NEW_PART),
     ),
     "plumber-general-check": Prep(
-        tools=(*PLUMBING, "Pipe cutter", "Pressure gauge"),
+        tools=(*PLUMBING, "Pipe cutter"),
         keep_ready=(MAIN_VALVE, ISSUES),
     ),
     "plumber-tank-overflow-fix": Prep(
-        tools=(*PLUMBING, "Pipe cutter", "Pressure gauge"),
+        tools=(*PLUMBING, "Pipe cutter"),
         keep_ready=(TANK, MAIN_VALVE),
     ),
     "plumber-bore-connection": Prep(
@@ -845,7 +864,7 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
     ),
     "plumber-geyser-pipe-connection": Prep(
         tools=(*PLUMBING, "Pipe cutter", "Drill"),
-        keep_ready=("Geyser, if bought", MAIN_VALVE, POWER),
+        keep_ready=("Geyser, if bought", MAIN_VALVE, POWER, LADDER),
     ),
     "plumber-motor-installation": Prep(
         tools=(*PLUMBING, "Pipe cutter", "Multimeter"),
@@ -872,11 +891,13 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
         tools=CARPENTRY,
         keep_ready=(CLEAR_AREA, ALL_PARTS),
     ),
-    "carpenter-cabinet-installation": Prep(tools=CARPENTRY, keep_ready=(CLEAR_WALL, ALL_PARTS)),
+    "carpenter-cabinet-installation": Prep(
+        tools=CARPENTRY, keep_ready=(CLEAR_WALL, ALL_PARTS, LADDER)
+    ),
     "carpenter-shelf-installation": Prep(tools=CARPENTRY, keep_ready=(CLEAR_WALL, FITTINGS)),
     "carpenter-curtain-rod-installation": Prep(
         tools=CARPENTRY,
-        keep_ready=(CLEAR_WALL, FITTINGS),
+        keep_ready=(CLEAR_WALL, FITTINGS, LADDER),
     ),
     "carpenter-door-installation": Prep(
         tools=CARPENTRY,
@@ -893,20 +914,19 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
     "wood-polishing": Prep(keep_ready=(WORK_PHOTOS, CLEAR_AREA)),
     "laminate-fixing": Prep(keep_ready=(WORK_PHOTOS, CLEAR_AREA)),
     "cctv-dvr-installation": Prep(
-        tools=("Crimping tool", "Cable tester", "Screwdriver set", "Laptop"),
+        tools=("Crimping tool", "Cable tester", "Screwdriver set"),
         keep_ready=(DEVICES, POWER, "Router access"),
     ),
     "cctv-nvr-installation": Prep(
-        tools=("Crimping tool", "Cable tester", "Screwdriver set", "Laptop"),
+        tools=("Crimping tool", "Cable tester", "Screwdriver set"),
         keep_ready=(DEVICES, POWER, "Router access"),
     ),
     "cctv-mobile-viewing-setup": Prep(
-        tools=("Laptop", "LAN cable"),
         keep_ready=(WIFI, "DVR/NVR access", "Your smartphone"),
     ),
     "cctv-camera-repair": Prep(
-        tools=("Multimeter", "Cable tester", "Ladder", "Screwdriver set"),
-        keep_ready=("DVR/NVR access", POWER),
+        tools=("Multimeter", "Cable tester", "Screwdriver set"),
+        keep_ready=("DVR/NVR access", POWER, LADDER),
     ),
     "cctv-biometric-installation": Prep(
         tools=("Drill", "Screwdriver set", "Crimping tool", "Voltage tester"),
@@ -924,7 +944,6 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
     "computer-keyboard-replacement": _HARDWARE_REPAIR,
     "computer-motherboard-repair": _HARDWARE_REPAIR,
     "computer-printer-setup": Prep(
-        tools=("USB cable", "Driver software"),
         keep_ready=("Printer & cables", WIFI, POWER),
     ),
     "computer-data-recovery": Prep(
@@ -936,23 +955,22 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
         keep_ready=("Units, if bought", CLEAR_WALL),
     ),
     "fire-extinguisher-refilling": Prep(
-        tools=("Pressure gauge", "Spanner set"),
         keep_ready=("Cylinders to refill",),
     ),
     "fire-safety-inspection": Prep(
-        tools=("Pressure gauge", "Torch", "Measuring tape", "Camera"),
+        tools=("Torch", "Measuring tape"),
         keep_ready=("Access to all floors", "Last service records"),
     ),
     "gas-leakage-fix": Prep(
-        tools=("Spanner set", "Screwdriver set", "Leak detector"),
+        tools=("Spanner set", "Screwdriver set"),
         keep_ready=("Windows kept open", CYLINDER),
     ),
     "gas-pipeline-installation": Prep(
-        tools=("Pipe cutter", "Drill", "Spanner set", "Leak detector"),
+        tools=("Pipe cutter", "Drill", "Spanner set"),
         keep_ready=("Pipe route decided", CYLINDER),
     ),
     "gas-regulator-installation": Prep(
-        tools=("Spanner set", "Leak detector"),
+        tools=("Spanner set",),
         keep_ready=("Regulator, if bought", CYLINDER),
     ),
     "gas-burner-cleaning": Prep(
@@ -960,7 +978,7 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
         keep_ready=("Stove cooled down", COUNTER),
     ),
     "gas-burner-replacement": Prep(
-        tools=("Spanner set", "Screwdriver set", "Leak detector"),
+        tools=("Spanner set", "Screwdriver set"),
         keep_ready=("New burner, if bought", CYLINDER),
     ),
     "gas-auto-ignition-repair": Prep(
@@ -981,16 +999,16 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
     ),
     "automation-alexa-integration": Prep(keep_ready=(WIFI, "Devices & app login")),
     "automation-smart-curtain-setup": Prep(
-        tools=("Screwdriver set", "Voltage tester", "Drill", "Ladder"),
-        keep_ready=("Motor, if bought", WIFI, POWER),
+        tools=("Screwdriver set", "Voltage tester", "Drill"),
+        keep_ready=("Motor, if bought", WIFI, POWER, LADDER),
     ),
     "smart-home-setup": Prep(keep_ready=(PLAN_PHOTOS, WIFI, DEVICES)),
     "internet-access-point-installation": Prep(
-        tools=("Drill", "Crimping tool", "LAN tester", "Ladder"),
-        keep_ready=("Router & ISP details", WIFI, POWER),
+        tools=("Drill", "Crimping tool", "LAN tester"),
+        keep_ready=("Router & ISP details", WIFI, POWER, LADDER),
     ),
     "internet-range-extender-setup": Prep(
-        tools=("Crimping tool", "LAN tester", "Laptop"),
+        tools=("Crimping tool", "LAN tester"),
         keep_ready=(WIFI, POWER),
     ),
     "lan-cable-wiring": Prep(keep_ready=(PLAN_PHOTOS, POINTS)),
@@ -1000,7 +1018,6 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
         keep_ready=("All keys you have",),
     ),
     "locksmith-key-duplication": Prep(
-        tools=("Key cutting machine", "Key blanks"),
         keep_ready=("Original key",),
     ),
     "locksmith-door-unlock": Prep(
@@ -1030,7 +1047,7 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
     ),
     "solar-panel-installation": Prep(keep_ready=("Roof photos", "Last 3 power bills", ROOF)),
     "solar-cleaning": Prep(
-        tools=("Soft solar brush", "Water hose", "Squeegee", "Safety harness"),
+        tools=("Soft solar brush", "Squeegee"),
         keep_ready=(ROOF, "Water tap on roof"),
     ),
     "watch-strap-replacement": Prep(
@@ -1039,7 +1056,7 @@ SERVICE_OVERRIDES: Final[dict[str, Prep]] = {
     ),
     "watch-polishing": Prep(tools=("Polishing kit", "Microfibre cloths"), keep_ready=(WARRANTY,)),
     "watch-cleaning": Prep(
-        tools=("Ultrasonic cleaner", "Soft brushes", "Case opener"),
+        tools=("Soft brushes", "Microfibre cloths", "Case opener"),
         keep_ready=(WARRANTY,),
     ),
     "watch-waterproof-testing": Prep(
@@ -1074,6 +1091,11 @@ def tile_lines(label: str, width: int = TILE_LINE_LENGTH) -> list[str]:
 
 _LABEL_PATTERN: Final = re.compile(r"^[A-Z0-9][^.]*$")
 
+#: Too big for a professional who comes on a two-wheeler. Never a tool; the customer keeps it ready.
+_TOO_BIG_TO_CARRY: Final = re.compile(
+    r"\b(ladders?|stools?|ironing boards?|lawn mowers?)\b", re.IGNORECASE
+)
+
 
 def label_problems(label: str) -> list[str]:
     """Why one label would not sit well on a tile; empty when it is fine."""
@@ -1093,6 +1115,10 @@ def label_problems(label: str) -> list[str]:
 
 def _prep_problems(where: str, prep: Prep) -> list[str]:
     problems: list[str] = []
+    # ("Steam iron") without its comma is a string, which would read as one tool per letter.
+    for kind, items in (("tools", prep.tools), ("keep_ready", prep.keep_ready)):
+        if not isinstance(items, tuple) or not all(isinstance(item, str) for item in items):
+            return [f'{where}: {kind} must be a tuple of labels, like ("Drill",)']
     if not prep.tools and not prep.keep_ready:
         problems.append(f"{where}: empty entry")
     if len(prep.tools) > MAX_TOOLS:
@@ -1108,6 +1134,11 @@ def _prep_problems(where: str, prep: Prep) -> list[str]:
             for item in items
             for problem in label_problems(item)
         )
+    problems.extend(
+        f"{where}: tools {item!r} is too big to carry; it belongs in keep_ready"
+        for item in prep.tools
+        if _TOO_BIG_TO_CARRY.search(item)
+    )
     shared = {item.casefold() for item in prep.tools} & {
         item.casefold() for item in prep.keep_ready
     }

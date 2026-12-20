@@ -17,8 +17,10 @@ only writes them:
 **Fills only what is empty.** A service that already has keep-ready rows (switched on or off), and
 an option whose tool list already has a tool, is left as it is: Operations may have written it in
 Django admin, and running this again must not undo them. So a second run changes nothing.
-`--overwrite` replaces both with the content; keep-ready rows it no longer needs are switched off,
-never deleted. A service the content says nothing about is never touched, with or without it.
+`--overwrite` makes both lists match the content, including emptying a list the content leaves
+empty (a service whose tools were found wrong); keep-ready rows it no longer needs are switched
+off, never deleted. A service the content says nothing about is never touched, with or without it.
+Preview an overwrite first: its "replaced" counts are every list that will change.
 
 **Safe for bookings already made.** A booking keeps its own copy of the tools from when it was
 planned, and partner matching does not read them; new bookings and offers carry the new list.
@@ -185,14 +187,16 @@ class Command(BaseCommand):
             return
 
         changes: list[str] = []
-        if prep.keep_ready:
+        # An empty list in the content says "none": only --overwrite acts on it, by emptying what
+        # an earlier run wrote (a tool list since found wrong, keep-ready items no longer asked).
+        if prep.keep_ready or overwrite:
             rows = cast(list[ServicePolicy], getattr(service, "keep_ready_rows", []))
             outcome = self._write_keep_ready(service, rows, prep.keep_ready, overwrite=overwrite)
             report.count(report.keep_ready, category, outcome)
             if outcome in (ADDED, REPLACED):
                 changes.append(f"keep-ready {outcome} ({len(prep.keep_ready)})")
 
-        if prep.tools:
+        if prep.tools or overwrite:
             configurations = [
                 configuration
                 for variant in cast(list[ServiceVariant], getattr(service, "all_variants", []))
@@ -200,7 +204,7 @@ class Command(BaseCommand):
                     list[A1VariantConfiguration], getattr(variant, "active_configurations", [])
                 )
             ]
-            if not configurations:
+            if prep.tools and not configurations:
                 report.tools_without_option.append(service.slug)
             outcomes = Counter(
                 self._write_tools(configuration, prep.tools, overwrite=overwrite)
@@ -230,6 +234,8 @@ class Command(BaseCommand):
         """
         if rows and not overwrite:
             return KEPT
+        if not rows and not labels:
+            return SAME
         changed = False
         for position, label in enumerate(labels, start=1):
             if position <= len(rows):
