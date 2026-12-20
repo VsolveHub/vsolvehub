@@ -9,12 +9,13 @@ import { Pictogram, type PictogramName } from "@/features/work-stack/view/pictog
 
 import type { VisitDayControls } from "./use-visit-day";
 
-function timeAgo(value: string): string {
+// Same wording as the website's lib/format timeAgo: "Today, 8:00 am" or "02 Sept 2026, 8:00 am".
+function timeAgo(value: string, t: ReturnType<typeof useT>): string {
   const date = new Date(value);
   const today = new Date();
   const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" }).format(date);
   return date.toDateString() === today.toDateString()
-    ? `Today, ${time}`
+    ? t("common.format.todayAt", { time })
     : `${new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(date)}, ${time}`;
 }
 
@@ -42,16 +43,12 @@ export function VisitNowCard({
       {visit.status === "SCHEDULED" && timing ? (
         <View className="gap-3">
           <WhenBlock
-            headline={`${timing.dayLabel}, ${timing.timeLabel}`}
+            headline={t("visit.nowCard.whenHeadline", { day: timing.dayLabel, time: timing.timeLabel })}
             detail={[timing.fullLabel, timing.durationLabel].filter(Boolean).join(" · ")}
             note={timing.relative}
             tone={timing.isVisitDay ? "action" : "neutral"}
           />
-          {timing.leaveBy ? (
-            <Text className="text-sm leading-5 text-text-secondary">
-              {t("screens.setOffBy")}{" "}<Text className="font-bold text-text">{timing.leaveBy}</Text> {t("screens.toBeThereOnTime")}
-            </Text>
-          ) : null}
+          {timing.leaveBy ? <SetOffBy leaveBy={timing.leaveBy} /> : null}
           {controls.canStartArrival ? null : (
             <View className="flex-row flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface-sunken px-3 py-2.5">
               <Text className="text-xs leading-5 text-text-secondary">{t("visit.nowCard.arrivalOpensOnDay")}</Text>
@@ -67,7 +64,11 @@ export function VisitNowCard({
       {visit.status === "IN_PROGRESS" ? (
         <View className="gap-3">
           <WhenBlock
-            headline={visit.arrival_confirmed_at ? `On site since ${timeOnlyInZone(visit.arrival_confirmed_at, visit.timezone)}` : "On site"}
+            headline={
+              visit.arrival_confirmed_at
+                ? t("visit.nowCard.onSiteSince", { time: timeOnlyInZone(visit.arrival_confirmed_at, visit.timezone) })
+                : t("visit.nowCard.onSite")
+            }
             detail={timing?.durationLabel ?? null}
             note={null}
             tone="action"
@@ -80,7 +81,7 @@ export function VisitNowCard({
         <Text className="text-xs leading-5 text-text-muted">{t("visit.nowCard.checkTimezone", { timezone: visit.timezone })}</Text>
       ) : null}
       {visit.cancellation_reason_code ? (
-        <Text className="text-sm leading-6 text-text-secondary">{t("screens.recordedReason", { value: visit.cancellation_reason_code.replace(/[_-]+/g, " ") })}</Text>
+        <Text className="text-sm leading-6 text-text-secondary">{t("visit.nowCard.recordedReason", { reason: visit.cancellation_reason_code.replace(/[_-]+/g, " ") })}</Text>
       ) : null}
       {controls.failure ? (
         <ErrorState
@@ -98,6 +99,19 @@ export function VisitNowCard({
 }
 
 const TONE = { action: "action", progress: "info", settled: "neutral", gone: "neutral" } as const;
+
+// The leave-by time is bold inside one translated sentence, so the sentence is split around it.
+function SetOffBy({ leaveBy }: { readonly leaveBy: string }) {
+  const t = useT();
+  const [before, after = ""] = t("visit.nowCard.setOffBy", { time: "\u0000" }).split("\u0000");
+  return (
+    <Text className="text-sm leading-5 text-text-secondary">
+      {before}
+      <Text className="font-bold text-text">{leaveBy}</Text>
+      {after}
+    </Text>
+  );
+}
 
 function WhenBlock({ headline, detail, note, tone }: { readonly headline: string; readonly detail: string | null; readonly note: string | null; readonly tone: "action" | "neutral" }) {
   return (
@@ -119,19 +133,19 @@ function CompletedVisit({ controls, enquiry, estimateSubmitted }: { readonly con
       ) : visit.estimate_due_at && estimateCountdown ? (
         <Readout
           label={t("visit.nowCard.estimateDueIn")}
-          value={estimateCountdown.isExpired ? "Past due" : estimateCountdown.display}
-          announce={estimateCountdown.isExpired ? "The estimate window has passed" : estimateCountdown.announce}
+          value={estimateCountdown.isExpired ? t("visit.nowCard.pastDue") : estimateCountdown.display}
+          announce={estimateCountdown.isExpired ? t("visit.nowCard.estimateWindowPassed") : estimateCountdown.announce}
           tone={estimateCountdown.isExpired ? "danger" : "warning"}
           size="sm"
-          caption={`Due ${timeAgo(visit.estimate_due_at)}`}
+          caption={t("visit.nowCard.dueAt", { when: timeAgo(visit.estimate_due_at, t) })}
         />
       ) : null}
       <Text className="text-sm leading-5 text-text-secondary">
-        {visit.completed_at ? `Visit closed ${timeAgo(visit.completed_at)}. ` : ""}
-        {estimateSubmitted ? "You can revise it while the enquiry remains open." : "Send the estimate before the timer ends — it is what the customer paid for."}
+        {visit.completed_at ? t("visit.nowCard.visitClosedAt", { when: timeAgo(visit.completed_at, t) }) : ""}
+        {estimateSubmitted ? t("visit.nowCard.canRevise") : t("visit.nowCard.sendBeforeTimerEnds")}
       </Text>
       {enquiry.fixedVisitEarningPaise === null ? null : (
-        <Text className="text-sm font-semibold text-text">{t("screens.visitFeeEarned", { formatMoney: formatMoney(enquiry.fixedVisitEarningPaise) })}</Text>
+        <Text className="text-sm font-semibold text-text">{t("visit.nowCard.visitFeeEarned", { amount: formatMoney(enquiry.fixedVisitEarningPaise) })}</Text>
       )}
     </View>
   );
@@ -155,28 +169,53 @@ function HeldVisit({ approximateArea, isRefreshing }: { readonly approximateArea
         </View>
         {isRefreshing ? <Spinner size="sm" /> : null}
       </View>
-      <FactTile locked icon={<Pictogram name="site" size="sm" className="text-text-muted" />} label={t("visit.nowCard.held.exactAddress")} value={approximateArea.trim() === "" ? "After payment" : `${approximateArea} — after payment`} />
-      <FactTile locked icon={<Pictogram name="call" size="sm" className="text-text-muted" />} label={t("visit.nowCard.held.customerPhone")} value="After payment" />
+      <FactTile locked icon={<Pictogram name="site" size="sm" className="text-text-muted" />} label={t("visit.nowCard.held.exactAddress")} value={approximateArea.trim() === "" ? t("visit.nowCard.held.afterPayment") : t("visit.nowCard.held.areaAfterPayment", { area: approximateArea })} />
+      <FactTile locked icon={<Pictogram name="call" size="sm" className="text-text-muted" />} label={t("visit.nowCard.held.customerPhone")} value={t("visit.nowCard.held.afterPayment")} />
     </View>
   );
 }
 
-const PROGRESS_STEPS: readonly { readonly label: string; readonly icon: PictogramName; readonly statuses: readonly SiteVisitStatus[] }[] = [
-  { label: "Visit", icon: "date", statuses: ["REQUESTED", "SCHEDULED"] },
-  { label: "On site", icon: "site", statuses: ["IN_PROGRESS"] },
-  { label: "Estimate", icon: "price", statuses: ["COMPLETED"] },
+const PROGRESS_STEPS: readonly { readonly label: string; readonly icon: PictogramName }[] = [
+  { label: "visit.progress.visit", icon: "date" },
+  { label: "visit.progress.onSite", icon: "site" },
+  { label: "visit.progress.estimate", icon: "price" },
 ];
 
-function VisitProgress({ status }: { readonly status: SiteVisitStatus }) {
-  const active = Math.max(0, PROGRESS_STEPS.findIndex((step) => step.statuses.includes(status)));
+// Same rule as the website: no steps once the visit was cancelled or somebody did not show up.
+export function VisitProgress({ status }: { readonly status: SiteVisitStatus }) {
+  const t = useT();
+  if (status === "CANCELLED" || status === "VENDOR_NO_SHOW" || status === "CUSTOMER_NO_SHOW") {
+    return null;
+  }
+  const current = status === "COMPLETED" ? 2 : status === "IN_PROGRESS" ? 1 : 0;
   return (
-    <View className="flex-row gap-2">
-      {PROGRESS_STEPS.map((step, index) => (
-        <View key={step.label} className="flex-1 items-center gap-1">
-          <Pictogram name={step.icon} size="sm" className={index <= active ? "text-action-secondary" : "text-text-muted"} />
-          <Text className={index <= active ? "text-xs font-bold text-action-secondary" : "text-xs font-bold text-text-muted"}>{step.label}</Text>
-        </View>
-      ))}
+    <View accessibilityLabel={t("visit.progress.ariaLabel")} className="flex-row gap-2">
+      {PROGRESS_STEPS.map((step, index) => {
+        const complete = index < current;
+        const active = index === current;
+        return (
+          <View key={step.label} accessibilityState={{ selected: active }} className="min-w-0 flex-1 items-center gap-1.5">
+            <View
+              className={
+                complete
+                  ? "h-11 w-11 items-center justify-center rounded-2xl border border-success-line bg-success-surface"
+                  : active
+                    ? "h-11 w-11 items-center justify-center rounded-2xl border border-action-line bg-action-surface"
+                    : "h-11 w-11 items-center justify-center rounded-2xl border border-line bg-surface-sunken"
+              }
+            >
+              <Pictogram
+                name={complete ? "done" : step.icon}
+                size="md"
+                className={complete ? "text-success-text" : active ? "text-action-secondary" : "text-text-muted"}
+              />
+            </View>
+            <Text numberOfLines={1} className={active ? "text-xs font-bold text-text" : "text-xs font-bold text-text-muted"}>
+              {t(step.label)}
+            </Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
