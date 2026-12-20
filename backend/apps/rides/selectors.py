@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db.models import (
     Avg,
@@ -52,6 +53,8 @@ __all__ = [
     "captains_for_operations",
     "open_duty_session",
     "queued_pass",
+    "recent_drop_places",
+    "rider_rides",
 ]
 
 #: What `approval` says when the partner has not started a captain application.
@@ -291,6 +294,71 @@ def captain_earnings(partner: PartnerProfile, *, period: str) -> Earnings:
         earned_paise=int(totals["earned"] or 0),
         cash_collected_paise=int(totals["collected"] or 0),
     )
+
+
+def captain_trips(partner: PartnerProfile) -> Any:
+    """The captain's trips with everything a Trips row shows, so a page is a handful of queries."""
+    return (
+        Ride.objects.filter(captain=partner)
+        .select_related("quote", "rider", "parcel")
+        .prefetch_related("ratings")
+    )
+
+
+def trip_earned_paise(ride: Ride) -> int:
+    """What one trip adds to the Earnings totals: `captain_earnings`' rules, one ride at a time."""
+    if ride.state not in (RideState.COMPLETED, RideState.RETURNED):
+        return 0
+    if ride.kind in FARE_KINDS:
+        return ride.final_fare_paise or 0
+    collected = Ride.PaymentStatus.COLLECTED
+    total = 0
+    if ride.payment_status == collected:
+        total += ride.fare_paise + ride.waiting_paise
+    parcel = getattr(ride, "parcel", None)
+    if parcel is not None and parcel.return_payment_status == collected:
+        total += parcel.return_fare_paise or 0
+    return total
+
+
+# --- Rider: recent places ---------------------------------------------------------------------
+
+
+def rider_rides(rider: Any) -> Any:
+    """The rider's own rides with everything a list row shows, so a page is a handful of queries."""
+    return (
+        Ride.objects.filter(rider=rider)
+        .select_related("quote", "captain__user", "captain__ride_vehicle")
+        .prefetch_related("ratings")
+    )
+
+
+def recent_drop_places(rider: Any) -> list[dict[str, Any]]:
+    """The rider's last distinct drop places from completed rides, newest first.
+
+    A rental has no drop, so it never appears. A repeat is the same address at the same spot
+    (about 100 m, so two different "Pinned location" drops both stay); the newest one wins.
+    """
+    rows = (
+        Ride.objects.filter(rider=rider, state=RideState.COMPLETED)
+        .exclude(kind=RideKind.RENTAL)
+        .order_by("-created_at")
+        .values_list("drop_label", "drop_latitude", "drop_longitude")
+    )
+    places: list[dict[str, Any]] = []
+    seen: set[tuple[str, float, float]] = set()
+    for label, latitude, longitude in rows[: settings.RIDES_RECENT_PLACES_SCAN]:
+        name = label.strip().casefold()
+        if not name or latitude is None or longitude is None:
+            continue
+        key = (name, round(float(latitude), 3), round(float(longitude), 3))
+        if key in seen:
+            continue
+        seen.add(key)
+        places.append({"label": label, "latitude": latitude, "longitude": longitude})
+        if len(places) == settings.RIDES_RECENT_PLACES_LIMIT:
+            break
+    return places
 
 
 # --- Operations: the captains list ------------------------------------------------------------

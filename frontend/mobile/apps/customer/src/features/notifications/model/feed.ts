@@ -59,6 +59,8 @@ const HREF_BY_KIND: Record<string, (id: string) => string> = {
   LISTING: () => "/activity",
   // "Your V Coins are ready" (1.129.0): open the Customer's coins.
   COINS: () => "/account/coins",
+  // Rides and Pick up & Drop (`apps.rides.notify`): the ride itself.
+  RIDE: (id) => `/rides/ride/${id}`,
 };
 
 /**

@@ -1,14 +1,18 @@
 import {
   PERMISSION_DENIED,
   getCurrentPosition,
-  usePlaceSearch,
+  usePlaceAutocomplete,
+  usePlaceDetails,
   useReverseGeocode,
+  type PlaceBias,
+  type PlacePrediction,
   type PlaceSuggestion,
 } from "@vsolve/mobile-core";
 import { Text } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
-import { ArrowLeft, ChevronDown, Clock, LocateFixed, MapPin, Search } from "lucide-react-native";
+import * as Crypto from "expo-crypto";
+import { ArrowLeft, Briefcase, ChevronDown, Clock, House, LocateFixed, MapPin, Search } from "lucide-react-native";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -26,11 +30,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 
+import { useAddresses, type Address } from "../../addresses/queries";
 import { LaterSheet } from "../LaterSheet";
 import { whenLabel } from "../later";
+import mapStyle from "../map-style.json";
 import { defaultPackage, rentalPackages } from "../rental";
 import { rideTabs, type RideTab } from "../ride-tabs";
-import { useAvailability, type RideKind } from "../queries";
+import { useAvailability, useRecentPlaces, type RideKind } from "../queries";
 
 interface Coords {
   latitude: number;
@@ -44,8 +50,10 @@ interface Place extends Coords {
 type Field = "pickup" | "drop";
 type PickupStatus = "locating" | "ready" | "denied" | "failed";
 
-// The server refuses a search shorter than this (`PlaceSearchQuerySerializer`).
+// The server refuses a search shorter than this (`PlaceAutocompleteQuerySerializer`).
 const MIN_SEARCH_CHARS = 3;
+// Suggestions prefer places this close to the pickup (Google's own limit); Outstation drops are not limited.
+const NEARBY_RADIUS_M = 50_000;
 const SEARCH_PAUSE_MS = 250;
 const AREA_DELTA = 0.02;
 
@@ -61,6 +69,23 @@ const TAB_NAMES: Record<RideTab, string> = { RIDE: "Ride", RENTAL: "Rental", OUT
 function splitLabel(label: string): { title: string; subtitle: string } {
   const [title, ...rest] = label.split(",");
   return { title: (title ?? label).trim(), subtitle: rest.join(",").trim() };
+}
+
+/** "3.4 km", or "650 m" when it is closer than a kilometre. */
+function distanceLabel(metres: number): string {
+  return metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
+}
+
+/** A saved address as one line of text for the trip, e.g. "12 Road No 4, Gachibowli, Hyderabad". */
+function addressLine(address: Address): string {
+  return [address.line1, address.locality, address.city].filter(Boolean).join(", ");
+}
+
+function SavedIcon({ label }: { label: string }) {
+  const name = label.trim().toLowerCase();
+  if (name === "home") return <House size={20} color={NAVY} />;
+  if (name === "work" || name === "office") return <Briefcase size={20} color={NAVY} />;
+  return <MapPin size={20} color={NAVY} />;
 }
 
 /**
@@ -118,9 +143,30 @@ export function WhereToScreen({
     return () => clearTimeout(timer);
   }, [query]);
 
-  const search = usePlaceSearch(active ? debounced : "");
+  // One session per search: the typing and the chosen place are billed together, then a new one starts.
+  const [session, setSession] = useState(() => Crypto.randomUUID());
+  // Suggestions are measured from the pickup (or where the phone is, while that is still unset) and, but for an
+  // Outstation drop, prefer places near it.
+  const origin = (active === "pickup" ? deviceCoords ?? pickup : pickup ?? deviceCoords) ?? null;
+  const bias: PlaceBias | null = origin
+    ? {
+        latitude: origin.latitude,
+        longitude: origin.longitude,
+        ...(outstation && active === "drop" ? {} : { radiusM: NEARBY_RADIUS_M }),
+      }
+    : null;
+  const search = usePlaceAutocomplete(active ? debounced : "", session, bias);
+  const details = usePlaceDetails();
   const results = search.data?.results ?? [];
   const showResults = active !== null && debounced.trim().length >= MIN_SEARCH_CHARS;
+  // Before typing: saved addresses for either field, and recent drops for the drop.
+  const showSaved = active !== null && query.trim() === "";
+  const saved = useAddresses(showSaved);
+  const savedAddresses = saved.data ?? [];
+  // Recent drop places, under "Where to?" until the rider types (Taxi brief §5.1).
+  const showRecent = active === "drop" && query.trim() === "";
+  const recent = useRecentPlaces(showRecent);
+  const recentPlaces = recent.data?.results ?? [];
 
   const setters = { pickup: setPickup, drop: setDrop };
 
@@ -211,7 +257,19 @@ export function WhereToScreen({
     );
   }, [mapMode, mapReady, mapCenter]);
 
+  // A suggestion has no pin yet: ask for it, in the same session, then use it like any other place.
+  function pickSuggestion(field: Field, suggestion: PlacePrediction) {
+    details.mutate(
+      { placeId: suggestion.place_id, session },
+      {
+        onSuccess: (place) => handlePick(field, place),
+      },
+    );
+  }
+
   function handlePick(field: Field, s: PlaceSuggestion) {
+    // Any pick ends the typing session (Google bills one per session), so the next search starts fresh.
+    setSession(Crypto.randomUUID());
     const place = { label: s.label, latitude: Number(s.latitude), longitude: Number(s.longitude) };
     if (field === "pickup") {
       pickupChosenRef.current = true;
@@ -233,6 +291,7 @@ export function WhereToScreen({
   function handleMapPress(e: MapPressEvent) {
     const { latitude, longitude } = e.nativeEvent.coordinate;
     const field = active ?? "drop";
+    setSession(Crypto.randomUUID());
     if (field === "pickup") {
       pickupChosenRef.current = true;
       setPickupStatus("ready");
@@ -311,6 +370,7 @@ export function WhereToScreen({
             }}
             onPress={handleMapPress}
             userInterfaceStyle="light"
+            customMapStyle={mapStyle}
             showsUserLocation
             showsMyLocationButton
           >
@@ -544,6 +604,75 @@ export function WhereToScreen({
           </Text>
         ) : null}
 
+        {showSaved && savedAddresses.length > 0 ? (
+          <View>
+            <Text className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-text-muted">Saved</Text>
+            {savedAddresses.map((address) => (
+              <Pressable
+                key={address.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${address.label}, ${addressLine(address)}`}
+                onPress={() =>
+                  active &&
+                  handlePick(active, {
+                    label: addressLine(address),
+                    latitude: address.latitude,
+                    longitude: address.longitude,
+                  })
+                }
+                className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+              >
+                <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
+                  <SavedIcon label={address.label} />
+                </View>
+                <View className="flex-1 border-b border-line pb-3">
+                  <Text className="text-base font-semibold text-text">{address.label}</Text>
+                  <Text className="text-sm text-text-muted">
+                    {addressLine(address)}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        {showRecent && recent.isError ? (
+          <Text accessibilityRole="alert" className="px-4 py-3 text-sm text-danger-text">
+            {describeError(recent.error, "read").message}
+          </Text>
+        ) : null}
+        {showRecent && recentPlaces.length > 0 ? (
+          <View>
+            <Text className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-text-muted">Recent</Text>
+            {recentPlaces.map((place, index) => {
+              const { title, subtitle } = splitLabel(place.label);
+              return (
+                <Pressable
+                  key={`recent-${place.latitude},${place.longitude},${index}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={place.label}
+                  onPress={() => handlePick("drop", place)}
+                  className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+                >
+                  <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
+                    <Clock size={20} color={NAVY} />
+                  </View>
+                  <View className="flex-1 border-b border-line pb-3">
+                    <Text className="text-base font-semibold text-text">{title}</Text>
+                    {subtitle ? <Text className="text-sm text-text-muted">{subtitle}</Text> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {details.isError ? (
+          <Text accessibilityRole="alert" className="px-4 py-3 text-sm text-danger-text">
+            {describeError(details.error, "read").message}
+          </Text>
+        ) : null}
+
         {showResults ? (
           search.isFetching && results.length === 0 ? (
             <View className="flex-row items-center gap-2 px-4 py-4">
@@ -559,32 +688,35 @@ export function WhereToScreen({
               No matching place. Try a nearby landmark, or set it on the map.
             </Text>
           ) : (
-            results.map((place, index) => {
-              const { title, subtitle } = splitLabel(place.label);
-              return (
-                <Pressable
-                  key={`${place.latitude},${place.longitude},${index}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={place.label}
-                  onPress={() => active && handlePick(active, place)}
-                  className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
-                >
-                  <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
-                    <MapPin size={20} color={NAVY} />
-                  </View>
-                  <View className="flex-1 border-b border-line pb-3">
+            results.map((place) => (
+              <Pressable
+                key={place.place_id}
+                accessibilityRole="button"
+                accessibilityLabel={`${place.main_text}, ${place.secondary_text}`}
+                disabled={details.isPending}
+                onPress={() => active && pickSuggestion(active, place)}
+                className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+              >
+                <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
+                  <MapPin size={20} color={NAVY} />
+                </View>
+                <View className="flex-1 flex-row items-center gap-2 border-b border-line pb-3">
+                  <View className="flex-1">
                     <Text numberOfLines={1} className="text-base font-semibold text-text">
-                      {title}
+                      {place.main_text}
                     </Text>
-                    {subtitle ? (
+                    {place.secondary_text ? (
                       <Text numberOfLines={1} className="text-sm text-text-muted">
-                        {subtitle}
+                        {place.secondary_text}
                       </Text>
                     ) : null}
                   </View>
-                </Pressable>
-              );
-            })
+                  {place.distance_m !== null ? (
+                    <Text className="text-sm text-text-muted">{distanceLabel(place.distance_m)}</Text>
+                  ) : null}
+                </View>
+              </Pressable>
+            ))
           )
         ) : null}
 

@@ -62,6 +62,7 @@ from apps.rides.models import (
     CaptainPassPlan,
     CaptainVehicle,
     FareQuote,
+    RateCardCopy,
     Ride,
     RideKind,
     RideRateCard,
@@ -751,38 +752,12 @@ class LocationPing:
     captured_at: Any
 
 
-#: Returned when the geocoder fails: keep whatever listing the captain already has.
-AREA_UNKNOWN = "?"
-
-
-def _captain_area_id(partner: PartnerProfile, ping: LocationPing) -> str | None:
-    """The served area the captain is in, re-checked from the pincode every 10 minutes.
-
-    If the geocoder fails, AREA_UNKNOWN says to keep the last known membership rather than
-    guess, and nothing is cached, so the next ping tries again.
-    """
-    known, area_id = location.cached_area(partner.id)
-    if known:
-        return area_id
-    try:
-        address = reverse_geocode(latitude=ping.latitude, longitude=ping.longitude)
-    except GeocodingError:
-        logger.warning("ride_captain_area_unknown", extra={"partner_id": str(partner.id)})
-        return AREA_UNKNOWN
-    decision = (
-        check_serviceability(postal_code=address.postal_code) if address.postal_code else None
-    )
-    area = decision.service_area if decision and decision.is_serviceable else None
-    location.remember_area(partner.id, area.id if area else None)
-    return str(area.id) if area else None
-
-
 def record_location(*, partner: PartnerProfile, ping: LocationPing) -> None:
     """Take one GPS ping from a captain on duty.
 
     The captain is listed for matching only while they could take a ride now: approved, with a
-    vehicle and an active pass, in a served area and not on a ride. During a ride the ping is
-    written to the ride's track instead.
+    vehicle and an active pass, and not on a ride. Where they stand does not matter: matching is
+    by distance from the pickup. During a ride the ping is written to the ride's track instead.
     """
     now = timezone.now()
     if ping.captured_at < now - timedelta(seconds=int(settings.RIDES_PING_MAX_AGE_SECONDS)):
@@ -795,7 +770,6 @@ def record_location(*, partner: PartnerProfile, ping: LocationPing) -> None:
     if ride is None and selectors.open_duty_session(partner) is None:
         raise NotOnDutyError
     listed_in: str | None = None
-    keep_listing = False
     if ride is not None and ride.state in TRACKED_RIDE_STATES:
         RideTrackPoint.objects.create(
             ride=ride,
@@ -804,15 +778,10 @@ def record_location(*, partner: PartnerProfile, ping: LocationPing) -> None:
             accuracy_m=ping.accuracy_m,
             captured_at=ping.captured_at,
         )
-    # Every Redis touch below (the cached area, then the position) fails the same honest way.
     try:
         if ride is None and not selectors.captain_status(partner).blocked_reasons:
             vehicle = CaptainVehicle.objects.get(partner=partner)
-            area_id = _captain_area_id(partner, ping)
-            if area_id == AREA_UNKNOWN:
-                keep_listing = True
-            elif area_id is not None:
-                listed_in = location.geo_key(area_id, vehicle.vehicle_type)
+            listed_in = location.geo_key(vehicle.vehicle_type)
         location.record_position(
             partner_id=partner.id,
             latitude=float(ping.latitude),
@@ -821,7 +790,6 @@ def record_location(*, partner: PartnerProfile, ping: LocationPing) -> None:
             heading=ping.heading,
             captured_at=ping.captured_at.isoformat(),
             listed_in=listed_in,
-            keep_listing=keep_listing,
         )
     except location.LocationStoreError as exc:
         raise LocationUnavailableError from exc
@@ -939,6 +907,89 @@ def update_rate_card(
     )
     logger.info("ride_rate_card_versioned", extra=_card_log(new_card, updated_by))
     return new_card
+
+
+@dataclass(frozen=True, slots=True)
+class CardCopyItem:
+    """One card of the source area, as it stands in one target area."""
+
+    service_area: ServiceArea
+    vehicle_type: str
+    kind: str
+    #: `will_create` (preview), `created`, or `exists`: an active card there is never overwritten.
+    outcome: str
+
+
+def copy_rate_cards(
+    *,
+    actor: Any,
+    source_area: ServiceArea,
+    target_areas: list[ServiceArea],
+    confirm: bool,
+) -> list[CardCopyItem]:
+    """Copy the source area's active rate cards to each target area (Rides v2 D9).
+
+    Without `confirm` nothing is written: it answers what would happen. With it, every card the
+    target does not already have an active one for is created (a new card, version continuing
+    that area's own count), and the run is recorded. Safe to repeat: a second run finds every card
+    already there and creates nothing.
+    """
+    if any(area.pk == source_area.pk for area in target_areas):
+        raise ValidationError({"target_area_ids": "Choose areas other than the one you copy from."})
+    sources = list(
+        RideRateCard.objects.filter(service_area=source_area, is_active=True).order_by(
+            "kind", "vehicle_type"
+        )
+    )
+    if not sources:
+        raise ValidationError({"source_area_id": "This area has no active rate cards to copy."})
+    taken = set(
+        RideRateCard.objects.filter(service_area__in=target_areas, is_active=True).values_list(
+            "service_area_id", "vehicle_type", "kind"
+        )
+    )
+    price_fields = (*RATE_FIELDS, *PARCEL_LIMIT_FIELDS, *TAXI_RATE_FIELDS)
+    items: list[CardCopyItem] = []
+    with transaction.atomic():
+        for area in target_areas:
+            for card in sources:
+                if (area.pk, card.vehicle_type, card.kind) in taken:
+                    outcome = "exists"
+                elif not confirm:
+                    outcome = "will_create"
+                else:
+                    try:
+                        create_rate_card(
+                            created_by=actor,
+                            service_area=area,
+                            vehicle_type=card.vehicle_type,
+                            kind=card.kind,
+                            rates={name: getattr(card, name) for name in price_fields},
+                        )
+                        outcome = "created"
+                    except RateCardExistsError:
+                        # Someone else added it a moment ago: theirs stays.
+                        outcome = "exists"
+                items.append(CardCopyItem(area, card.vehicle_type, card.kind, outcome))
+        if confirm:
+            made = sum(item.outcome == "created" for item in items)
+            RateCardCopy.objects.create(
+                actor=actor,
+                source_area=source_area,
+                target_area_ids=[str(area.pk) for area in target_areas],
+                created_count=made,
+                skipped_count=len(items) - made,
+            )
+            logger.info(
+                "ride_rate_cards_copied",
+                extra={
+                    "source_area_id": str(source_area.pk),
+                    "target_area_ids": ",".join(str(area.pk) for area in target_areas),
+                    "cards_created": str(made),
+                    "actor_id": str(getattr(actor, "pk", "")),
+                },
+            )
+    return items
 
 
 def _card_log(card: RideRateCard, user: Any) -> dict[str, str]:

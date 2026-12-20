@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 
-import { Alert } from "react-native";
+import { AccessibilityInfo, Alert } from "react-native";
 
 import { canRiderCancel, etaText, rideStage, shareTripText } from "../ride-stage";
 import { RideScreen } from "./RideScreen";
@@ -11,6 +11,10 @@ const mockRate = jest.fn();
 const mockSos = jest.fn();
 let mockRide: Record<string, unknown>;
 
+jest.mock("lottie-react-native", () => {
+  const { View } = jest.requireActual("react-native");
+  return { __esModule: true, default: () => <View testID="trip-tick" /> };
+});
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: mockReplace }),
   useLocalSearchParams: () => ({ rideId: "ride-1" }),
@@ -24,7 +28,7 @@ jest.mock("react-native-maps", () => {
       return this.props.children ?? null;
     }
   }
-  return { __esModule: true, default: MockMap, Marker: View, Polyline: View };
+  return { __esModule: true, default: MockMap, Marker: View, Polyline: View, Circle: View };
 });
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -81,6 +85,7 @@ async function renderRide() {
 }
 
 beforeEach(() => {
+  jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
   mockReplace.mockClear();
   mockCancel.mockReset();
   mockRate.mockReset();
@@ -112,7 +117,9 @@ describe("ride stages", () => {
 });
 
 test("searching, and searching again after a captain cancels", async () => {
-  expect((await renderRide()).getByText("Finding your captain…")).toBeTruthy();
+  const searching = await renderRide();
+  expect(searching.getByText("Finding your captain…")).toBeTruthy();
+  expect(searching.getByText("We're still looking. You can cancel at any time.")).toBeTruthy();
 
   mockRide = ride("SEARCHING", { searching_again: true });
   expect((await renderRide()).getByText("Finding another captain…")).toBeTruthy();
@@ -140,7 +147,7 @@ test("in the trip, no code and no cancel", async () => {
   expect(view.getByText("Share")).toBeTruthy();
 });
 
-test("on the trip, the full addresses and vehicle are shown, never cut short, with no profile picture", async () => {
+test("on the trip, the full addresses and vehicle are shown, never cut short, with the captain's photo", async () => {
   const pickup = "Alappuzha Beach Road, Near the Lighthouse, Alappuzha, Kerala 688001";
   const drop = "Boat Jetty, Finishing Point Road, Alappuzha, Kerala 688012";
   mockRide = ride("IN_TRIP", {
@@ -153,7 +160,32 @@ test("on the trip, the full addresses and vehicle are shown, never cut short, wi
   for (const text of [pickup, drop, /Honda Shine, White/]) {
     expect(view.getByText(text).props.numberOfLines).toBeUndefined();
   }
+  expect(view.getByLabelText("Photo of Ravi")).toBeTruthy();
+});
+
+test("the captain card shows the plate in full while the ride is live", async () => {
+  mockRide = ride("CAPTAIN_ASSIGNED", { captain: CAPTAIN });
+  const view = await renderRide();
+
+  expect(view.getByLabelText("Number plate T S 0 9 T C 0 0 0 1")).toBeTruthy();
+});
+
+test("a captain without a photo shows their initial", async () => {
+  mockRide = ride("CAPTAIN_ASSIGNED", { captain: { ...CAPTAIN, photo_url: null } });
+  const view = await renderRide();
+
+  expect(view.getByText("R")).toBeTruthy();
   expect(view.queryByLabelText("Photo of Ravi")).toBeNull();
+});
+
+test("after the trip the captain stays on the page, with only the end of the plate", async () => {
+  const ended = { ...CAPTAIN, vehicle: { ...CAPTAIN.vehicle, registration_number: "0001" } };
+  mockRide = ride("COMPLETED", { captain: ended, my_rating: 5 });
+  const view = await renderRide();
+
+  expect(view.getByText("Ravi")).toBeTruthy();
+  expect(view.getByText("•••• 0001")).toBeTruthy();
+  expect(view.queryByText("TS09TC0001")).toBeNull();
 });
 
 test("SOS asks first, then alerts support and offers the emergency number", async () => {
@@ -194,6 +226,18 @@ test("after the trip, one sheet says what to pay, over a centred Trip complete p
   expect(view.getByText("Cash or UPI, straight to your captain.")).toBeTruthy();
   expect(view.getAllByText("₹43").length).toBeGreaterThan(0); // the amount, large, in the sheet
   expect(view.getByText("How was your ride with Ravi?")).toBeTruthy();
+});
+
+test("the tick plays on Trip complete, and gives way to a still icon when animations are removed", async () => {
+  mockRide = ride("COMPLETED", { captain: CAPTAIN, final_fare_paise: 4300 });
+  const view = await renderRide();
+  expect(view.getByTestId("trip-tick")).toBeTruthy();
+  await view.unmount();
+
+  jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+  const still = await renderRide();
+  await waitFor(() => expect(still.queryByTestId("trip-tick")).toBeNull());
+  expect(still.getByText("Trip complete")).toBeTruthy();
 });
 
 test("after the trip, the rider rates the captain once", async () => {

@@ -274,6 +274,9 @@ def test_every_parcel_notice_renders_and_carries_no_personal_details(
             "amount",
             "partner_name",
             "pickup_distance_m",
+            "pickup_km",
+            "trip_km",
+            "expires_at",
         }
 
 

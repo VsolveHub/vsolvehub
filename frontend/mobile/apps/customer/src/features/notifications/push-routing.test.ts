@@ -15,6 +15,13 @@ describe("resolveCustomerPush", () => {
     });
   });
 
+  it("opens the ride for a ride notice", () => {
+    expect(resolveCustomerPushData({ target: { kind: "RIDE", id: "ride-1" } })).toEqual({
+      type: "route",
+      href: "/rides/ride/ride-1",
+    });
+  });
+
   it("opens notifications when the kind is unknown", () => {
     expect(resolveCustomerPush({ kind: "PAYOUT_BATCH", id: "x" })).toEqual({ type: "notifications" });
     expect(resolveCustomerPush(null)).toEqual({ type: "notifications" });

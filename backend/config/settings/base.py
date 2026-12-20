@@ -257,6 +257,10 @@ REST_FRAMEWORK = {
         # The pay box (`commerce.views.PaymentPreviewView`), keyed per customer. Far above anyone
         # flipping switches on a pay screen; low enough that coupon codes cannot be guessed.
         "payment_preview": "30/min",
+        # Place suggestions while typing (billed per request); signed-in riders only.
+        "places": "90/min",
+        # One details call per pick, so far below typing; a script cannot run up Google charges.
+        "place_details": "20/min",
         "serviceability": "60/min",
         # M2 abuse controls (`M2-BE-803`), enforced by `common.throttling.ScopedWriteThrottle`
         # and keyed per authenticated user.
@@ -489,7 +493,7 @@ BOOKING_FEE_GST_BASIS_POINTS = 1_800
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.153.0",
+    "VERSION": "1.160.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -970,6 +974,8 @@ GEOCODING_PROVIDER = env("GEOCODING_PROVIDER", default="unconfigured")
 GOOGLE_MAPS_SERVER_KEY = env("GOOGLE_MAPS_SERVER_KEY", default="")
 GEOCODING_TIMEOUT_SECONDS = env.float("GEOCODING_TIMEOUT_SECONDS", default=3.0)
 GEOCODING_CACHE_SECONDS = env.int("GEOCODING_CACHE_SECONDS", default=60 * 60 * 24 * 7)
+# Place suggestions are kept only briefly (Google's terms do not allow long storage of them).
+PLACES_AUTOCOMPLETE_CACHE_SECONDS = env.int("PLACES_AUTOCOMPLETE_CACHE_SECONDS", default=600)
 # 60: the Partner app re-asks for the road route as the Partner moves; a minute per rounded
 # origin keeps a still Partner, or a re-rendering screen, at one Routes API call a minute.
 ROUTING_CACHE_SECONDS = env.int("ROUTING_CACHE_SECONDS", default=60)
@@ -988,7 +994,7 @@ RIDES_DISPATCH_RADII_M = [
     int(radius) for radius in env.list("RIDES_DISPATCH_RADII_M", default=["2000", "4000", "6000"])
 ]
 RIDES_OFFERS_PER_ROUND = env.int("RIDES_OFFERS_PER_ROUND", default=3)
-RIDES_OFFER_SECONDS = env.int("RIDES_OFFER_SECONDS", default=15)
+RIDES_OFFER_SECONDS = env.int("RIDES_OFFER_SECONDS", default=45)
 # The start OTP is HMAC(secret, ride id). No default on purpose: without it a ride cannot start.
 RIDES_OTP_SECRET = env("RIDES_OTP_SECRET", default="")
 # "Arrived" is accepted only this close to the pickup, from a fresh ping (see below).
@@ -1033,6 +1039,9 @@ RIDES_OUTSTATION_MIN_KM = env.int("RIDES_OUTSTATION_MIN_KM", default=40)
 RIDES_OUTSTATION_MAX_TRIP_DAYS = env.int("RIDES_OUTSTATION_MAX_TRIP_DAYS", default=7)
 # Rental km from the GPS track (D11) skip points less accurate than this.
 RIDES_TRACK_MAX_ACCURACY_M = env.int("RIDES_TRACK_MAX_ACCURACY_M", default=50)
+# "Recent" on Where to: how many drop places, found among how many of the latest rides.
+RIDES_RECENT_PLACES_LIMIT = env.int("RIDES_RECENT_PLACES_LIMIT", default=5)
+RIDES_RECENT_PLACES_SCAN = env.int("RIDES_RECENT_PLACES_SCAN", default=50)
 # Who Rides (rides, Pick up & Drop, Rental, Outstation) is open to: "off", "testers" (only the
 # phone numbers in RIDES_TESTER_PHONES, comma separated) or "everyone" (the launch). Closed by
 # default; Operations always sees the Rides console. See apps.rides.access.

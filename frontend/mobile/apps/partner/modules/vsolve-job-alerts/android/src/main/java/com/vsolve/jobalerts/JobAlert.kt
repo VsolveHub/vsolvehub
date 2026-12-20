@@ -5,7 +5,8 @@ import org.json.JSONObject
 /**
  * One alert this module rings for, read from a push's `data` (`apps.mobile.onesignal_delivery`).
  *
- * Two kinds: a real visit offer (`partner.offer_created`) and the setup's test alert
+ * Three kinds: a real visit offer (`partner.offer_created`), a ride or parcel offer
+ * (`rides.rides_offer_new`, `rides.parcel_offer_new`) and the setup's test alert
  * (`partner.job_alert_test`). Every other push is left to OneSignal to draw as usual.
  */
 data class JobAlert(
@@ -17,13 +18,14 @@ data class JobAlert(
   /** When the offer's answer window closes (epoch ms). The ring never outlives it. */
   val expiresAtMillis: Long,
 ) {
-  enum class Kind { OFFER, TEST }
+  enum class Kind { OFFER, RIDE_OFFER, TEST }
 
   val notificationId: Int get() = key.hashCode()
 
   companion object {
     const val OFFER_PURPOSE = "partner.offer_created"
     const val TEST_PURPOSE = "partner.job_alert_test"
+    val RIDE_OFFER_PURPOSES = setOf("rides.rides_offer_new", "rides.parcel_offer_new")
 
     /** A test alert rings for this long: long enough to hear with the phone in a pocket. */
     private const val TEST_RING_MILLIS = 30_000L
@@ -33,15 +35,17 @@ data class JobAlert(
 
     fun from(data: JSONObject?, title: String?, body: String?, nowMillis: Long): JobAlert? {
       if (data == null) return null
-      return when (data.optString("purpose")) {
-        OFFER_PURPOSE -> {
+      val purpose = data.optString("purpose")
+      return when (purpose) {
+        OFFER_PURPOSE, in RIDE_OFFER_PURPOSES -> {
+          val isRide = purpose in RIDE_OFFER_PURPOSES
           val offerId = data.optString("offer_id").takeIf { it.isNotBlank() } ?: return null
           val deadline = parseInstant(data.optString("expires_at")) ?: (nowMillis + FALLBACK_RING_MILLIS)
           if (deadline <= nowMillis) return null
           JobAlert(
-            kind = Kind.OFFER,
+            kind = if (isRide) Kind.RIDE_OFFER else Kind.OFFER,
             key = offerId,
-            title = title?.takeIf { it.isNotBlank() } ?: "New job",
+            title = title?.takeIf { it.isNotBlank() } ?: if (isRide) "New ride request" else "New job",
             body = body?.takeIf { it.isNotBlank() } ?: data.optString("service_label"),
             expiresAtMillis = deadline,
           )

@@ -22,7 +22,7 @@ jest.mock("react-native-maps", () => {
       return this.props.children ?? null;
     }
   }
-  return { __esModule: true, default: MockMap, Marker: View, Polyline: View };
+  return { __esModule: true, default: MockMap, Marker: View, Polyline: View, Circle: View };
 });
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
