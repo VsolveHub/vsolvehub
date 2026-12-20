@@ -67,7 +67,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // service adds expo-task-manager and expo-intent-launcher (native), and FOREGROUND_SERVICE_LOCATION
   // needs its own Play Console declaration and video. 1.3.0 updates are published from
   // `release/partner-1.3.0-ota` (main 813bcddb, the commit before Rides was merged).
-  version: "1.4.0",
+  version: "1.5.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
   // The window behind every screen. Without it Android paints its own dark-theme grey on a phone

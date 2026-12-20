@@ -29,6 +29,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { joinSpoken, useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 import { SUPPORT } from "@/lib/support";
 
 import {
@@ -172,15 +173,34 @@ export function AssistantScreen({
     });
   }, []);
 
+  // Speaking adds to what is already typed. The words stay in the box for the customer to check
+  // and send: the assistant can book, and recognisers mishear dates and times.
+  const typedBeforeSpeaking = useRef("");
+  const hearMessage = useCallback(
+    (spoken: string) => setDraft(joinSpoken(typedBeforeSpeaking.current, spoken).slice(0, MAX_MESSAGE_LENGTH)),
+    [],
+  );
+  const voice = useVoiceInput({ purpose: "message", inputRef, onPartial: hearMessage, onFinal: hearMessage });
+  const { cancel: cancelVoice } = voice;
+  const micVoice = {
+    ...voice,
+    toggle: () => {
+      if (!voice.listening) typedBeforeSpeaking.current = draft;
+      voice.toggle();
+    },
+  };
+
   const sendText = useCallback(
     (text: string) => {
       const trimmed = text.trim().slice(0, MAX_MESSAGE_LENGTH);
       if (!trimmed || !token || send.isPending) return;
+      // Sent while still speaking: later words must not refill the box.
+      cancelVoice();
       setPending(trimmed);
       setDraft("");
       send.mutate(trimmed, { onSettled: () => setPending(null) });
     },
-    [send, token],
+    [cancelVoice, send, token],
   );
 
   // New chat (+), the same rule as the website. A chat nobody has written in is already a new
@@ -352,6 +372,7 @@ export function AssistantScreen({
         ) : null}
       </ScrollView>
 
+      <VoiceMessage voice={voice} className="mt-0 border-t border-warm-100 bg-white px-4 pt-2" />
       <View
         style={
           variant === "popup"
@@ -367,12 +388,17 @@ export function AssistantScreen({
           onChangeText={setDraft}
           multiline
           maxLength={MAX_MESSAGE_LENGTH}
-          placeholder={aiAnswers ? PLACEHOLDER.ai : PLACEHOLDER.guided}
+          placeholder={voicePlaceholder(
+            voice.listening,
+            aiAnswers ? PLACEHOLDER.ai : PLACEHOLDER.guided,
+            aiAnswers ? "AC not cooling, tomorrow evening" : "AC repair",
+          )}
           placeholderTextColor={COLOR_TOKENS.textMuted}
           accessibilityLabel="Your message"
           textAlignVertical="center"
           className="max-h-28 min-h-11 flex-1 rounded-2xl border border-line bg-[#F8F7F5] px-4 py-2.5 text-sm text-text"
         />
+        <VoiceMicButton voice={micVoice} size="lg" className={voice.listening ? undefined : "border border-line bg-white"} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send"

@@ -7,7 +7,11 @@ import type { RequirementService } from "@/features/requirement/adapters";
 
 /** What the crew service includes and leaves out, from the catalogue's own policy lines. */
 export function hasAboutContent(service: RequirementService): boolean {
-  return service.policies.some((policy) => policy.kind !== "PROCESS");
+  // Only the three kinds this panel draws. `PROCESS`, `CUSTOMER_PROVIDES` and `FAQ` rows have
+  // their own sections, so a service with only those has nothing to show here.
+  return service.policies.some((policy) =>
+    ["INCLUDED", "EXCLUDED", "GOOD_TO_KNOW"].includes(policy.kind),
+  );
 }
 
 function lines(service: RequirementService, kind: string): string[] {

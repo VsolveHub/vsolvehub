@@ -1,8 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { Linking } from "react-native";
 
+import { ExpoSpeechRecognitionModule as speech, heard, resetSpeech } from "@/test/fake-speech-recognition";
+
 import { AssistantPopup, AssistantScreen } from "./assistant-screen";
+
+jest.mock("expo-speech-recognition", () => jest.requireActual("@/test/fake-speech-recognition"));
 
 const mockClient = { GET: jest.fn(), POST: jest.fn() };
 
@@ -92,6 +96,37 @@ describe("AssistantScreen", () => {
     mockKvGet.mockResolvedValue(null);
     mockKvSet.mockClear();
     mockKvRemove.mockClear();
+    resetSpeech();
+  });
+
+  it("adds spoken words to what is typed without sending, and Send stops listening", async () => {
+    const fetchMock = jest.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => undefined));
+    mockClient.POST.mockResolvedValue(reply(created));
+    const screen = await renderScreen();
+    await conversationReady();
+
+    await fireEvent.changeText(screen.getByLabelText("Your message"), "Need");
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Speak your message"));
+    });
+    expect(screen.getByLabelText("Stop listening")).toBeTruthy();
+    await act(async () => heard("AC repair tomorrow", false));
+
+    expect(screen.getByLabelText("Your message").props.value).toBe("Need AC repair tomorrow");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Send"));
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(await (fetchMock.mock.calls[0]?.[0] as Request).text()).toContain("Need AC repair tomorrow");
+    expect(speech.abort).toHaveBeenCalled();
+    expect(screen.getByLabelText("Speak your message")).toBeTruthy();
+
+    // Words the recogniser sends after Send do not refill the box.
+    await act(async () => heard("AC repair tomorrow evening", true));
+    expect(screen.getByLabelText("Your message").props.value).toBe("");
+    fetchMock.mockRestore();
   });
 
   it("keeps no chat history: no history button, and an old saved list is wiped from the phone", async () => {

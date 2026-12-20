@@ -16,6 +16,7 @@ import { bookingModeLabel, rankCatalogMatches } from "@/features/catalog/search"
 import { serviceHref } from "@/features/catalog/service-href";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { useIsDesktop } from "@/lib/responsive";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 import { ServiceIcon } from "@/features/catalog/icon-catalogue/service-icon-view";
 
 export function CatalogScreen() {
@@ -61,6 +62,9 @@ export function CatalogScreen() {
   }, []);
   const [refreshing, setRefreshing] = useState(false);
   const open = searchOpen || query.trim().length > 0;
+  // Home's voice search lands here, so the customer can speak again without going back. The words
+  // fill the box and the results below follow them, exactly as typing does.
+  const voice = useVoiceInput({ inputRef, onPartial: setQuery, onFinal: setQuery });
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -90,6 +94,7 @@ export function CatalogScreen() {
             accessibilityState={{ expanded: open }}
             onPress={() => {
               if (open) {
+                voice.stop();
                 setQuery("");
                 setSearchOpen(false);
                 if (params.search || params.q || params.t) {
@@ -117,22 +122,26 @@ export function CatalogScreen() {
         </View>
 
         {open ? (
-          <View className="mt-3 h-11 flex-row items-center rounded-full border border-line/80 bg-surface-sunken px-4">
-            <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={2}>
-              <Circle cx={11} cy={11} r={7} />
-              <Path d="m20 20-3.5-3.5" strokeLinecap="round" />
-            </Svg>
-            <TextInput
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search services..."
-              placeholderTextColor={COLOR_TOKENS.textMuted}
-              autoFocus
-              ref={inputRef}
-              style={{ outline: "none" } as never}
-              className="ml-3 h-11 flex-1 text-sm font-medium text-navy-900"
-            />
+          <View className="mt-3">
+            <View className="h-11 flex-row items-center rounded-full border border-line/80 bg-surface-sunken pl-4 pr-1">
+              <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={2}>
+                <Circle cx={11} cy={11} r={7} />
+                <Path d="m20 20-3.5-3.5" strokeLinecap="round" />
+              </Svg>
+              <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                value={query}
+                onChangeText={setQuery}
+                placeholder={voicePlaceholder(voice.listening, "Search services...", "AC repair")}
+                placeholderTextColor={COLOR_TOKENS.textMuted}
+                autoFocus
+                ref={inputRef}
+                style={{ outline: "none" } as never}
+                className="ml-3 h-11 flex-1 text-sm font-medium text-navy-900"
+              />
+              <VoiceMicButton voice={voice} className="ml-1" />
+            </View>
+            <VoiceMessage voice={voice} className="px-4" />
           </View>
         ) : null}
 

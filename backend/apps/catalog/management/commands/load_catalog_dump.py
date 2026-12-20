@@ -215,7 +215,9 @@ class Command(BaseCommand):
             # authored in `seed_m2_demo`, and overwriting them here is what put beauty-salon
             # exclusions on a demolition crew.
             return
-        ServicePolicy.objects.filter(service=service).update(is_active=False)
+        ServicePolicy.objects.filter(service=service, kind__in=ServicePolicy.SEEDED_KINDS).update(
+            is_active=False
+        )
         rows: list[tuple[str, str, str, int]] = [
             (ServicePolicy.Kind.PROCESS, step.title, step.text, order)
             for order, step in enumerate(content.process, start=1)
@@ -313,25 +315,28 @@ class Command(BaseCommand):
         )
 
     def _seed_a1_config(self, variant: ServiceVariant) -> None:
+        configuration = {
+            "status": A1VariantConfiguration.Status.ACTIVE,
+            "scope_schema": {
+                "version": 1,
+                "questions": [
+                    {"code": "quantity", "kind": "INTEGER", "required": True, "minimum": 1},
+                ],
+            },
+            "out_of_scope_rules": [],
+            "evidence_policy": {
+                "before_photos_required": True,
+                "after_photos_required": True,
+                "completion_checklist_required": True,
+            },
+        }
+        # The tools only on create: after that they belong to `apply_service_prep` and Operations,
+        # and a re-load must not wipe them.
         A1VariantConfiguration.objects.update_or_create(
             variant=variant,
             version=1,
-            defaults={
-                "status": A1VariantConfiguration.Status.ACTIVE,
-                "scope_schema": {
-                    "version": 1,
-                    "questions": [
-                        {"code": "quantity", "kind": "INTEGER", "required": True, "minimum": 1},
-                    ],
-                },
-                "required_equipment": [],
-                "out_of_scope_rules": [],
-                "evidence_policy": {
-                    "before_photos_required": True,
-                    "after_photos_required": True,
-                    "completion_checklist_required": True,
-                },
-            },
+            defaults=configuration,
+            create_defaults={**configuration, "required_equipment": []},
         )
 
     def _seed_m2_config(self, variant: ServiceVariant) -> None:

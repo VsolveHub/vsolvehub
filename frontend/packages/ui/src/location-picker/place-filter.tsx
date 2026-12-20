@@ -3,7 +3,7 @@
 
 import { APIProvider, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { LocateFixed, MapPin } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "../cn";
 import { useTOrDefault } from "../i18n";
@@ -57,6 +57,8 @@ export interface PlaceFilterProps {
   onChange: (value: PlaceFilterValue, applyNow: boolean) => void;
   placeholder?: string;
   className?: string;
+  /** An extra control inside the box, before Near me (the customer site puts its voice mic here). */
+  trailing?: ReactNode;
 }
 
 const SEARCH_MIN_CHARS = 2;
@@ -83,6 +85,7 @@ function FilterBody({
   onChange,
   placeholder,
   className,
+  trailing,
   withSuggestions = false,
 }: Omit<PlaceFilterProps, "apiKey"> & { withSuggestions?: boolean }) {
   const tf = useTOrDefault();
@@ -140,6 +143,7 @@ function FilterBody({
           placeholder={placeholder ?? tf("ui.placeFilter.placeholder", "City or area")}
           className="w-full min-w-0 bg-transparent py-2.5 text-base text-text placeholder:text-text-secondary/70 focus:outline-none sm:text-sm"
         />
+        {trailing}
         <button
           type="button"
           onClick={() => void nearMe()}

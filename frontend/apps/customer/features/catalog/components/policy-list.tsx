@@ -1,7 +1,7 @@
 import type { ServiceDetail } from "../queries";
 
 /**
- * What is and is not covered.
+ * What is and is not covered, and what to note.
  *
  * Grouped by kind rather than rendered as one list, because "we replace the
  * socket" and "we do not rewire the circuit" answer different questions, and
@@ -15,8 +15,18 @@ import type { ServiceDetail } from "../queries";
 const GROUPS = [
   { kind: "INCLUDED", heading: "What's included", tone: "text-success-text" },
   { kind: "EXCLUDED", heading: "Not included", tone: "text-danger-text" },
-  { kind: "GOOD_TO_KNOW", heading: "Good to know", tone: "text-text-secondary" },
+  // Renamed from "Good to know" (20 December 2026). The theme's info colour, not a new blue.
+  { kind: "GOOD_TO_KNOW", heading: "Please note", tone: "text-info-text" },
 ] as const;
+
+/** The kinds this list can show. `PROCESS`, `CUSTOMER_PROVIDES` and `FAQ` have their own sections. */
+export type PolicyListKind = (typeof GROUPS)[number]["kind"];
+
+const ALL_KINDS: readonly PolicyListKind[] = GROUPS.map((group) => group.kind);
+
+/** The small uppercase heading every service-sheet section uses, so they read as one set. */
+export const SECTION_HEADING_CLASS =
+  "text-sm font-bold uppercase tracking-[0.08em] text-text-secondary";
 
 function Mark({ kind }: { kind: (typeof GROUPS)[number]["kind"] }) {
   const shared = {
@@ -51,23 +61,36 @@ function Mark({ kind }: { kind: (typeof GROUPS)[number]["kind"] }) {
   );
 }
 
-export function PolicyList({ policies }: { policies: ServiceDetail["policies"] }) {
-  const groups = GROUPS.map((group) => ({
-    ...group,
-    items: policies.filter(
-      (policy) => policy.kind === group.kind && !/(?:warranty|guarantee|workmanship)/i.test(policy.text),
-    ),
-  })).filter((group) => group.items.length > 0);
+/**
+ * `kinds` picks which groups this instance shows, so a screen can put "What's included" and
+ * "Not included" in one card and "Please note" on its own further down. Defaults to all three.
+ */
+export function PolicyList({
+  policies,
+  kinds = ALL_KINDS,
+}: {
+  policies: ServiceDetail["policies"];
+  kinds?: readonly PolicyListKind[];
+}) {
+  const groups = GROUPS.filter((group) => kinds.includes(group.kind))
+    .map((group) => ({
+      ...group,
+      items: policies
+        .filter(
+          (policy) =>
+            policy.kind === group.kind && !/(?:warranty|guarantee|workmanship)/i.test(policy.text),
+        )
+        .sort((a, b) => a.display_order - b.display_order),
+    }))
+    .filter((group) => group.items.length > 0);
 
   if (groups.length === 0) return null;
 
   return (
-    <div className="grid gap-6 sm:grid-cols-2">
+    <div className={groups.length > 1 ? "grid gap-6 sm:grid-cols-2" : "grid gap-6"}>
       {groups.map((group) => (
         <div key={group.kind}>
-          <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-text-secondary">
-            {group.heading}
-          </h2>
+          <h2 className={SECTION_HEADING_CLASS}>{group.heading}</h2>
           <ul className="mt-3 space-y-2">
             {group.items.map((policy) => (
               <li key={policy.id} className="flex gap-2 text-sm text-text">

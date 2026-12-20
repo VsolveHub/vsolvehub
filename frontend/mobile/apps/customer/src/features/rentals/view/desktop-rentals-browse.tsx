@@ -9,6 +9,7 @@ import { Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { PlaceFilter } from "@/features/browse/place-filter";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 import {
   EMPTY_PLACE,
   NearbyNotice,
@@ -98,11 +99,21 @@ export function DesktopRentalsBrowse() {
     staleTime: 30_000,
   });
 
-  const handleSearchSubmit = () => {
-    setAppliedQuery(draftQuery);
+  // `overrideQuery` carries words newer than the draft state (voice).
+  const handleSearchSubmit = (overrideQuery?: string) => {
+    setAppliedQuery(typeof overrideQuery === "string" ? overrideQuery : draftQuery);
     setAppliedPlace(draftPlace);
     setVisible(12);
   };
+
+  // Speech fills the box as it is heard and the finished words search at once.
+  const voice = useVoiceInput({
+    onPartial: setDraftQuery,
+    onFinal: (text) => {
+      setDraftQuery(text);
+      handleSearchSubmit(text);
+    },
+  });
 
   const handlePlaceChange = (next: PlaceFilterValue, applyNow: boolean) => {
     setDraftPlace(next);
@@ -206,17 +217,21 @@ export function DesktopRentalsBrowse() {
           {/* Search Bar Container inside dark banner */}
           <View className="relative z-10 mt-8 flex-col gap-3 rounded-2xl bg-white p-2.5 shadow-2xl md:flex-row md:items-center border border-slate-100">
             {/* Input 1: Tools Query */}
-            <View className="flex-1 flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-warm-50 px-3.5 py-2.5 focus-within:border-navy-900">
-              <Search size={16} color="#6B6560" />
-              <TextInput
-                maxFontSizeMultiplier={maxFontScale}
-                value={draftQuery}
-                onChangeText={setDraftQuery}
-                onSubmitEditing={handleSearchSubmit}
-                placeholder="Search tools (e.g. Bosch Drill, Angle Grinder, Carpentry Kit)"
-                placeholderTextColor="rgba(107,101,96,0.7)"
-                className="w-full bg-transparent text-sm text-navy-900 p-0 focus:outline-none"
-              />
+            <View className="flex-1">
+              <View className="flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-warm-50 py-1.5 pl-3.5 pr-1.5 focus-within:border-navy-900">
+                <Search size={16} color="#6B6560" />
+                <TextInput
+                  maxFontSizeMultiplier={maxFontScale}
+                  value={draftQuery}
+                  onChangeText={setDraftQuery}
+                  onSubmitEditing={() => handleSearchSubmit()}
+                  placeholder={voicePlaceholder(voice.listening, "Search tools (e.g. Bosch Drill, Angle Grinder, Carpentry Kit)", "drill machine")}
+                  placeholderTextColor="rgba(107,101,96,0.7)"
+                  className="min-w-0 flex-1 bg-transparent py-1 text-sm text-navy-900 focus:outline-none"
+                />
+                <VoiceMicButton voice={voice} size="sm" />
+              </View>
+              <VoiceMessage voice={voice} className="px-1" />
             </View>
 
             {/* Input 2: Location */}
@@ -225,7 +240,7 @@ export function DesktopRentalsBrowse() {
                 value={draftPlace}
                 onChange={handlePlaceChange}
                 placeholder="Location (e.g. Hyderabad)"
-                onSubmit={handleSearchSubmit}
+                onSubmit={() => handleSearchSubmit()}
               />
             </View>
 
@@ -233,7 +248,7 @@ export function DesktopRentalsBrowse() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Search Gear"
-              onPress={handleSearchSubmit}
+              onPress={() => handleSearchSubmit()}
               className="rounded-xl bg-[#EA580C] hover:bg-[#D94E08] px-6 py-3 items-center justify-center cursor-pointer transition shadow-sm"
             >
               <Text className="text-sm font-bold text-white">Search Gear</Text>

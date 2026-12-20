@@ -7,6 +7,7 @@ import { Pressable, TextInput, View } from "react-native";
 import type { PlaceFilterValue } from "@/features/browse/nearby";
 import { hasPoint } from "@/features/browse/nearby";
 import { PlaceFilter } from "@/features/browse/place-filter";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 import {
   SLIDER_MAX_PAISE,
   SLIDER_MIN_PAISE,
@@ -145,6 +146,14 @@ export function StaySidebarFilters({
   onClearFilters,
 }: StaySidebarFiltersProps) {
   const maxFontScale = useMaxFontScale();
+  // Speech fills the box as it is heard and the finished words search at once: no Apply tap.
+  const voice = useVoiceInput({
+    onPartial: onDraftQueryChange,
+    onFinal: (text) => {
+      onDraftQueryChange(text);
+      onSearchSubmit(text);
+    },
+  });
   const sortOptions = SORT_OPTIONS.map((option) =>
     option.value === "newest" && hasPoint(appliedPlace)
       ? { ...option, label: "Nearest First" }
@@ -192,7 +201,7 @@ export function StaySidebarFilters({
             onChangeText={onDraftQueryChange}
             onSubmitEditing={() => onSearchSubmit()}
             returnKeyType="search"
-            placeholder="Search PG, hostel, hotel..."
+            placeholder={voicePlaceholder(voice.listening, "Search PG, hostel, hotel...", "PG")}
             placeholderTextColor={COLOR_TOKENS.textMuted}
             className="min-w-0 flex-1 py-1 text-xs text-navy-900"
           />
@@ -209,7 +218,9 @@ export function StaySidebarFilters({
               <X size={14} color={COLOR_TOKENS.textMuted} />
             </Pressable>
           ) : null}
+          <VoiceMicButton voice={voice} size="sm" />
         </View>
+        <VoiceMessage voice={voice} className="mt-0" />
         <PlaceFilter
           value={draftPlace}
           onChange={onPlaceChange}

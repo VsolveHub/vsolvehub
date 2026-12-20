@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { FakeRecognition } from "@/features/voice/fake-recognition";
 
 import { BookingsSearchField } from "./bookings-search-field";
 
@@ -15,6 +17,24 @@ function SearchHarness() {
 }
 
 describe("BookingsSearchField", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("filters by spoken words, and keeps the mic beside Clear so listening can be stopped", () => {
+    FakeRecognition.install();
+    render(<SearchHarness />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
+    act(() => FakeRecognition.last!.hear("AC repair", false));
+
+    expect(screen.getByText("Query: AC repair")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /clear search/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Stop voice search" }));
+    expect(FakeRecognition.last!.stop).toHaveBeenCalled();
+    expect(screen.getByText("Query: AC repair")).toBeInTheDocument();
+  });
+
   it("has an accessible name and the production placeholder", () => {
     render(<BookingsSearchField value="" onChange={() => undefined} />);
 

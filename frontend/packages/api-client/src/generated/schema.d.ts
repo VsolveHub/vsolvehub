@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.152.0)
- * Checksum: 32a88dfb16761baa
+ * Source:   contracts/openapi/v1.yaml (version 1.153.0)
+ * Checksum: 4e7b041c284e8fb3
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -5794,7 +5794,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The type of the None singleton. */
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
         post: operations["ops_coupons_activate_create"];
         delete?: never;
         options?: never;
@@ -5811,7 +5811,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The type of the None singleton. */
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
         post: operations["ops_coupons_end_create"];
         delete?: never;
         options?: never;
@@ -5828,7 +5828,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The type of the None singleton. */
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
         post: operations["ops_coupons_pause_create"];
         delete?: never;
         options?: never;
@@ -5845,7 +5845,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The type of the None singleton. */
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
         post: operations["ops_coupons_resume_create"];
         delete?: never;
         options?: never;
@@ -25217,9 +25217,11 @@ export interface components {
          *     * `EXCLUDED` - Not included
          *     * `GOOD_TO_KNOW` - Good to know
          *     * `PROCESS` - Process step
+         *     * `CUSTOMER_PROVIDES` - Customer keeps ready
+         *     * `FAQ` - Common question
          * @enum {string}
          */
-        ServicePolicyKindEnum: "INCLUDED" | "EXCLUDED" | "GOOD_TO_KNOW" | "PROCESS";
+        ServicePolicyKindEnum: "INCLUDED" | "EXCLUDED" | "GOOD_TO_KNOW" | "PROCESS" | "CUSTOMER_PROVIDES" | "FAQ";
         ServiceQuestion: {
             /** Format: uuid */
             readonly id: string;
@@ -25271,6 +25273,7 @@ export interface components {
             readonly task_lines: components["schemas"]["A1TaskLine"][];
             required_skill_code: string;
             readonly questions: components["schemas"]["ServiceQuestion"][];
+            readonly equipment: string[];
         };
         ServiceabilityRequestRequest: {
             postal_code: string;

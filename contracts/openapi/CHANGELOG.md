@@ -1,5 +1,19 @@
 # API Contract Changelog
 
+## 1.153.0 - Service detail: equipment per option; policy kinds CUSTOMER_PROVIDES and FAQ (20 December 2026)
+
+- `GET /services/{slug}/` (and `/configuration/`): each `variants[]` row adds `equipment`, the
+  tools the professional brings, read from the option's ACTIVE A1 configuration
+  (`required_equipment`). Trimmed, blanks and case-insensitive repeats dropped, in the order
+  Operations wrote them; `[]` when there is no ACTIVE configuration. Service cards do not carry
+  it, and what a Partner sees in a job offer is unchanged.
+- `ServicePolicy.kind` adds `CUSTOMER_PROVIDES` ("Please keep ready": `text` is a 1–3 word
+  label, `title` blank) and `FAQ` (`title` is the question, `text` the answer). Both come back in
+  `policies` like the other kinds; inactive rows do not. Operations enter them in Django admin.
+- Behaviour only: the catalog seed and import commands now switch off only the kinds they write
+  (`INCLUDED`, `EXCLUDED`, `GOOD_TO_KNOW`, `PROCESS`), so a re-run keeps the rows Operations
+  entered.
+
 ## 1.152.0 - Stays documents and finance fixes (17 December 2026) (was 1.146.0 on `feat/stays-monetisation`)
 
 - Behaviour only: a card payment that lands after its payment window closed takes the wallet

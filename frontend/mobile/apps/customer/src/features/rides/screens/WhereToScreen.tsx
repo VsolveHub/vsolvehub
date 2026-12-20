@@ -9,7 +9,7 @@ import { Text } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import { ArrowLeft, ChevronDown, Clock, LocateFixed, MapPin, Search } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -23,6 +23,8 @@ import {
 } from "react-native";
 import MapView, { Marker, PROVIDER_DEFAULT, PROVIDER_GOOGLE, type MapPressEvent } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 
 import { LaterSheet } from "../LaterSheet";
 import { whenLabel } from "../later";
@@ -122,7 +124,13 @@ export function WhereToScreen({
 
   const setters = { pickup: setPickup, drop: setDrop };
 
+  // A spoken place fills the field being typed into and lists the same matches; the rider picks one.
+  const fieldRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const voice = useVoiceInput({ inputRef: fieldRef, onPartial: setQuery, onFinal: setQuery });
+
   function activate(field: Field | null) {
+    // Words meant for one field never land in the other.
+    if (voice.listening) voice.stop();
     setActive(field);
     setQuery("");
     setDebounced("");
@@ -330,19 +338,24 @@ export function WhereToScreen({
   function renderField(field: Field, value: Place | null, placeholder: string) {
     if (active === field) {
       return (
-        <View className="min-h-11 flex-row items-center gap-2 rounded-control border border-selected bg-surface px-3">
-          <Search size={16} color={MUTED} />
-          <TextInput
-            autoFocus
-            value={query}
-            onChangeText={setQuery}
-            placeholder={placeholder}
-            placeholderTextColor={MUTED}
-            autoCorrect={false}
-            returnKeyType="search"
-            accessibilityLabel={placeholder}
-            className="flex-1 py-2 text-base text-text"
-          />
+        <View>
+          <View className="min-h-11 flex-row items-center gap-2 rounded-control border border-selected bg-surface pl-3 pr-1">
+            <Search size={16} color={MUTED} />
+            <TextInput
+              ref={fieldRef}
+              autoFocus
+              value={query}
+              onChangeText={setQuery}
+              placeholder={voicePlaceholder(voice.listening, placeholder, "Hanamkonda")}
+              placeholderTextColor={MUTED}
+              autoCorrect={false}
+              returnKeyType="search"
+              accessibilityLabel={placeholder}
+              className="flex-1 py-2 text-base text-text"
+            />
+            <VoiceMicButton voice={voice} />
+          </View>
+          <VoiceMessage voice={voice} />
         </View>
       );
     }

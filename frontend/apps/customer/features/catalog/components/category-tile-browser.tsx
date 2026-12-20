@@ -19,8 +19,15 @@ import { RemoteImage } from "@/components/remote-image";
 import { ServicePhoto } from "./category-artwork";
 import { AddToCartButton } from "./add-to-cart-button";
 import { TileDesktopSplitPane } from "./tile-desktop-split-pane";
-import { PolicyList } from "./policy-list";
+import { PolicyList, SECTION_HEADING_CLASS } from "./policy-list";
+import { ProcessSteps } from "./process-steps";
+import { IconTileGrid } from "./icon-tile-grid";
+import { CancellationTerms } from "./cancellation-terms";
+import { ServiceFaqPreview } from "./service-faq-section";
 import { useServiceDetail } from "../client-queries";
+import { buildServiceFaqs } from "../service-faqs";
+import { COVER_KINDS, coverPolicies, keepReadyItems, serviceEquipment } from "../service-prep";
+import { useCancellationPolicy } from "@/features/legal/client-queries";
 import { useCart } from "@/features/checkout/queries";
 import { serviceHref } from "../service-href";
 import { addsToServiceCopy, durationLabel } from "../service-facts";
@@ -98,8 +105,19 @@ function WhatYouCanBookModal({
     ...(detail?.media?.map((m: { url: string }) => m.url) ?? []),
   ].filter(Boolean) as string[];
 
-  const nonProcessPolicies = detail?.policies?.filter((p) => p.kind !== "PROCESS" && !/(?:warranty|guarantee|workmanship)/i.test(p.text)) ?? [];
+  const cover = coverPolicies(detail?.policies);
   const variants = detail?.variants ?? [];
+  // The same steps the service page shows under "How it works", called "Our process" here.
+  const processSteps = detail?.policies?.filter((policy) => policy.kind === "PROCESS") ?? [];
+  // Every section below is read from the server and hidden when it has nothing to say.
+  const equipment = serviceEquipment(detail?.variants);
+  const keepReady = keepReadyItems(detail?.policies);
+  const cancellation = useCancellationPolicy();
+  // The cancellation ladder is the priced-visit policy, so only a service with priced options
+  // shows it. Day hire and quoted work have their own terms.
+  const showCancellation = detail !== undefined && variants.length > 0;
+  const faqs = detail ? buildServiceFaqs(detail) : [];
+  const fullDetailsHref = `/catalog/${categorySlug}/${service.slug}`;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -284,10 +302,10 @@ function WhatYouCanBookModal({
             )}
           </div>
 
-          {/* SECTION 2: Service Policies (What's included, Not included, Good to know) AS IT IS on service page */}
-          {nonProcessPolicies.length > 0 ? (
+          {/* SECTION 2: What's included / Not included, as on the service page */}
+          {cover.length > 0 ? (
             <div className="rounded-2xl border border-line bg-white p-4 sm:p-5 shadow-2xs">
-              <PolicyList policies={nonProcessPolicies} />
+              <PolicyList policies={cover} kinds={COVER_KINDS} />
             </div>
           ) : isLoading ? (
             <div className="rounded-2xl border border-line bg-white p-4 sm:p-5 shadow-2xs animate-pulse">
@@ -300,14 +318,37 @@ function WhatYouCanBookModal({
             </div>
           ) : null}
 
+          {/* Our process: the service page's steps, drawn by the same component */}
+          {processSteps.length > 0 ? (
+            <section aria-labelledby="sheet-process-heading">
+              <h2 id="sheet-process-heading" className={SECTION_HEADING_CLASS}>
+                Our process
+              </h2>
+              <ProcessSteps steps={processSteps} />
+            </section>
+          ) : null}
+
+          {/* SECTION 3: What the visit needs, the terms, and the common questions */}
+          <IconTileGrid title="The professional brings" items={equipment} />
+          <IconTileGrid title="Please keep ready" items={keepReady} fallbackIcon="circle-check" />
+          <PolicyList policies={detail?.policies ?? []} kinds={["GOOD_TO_KNOW"]} />
+          {showCancellation ? (
+            <CancellationTerms policy={cancellation.data} isLoading={cancellation.isLoading} />
+          ) : null}
+          <ServiceFaqPreview
+            faqs={faqs}
+            allQuestionsHref={`${fullDetailsHref}#questions`}
+            onNavigate={onClose}
+          />
+
           {/* SECTION 4: View full details link */}
           <div className="pt-0.5 text-center">
             <Link
-              href={`/catalog/${categorySlug}/${service.slug}`}
+              href={fullDetailsHref}
               onClick={onClose}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-action hover:text-action-hover transition-colors"
             >
-              <span>View full service details, process & FAQs</span>
+              <span>View full service details</span>
               <ArrowRight className="size-3.5" />
             </Link>
           </div>

@@ -1,9 +1,10 @@
 "use client";
 
-// Ported from frontend/mobile/apps/customer/src/features/catalog/use-voice-search.ts. The app uses
-// expo-speech-recognition (a native module); a browser has its own recogniser, the Web Speech API,
-// so the same behaviour is built on that: Indian English, words shown as they are heard, and the
-// search run once the customer stops speaking.
+// Voice input on the website: speech becomes text in a search box or in the assistant's message box.
+// The phone app uses expo-speech-recognition (frontend/mobile/apps/customer/src/features/voice/);
+// a browser has its own recogniser, the Web Speech API, so the same behaviour is built on that:
+// Indian English, words shown as they are heard, and the words handed over once the customer stops
+// speaking. A browser listens with one recogniser at a time, so starting one mic stops any other.
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -59,36 +60,54 @@ const subscribeNever = () => () => undefined;
 
 /** Whether this browser can listen. Always `false` in the server's HTML, so the mic appears only
  * after hydration, and only where it can work: never a button that does nothing. */
-export function useVoiceSearchSupported(): boolean {
+export function useVoiceInputSupported(): boolean {
   return useSyncExternalStore(subscribeNever, () => recognitionConstructor() !== null, () => false);
 }
 
-/** Why listening stopped without words: the microphone was refused, or nothing usable was heard. */
-export type VoiceSearchError = "blocked" | "failed";
+/** What the words are for. It sets the mic's labels and the wording of its messages. */
+export type VoicePurpose = "search" | "message";
+
+/**
+ * Why listening stopped without words: the microphone is off for this site, the recogniser needs
+ * the internet, or nothing usable was heard.
+ */
+export type VoiceError = "blocked" | "offline" | "failed";
+
+export interface VoiceInput {
+  supported: boolean;
+  listening: boolean;
+  purpose: VoicePurpose;
+  error: VoiceError | null;
+  toggle: () => void;
+  /** Stops listening; the words heard so far still count. */
+  stop: () => void;
+  /** Stops listening and drops the words, e.g. when the message was sent while speaking. */
+  cancel: () => void;
+}
 
 /** Silence and our own stop are not failures. */
 const QUIET_ENDINGS = new Set(["no-speech", "aborted"]);
 const REFUSED = new Set(["not-allowed", "service-not-allowed"]);
+/** A message stays under the field this long, or until the mic is tapped again. */
+const ERROR_SHOWN_MS = 6_000;
 
-export interface VoiceSearch {
-  supported: boolean;
-  listening: boolean;
-  error: VoiceSearchError | null;
-  toggle: () => void;
-}
+/** The mic listening now, anywhere on the page. */
+let active: { recognition: Recognition; cancel: () => void } | null = null;
 
-export function useVoiceSearch({
+export function useVoiceInput({
   onPartial,
   onFinal,
+  purpose = "search",
 }: {
   /** Live text while the customer speaks. */
   onPartial: (text: string) => void;
-  /** Called once with the final transcript. */
+  /** Called once with the finished words. */
   onFinal: (text: string) => void;
-}): VoiceSearch {
-  const supported = useVoiceSearchSupported();
+  purpose?: VoicePurpose;
+}): VoiceInput {
+  const supported = useVoiceInputSupported();
   const [listening, setListening] = useState(false);
-  const [error, setError] = useState<VoiceSearchError | null>(null);
+  const [error, setError] = useState<VoiceError | null>(null);
   const handlers = useRef({ onPartial, onFinal });
   const recognition = useRef<Recognition | null>(null);
 
@@ -96,21 +115,37 @@ export function useVoiceSearch({
     handlers.current = { onPartial, onFinal };
   }, [onPartial, onFinal]);
 
-  // Leaving the page stops listening, and nothing it heard is acted on.
-  useEffect(
-    () => () => {
-      const running = recognition.current;
-      if (!running) return;
+  const cancel = useCallback(() => {
+    const running = recognition.current;
+    recognition.current = null;
+    if (running) {
       running.onresult = null;
+      running.onerror = null;
       running.onend = null;
-      running.abort();
-    },
-    [],
-  );
+      if (active?.recognition === running) active = null;
+      try {
+        running.abort();
+      } catch {
+        // already stopped
+      }
+    }
+    setListening(false);
+  }, []);
+
+  // Leaving the page stops listening, and nothing it heard is acted on.
+  useEffect(() => cancel, [cancel]);
+
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => setError(null), ERROR_SHOWN_MS);
+    return () => window.clearTimeout(timer);
+  }, [error]);
 
   const start = useCallback(() => {
     const Constructor = recognitionConstructor();
     if (!Constructor || recognition.current) return;
+    // Another mic on the page is listening: it stops without acting on its words.
+    active?.cancel();
     const listener = new Constructor();
     listener.lang = "en-IN";
     listener.interimResults = true;
@@ -136,12 +171,14 @@ export function useVoiceSearch({
     };
     listener.onerror = (event) => {
       if (QUIET_ENDINGS.has(event.error)) return;
-      setError(REFUSED.has(event.error) ? "blocked" : "failed");
+      if (REFUSED.has(event.error)) setError("blocked");
+      else setError(event.error === "network" ? "offline" : "failed");
     };
     listener.onend = () => {
       recognition.current = null;
+      if (active?.recognition === listener) active = null;
       setListening(false);
-      // Some recognisers end without a final result: search with the last words heard.
+      // Some recognisers end without a final result: hand over the last words heard.
       if (!finalSent && lastText) handlers.current.onFinal(lastText);
     };
 
@@ -149,15 +186,27 @@ export function useVoiceSearch({
     try {
       listener.start();
       recognition.current = listener;
+      active = { recognition: listener, cancel };
       setListening(true);
     } catch {
       setError("failed");
     }
-  }, []);
+  }, [cancel]);
 
   const stop = useCallback(() => recognition.current?.stop(), []);
 
   const toggle = useCallback(() => (listening ? stop() : start()), [listening, start, stop]);
 
-  return { supported, listening, error, toggle };
+  return { supported, listening, purpose, error, toggle, stop, cancel };
+}
+
+/** The placeholder while listening suggests something to say; otherwise the field's own hint. */
+export function voicePlaceholder(listening: boolean, idle: string, example: string): string {
+  return listening ? `Listening… try “${example}”` : idle;
+}
+
+/** The message box after speaking: what was already typed, then the spoken words. */
+export function joinSpoken(typed: string, spoken: string): string {
+  const head = typed.trimEnd();
+  return head ? `${head} ${spoken}` : spoken;
 }
