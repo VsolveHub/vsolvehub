@@ -4,6 +4,18 @@ Answers to your audit in `README.md`, plus new work. Build in the order in secti
 
 **The main rule.** The app does **not** have to look exactly like the website. Build it the way the best phone apps do it (Urban Company, Uber, Rapido). These must be the same as the website: the steps, the rules, the money, the data, and what each message means. Use plain words every partner understands, in English, Telugu and Hindi.
 
+## What you must finish
+
+All of this is approved. Finish every item, in the order in section 6:
+
+- [ ] **Your plan items:** P1, P2, P3, P5, P6, P7, P8, P9 (P4 is already done), and C7.
+- [ ] **Website fixes:** the blocked stage payment, and stopping uncovered addresses at step 2 (do it together with C6).
+- [ ] **Enquiries and site visits as job offers** (section 1).
+- [ ] **The offer screen** (section 2).
+- [ ] **Home:** no offer cards, button labels that name the real next step, old items leaving "Needs you" (section 3).
+- [ ] **Customer cancels after paying** (section 4).
+- [ ] **Your audit fixes** (section 7).
+
 ## 1. Enquiries and site visits come as job offers
 
 Today a site visit or enquiry reaches the partner app as a card. It does not ring, and it does not open full screen. Technician and Rides offers do. Your audit did not list this.
