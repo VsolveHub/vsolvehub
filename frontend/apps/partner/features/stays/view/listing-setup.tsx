@@ -15,7 +15,6 @@ import {
   partnerStayPropertyAction,
   periodKey,
   reviewOnPublish,
-  setPartnerStayFloors,
   stayListingStatus,
   stayPropertyTypes,
   unitPrices,
@@ -28,7 +27,7 @@ import { planErrorText } from "./plan-errors";
 import { GuestPreview } from "./guest-preview";
 import { PropertyDetailsEditor } from "./property-create-form";
 import { configName, configurationsWithoutPhoto, roomGroups } from "./room-management-model";
-import { FloorPicker, RoomEditor } from "./rooms-inventory";
+import { RoomEditor } from "./rooms-inventory";
 import {
   EDITABLE_DETAIL_STEPS,
   FLOW_STEPS,
@@ -141,7 +140,6 @@ function Setup({
           </div>
         )
       ) : null}
-      {step === "floors" ? <FloorsStep property={property} onBack={onBack} onNext={onNext} /> : null}
       {step === "rooms" ? <RoomsStep property={property} onBack={onBack} onNext={onNext} /> : null}
       {step === "visits" ? <VisitsStep property={property} onBack={onBack} onNext={onNext} /> : null}
       {step === "review" ? <ReviewStep property={property} onBack={onBack} onEdit={go} onPublished={() => go("done")} /> : null}
@@ -152,31 +150,6 @@ function Setup({
 
 // --- floors -----------------------------------------------------------------------------------
 
-function FloorsStep({ property, onBack, onNext }: { property: StayProperty; onBack: () => void; onNext: () => void }) {
-  const t = useT();
-  const qc = useQueryClient();
-  const floors = property.managed_floors ?? [];
-  // Each tap saves, so the floors are there when the host reaches rooms.
-  const save = useMutation({
-    mutationFn: (next: string[]) => setPartnerStayFloors(property.id, next),
-    onSuccess: (updated) => {
-      qc.setQueryData<StayProperty[]>(["partner-stays", "properties"], (all) => all?.map((p) => (p.id === updated.id ? updated : p)));
-      void qc.invalidateQueries({ queryKey: ["partner-stays"] });
-    },
-  });
-  return (
-    <>
-      <StayStepPage title={t("stays.setup.floors.title")}>
-        <FloorPicker property={property} floors={floors} onChange={(next) => save.mutate(next)} busy={save.isPending} />
-      </StayStepPage>
-      <StayStepDock
-        onBack={onBack}
-        error={save.isError ? friendlyErrorMessage(save.error) : null}
-        primary={{ label: t("stays.setup.continue"), onClick: onNext, disabled: !floors.length || save.isPending }}
-      />
-    </>
-  );
-}
 
 // --- room types and rooms -----------------------------------------------------------------------
 
@@ -353,7 +326,6 @@ function ReviewStep({
   const rows: { label: string; value: string; step: SavedStep }[] = [
     { label: t("stays.setup.step.name"), value: [property.title, property.location_text].filter(Boolean).join(" · "), step: "name" },
     { label: t("stays.setup.review.photos"), value: t("stays.setup.review.photoCount", { count: photos }), step: "photos" },
-    { label: t("stays.setup.step.floors"), value: (property.managed_floors ?? []).join(", "), step: "floors" },
     {
       label: t("stays.setup.step.rooms"),
       value: `${t("stays.setup.review.typeCount", { count: units.length })} · ${t("stays.floors.roomCount", { count: rooms.length })}`,

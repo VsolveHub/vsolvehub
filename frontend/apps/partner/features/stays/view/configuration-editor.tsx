@@ -30,8 +30,8 @@ import {
 } from "../queries";
 import { CustomChips } from "./amenity-checklist";
 import { ConfigurationStartDialog } from "./configuration-start-dialog";
-import { FloorManager } from "./rooms-inventory";
-import { buildRoomInventory, configurationFacilities, missingRoomBatches, roomNumberCount, roomTypeSuggestions, type InitialRoomGroup } from "./room-management-model";
+import { RoomFloorChoice } from "./rooms-inventory";
+import { buildRoomInventory, configurationFacilities, defaultRoomFloor, missingRoomBatches, roomNumberCount, roomTypeSuggestions, type InitialRoomGroup } from "./room-management-model";
 import { RoomPhotosDraft, RoomPhotosLive } from "./room-photos";
 import { paiseToRupeeInput, rupeesToPaise } from "./stay-form-helpers";
 import { StayStepDock } from "./stay-setup-chrome";
@@ -208,8 +208,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
   const [confirmName, setConfirmName] = useState(!!source || !!editing?.configuration_name);
   const [photos, setPhotos] = useState<string[]>(() => photoSets[0]?.urls ?? []);
   const [uploading, setUploading] = useState(false);
-  const [groups, setGroups] = useState<InitialRoomGroup[]>([{ id: 1, floor: search.get("floor") || (property.managed_floors?.[0] ?? ""), mode: "numbers", numbers: search.get("number") ?? "", quantity: "1" }]);
-  const [floorsOpen, setFloorsOpen] = useState(false);
+  const [groups, setGroups] = useState<InitialRoomGroup[]>([{ id: 1, floor: search.get("floor") || defaultRoomFloor(property.managed_floors), mode: "numbers", numbers: search.get("number") ?? "", quantity: "1" }]);
   const [addInitial, setAddInitial] = useState(!configuration || !!search.get("number"));
   const [error, setError] = useState("");
   // The room type made by an earlier save whose rooms then failed: a retry adds only the rooms.
@@ -453,15 +452,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                 <div className="space-y-5">
                   <Field label={t("stays.rooms.floor37")}>
                     <div className="space-y-2">
-                      <ChoiceChips
-                        name={`${formId}-floor-${group.id}`}
-                        label={t("stays.rooms.floor37")}
-                        options={(property.managed_floors ?? []).map((floor) => ({ value: floor, label: floor }))}
-                        value={group.floor || null}
-                        onChange={(floor) => updateGroup(group.id, { floor })}
-                      />
-                      {!group.floor ? <p className="text-xs text-text-secondary">{t("stays.roomsAdd.floorMissing")}</p> : null}
-                      <Button type="button" variant="ghost" size="sm" icon={<Plus className="size-4" />} onClick={() => setFloorsOpen(true)}>{t("stays.rooms.manageFloors53")}</Button>
+                      <RoomFloorChoice property={property} value={group.floor} onChange={(floor) => updateGroup(group.id, { floor })} />
                     </div>
                   </Field>
                   <div className="sm:max-w-md">
@@ -470,7 +461,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                 </div>
                 {group.mode === "numbers" ? <Field label={t("stays.rooms.roomNumbers39")} required description={t("stays.rooms.separateNumbersWithCommasEachNumberCreatesOneRoom40")}><Input className="h-12" value={group.numbers} placeholder={t("stays.rooms.eg10110210341")} onChange={(event) => updateGroup(group.id, { numbers: event.target.value })} /></Field> : <div className="sm:max-w-xs"><Field label={t("stays.rooms.numberOfRooms42")} required description={t("stays.rooms.createsEditableRoomLabelsYouCanRenameRoomsLater43")}><Input className="h-12" type="number" min={1} max={500} value={group.quantity} onChange={(event) => updateGroup(group.id, { quantity: event.target.value })} /></Field></div>}
               </div>)}</div>
-              <div className="flex flex-wrap items-center justify-between gap-3"><Button type="button" variant="outline" icon={<Plus className="size-4" />} onClick={() => setGroups([...groups, { id: Math.max(...groups.map((group) => group.id)) + 1, floor: "", mode: "numbers", numbers: "", quantity: "1" }])}>Add another floor group</Button><p className="text-xs text-text-muted">{roomCount} {roomCount === 1 ? "room" : "rooms"} {t("stays.rooms.readyToCreate45")}</p></div>
+              <div className="flex flex-wrap items-center justify-between gap-3"><Button type="button" variant="outline" icon={<Plus className="size-4" />} onClick={() => setGroups([...groups, { id: Math.max(...groups.map((group) => group.id)) + 1, floor: defaultRoomFloor(property.managed_floors), mode: "numbers", numbers: "", quantity: "1" }])}>Add another floor group</Button><p className="text-xs text-text-muted">{roomCount} {roomCount === 1 ? "room" : "rooms"} {t("stays.rooms.readyToCreate45")}</p></div>
             </> : <p className="rounded-control border border-line bg-canvas p-4 text-sm leading-relaxed text-text-secondary">{t("stays.rooms.saveTheConfigurationNowAndAddRoomsFromTheInventoryPageWhenYoureReady46")}</p>}
           </Section>}
 
@@ -494,7 +485,6 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
         <aside className="hidden min-w-0 space-y-4 xl:sticky xl:top-6 xl:block">{previewContents}</aside>
       </div>
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen} title={t("stays.rooms.guestListingPreview47")} className="max-w-md"><div className="space-y-4">{previewContents}</div></Dialog>
-      <FloorManager property={property} open={floorsOpen} onOpenChange={setFloorsOpen} />
     </>
   );
 }

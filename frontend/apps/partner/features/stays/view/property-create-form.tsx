@@ -567,7 +567,7 @@ export function PropertyCreateFlow({
         ...(current ?? []).filter((p) => p.id !== created.id),
       ]);
       void qc.invalidateQueries({ queryKey: ["partner-stays"] });
-      router.push(stepPath(created.id, "floors"));
+      router.push(stepPath(created.id, "rooms"));
     },
     onError: (err: unknown) => setError(friendlyErrorMessage(err)),
   });

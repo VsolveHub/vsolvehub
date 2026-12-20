@@ -276,7 +276,7 @@ function PropertyCreateFlow() {
     mutationFn: createPartnerStayProperty,
     onSuccess: async (created) => {
       await refreshRooms(qc);
-      router.replace(stepPath(created.id, "floors"));
+      router.replace(stepPath(created.id, "rooms"));
     },
     onError: (reason) => setError(roomError(reason)),
   });

@@ -6,6 +6,7 @@ from uuid import UUID
 from django.db import models, transaction
 from django.db.models.expressions import RawSQL
 
+from apps.stay.floors import standard_floor
 from apps.stay.models import Property, Room, StayReservation, StaySpace, Unit
 
 MAX_MANAGED_FLOORS = 100
@@ -183,11 +184,31 @@ def add_rooms(
 
 
 def validate_floor(prop: Property, floor: str) -> str:
+    """The room's floor, spelled as the property already has it.
+
+    Hosts pick a room's floor where they add the room, so a floor the property does not list
+    yet ("6th floor", "Terrace") joins its floors here. The list drives the Rooms page grouping
+    and the guests' floor filter.
+    """
     from apps.stay.services import StayStateError  # noqa: PLC0415
 
-    cleaned = " ".join(floor.split())
-    if cleaned and cleaned not in prop.managed_floors:
-        raise StayStateError("Choose a floor managed by this property.", code="floor_invalid")
+    cleaned = standard_floor(floor)
+    if not cleaned:
+        return cleaned
+    if len(cleaned) > MAX_FLOOR_NAME:
+        raise StayStateError("A floor name can be up to 60 characters.", code="floor_invalid")
+    with transaction.atomic():
+        locked = Property.objects.select_for_update().get(id=prop.id)
+        floors = list(locked.managed_floors or [])
+        known = next((name for name in floors if name.casefold() == cleaned.casefold()), None)
+        if known is not None:
+            prop.managed_floors = floors
+            return known
+        if len(floors) >= MAX_MANAGED_FLOORS:
+            raise StayStateError("A property can list up to 100 floors.", code="floor_invalid")
+        locked.managed_floors = [*floors, cleaned]
+        locked.save(update_fields=("managed_floors", "updated_at"))
+        prop.managed_floors = locked.managed_floors
     return cleaned
 
 
@@ -228,7 +249,7 @@ def set_floors(*, prop: Property, host: Any, floors: list[str]) -> Property:
     if prop.host_id != host.id:
         raise PermissionError("Not your property.")
     prop = Property.objects.select_for_update().get(id=prop.id)
-    cleaned = [" ".join(floor.split()) for floor in floors]
+    cleaned = [standard_floor(floor) for floor in floors]
     if len(cleaned) > MAX_MANAGED_FLOORS or any(
         not floor or len(floor) > MAX_FLOOR_NAME for floor in cleaned
     ):

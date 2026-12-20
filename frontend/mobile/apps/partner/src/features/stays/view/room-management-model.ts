@@ -259,3 +259,72 @@ export function configurationPhotoSets(source?: StayUnit) {
   const groups = looks.length ? looks : [{ id: source.id, name: "", media: source.media ?? [] }];
   return groups.map(({ id, name, media }) => ({ id, name, urls: media.map(m => m.url).filter(Boolean) }));
 }
+
+const ORDINAL_SUFFIX = ["th", "st", "nd", "rd"];
+function ordinal(n: number): string {
+  const tens = n % 100;
+  return `${n}${(tens >= 11 && tens <= 13) ? "th" : ORDINAL_SUFFIX[n % 10] ?? "th"}`;
+}
+
+const FLOOR_WORD_NUMBERS: Record<string, number> = Object.fromEntries(
+  [
+    ["zero"], ["one", "first"], ["two", "second"], ["three", "third"], ["four", "fourth"], ["five", "fifth"],
+    ["six", "sixth"], ["seven", "seventh"], ["eight", "eighth"], ["nine", "ninth"], ["ten", "tenth"],
+    ["eleven", "eleventh"], ["twelve", "twelfth"], ["thirteen", "thirteenth"], ["fourteen", "fourteenth"],
+    ["fifteen", "fifteenth"], ["sixteen", "sixteenth"], ["seventeen", "seventeenth"], ["eighteen", "eighteenth"],
+    ["nineteen", "nineteenth"], ["twenty", "twentieth"],
+  ].flatMap((words, index) => words.map((word) => [word, index] as const)),
+);
+const FLOOR_WORDS = "(?:floor|flr|fl|level|lvl|storey|story)";
+const NUMBERED_FLOOR = new RegExp(`^(?:${FLOOR_WORDS}\\s*(?:no\\.?|number|#)?\\s*)?(\\d{1,3}|[a-z]+)\\s*(?:st|nd|rd|th)?(?:\\s*${FLOOR_WORDS})?$`);
+const BASEMENT_FLOOR = /^(?:b|basement|cellar)\s*(\d{0,2})(?:\s*floor)?$/;
+const NAMED_FLOORS: Record<string, string> = {
+  ...Object.fromEntries(["g", "gf", "grd", "ground", "ground floor", "ground level", "g floor", "gr"].map((k) => [k, "Ground floor"])),
+  ...Object.fromEntries(["lg", "lgf", "lower ground", "lower ground floor"].map((k) => [k, "Lower ground floor"])),
+  ...Object.fromEntries(["ug", "ugf", "upper ground", "upper ground floor"].map((k) => [k, "Upper ground floor"])),
+  ...Object.fromEntries(["terrace", "roof", "rooftop", "roof top", "terrace floor", "roof floor"].map((k) => [k, "Terrace"])),
+};
+
+/**
+ * One spelling per floor, the same rule the server saves with (`backend/apps/stay/floors.py`):
+ * "floor 1", "1 floor", "first floor" and "1ST FLR" are all "1st floor"; "G" is "Ground floor".
+ */
+export function standardFloor(name: string): string {
+  const cleaned = name.replace(/-/g, " ").replace(/\s+/g, " ").trim().replace(/^[ .,]+|[ .,]+$/g, "");
+  if (!cleaned) return "";
+  const key = cleaned.toLowerCase();
+  if (NAMED_FLOORS[key]) return NAMED_FLOORS[key];
+  const basement = BASEMENT_FLOOR.exec(key);
+  if (basement) {
+    const level = Number(basement[1] || 1);
+    return level <= 1 ? "Basement" : `Basement ${level}`;
+  }
+  const numbered = NUMBERED_FLOOR.exec(key);
+  if (numbered) {
+    const token = numbered[1]!;
+    const number = /^\d+$/.test(token) ? Number(token) : FLOOR_WORD_NUMBERS[token];
+    if (number === 0) return "Ground floor";
+    if (number !== undefined && number <= 200) return `${ordinal(number)} floor`;
+  }
+  return cleaned[0]!.toUpperCase() + cleaned.slice(1);
+}
+
+/** Floors offered for a room without typing: ground to 10th, as hosts usually name them. */
+export const PRESET_FLOORS = ["Ground floor", ...Array.from({ length: 10 }, (_, index) => `${ordinal(index + 1)} floor`)];
+
+/** The floors a room can be put on: the presets, then any the property already uses. */
+export function floorChoices(managed: readonly string[] | null | undefined, current = ""): string[] {
+  const seen = new Set<string>();
+  return [...PRESET_FLOORS, ...(managed ?? []), ...(current ? [current] : [])]
+    .map(standardFloor)
+    .filter((floor) => {
+      if (!floor || seen.has(floor)) return false;
+      seen.add(floor);
+      return true;
+    });
+}
+
+/** A new room's floor until the host picks another: the property's first floor, else ground. */
+export function defaultRoomFloor(managed: readonly string[] | null | undefined): string {
+  return managed?.[0] ?? "Ground floor";
+}

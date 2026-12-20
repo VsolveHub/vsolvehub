@@ -97,7 +97,7 @@ describe("adding a property, one page at a time", () => {
       <PropertyCreateFlow propertyTypes={propertyTypes} defaultLocation="Hyderabad" exitHref="/stays" />,
     );
 
-    expect(screen.getByText("Step 1 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 8")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What are you listing?" })).toBeInTheDocument();
     // One Back in the header, one in the bottom bar.
     expect(screen.getAllByRole("button", { name: "Back" })).toHaveLength(2);
@@ -105,7 +105,7 @@ describe("adding a property, one page at a time", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Apartments" }));
     fireEvent.click(continueButton());
 
-    expect(screen.getByText("Step 2 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 8")).toBeInTheDocument();
     expect(window.location.search).toBe("?step=name");
     fireEvent.change(screen.getByRole("textbox", { name: /Property name/ }), { target: { value: "Lake View" } });
     fireEvent.click(continueButton());
@@ -132,7 +132,7 @@ describe("adding a property, one page at a time", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "WiFi" }));
     fireEvent.click(continueButton());
 
-    expect(screen.getByText("Step 5 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 5 of 8")).toBeInTheDocument();
     expect(screen.getByText("Optional · Up to 8 photos · 10 MB each")).toBeInTheDocument();
 
     fireEvent.click(dockBack());
@@ -170,7 +170,7 @@ describe("adding a property, one page at a time", () => {
     fireEvent.click(continueButton());
 
     expect(screen.getByRole("alert")).toHaveTextContent("Give your property a name guests will recognise.");
-    expect(screen.getByText("Step 2 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 8")).toBeInTheDocument();
   });
 
   it("leaves for where the host came from when they go back from the first page", () => {
@@ -187,11 +187,11 @@ describe("adding a property, one page at a time", () => {
     );
     fireEvent.click(screen.getByRole("radio", { name: "Apartments" }));
     fireEvent.click(continueButton());
-    expect(screen.getByText("Step 2 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 8")).toBeInTheDocument();
 
     window.history.replaceState(null, "", "/stays/new?step=type");
     fireEvent(window, new PopStateEvent("popstate"));
-    expect(screen.getByText("Step 1 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 8")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Apartments" })).toBeChecked();
   });
 });

@@ -20,7 +20,7 @@ import {
 import { GuestPreview } from "./guest-preview";
 import { PropertyDetailsEditor } from "./property-create-form";
 import { configName, configurationsWithoutPhoto, roomGroups } from "./room-management-model";
-import { FloorPicker, RoomEditor } from "./room-management-sheets";
+import { RoomEditor } from "./room-management-sheets";
 import { roomError } from "./room-management-ui";
 import { SAVED_STEPS, firstOpenStep, savedStepDone, stepPath, type FlowStep, type SavedStep } from "./setup-status";
 import { StaySetupChrome, StayStepDock, StayStepPage, type StayStepAccess } from "./stay-setup-chrome";
@@ -93,7 +93,6 @@ export function ListingSetup() {
     const variant = stayPropertyTypes(taxonomy.data).find((type) => type.variant.id === property.variant)?.variant;
     return <PropertyDetailsEditor key={key} property={property} variant={variant} step={step} onBack={onBack} onSaved={onNext} access={access} />;
   }
-  if (step === "floors") return <FloorsStep key={key} property={property} frame={frame} onNext={onNext} />;
   if (step === "rooms") return <RoomsStep key={key} property={property} frame={frame} onNext={onNext} />;
   if (step === "visits") return <VisitsStep key={key} property={property} frame={frame} onNext={onNext} />;
   return <ReviewStep key={key} property={property} frame={frame} onEdit={go} onPublished={() => go("done")} />;
@@ -111,38 +110,6 @@ function PropertyName({ property }: { property: StayProperty }) {
   return <Text numberOfLines={1} className="mb-3 px-1 text-sm font-semibold text-text-secondary">{property.title}</Text>;
 }
 
-function FloorsStep({ property, frame, onNext }: { property: StayProperty; frame: Frame; onNext: () => void }) {
-  const t = useT();
-  const qc = useQueryClient();
-  const floors = property.managed_floors ?? [];
-  // Each tap saves, so the floors are there when the host reaches rooms.
-  const save = useMutation({
-    mutationFn: (next: string[]) => setRoomFloors(property.id, next),
-    onSuccess: (updated) => {
-      qc.setQueryData<StayProperty[]>(roomsKey, (all) => all?.map((p) => (p.id === updated.id ? updated : p)));
-      void refreshRooms(qc);
-    },
-  });
-  return (
-    <StaySetupChrome
-      {...frame}
-      dock={
-        <StayStepDock
-          onBack={frame.onBack}
-          error={save.isError ? roomError(save.error) : null}
-          label={t("stays.setup.continue")}
-          disabled={!floors.length || save.isPending}
-          onPress={onNext}
-        />
-      }
-    >
-      <PropertyName property={property} />
-      <StayStepPage title={t("stays.setup.floors.title")}>
-        <FloorPicker property={property} floors={floors} onChange={(next) => save.mutate(next)} busy={save.isPending} />
-      </StayStepPage>
-    </StaySetupChrome>
-  );
-}
 
 /** "101, 102, 103 +4": enough to recognise a room type at a glance. */
 function roomList(unit: StayUnit): string {
@@ -308,7 +275,6 @@ function ReviewStep({
   const rows: { label: string; value: string; step?: SavedStep }[] = [
     { label: t("stays.setup.step.name"), value: [property.title, property.location_text].filter(Boolean).join(" · "), step: "name" },
     { label: t("stays.setup.review.photos"), value: t("stays.setup.review.photoCount", { count: photos }), step: "photos" },
-    { label: t("stays.setup.step.floors"), value: (property.managed_floors ?? []).join(", "), step: "floors" },
     {
       label: t("stays.setup.step.rooms"),
       value: `${t("stays.setup.review.typeCount", { count: units.length })} · ${t("stays.floors.roomCount", { count: rooms.length })}`,

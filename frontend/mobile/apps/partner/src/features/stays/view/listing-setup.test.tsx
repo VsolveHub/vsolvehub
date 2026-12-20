@@ -65,13 +65,13 @@ async function open(property: unknown, step: string) {
 
 beforeEach(() => jest.clearAllMocks());
 
-it("saves a floor as soon as it is tapped", async () => {
-  mockFloors.mockResolvedValue({ ...draft, managed_floors: ["Ground floor"] });
+it("has no floors page: an old link to it opens the first open step instead", async () => {
   await open(draft, "floors");
 
-  await fireEvent.press(await screen.findByRole("button", { name: /Ground floor/ }));
-
-  await waitFor(() => expect(mockFloors).toHaveBeenCalledWith("p1", ["Ground floor"]));
+  // Each room is put on its floor in the rooms step, so floors are never asked on their own.
+  await waitFor(() => expect(screen.queryByText("Which floors have guest rooms?")).toBeNull());
+  expect(screen.queryByRole("button", { name: /^Ground floor$/ })).toBeNull();
+  expect(mockFloors).not.toHaveBeenCalled();
 });
 
 it("publishes only after the host confirms the details", async () => {

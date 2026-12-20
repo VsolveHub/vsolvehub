@@ -1,5 +1,18 @@
 # API Contract Changelog
 
+## 1.158.0 - Stays: no floors step; one spelling per floor (20 December 2026)
+
+- Partner apps no longer have a "Which floors have guest rooms?" step; each room's floor is
+  picked where the room is added. Adding or moving a room (`POST .../rooms`, unit create
+  with `room_floors`, room `PATCH` with `floor`) onto a floor the property does not list yet
+  adds it to `managed_floors` instead of failing with `floor_invalid`. `floor_invalid` now
+  means a name over 60 characters or more than 100 floors.
+- Floor names are stored in one spelling: "floor 1", "1 floor", "first floor", "1ST FLR" →
+  "1st floor"; "G"/"0" → "Ground floor"; "B1" → "Basement"; "roof top" → "Terrace"; other
+  names are trimmed and capitalised. `PUT .../floors` with two spellings of one floor fails
+  with `floor_duplicate`. Floors already saved were rewritten the same way.
+- A property created with `total_floors` lists "Ground floor", "1st floor", "2nd floor", ...
+
 ## 1.157.0 - Stays: furnishing is a room question (20 December 2026)
 
 - Category `property_schema` no longer carries `furnishing` (nor requires it); it is asked by

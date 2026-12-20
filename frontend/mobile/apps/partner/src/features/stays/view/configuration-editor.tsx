@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/stays/view/configuration-editor.tsx
-import { configName, configurationBathroom, configurationPhotoSets, copyName, ROOM_FACILITIES, seedFacilities, uniqueConfigName } from "./room-management-model";
+import { configName, configurationBathroom, configurationPhotoSets, copyName, defaultRoomFloor, ROOM_FACILITIES, seedFacilities, uniqueConfigName } from "./room-management-model";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, ChoiceChips, Dialog, Text, useT, ErrorAnchor, useScrollToError } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -43,7 +43,7 @@ import {
   roomTypeSuggestions,
   type InitialRoomGroup,
 } from "./room-management-model";
-import { FloorManager } from "./room-management-sheets";
+import { RoomFloorChoice } from "./room-management-sheets";
 import { Choices, ErrorNote, FormField, Help, PreviewCard, Section, Toggle, ink, roomError } from "./room-management-ui";
 import { RoomPage } from "./rooms-workspace";
 import { Button, Input } from "./stays-controls";
@@ -176,8 +176,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
   const [confirmName, setConfirmName] = useState(!!source || !!editing?.configuration_name);
   const [photos, setPhotos] = useState<string[]>(() => photoSets[0]?.urls ?? []);
   const [uploading, setUploading] = useState(false);
-  const [groups, setGroups] = useState<InitialRoomGroup[]>([{ id: 1, floor: search.get("floor") || (property.managed_floors?.[0] ?? ""), mode: "numbers", numbers: search.get("number") ?? "", quantity: "1" }]);
-  const [floorsOpen, setFloorsOpen] = useState(false);
+  const [groups, setGroups] = useState<InitialRoomGroup[]>([{ id: 1, floor: search.get("floor") || defaultRoomFloor(property.managed_floors), mode: "numbers", numbers: search.get("number") ?? "", quantity: "1" }]);
   const [addInitial, setAddInitial] = useState(!configuration || !!search.get("number"));
   const [error, setError] = useState("");
   // Which part of this long form Save refused, so the page can go to it.
@@ -529,15 +528,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                           </View>
                           <FormField label={t("stays.rooms.floor37")}>
                             <View className="gap-2">
-                              <ChoiceChips
-                                name={`floor-${group.id}`}
-                                label={t("stays.rooms.floor37")}
-                                options={(property.managed_floors ?? []).map((floor) => ({ value: floor, label: floor }))}
-                                value={group.floor || null}
-                                onChange={(floor) => updateGroup(group.id, { floor })}
-                              />
-                              {!group.floor ? <Help>{t("stays.roomsAdd.floorMissing")}</Help> : null}
-                              <Button variant="ghost" size="sm" className="self-start" icon={<Plus size={16} color={ink} />} onPress={() => setFloorsOpen(true)}>{t("stays.rooms.manageFloors53")}</Button>
+                              <RoomFloorChoice name={`floor-${group.id}`} property={property} value={group.floor} onChange={(floor) => updateGroup(group.id, { floor })} />
                             </View>
                           </FormField>
                           <Choices label={t("stays.rooms.roomEntryMethod38")} value={group.mode === "numbers" ? "Numbers" : "Quantity"} choices={["Numbers", "Quantity"]} onChange={(v) => updateGroup(group.id, { mode: v === "Numbers" ? "numbers" : "quantity" })} />
@@ -553,7 +544,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                         </Card>
                       ))}
                     </View>
-                    <Button variant="outline" icon={<Plus size={16} color={ink} />} onPress={() => setGroups([...groups, { id: Math.max(...groups.map((g) => g.id)) + 1, floor: "", mode: "numbers", numbers: "", quantity: "1" }])}>
+                    <Button variant="outline" icon={<Plus size={16} color={ink} />} onPress={() => setGroups([...groups, { id: Math.max(...groups.map((g) => g.id)) + 1, floor: defaultRoomFloor(property.managed_floors), mode: "numbers", numbers: "", quantity: "1" }])}>
                       {t("stays.rooms.addAnotherFloorGroup44").replace(/^\+\s*/, "")}
                     </Button>
                     <Help>{roomCount} {roomCount === 1 ? "room" : "rooms"} {t("stays.rooms.readyToCreate45")}</Help>
@@ -568,7 +559,6 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
         </View>
         {wide && <View style={{ width: 304 }}>{preview}</View>}
       </View>
-      <FloorManager property={property} open={floorsOpen} onOpenChange={setFloorsOpen} />
       <Dialog className="max-w-md" open={previewOpen} onOpenChange={setPreviewOpen} title={t("stays.rooms.guestListingPreview47")}>
         <ScrollView style={{ flexShrink: 1 }}>{preview}</ScrollView>
       </Dialog>

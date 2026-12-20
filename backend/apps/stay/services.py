@@ -28,6 +28,7 @@ from apps.partners.capabilities import has_approved_application, is_approved_sta
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 from apps.stay import inventory
 from apps.stay.exceptions import StayStateError as StayStateError  # noqa: PLC0414 (re-export)
+from apps.stay.floors import ordinal
 from apps.stay.models import (
     Property,
     PropertyMedia,
@@ -771,7 +772,10 @@ def create_property(
         # Asked once, when the owner first publishes; later properties carry the same answer.
         contact_consent_at=host_contact_consent(host),
         structured_fields=fields,
-        managed_floors=["Ground floor", *[f"Floor {index}" for index in range(1, total_floors)]]
+        managed_floors=[
+            "Ground floor",
+            *[f"{ordinal(index)} floor" for index in range(1, total_floors)],
+        ]
         if total_floors
         else [],
         cancellation_policy_text=cancellation_policy_text,
