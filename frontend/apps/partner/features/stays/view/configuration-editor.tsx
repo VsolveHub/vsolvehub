@@ -63,6 +63,15 @@ function pricesFrom(rows: PriceDraft[]): UnitPrice[] | null {
  * opens a popup the page cannot size, and beside the amount it left a small phone a sliver of
  * a box to type the price in.
  */
+/** "7 rooms on 1st floor", "12 rooms on 2 floors": what the room groups will create. */
+function roomTotal(t: (key: string, values?: Record<string, string | number>) => string, count: number, floors: string[]): string {
+  const distinct = [...new Set(floors.filter(Boolean))];
+  if (distinct.length > 1) return t("stays.rooms.totalOnFloors", { count, floors: distinct.length });
+  const floor = distinct[0];
+  if (!floor || floors.some((f) => !f)) return t("stays.rooms.totalNoFloor", { count });
+  return count === 1 ? t("stays.rooms.totalOneRoom", { floor }) : t("stays.rooms.totalOnFloor", { count, floor });
+}
+
 export function PriceRows({ rows, onChange }: { rows: PriceDraft[]; onChange: (rows: PriceDraft[]) => void }) {
   const t = useT();
   const name = useId();
@@ -448,7 +457,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
             {configuration && <label className="flex items-center gap-2 text-sm text-text-secondary"><input type="checkbox" className="accent-current" checked={addInitial} onChange={(event) => setAddInitial(event.target.checked)} />{t("stays.rooms.addRoomsNow35")}</label>}
             {addInitial ? <>
               <div className="space-y-4">{groups.map((group, index) => <div key={group.id} className="space-y-5 rounded-control border border-line bg-canvas p-4 sm:p-5">
-                <div className="flex min-h-7 items-center justify-between gap-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Room group {index + 1}</h3>{groups.length > 1 && <Button type="button" variant="ghost" size="sm" aria-label={`Remove room group ${index + 1}`} onClick={() => setGroups(groups.filter((item) => item.id !== group.id))}><X className="size-4" /></Button>}</div>
+                <div className="flex min-h-7 items-center justify-between gap-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">{group.floor ? t("stays.rooms.groupOnFloor", { floor: group.floor }) : t("stays.rooms.groupNoFloor")}</h3>{groups.length > 1 && <Button type="button" variant="ghost" size="sm" aria-label={group.floor ? t("stays.rooms.removeGroup", { floor: group.floor }) : `${t("stays.rooms.groupNoFloor")} ${index + 1}`} onClick={() => setGroups(groups.filter((item) => item.id !== group.id))}><X className="size-4" /></Button>}</div>
                 <div className="space-y-5">
                   <Field label={t("stays.rooms.floor37")}>
                     <div className="space-y-2">
@@ -461,7 +470,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                 </div>
                 {group.mode === "numbers" ? <Field label={t("stays.rooms.roomNumbers39")} required description={t("stays.rooms.separateNumbersWithCommasEachNumberCreatesOneRoom40")}><Input className="h-12" value={group.numbers} placeholder={t("stays.rooms.eg10110210341")} onChange={(event) => updateGroup(group.id, { numbers: event.target.value })} /></Field> : <div className="sm:max-w-xs"><Field label={t("stays.rooms.numberOfRooms42")} required description={t("stays.rooms.createsEditableRoomLabelsYouCanRenameRoomsLater43")}><Input className="h-12" type="number" min={1} max={500} value={group.quantity} onChange={(event) => updateGroup(group.id, { quantity: event.target.value })} /></Field></div>}
               </div>)}</div>
-              <div className="flex flex-wrap items-center justify-between gap-3"><Button type="button" variant="outline" icon={<Plus className="size-4" />} onClick={() => setGroups([...groups, { id: Math.max(...groups.map((group) => group.id)) + 1, floor: defaultRoomFloor(property.managed_floors), mode: "numbers", numbers: "", quantity: "1" }])}>Add another floor group</Button><p className="text-xs text-text-muted">{roomCount} {roomCount === 1 ? "room" : "rooms"} {t("stays.rooms.readyToCreate45")}</p></div>
+              <div className="flex flex-wrap items-center justify-between gap-3"><Button type="button" variant="outline" icon={<Plus className="size-4" />} onClick={() => setGroups([...groups, { id: Math.max(...groups.map((group) => group.id)) + 1, floor: defaultRoomFloor(property.managed_floors), mode: "numbers", numbers: "", quantity: "1" }])}>{t("stays.rooms.addRoomsOnAnotherFloor")}</Button><p className="text-xs text-text-muted">{roomTotal(t, roomCount, groups.map((group) => group.floor))}</p></div>
             </> : <p className="rounded-control border border-line bg-canvas p-4 text-sm leading-relaxed text-text-secondary">{t("stays.rooms.saveTheConfigurationNowAndAddRoomsFromTheInventoryPageWhenYoureReady46")}</p>}
           </Section>}
 
