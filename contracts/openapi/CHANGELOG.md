@@ -1,5 +1,14 @@
 # API Contract Changelog
 
+## 1.157.0 - Stays: furnishing is a room question (20 December 2026)
+
+- Category `property_schema` no longer carries `furnishing` (nor requires it); it is asked by
+  each room configuration (`attributes.furnishing`: `Furnished`, `Semi-furnished`,
+  `Unfurnished`), so one building can list furnished and unfurnished flats.
+- `GET /api/v1/stays?furnishing=` matches a room's own answer; a place-wide answer saved
+  earlier covers only rooms that do not say. Those place answers were copied onto such rooms.
+- Withdraws 1.156.0's "place answer wins" rule; room furnishing is kept on save again.
+
 ## 1.156.0 - Stays: hosts say which stays they accept (20 December 2026)
 
 - Host property `structured_fields` may hold `accepted_stays`: a non-empty list of distinct
@@ -9,8 +18,7 @@
   holds that length (and its minimum stay still fits). Listings that have not answered are
   judged by minimum stay alone, as before.
 - Guests see "Stays accepted" among a property's highlights.
-- Where the property answers `furnishing` itself (apartments), a room's own `furnishing` is
-  dropped on save and ignored by `furnishing=` search; existing room copies were cleared.
+- (Withdrawn in 1.157.0: furnishing is a room question.)
 
 ## 1.155.0 - Stays search: rules, safety, stay length, radius, "without" choices (20 December 2026)
 

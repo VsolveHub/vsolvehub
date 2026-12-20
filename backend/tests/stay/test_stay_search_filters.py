@@ -9,11 +9,12 @@ from rest_framework.test import APIClient
 from apps.stay.models import Property, Room
 from apps.stay.services import (
     StayStateError,
+    create_unit,
     house_rule_rows,
     property_highlights,
     public_properties,
+    split_stay_schema,
     update_property_ad,
-    update_unit,
 )
 from tests.stay.test_partner_flow_audit_fixes import _ids, _live, world  # noqa: F401
 
@@ -317,21 +318,32 @@ def test_accepted_stays_are_checked_kept_and_shown(world):
 
 
 @pytest.mark.django_db
-def test_a_place_that_answers_furnishing_is_judged_by_it_not_its_rooms(world):
-    # An apartment says it is unfurnished; its room still carries the old editor's default.
-    flat = _live(world, title="Unfurnished flat", attributes={"furnishing": "Furnished"})
+def test_furnishing_is_asked_per_room_and_the_room_answer_counts(world):
+    apartment = {
+        "type": "object",
+        "required": ["layout", "furnishing"],
+        "properties": {
+            "furnishing": {"type": "string", "enum": ["Fully furnished", "Unfurnished"]},
+            "parking": {"type": "boolean"},
+        },
+    }
+    place, room, _names = split_stay_schema(apartment)
+    # The place page no longer asks it, nor requires it.
+    assert "furnishing" not in place["properties"]
+    # Layout is a room question already (a building has 1 BHK and 2 BHK flats).
+    assert place["required"] == []
+    assert room == {}
+
+    # One building, one furnished and one unfurnished flat type.
+    flat = _live(world, title="Mixed flats", attributes={"furnishing": "Unfurnished"})
+    create_unit(
+        prop=flat,
+        host=world["host"],
+        name="2 BHK",
+        nightly_rate_paise=200000,
+        attributes={"furnishing": "Furnished"},
+    )
     Property.objects.filter(id=flat.id).update(structured_fields={"furnishing": "Unfurnished"})
-    room_led = _live(world, title="Room says furnished", attributes={"furnishing": "Furnished"})
 
-    def found(value):
-        return _ids(public_properties(furnishing=value)) & {flat.id, room_led.id}
-
-    assert found("unfurnished") == {flat.id}
-    assert found("furnished") == {room_led.id}
-
-    # A save from an older app that still sends room furnishing does not bring it back.
-    flat.refresh_from_db()
-    unit = flat.units.get()
-    update_unit(unit=unit, host=world["host"], attributes={"furnishing": "Furnished", "ac": "AC"})
-    unit.refresh_from_db()
-    assert unit.attributes == {"ac": "AC"}
+    assert flat.id in _ids(public_properties(furnishing="furnished"))
+    assert flat.id in _ids(public_properties(furnishing="unfurnished"))

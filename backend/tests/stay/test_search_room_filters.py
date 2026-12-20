@@ -162,23 +162,19 @@ def test_furnishing_and_budget_must_be_the_same_room(world):  # noqa: F811
     assert prop.id in _found(furnishing="unfurnished", max_price_paise=MID)
 
 
-def test_a_building_wide_furnishing_is_the_only_answer_for_its_rooms(world):  # noqa: F811
-    # Furnishing is asked once for such a place (apartments); a room copy left by the old
-    # room editor's default does not contradict it.
+def test_a_building_wide_furnishing_covers_a_room_that_does_not_say(world):  # noqa: F811
     wide = _stay(world, "Wide", [_room("Plain", MID)], wide={"furnishing": "Furnished"})
-    stale = _stay(
+    own = _stay(
         world,
-        "Stale",
+        "Own",
         [_room("Bare", MID, attributes={"furnishing": "Unfurnished"})],
         wide={"furnishing": "Furnished"},
     )
-    by_room = _stay(
-        world, "By room", [_room("Bare", MID, attributes={"furnishing": "Unfurnished"})]
-    )
 
-    assert {wide.id, stale.id} <= _found(furnishing="furnished")
-    assert by_room.id not in _found(furnishing="furnished")
-    assert by_room.id in _found(furnishing="unfurnished")
+    found = _found(furnishing="furnished")
+
+    assert wide.id in found
+    assert own.id not in found
 
 
 def test_attached_bathroom_and_budget_must_be_the_same_room(world):  # noqa: F811

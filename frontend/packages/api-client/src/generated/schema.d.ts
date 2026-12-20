@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.156.0)
- * Checksum: fb609f0b55e4302b
+ * Source:   contracts/openapi/v1.yaml (version 1.157.0)
+ * Checksum: 4e500cd0f0619c60
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */

@@ -408,6 +408,9 @@ ROOM_ATTRIBUTE_KEYS = ("ac", "bathroom")
 #: asking for them again on the property would be the same question twice. ``layout`` is one of
 #: them: a building can have both 1 BHK and 2 BHK flats.
 ROOM_DESCRIBED_KEYS = ("occupancy", "sharing", "room_type", "layout")
+#: Asked by the room configuration itself, with its own choices, so never on the property:
+#: one building can have furnished and unfurnished flats.
+ROOM_CONFIGURED_KEYS = ("furnishing",)
 
 #: How a stay type's rooms are let, which decides the one number a host gives per room:
 #: - ``SHARED``: guests rent a bed, so the host says how many people share the room
@@ -457,18 +460,6 @@ def amenity_options(property_schema: dict[str, Any]) -> list[dict[str, str]]:
     """The amenity checkboxes for a stay type: the platform list minus what the category asks."""
     asked = property_schema.get("properties") or {}
     return [{"key": key, "label": label} for key, label in STAY_AMENITIES if key not in asked]
-
-
-def _without_place_answers(prop: Property, attributes: dict[str, Any]) -> dict[str, Any]:
-    """A room's details without what the place answers for itself.
-
-    Types such as apartments ask furnishing once for the whole place. A room copy (sent by an
-    older app) could contradict it, so the place's answer is the only one kept.
-    """
-    fields = prop.structured_fields if isinstance(prop.structured_fields, dict) else {}
-    if "furnishing" in fields and "furnishing" in attributes:
-        return {key: value for key, value in attributes.items() if key != "furnishing"}
-    return attributes
 
 
 def _validate_amenity_answers(fields: dict[str, Any], property_schema: dict[str, Any]) -> None:
@@ -622,7 +613,7 @@ def split_stay_schema(
     props = props if isinstance(props, dict) else {}
     required = schema.get("required")
     required = required if isinstance(required, list) else []
-    moved = set(ROOM_ATTRIBUTE_KEYS) | set(ROOM_DESCRIBED_KEYS)
+    moved = set(ROOM_ATTRIBUTE_KEYS) | set(ROOM_DESCRIBED_KEYS) | set(ROOM_CONFIGURED_KEYS)
     property_schema = {
         **schema,
         "properties": {key: value for key, value in props.items() if key not in moved},
@@ -910,7 +901,6 @@ def create_unit(  # noqa: PLR0912
     _validate_against(room_schema, attributes or {}, label="room details")
     if configuration_name:
         validate_configuration(attributes or {})
-    attributes = _without_place_answers(prop, attributes or {})
     floors = [validate_floor(prop, floor) for floor in room_floors or []]
     if floors and len(floors) != quantity:
         raise StayStateError("Assign one floor per room.", code="floor_invalid")
@@ -1123,7 +1113,7 @@ def update_unit(  # noqa: PLR0912, PLR0915
         config = _require_active_a9(unit.property.variant_id)
         _property_schema, room_schema, _names = split_stay_schema(config.property_schema)
         _validate_against(room_schema, attributes, label="room details")
-        unit.attributes = _without_place_answers(unit.property, attributes)
+        unit.attributes = attributes
         updates.append("attributes")
     if updates:
         updates.append("updated_at")
@@ -2196,13 +2186,13 @@ def public_properties(  # noqa: PLR0912, PLR0915
         )
     if furnishing:
         wanted = _FURNISHING_VALUES.get(furnishing.strip().lower(), ())
-        # A place that answers furnishing for itself (apartments) is judged by that answer;
-        # otherwise each room's own answer counts.
+        # Each room's own answer counts; a place-wide answer saved before furnishing became a
+        # room question covers only rooms that do not say.
         rooms = rooms.filter(
-            models.Q(property__structured_fields__furnishing__in=wanted)
+            models.Q(attributes__furnishing__in=wanted)
             | (
-                ~models.Q(property__structured_fields__has_key="furnishing")
-                & models.Q(attributes__furnishing__in=wanted)
+                models.Q(property__structured_fields__furnishing__in=wanted)
+                & ~models.Q(attributes__has_key="furnishing")
             )
         )
 

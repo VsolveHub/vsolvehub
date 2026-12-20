@@ -180,9 +180,6 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
   const [balcony, setBalcony] = useState(typeof a.balcony === "string" ? a.balcony : "None");
   const [bathroom, setBathroom] = useState<string>(configurationBathroom(a.bathroom));
   const [furnishing, setFurnishing] = useState(typeof a.furnishing === "string" ? a.furnishing : "Furnished");
-  // Types that ask furnishing for the whole place (apartments) are not asked again per room.
-  const placeFields = (property.structured_fields ?? {}) as Record<string, unknown>;
-  const placeFurnishing = typeof placeFields.furnishing === "string" ? placeFields.furnishing : null;
   const [seeded] = useState(() => seedFacilities(a, seed ? unitCustomFeatures(seed) : []));
   const [extras, setExtras] = useState<string[]>(seeded.extras);
   const [size, setSize] = useState(a.size_sqft ? String(a.size_sqft) : "");
@@ -228,14 +225,13 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
     [cooling, balcony !== "None" ? `${balcony} balcony`.toLowerCase() : null].filter(Boolean).join(" · "),
     `${cooling} · ${bathroom.toLowerCase()} bathroom`,
     [cooling, balcony !== "None" ? `${balcony.toLowerCase()} balcony` : null, `${bathroom.toLowerCase()} bathroom`].filter(Boolean).join(" · "),
-    `${cooling} · ${(placeFurnishing ?? furnishing).toLowerCase()}`,
+    `${cooling} · ${furnishing.toLowerCase()}`,
   ])];
   const followsFacilities = !!source && facilityChanged && !nameEdited;
   const shownCustomName = followsFacilities ? uniqueConfigName(names[0]!, units, root?.id ?? "") : customName;
   const displayName = nameChoice === "__custom__" ? shownCustomName.trim() : names.includes(nameChoice) ? nameChoice : names[0]!;
   const roomName = configuration ? root?.name ?? "" : type === "__other__" ? customType.trim() : type;
-  const kept = Object.fromEntries(Object.entries(a).filter(([key]) => key !== "furnishing"));
-  const attrs = { ...(placeFurnishing ? kept : a), ac: cooling === "AC" ? "AC" : "Non AC", balcony, bathroom, ...(placeFurnishing ? {} : { furnishing }), facilities: extras, ...(size ? { size_sqft: Number(size) } : {}), view };
+  const attrs = { ...a, ac: cooling === "AC" ? "AC" : "Non AC", balcony, bathroom, furnishing, facilities: extras, ...(size ? { size_sqft: Number(size) } : {}), view };
   const previewFacilities = configurationFacilities({ attributes: attrs, custom_features: customFeatures });
   if (!size) delete attrs.size_sqft;
   const prices = samePrice && root ? unitPrices(root, property.price_period) : pricesFrom(priceRows);
@@ -389,7 +385,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                 <Choices label="Cooling" value={cooling} choices={["AC", "Non-AC"]} onChange={changeFacility(setCooling)} />
                 <Choices label="Bathroom" value={bathroom} choices={["Attached", "Shared"]} onChange={changeFacility(setBathroom)} />
                 <Choices label="Balcony" value={balcony} choices={["None", "Private", "Shared"]} onChange={changeFacility(setBalcony)} />
-                {placeFurnishing ? null : <Choices label="Furnishing" value={furnishing} choices={["Furnished", "Semi-furnished", "Unfurnished"]} onChange={changeFacility(setFurnishing)} />}
+                <Choices label="Furnishing" value={furnishing} choices={["Furnished", "Semi-furnished", "Unfurnished"]} onChange={changeFacility(setFurnishing)} />
               </div>
               <fieldset className="border-t border-line pt-6">
                 <legend className="float-left mb-3 w-full text-sm font-semibold text-navy-900">{t("stays.rooms.additionalFacilities16")}</legend>
