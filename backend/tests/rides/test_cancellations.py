@@ -132,7 +132,7 @@ def test_cancelling_after_assignment_frees_the_captain(
         accuracy_m=10,
         heading=None,
         captured_at=timezone.now().isoformat(),
-        listed_in=location.geo_key(area.id, "BIKE"),
+        listed_in=location.geo_key("BIKE"),
     )
     next_ride = dispatch(new_ride(make_user("Next Rider"), area))
     assert offered(next_ride) == [ravi.id]

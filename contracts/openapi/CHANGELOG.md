@@ -1,5 +1,53 @@
 # API Contract Changelog
 
+## 1.160.0 - Rides v2 (21 December 2026) (was 1.138.0 on `rides/v2`; 1.154.0-1.159.0 are held by `stays-configuration-changes`)
+
+Customer:
+
+- **Added** `GET /rides/recent-places/`: the rider's last 5 distinct drop places from completed
+  rides, newest first (§5.1 RECENT). Same shape as the place search: `{results: [{label,
+  latitude, longitude}]}`.
+- **Changed** `GET /geocoding/autocomplete/` and `GET /geocoding/places/{place_id}/` need a
+  signed-in user (they are billed per request). Autocomplete is limited to 90 a minute and details
+  to 20 a minute.
+- **Added** `GET /geocoding/autocomplete/` (`q`, `session`; optional `latitude`, `longitude`,
+  `radius_m` up to 50000): Google Places suggestions in India as `{results: [{place_id,
+  main_text, secondary_text, distance_m}]}`. A point gives distances; a radius also prefers
+  places around it.
+- **Added** `GET /geocoding/places/{place_id}/` (`session`): `{label, latitude, longitude}` of
+  the chosen suggestion. `GET /geocoding/search/` is unchanged.
+- **Changed** `GET /rides/` and `GET /rides/booked/` (the rider's Activity): each row adds
+  `captain` (`name`, `photo_url`, `vehicle` with `vehicle_type`, `make_model`, `colour` and
+  `plate_last4`; null until a captain accepts), `my_rating`, `distance_m`, `duration_s` and
+  `route_polyline`.
+- **Changed** `GET /partner/rides/history/` (the captain's Trips): each row adds `earned_paise` (what
+  the trip adds to the Earnings totals), `rider_first_name`, `rating_received` (the stars the rider
+  gave, or null) and `route_polyline`. The row schema is now `CaptainTrip` (was `RideHistory`).
+- **Changed** `GET /rides/{id}/`: `captain.vehicle.registration_number` is the full plate only
+  while the ride is live, and its last 4 characters once it has ended.
+
+Operations:
+
+- **Added** `POST /operations/rides/rate-cards/copy/` (`source_area_id`, `target_area_ids`,
+  `confirm`): copies the source area's active rate cards to the target areas. With `confirm`
+  false it only says what would be created and writes nothing. Active cards a target already
+  has are never overwritten; a repeat creates nothing. Each confirmed copy is recorded (who,
+  when, from, to).
+
+## 1.153.0 - Service detail: equipment per option; policy kinds CUSTOMER_PROVIDES and FAQ (20 December 2026)
+
+- `GET /services/{slug}/` (and `/configuration/`): each `variants[]` row adds `equipment`, the
+  tools the professional brings, read from the option's ACTIVE A1 configuration
+  (`required_equipment`). Trimmed, blanks and case-insensitive repeats dropped, in the order
+  Operations wrote them; `[]` when there is no ACTIVE configuration. Service cards do not carry
+  it, and what a Partner sees in a job offer is unchanged.
+- `ServicePolicy.kind` adds `CUSTOMER_PROVIDES` ("Please keep ready": `text` is a 1–3 word
+  label, `title` blank) and `FAQ` (`title` is the question, `text` the answer). Both come back in
+  `policies` like the other kinds; inactive rows do not. Operations enter them in Django admin.
+- Behaviour only: the catalog seed and import commands now switch off only the kinds they write
+  (`INCLUDED`, `EXCLUDED`, `GOOD_TO_KNOW`, `PROCESS`), so a re-run keeps the rows Operations
+  entered.
+
 ## 1.152.0 - Stays documents and finance fixes (17 December 2026) (was 1.146.0 on `feat/stays-monetisation`)
 
 - Behaviour only: a card payment that lands after its payment window closed takes the wallet

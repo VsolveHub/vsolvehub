@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 
 import { useCaptainStatus, useCurrentOffer } from "./queries";
@@ -12,6 +12,7 @@ import { useCaptainStatus, useCurrentOffer } from "./queries";
  */
 export function useOfferWatch(): void {
   const router = useRouter();
+  const pathname = usePathname();
   const onDuty = useCaptainStatus().data?.on_duty === true;
   const offer = useCurrentOffer(onDuty).data?.offer ?? null;
   const offerId = offer?.id ?? null;
@@ -21,6 +22,7 @@ export function useOfferWatch(): void {
   useEffect(() => {
     if (sent === null || offerId === null || opened.current === sent) return;
     opened.current = sent;
-    router.push(`/rides/offer/${offerId}`);
-  }, [sent, offerId, router]);
+    // A tapped notification may already have opened it; a second copy would sit on top.
+    if (pathname !== `/rides/offer/${offerId}`) router.push(`/rides/offer/${offerId}`);
+  }, [sent, offerId, pathname, router]);
 }

@@ -2,22 +2,33 @@ import { Button, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import LottieView from "lottie-react-native";
 import { CheckCircle2, Clock, SearchX, Undo2, XCircle } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import paidCheckAnimation from "@/features/bookings/view/paid-check-lottie.json";
 
 import { timeLabel, whenLabel } from "../later";
 import { CodesCard } from "../parcel/CodesCard";
 import { rentalUsageText } from "../rental";
 import { parcelCopy, parcelStageLabel } from "../parcel/model";
 import { cancelRide, rideKey, useRide, type Ride } from "../queries";
+import { sameTripParams } from "../trip-params";
 import { RIDER_CANCEL_REASONS, canRiderCancel, cancelledText, etaText, rideStage } from "../ride-stage";
+import { useReduceMotion } from "../use-reduce-motion";
 import { RideMap } from "./RideMap";
 import { CaptainCard, ReviewSheet, SafetyRow, StartCode, TripSummary } from "./ride-parts";
 
 /** A large soft icon for a finished ride: done, cancelled or nobody found. */
-function ResultIcon({ stage }: { stage: "booked" | "pay" | "cancelled" | "no_captain" | "returned" }) {
+function ResultIcon({
+  stage,
+  reduceMotion,
+}: {
+  stage: "booked" | "pay" | "cancelled" | "no_captain" | "returned";
+  reduceMotion: boolean;
+}) {
   const look = {
     // Booked for later: waiting, not a result yet.
     booked: { Icon: Clock, color: "#00246b", bg: "bg-surface" },
@@ -27,6 +38,10 @@ function ResultIcon({ stage }: { stage: "booked" | "pay" | "cancelled" | "no_cap
     // A parcel handed back to the sender: not a failure, not a delivery.
     returned: { Icon: Undo2, color: "#756c5e", bg: "bg-surface" },
   }[stage];
+  // The finished trip's tick plays once (the booking's own); still icon when animations are off.
+  if (stage === "pay" && !reduceMotion) {
+    return <LottieView source={paidCheckAnimation} autoPlay loop={false} style={{ width: 120, height: 120 }} />;
+  }
   return (
     <View className={`h-24 w-24 items-center justify-center rounded-full ${look.bg}`}>
       <look.Icon size={44} color={look.color} />
@@ -47,6 +62,7 @@ export function RideScreen() {
   const done = () => (from === "history" ? router.back() : router.replace("/"));
   const ride = useRide(rideId);
   const [choosingReason, setChoosingReason] = useState(false);
+  const reduceMotion = useReduceMotion();
   const cancel = useMutation({
     mutationFn: (reason: string) => cancelRide(rideId, reason),
     onSuccess: (cancelled) => queryClient.setQueryData(rideKey(rideId), cancelled),
@@ -72,24 +88,10 @@ export function RideScreen() {
   const stage = rideStage(data.state);
   const captainName = data.captain?.name ?? "Your captain";
   const isParcel = data.kind === "PARCEL";
-  // The same kind of trip again, always for now (a booked time may have passed).
-  const pickupParams = { pickupLat: data.pickup.latitude, pickupLng: data.pickup.longitude, pickupLabel: data.pickup.address };
-  const dropParams = { dropLat: data.drop.latitude ?? "", dropLng: data.drop.longitude ?? "", dropLabel: data.drop.address };
-  const sameTrip =
-    data.kind === "RENTAL"
-      ? { ...pickupParams, rentalHours: String(data.rental_hours) }
-      : data.kind === "OUTSTATION"
-        ? {
-            ...pickupParams,
-            ...dropParams,
-            outstation: "1",
-            ...(data.round_trip && data.return_at ? { roundTrip: "1", returnAt: data.return_at } : {}),
-          }
-        : { ...pickupParams, ...dropParams };
   const tryAgain = () =>
     router.replace({
       pathname: isParcel ? "/rides/parcel/choose" : "/rides/choose-ride",
-      params: sameTrip,
+      params: sameTripParams(data),
     } as never);
 
   const live = stage === "coming" || stage === "arrived" || stage === "in_trip" || stage === "returning";
@@ -105,7 +107,9 @@ export function RideScreen() {
       : null;
   } else if (stage === "searching") {
     headline = data.searching_again ? "Finding another captain…" : "Finding your captain…";
-    detail = data.searching_again ? "Your captain had to cancel. We're finding you another one." : null;
+    detail = data.searching_again
+      ? "Your captain had to cancel. We're finding you another one."
+      : "We're still looking. You can cancel at any time.";
   } else if (stage === "no_captain") {
     headline = "No captain nearby";
     detail = "Every captain near you is busy right now.";
@@ -174,13 +178,14 @@ export function RideScreen() {
     return (
       <View className="flex-1 bg-canvas">
         <View className="flex-1 items-center justify-center gap-5 px-6">
-          <ResultIcon stage={result} />
+          <ResultIcon stage={result} reduceMotion={reduceMotion} />
           <View className="items-center gap-1">
             <Text className="text-center text-3xl font-extrabold text-text">{headline}</Text>
             {detail ? <Text className="text-center text-base text-text-muted">{detail}</Text> : null}
           </View>
         </View>
         <View className="gap-3 px-4" style={{ paddingBottom: Math.max(insets.bottom, 16) + 20 }}>
+          {data.captain && (stage === "pay" || stage === "returned") ? <CaptainCard ride={data} /> : null}
           <TripSummary ride={data} />
           {stage === "booked" ? cancelError : null}
           {stage === "booked" ? cancelControls : null}

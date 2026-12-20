@@ -77,7 +77,10 @@ describe("HomeSearchField voice search", () => {
     expect(FakeRecognition.last?.lang).toBe("en-IN");
     expect(FakeRecognition.last?.interimResults).toBe(true);
     expect(screen.getByRole("searchbox")).toHaveValue("ac rep");
-    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Listening...");
+    expect(screen.getByRole("searchbox")).toHaveAttribute(
+      "placeholder",
+      "Listening… try “AC repair”",
+    );
     expect(screen.getByRole("button", { name: "Stop voice search" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -114,7 +117,7 @@ describe("HomeSearchField voice search", () => {
     });
 
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Allow microphone access to search by voice.",
+      "The microphone is off for this site. Turn it on from the lock icon in the address bar to search by voice.",
     );
   });
 

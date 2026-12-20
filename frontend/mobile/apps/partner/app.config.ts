@@ -67,7 +67,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // service adds expo-task-manager and expo-intent-launcher (native), and FOREGROUND_SERVICE_LOCATION
   // needs its own Play Console declaration and video. 1.3.0 updates are published from
   // `release/partner-1.3.0-ota` (main 813bcddb, the commit before Rides was merged).
-  version: "1.5.0",
+  // 1.5.1: ride and parcel offers ring through the native job alert too (full screen, alarm
+  // stream, Accept / Not for me), the Rides v2 `RIDE_OFFER` kind in `modules/vsolve-job-alerts`.
+  // No new permission: the 1.3.0 full-screen intent declaration covers it.
+  version: "1.5.1",
   orientation: "portrait",
   userInterfaceStyle: "light",
   // The window behind every screen. Without it Android paints its own dark-theme grey on a phone

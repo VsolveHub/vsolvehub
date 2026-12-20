@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.152.0
+  version: 1.160.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -5467,6 +5467,121 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FulfilmentPlanSet'
+          description: ''
+  /api/v1/geocoding/autocomplete/:
+    get:
+      operationId: geocoding_autocomplete_retrieve
+      description: Suggestions while typing a pickup or drop, nearest first as Google
+        ranks them.
+      parameters:
+      - in: query
+        name: latitude
+        schema:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+      - in: query
+        name: longitude
+        schema:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+      - in: query
+        name: q
+        schema:
+          type: string
+          minLength: 3
+          maxLength: 200
+        required: true
+      - in: query
+        name: radius_m
+        schema:
+          type: integer
+          maximum: 50000
+          minimum: 1
+      - in: query
+        name: session
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]{1,36}$
+        required: true
+      tags:
+      - Locations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceAutocompleteResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/geocoding/places/{place_id}/:
+    get:
+      operationId: geocoding_places_retrieve
+      description: The label and pin of the suggestion the person chose.
+      parameters:
+      - in: path
+        name: place_id
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: session
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]{1,36}$
+        required: true
+      tags:
+      - Locations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceSuggestion'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
           description: ''
   /api/v1/geocoding/reverse/:
     post:
@@ -13000,6 +13115,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/RideRateCard'
           description: ''
+  /api/v1/operations/rides/rate-cards/copy/:
+    post:
+      operationId: operations_rides_rate_cards_copy
+      description: 'Copy one area''s active rate cards to other areas: a preview,
+        then the confirmed copy.'
+      tags:
+      - operations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyRateCardsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CopyRateCardsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CopyRateCardsRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CopyRateCardsResult'
+          description: ''
   /api/v1/operations/rides/sos/:
     get:
       operationId: operations_rides_sos_list
@@ -14146,7 +14289,8 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/activate/:
     post:
       operationId: ops_coupons_activate_create
-      description: The type of the None singleton.
+      description: Stopping a coupon needs no step-up, so spending can be stopped
+        at once.
       parameters:
       - in: path
         name: coupon_id
@@ -14174,7 +14318,8 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/end/:
     post:
       operationId: ops_coupons_end_create
-      description: The type of the None singleton.
+      description: Stopping a coupon needs no step-up, so spending can be stopped
+        at once.
       parameters:
       - in: path
         name: coupon_id
@@ -14202,7 +14347,8 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/pause/:
     post:
       operationId: ops_coupons_pause_create
-      description: The type of the None singleton.
+      description: Stopping a coupon needs no step-up, so spending can be stopped
+        at once.
       parameters:
       - in: path
         name: coupon_id
@@ -14230,7 +14376,8 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/resume/:
     post:
       operationId: ops_coupons_resume_create
-      description: The type of the None singleton.
+      description: Stopping a coupon needs no step-up, so spending can be stopped
+        at once.
       parameters:
       - in: path
         name: coupon_id
@@ -21610,7 +21757,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedCaptainRideHistory'
+                $ref: '#/components/schemas/PaginatedCaptainTrips'
           description: ''
   /api/v1/partner/rides/location/:
     post:
@@ -26867,6 +27014,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/FareQuoteList'
           description: ''
+  /api/v1/rides/recent-places/:
+    get:
+      operationId: rides_recent_places_list
+      description: The rider's last few drop places, newest first (Taxi brief §5.1,
+        RECENT).
+      tags:
+      - rides
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceSearchResponse'
+          description: ''
   /api/v1/safety-stories/:
     get:
       operationId: safety_stories_list
@@ -30826,6 +30989,116 @@ components:
       - server_now
       - takes_parcels
       - vehicle
+    CaptainTrip:
+      type: object
+      description: 'The captain''s Trips row: earnings, route, the rider''s first
+        name and the rating received.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/KindB9cEnum'
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/StateEnum'
+          readOnly: true
+        vehicle_type:
+          allOf:
+          - $ref: '#/components/schemas/VehicleTypeEnum'
+          readOnly: true
+        pickup_address:
+          type: string
+        drop_address:
+          type: string
+        fare_paise:
+          type: integer
+          readOnly: true
+        final_fare_paise:
+          type: integer
+          readOnly: true
+          nullable: true
+        payment_status:
+          allOf:
+          - $ref: '#/components/schemas/PaymentStatusEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_by:
+          allOf:
+          - $ref: '#/components/schemas/CancelledByEnum'
+          readOnly: true
+        pickup_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rental_hours:
+          type: integer
+          readOnly: true
+          nullable: true
+        round_trip:
+          type: boolean
+          readOnly: true
+        return_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        search_starts_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: 'A booked trip only: when the search for a captain starts.'
+        earned_paise:
+          type: integer
+          readOnly: true
+          description: What this trip adds to the Earnings totals; 0 until it is completed.
+        rider_first_name:
+          type: string
+          readOnly: true
+          description: First name only; empty when the rider has none.
+        rating_received:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: The stars the rider gave the captain, or null.
+        route_polyline:
+          type: string
+          readOnly: true
+      required:
+      - cancelled_by
+      - completed_at
+      - created_at
+      - drop_address
+      - earned_paise
+      - fare_paise
+      - final_fare_paise
+      - id
+      - kind
+      - payment_status
+      - pickup_address
+      - pickup_at
+      - rating_received
+      - rental_hours
+      - return_at
+      - rider_first_name
+      - round_trip
+      - route_polyline
+      - search_starts_at
+      - state
+      - vehicle_type
     CaptainVehicle:
       type: object
       properties:
@@ -32687,6 +32960,76 @@ components:
         * `image/jpeg` - image/jpeg
         * `image/png` - image/png
         * `application/pdf` - application/pdf
+    CopiedRateCard:
+      type: object
+      properties:
+        service_area_id:
+          type: string
+          format: uuid
+        service_area_name:
+          type: string
+        vehicle_type:
+          type: string
+        kind:
+          type: string
+        outcome:
+          $ref: '#/components/schemas/CopiedRateCardOutcomeEnum'
+      required:
+      - kind
+      - outcome
+      - service_area_id
+      - service_area_name
+      - vehicle_type
+    CopiedRateCardOutcomeEnum:
+      enum:
+      - will_create
+      - created
+      - exists
+      type: string
+      description: |-
+        * `will_create` - will_create
+        * `created` - created
+        * `exists` - exists
+    CopyRateCardsRequest:
+      type: object
+      properties:
+        source_area_id:
+          type: string
+          format: uuid
+        target_area_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          minItems: 1
+        confirm:
+          type: boolean
+          default: false
+          description: 'False: only say what would be created. True: create them.'
+      required:
+      - source_area_id
+      - target_area_ids
+    CopyRateCardsResult:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        created:
+          type: integer
+          description: Cards created (or that would be, in a preview).
+        skipped:
+          type: integer
+          description: 'Cards already active in the target: untouched.'
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/CopiedRateCard'
+      required:
+      - cards
+      - confirmed
+      - created
+      - skipped
     CouponOffer:
       type: object
       properties:
@@ -37883,6 +38226,41 @@ components:
       description: |-
         * `INDIVIDUAL` - For myself or my home
         * `BUSINESS` - For my business
+    HistoryCaptain:
+      type: object
+      description: The captain on a past ride, for the rider's Activity list.
+      properties:
+        name:
+          type: string
+        photo_url:
+          type: string
+          nullable: true
+          readOnly: true
+        vehicle:
+          allOf:
+          - $ref: '#/components/schemas/HistoryVehicle'
+          readOnly: true
+      required:
+      - name
+      - photo_url
+      - vehicle
+    HistoryVehicle:
+      type: object
+      properties:
+        vehicle_type:
+          type: string
+        make_model:
+          type: string
+        colour:
+          type: string
+        plate_last4:
+          type: string
+          description: The last 4 characters of the plate.
+      required:
+      - colour
+      - make_model
+      - plate_last4
+      - vehicle_type
     HostPayment:
       type: object
       description: 'One payment a host made to the platform: a plan or a featured
@@ -47207,7 +47585,7 @@ components:
       required:
       - outcome
       - work_task_id
-    PaginatedCaptainRideHistory:
+    PaginatedCaptainTrips:
       type: object
       properties:
         next:
@@ -47221,7 +47599,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/RideHistory'
+            $ref: '#/components/schemas/CaptainTrip'
       required:
       - next
       - previous
@@ -47297,7 +47675,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/RideHistory'
+            $ref: '#/components/schemas/RiderRideHistory'
       required:
       - next
       - previous
@@ -47316,7 +47694,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/RideHistory'
+            $ref: '#/components/schemas/RiderRideHistory'
       required:
       - next
       - previous
@@ -53851,6 +54229,37 @@ components:
           maxItems: 366
       required:
       - days
+    PlaceAutocompleteResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlacePrediction'
+          readOnly: true
+      required:
+      - results
+    PlacePrediction:
+      type: object
+      properties:
+        place_id:
+          type: string
+          readOnly: true
+        main_text:
+          type: string
+          readOnly: true
+        secondary_text:
+          type: string
+          readOnly: true
+        distance_m:
+          type: integer
+          readOnly: true
+          nullable: true
+      required:
+      - distance_m
+      - main_text
+      - place_id
+      - secondary_text
     PlaceSearchResponse:
       type: object
       properties:
@@ -60694,7 +61103,11 @@ components:
           description: Only while the captain is on the way, at the pickup or in the
             trip.
         vehicle:
-          $ref: '#/components/schemas/CaptainVehicle'
+          allOf:
+          - $ref: '#/components/schemas/CaptainVehicle'
+          readOnly: true
+          description: The full plate while the ride is live; only its last 4 characters
+            after.
         position:
           allOf:
           - $ref: '#/components/schemas/CaptainPosition'
@@ -60750,95 +61163,6 @@ components:
       - address
       - latitude
       - longitude
-    RideHistory:
-      type: object
-      description: One past or current ride in a list, for the rider or the captain.
-      properties:
-        id:
-          type: string
-          format: uuid
-          readOnly: true
-        kind:
-          allOf:
-          - $ref: '#/components/schemas/KindB9cEnum'
-          readOnly: true
-        state:
-          allOf:
-          - $ref: '#/components/schemas/StateEnum'
-          readOnly: true
-        vehicle_type:
-          allOf:
-          - $ref: '#/components/schemas/VehicleTypeEnum'
-          readOnly: true
-        pickup_address:
-          type: string
-        drop_address:
-          type: string
-        fare_paise:
-          type: integer
-          readOnly: true
-        final_fare_paise:
-          type: integer
-          readOnly: true
-          nullable: true
-        payment_status:
-          allOf:
-          - $ref: '#/components/schemas/PaymentStatusEnum'
-          readOnly: true
-        created_at:
-          type: string
-          format: date-time
-          readOnly: true
-        completed_at:
-          type: string
-          format: date-time
-          readOnly: true
-          nullable: true
-        cancelled_by:
-          allOf:
-          - $ref: '#/components/schemas/CancelledByEnum'
-          readOnly: true
-        pickup_at:
-          type: string
-          format: date-time
-          readOnly: true
-          nullable: true
-        rental_hours:
-          type: integer
-          readOnly: true
-          nullable: true
-        round_trip:
-          type: boolean
-          readOnly: true
-        return_at:
-          type: string
-          format: date-time
-          readOnly: true
-          nullable: true
-        search_starts_at:
-          type: string
-          format: date-time
-          nullable: true
-          readOnly: true
-          description: 'A booked trip only: when the search for a captain starts.'
-      required:
-      - cancelled_by
-      - completed_at
-      - created_at
-      - drop_address
-      - fare_paise
-      - final_fare_paise
-      - id
-      - kind
-      - payment_status
-      - pickup_address
-      - pickup_at
-      - rental_hours
-      - return_at
-      - round_trip
-      - search_starts_at
-      - state
-      - vehicle_type
     RideOffer:
       type: object
       description: A ride request on the captain's screen, with the server's deadline.
@@ -61071,6 +61395,122 @@ components:
           description: 'One of: CHANGED_MIND, CAPTAIN_DELAYED, WRONG_PICKUP, OTHER.'
       required:
       - reason
+    RiderRideHistory:
+      type: object
+      description: 'The rider''s Activity row: the ride, who drove, how far it went
+        and the route.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/KindB9cEnum'
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/StateEnum'
+          readOnly: true
+        vehicle_type:
+          allOf:
+          - $ref: '#/components/schemas/VehicleTypeEnum'
+          readOnly: true
+        pickup_address:
+          type: string
+        drop_address:
+          type: string
+        fare_paise:
+          type: integer
+          readOnly: true
+        final_fare_paise:
+          type: integer
+          readOnly: true
+          nullable: true
+        payment_status:
+          allOf:
+          - $ref: '#/components/schemas/PaymentStatusEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_by:
+          allOf:
+          - $ref: '#/components/schemas/CancelledByEnum'
+          readOnly: true
+        pickup_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rental_hours:
+          type: integer
+          readOnly: true
+          nullable: true
+        round_trip:
+          type: boolean
+          readOnly: true
+        return_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        search_starts_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: 'A booked trip only: when the search for a captain starts.'
+        captain:
+          allOf:
+          - $ref: '#/components/schemas/HistoryCaptain'
+          nullable: true
+          readOnly: true
+          description: Null until a captain accepts, and when the captain's details
+            were erased.
+        my_rating:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: The stars the rider gave, or null.
+        distance_m:
+          type: integer
+          readOnly: true
+        duration_s:
+          type: integer
+          readOnly: true
+        route_polyline:
+          type: string
+          readOnly: true
+      required:
+      - cancelled_by
+      - captain
+      - completed_at
+      - created_at
+      - distance_m
+      - drop_address
+      - duration_s
+      - fare_paise
+      - final_fare_paise
+      - id
+      - kind
+      - my_rating
+      - payment_status
+      - pickup_address
+      - pickup_at
+      - rental_hours
+      - return_at
+      - round_trip
+      - route_polyline
+      - search_starts_at
+      - state
+      - vehicle_type
     RidesAccess:
       type: object
       properties:
@@ -62118,12 +62558,16 @@ components:
       - EXCLUDED
       - GOOD_TO_KNOW
       - PROCESS
+      - CUSTOMER_PROVIDES
+      - FAQ
       type: string
       description: |-
         * `INCLUDED` - Included
         * `EXCLUDED` - Not included
         * `GOOD_TO_KNOW` - Good to know
         * `PROCESS` - Process step
+        * `CUSTOMER_PROVIDES` - Customer keeps ready
+        * `FAQ` - Common question
     ServiceQuestion:
       type: object
       properties:
@@ -62277,9 +62721,15 @@ components:
           items:
             $ref: '#/components/schemas/ServiceQuestion'
           readOnly: true
+        equipment:
+          type: array
+          items:
+            type: string
+          readOnly: true
       required:
       - code
       - description
+      - equipment
       - fulfilment_archetype
       - id
       - image_url

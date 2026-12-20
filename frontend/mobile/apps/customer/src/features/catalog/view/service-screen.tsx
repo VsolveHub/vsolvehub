@@ -26,6 +26,16 @@ import { AddToCartButton } from "@/features/catalog/view/add-to-cart-button";
 import { CentredDialog } from "@/features/catalog/view/centred-dialog";
 import { FitOutServicePicker } from "@/features/catalog/view/fit-out-picker";
 import { ProcessSteps } from "@/features/catalog/view/process-steps";
+import { CancellationTerms } from "@/features/catalog/view/cancellation-terms";
+import { IconTileGrid } from "@/features/catalog/view/icon-tile-grid";
+import {
+  COVER_KINDS,
+  coverPolicies,
+  hasPleaseNote,
+  keepReadyItems,
+  serviceEquipment,
+} from "@/features/catalog/service-prep";
+import { useCancellationPolicy } from "@/features/legal/queries";
 import {
   ServiceAssurance,
   ServiceFaqSection,
@@ -176,8 +186,14 @@ function Breadcrumbs({ trail }: { trail: { label: string; href: string }[] }) {
 const POLICY_GROUPS = [
   { kind: "INCLUDED", heading: "What's included", color: SUCCESS },
   { kind: "EXCLUDED", heading: "Not included", color: DANGER },
-  { kind: "GOOD_TO_KNOW", heading: "Good to know", color: MUTED },
+  // Renamed from "Good to know" (20 December 2026), in the theme's info colour as on the website.
+  { kind: "GOOD_TO_KNOW", heading: "Please note", color: COLOR_TOKENS.info },
 ] as const;
+
+/** The kinds `PolicyList` can show. `PROCESS`, `CUSTOMER_PROVIDES` and `FAQ` have their own sections. */
+export type PolicyListKind = (typeof POLICY_GROUPS)[number]["kind"];
+
+const ALL_POLICY_KINDS: readonly PolicyListKind[] = POLICY_GROUPS.map((group) => group.kind);
 
 function PolicyMark({ kind }: { kind: (typeof POLICY_GROUPS)[number]["kind"] }) {
   const color = POLICY_GROUPS.find((group) => group.kind === kind)?.color ?? MUTED;
@@ -207,19 +223,33 @@ function PolicyMark({ kind }: { kind: (typeof POLICY_GROUPS)[number]["kind"] }) 
   );
 }
 
-export function PolicyList({ policies }: { policies: ServiceDetail["policies"] }) {
+/**
+ * `kinds` picks which groups this instance shows, so a screen can put "What's included" and
+ * "Not included" in one card and "Please note" on its own further down. Defaults to all three.
+ */
+export function PolicyList({
+  policies,
+  kinds = ALL_POLICY_KINDS,
+}: {
+  policies: ServiceDetail["policies"];
+  kinds?: readonly PolicyListKind[];
+}) {
   const { width } = useWindowDimensions();
-  const groups = POLICY_GROUPS.map((group) => ({
-    ...group,
-    items: policies.filter(
-      (policy) => policy.kind === group.kind && !/(?:warranty|guarantee|workmanship)/i.test(policy.text),
-    ),
-  })).filter((group) => group.items.length > 0);
+  const groups = POLICY_GROUPS.filter((group) => kinds.includes(group.kind))
+    .map((group) => ({
+      ...group,
+      items: policies
+        .filter(
+          (policy) => policy.kind === group.kind && !/(?:warranty|guarantee|workmanship)/i.test(policy.text),
+        )
+        .sort((a, b) => a.display_order - b.display_order),
+    }))
+    .filter((group) => group.items.length > 0);
   if (groups.length === 0) return null;
 
   return (
     <View className="gap-6">
-      {inRows(groups, width >= 640 ? 2 : 1).map((row, rowIndex, rows) => (
+      {inRows(groups, width >= 640 && groups.length > 1 ? 2 : 1).map((row, rowIndex, rows) => (
         <View key={row[0]!.kind} className="flex-row gap-6">
           {row.map((group) => (
             <View key={group.kind} className="min-w-0 flex-1">
@@ -239,7 +269,9 @@ export function PolicyList({ policies }: { policies: ServiceDetail["policies"] }
             </View>
           ))}
           {/* An odd last group keeps its column width. */}
-          {rowIndex === rows.length - 1 && width >= 640 && row.length < 2 ? <View className="flex-1" /> : null}
+          {rowIndex === rows.length - 1 && width >= 640 && groups.length > 1 && row.length < 2 ? (
+            <View className="flex-1" />
+          ) : null}
         </View>
       ))}
     </View>
@@ -723,17 +755,27 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
   const isWide = useIsLargeDesktop();
   const { width } = useWindowDimensions();
   const router = useRouter();
-  const params = useLocalSearchParams<{ category?: string | string[] }>();
+  const params = useLocalSearchParams<{ category?: string | string[]; section?: string | string[] }>();
   const categorySlug = oneParam(params.category);
+  // The sheet's "See all questions" opens the page at its questions (the website's `#questions`).
+  const openAtQuestions = oneParam(params.section) === "questions";
   const detail = useServiceDetail(serviceSlug);
   const categories = useCategories();
   const services = useCategoryServices(categorySlug.length > 0 ? categorySlug : null);
+  const cancellationPolicy = useCancellationPolicy();
   const viewed = detail.data;
   const viewedCategory = viewed?.category_slug;
   const promoBannersQuery = usePromoBanners(categorySlug.length > 0 ? categorySlug : (viewedCategory ?? null));
 
   const scrollViewRef = useRef<any>(null);
   const [faqOffsetY, setFaqOffsetY] = useState<number>(0);
+  const scrolledToQuestions = useRef(false);
+
+  useEffect(() => {
+    if (!openAtQuestions || scrolledToQuestions.current || faqOffsetY <= 0 || !scrollViewRef.current) return;
+    scrolledToQuestions.current = true;
+    scrollViewRef.current.scrollTo({ y: faqOffsetY - 20, animated: true });
+  }, [openAtQuestions, faqOffsetY]);
 
   useEffect(() => {
     if (!viewed || !viewedCategory) return;
@@ -790,7 +832,16 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
     .slice(0, 3);
 
   const processSteps = service.policies.filter((policy) => policy.kind === "PROCESS");
-  const otherPolicies = service.policies.filter((policy) => policy.kind !== "PROCESS");
+  const cover = coverPolicies(service.policies);
+  const equipment = serviceEquipment(service.variants);
+  const keepReady = keepReadyItems(service.policies);
+  const pleaseNote = hasPleaseNote(service.policies);
+  // The ladder is the priced-visit policy: only a service with priced options shows it. A failed
+  // read hides the section rather than quoting a remembered fee.
+  const showCancellation =
+    service.variants.length > 0 &&
+    (cancellationPolicy.isLoading || (cancellationPolicy.data?.bands.length ?? 0) > 0);
+  const hasVisitDetails = equipment.length > 0 || keepReady.length > 0 || pleaseNote || showCancellation;
   const showDescription = addsToServiceCopy(service.description ?? "", service.short_description);
   const faqs = buildServiceFaqs(service);
   const durations = service.variants.map(durationLabel).filter((label): label is string => label !== null);
@@ -1019,10 +1070,22 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
           </View>
         ) : null}
 
-        {/* What's Included / Not Included / Good to Know */}
-        {otherPolicies.length > 0 ? (
+        {/* What's Included / Not Included */}
+        {cover.length > 0 ? (
           <View className="mt-8 rounded-[1rem] bg-white p-4 sm:p-6 md:p-8 shadow-sm">
-            <PolicyList policies={otherPolicies} />
+            <PolicyList policies={cover} kinds={COVER_KINDS} />
+          </View>
+        ) : null}
+
+        {/* The same order as the service sheet: tools, what to keep ready, notes, then terms. */}
+        {hasVisitDetails ? (
+          <View className="mt-8 gap-6 rounded-[1rem] bg-white p-4 sm:p-6 md:p-8 shadow-sm">
+            <IconTileGrid title="The professional brings" items={equipment} />
+            <IconTileGrid title="Please keep ready" items={keepReady} fallbackIcon="phosphor:check-circle" />
+            <PolicyList policies={service.policies} kinds={["GOOD_TO_KNOW"]} />
+            {showCancellation ? (
+              <CancellationTerms policy={cancellationPolicy.data} isLoading={cancellationPolicy.isLoading} />
+            ) : null}
           </View>
         ) : null}
 

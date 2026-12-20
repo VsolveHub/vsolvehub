@@ -211,6 +211,7 @@ describe("screen 1's questions", () => {
       task_lines: [],
       required_skill_code: "housekeeping",
       questions,
+      equipment: [],
     };
   }
 

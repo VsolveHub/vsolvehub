@@ -7,6 +7,8 @@ import { LocateFixed, Search } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
+
 import { useReverseGeocode, type ResolvedLocation } from "../queries";
 import { MapCanvas, type LatLng } from "./map-canvas";
 
@@ -310,6 +312,14 @@ function PlaceSearch({ onPick }: { onPick: (point: LatLng) => void }) {
   const [debounced, setDebounced] = useState("");
   /** Set when the input text is a picked result, so it does not search again. */
   const [picked, setPicked] = useState(false);
+  const inputRef = useRef<{ focus(): void } | null>(null);
+  // A spoken place fills the box and brings up the same suggestions as typing; the person still
+  // picks one, because a recogniser can mishear a street name.
+  const hear = (value: string) => {
+    setPicked(false);
+    setQuery(value);
+  };
+  const voice = useVoiceInput({ inputRef, onPartial: hear, onFinal: hear });
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), SEARCH_DEBOUNCE_MS);
@@ -334,19 +344,24 @@ function PlaceSearch({ onPick }: { onPick: (point: LatLng) => void }) {
           <Search size={16} color={COLOR_TOKENS.textMuted} />
         </View>
         <Input
+          ref={inputRef}
           accessibilityLabel="Search for the area, street or building"
-          placeholder="Search area, street, society…"
+          placeholder={voicePlaceholder(voice.listening, "Search area, street, society…", "Hanamkonda")}
           autoCorrect={false}
           autoComplete="off"
           returnKeyType="search"
-          className="pl-9"
+          className="pl-9 pr-12"
           value={query}
           onChangeText={(value) => {
             setPicked(false);
             setQuery(value);
           }}
         />
+        <View className="absolute right-1.5">
+          <VoiceMicButton voice={voice} />
+        </View>
       </View>
+      <VoiceMessage voice={voice} />
       {suggestions.length > 0 ? (
         <View
           accessibilityLabel="Search results"

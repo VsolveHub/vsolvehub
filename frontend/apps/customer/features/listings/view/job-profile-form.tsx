@@ -7,6 +7,8 @@ import { Check, FileUp, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
+
 import { fetchJobOptions, type JobOptions } from "../queries";
 import {
   fetchMyJobProfile,
@@ -138,6 +140,8 @@ export function JobProfileForm({ defaultName = "", returnTo }: { defaultName?: s
   const profile = useQuery({ queryKey: ["my-job-profile"], queryFn: fetchMyJobProfile });
   const [form, setForm] = useState<Form>({ ...EMPTY, full_name: defaultName });
   const [roleSearch, setRoleSearch] = useState("");
+  // A spoken role filters the role list below, as typing does; the person taps the role to add it.
+  const roleVoice = useVoiceInput({ onPartial: setRoleSearch, onFinal: setRoleSearch });
   const [customRole, setCustomRole] = useState("");
   const [customSkill, setCustomSkill] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -219,7 +223,17 @@ export function JobProfileForm({ defaultName = "", returnTo }: { defaultName?: s
           ) : null}
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
-            <Input className="pl-9" placeholder="Search, e.g. sales, driver, nurse" value={roleSearch} onChange={(e) => setRoleSearch(e.target.value)} />
+            <Input
+              className={roleVoice.supported ? "pl-9 pr-12" : "pl-9"}
+              aria-label="Search roles"
+              placeholder={voicePlaceholder(roleVoice.listening, "Search, e.g. sales, driver, nurse", "electrician")}
+              value={roleSearch}
+              onChange={(e) => setRoleSearch(e.target.value)}
+            />
+            <div className="absolute inset-y-0 right-1.5 flex items-center">
+              <VoiceMicButton voice={roleVoice} className="size-8" />
+            </div>
+            <VoiceMessage voice={roleVoice} />
           </div>
           {roleHits.length > 0 ? (
             <div className="flex flex-wrap gap-2">

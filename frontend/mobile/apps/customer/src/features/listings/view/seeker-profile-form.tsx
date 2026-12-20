@@ -20,6 +20,8 @@ import {
   View,
 } from "react-native";
 
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
+
 import { fetchJobOptions, type JobOptions } from "../queries";
 import {
   fetchMyJobProfile,
@@ -92,6 +94,8 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
 
   const [form, setForm] = useState<FormState>(EMPTY);
   const [roleSearch, setRoleSearch] = useState("");
+  // A spoken role filters the role list below, as typing does; the person taps the role to add it.
+  const roleVoice = useVoiceInput({ onPartial: setRoleSearch, onFinal: setRoleSearch });
   const [customRole, setCustomRole] = useState("");
   const [customSkill, setCustomSkill] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -318,16 +322,21 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
         ) : null}
 
         {/* Role Search */}
-        <View className="flex-row items-center rounded-xl bg-canvas px-3 py-2 border border-line">
-          <Search size={14} color={COLOR_TOKENS.textMuted} />
-          <TextInput
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-            placeholder="Search roles (e.g. sales, electrician, technician)"
-            placeholderTextColor="rgba(107,101,96,0.5)"
-            value={roleSearch}
-            onChangeText={setRoleSearch}
-            className="ml-2 flex-1 text-xs text-navy-900"
-          />
+        <View>
+          <View className="flex-row items-center rounded-xl bg-canvas py-1 pl-3 pr-1 border border-line">
+            <Search size={14} color={COLOR_TOKENS.textMuted} />
+            <TextInput
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              placeholder={voicePlaceholder(roleVoice.listening, "Search roles (e.g. sales, electrician, technician)", "electrician")}
+              placeholderTextColor="rgba(107,101,96,0.5)"
+              value={roleSearch}
+              onChangeText={setRoleSearch}
+              accessibilityLabel="Search roles"
+              className="ml-2 flex-1 py-1 text-xs text-navy-900"
+            />
+            <VoiceMicButton voice={roleVoice} size="sm" />
+          </View>
+          <VoiceMessage voice={roleVoice} className="px-1" />
         </View>
 
         {/* Role Hits */}

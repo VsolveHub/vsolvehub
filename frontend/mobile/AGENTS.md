@@ -117,7 +117,7 @@ keystores (`*.jks`, `*.keystore`), `*.p8`, `*.p12`, `*.mobileprovision`,
 | Server data | TanStack Query v5 + `@vsolve/api-client` (openapi-fetch) | axios, SWR, raw `fetch` in screens, Redux |
 | Local state | React state; `zustand` only for the auth store in `@vsolve/mobile-core` | Redux, MobX, Context for server data |
 | Styling | NativeWind **v4** + `tailwindcss@^3.4` with the tokens in `guide/03-design-system.md` | StyleSheet colour literals, styled-components, Tamagui, NativeWind v5 preview |
-| Icons | `lucide-react-native` (the web uses `lucide-react`: same names) | other icon sets |
+| Icons | `lucide-react-native` (the web uses `lucide-react`: same names). Exception (owner decision, 20 December 2026): the service sheet's "The professional brings" and "Please keep ready" icons are Google Material Symbols and Phosphor shapes from `@vsolve/query/service-sheet-icons`, shared with the website and drawn with `react-native-svg` | other icon sets or icon fonts |
 | Custom SVG | `react-native-svg` | images of icons |
 | Font | Plus Jakarta Sans via `@expo-google-fonts/plus-jakarta-sans` | system font |
 | Images | `expo-image` | RN `Image` for remote images |

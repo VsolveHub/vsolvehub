@@ -3,10 +3,11 @@
 import { useCallback, useId } from "react";
 import { RotateCcw, Search } from "lucide-react";
 import { cn } from "@vsolve/ui";
-import { PlaceFilter, type PlaceFilterValue } from "@vsolve/ui/location-picker";
+import { EMPTY_PLACE, PlaceFilter, type PlaceFilterValue } from "@vsolve/ui/location-picker";
 
 import type { TaxonomyServiceItem } from "@/features/browse/taxonomy-tiles";
 import { GOOGLE_MAPS_KEY } from "@/lib/google-maps";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 
 const SLIDER_MIN_PAISE = 0;
 const SLIDER_MAX_PAISE = 500_000; // ₹5,000 / day
@@ -99,7 +100,8 @@ export interface RentalSidebarFiltersProps {
   onDraftQueryChange: (q: string) => void;
   draftPlace: PlaceFilterValue;
   onPlaceChange: (place: PlaceFilterValue, applyNow: boolean) => void;
-  onSearchSubmit: (e: React.FormEvent) => void;
+  /** Applies the search; `query` when the words are newer than `draftQuery` (voice). */
+  onSearchSubmit: (event?: React.FormEvent, query?: string) => void;
   services: readonly TaxonomyServiceItem[];
   activeServiceSlug?: string;
   onSelectService: (slug?: string) => void;
@@ -125,6 +127,18 @@ export function RentalSidebarFilters({
   hasActiveFilters,
   onClearFilters,
 }: RentalSidebarFiltersProps) {
+  // Speech fills each box as it is heard; the finished words search at once, with no Apply press.
+  const queryVoice = useVoiceInput({
+    onPartial: onDraftQueryChange,
+    onFinal: (text) => {
+      onDraftQueryChange(text);
+      onSearchSubmit(undefined, text);
+    },
+  });
+  const placeVoice = useVoiceInput({
+    onPartial: (text) => onPlaceChange({ ...EMPTY_PLACE, name: text }, false),
+    onFinal: (text) => onPlaceChange({ ...EMPTY_PLACE, name: text }, true),
+  });
   return (
     <div className="rounded-[1.25rem] border border-[#e7e2da] bg-white px-3.5 pb-4 pt-3.5 flex flex-col gap-3.5">
       <div className="flex items-center gap-3">
@@ -150,17 +164,21 @@ export function RentalSidebarFilters({
             type="search"
             value={draftQuery}
             onChange={(e) => onDraftQueryChange(e.target.value)}
-            placeholder="Search tools (e.g. Drill, Grinder)"
-            className="w-full bg-transparent py-2 text-[13px] text-navy-900 placeholder:text-text-muted focus:outline-none"
+            placeholder={voicePlaceholder(queryVoice.listening, "Search tools (e.g. Drill, Grinder)", "drill machine")}
+            className="w-full min-w-0 bg-transparent py-2 text-[13px] text-navy-900 placeholder:text-text-muted focus:outline-none"
           />
+          <VoiceMicButton voice={queryVoice} className="-mr-1.5 size-8" />
         </label>
+        <VoiceMessage voice={queryVoice} placement="inline" className="mt-0" />
 
         <PlaceFilter
           apiKey={GOOGLE_MAPS_KEY}
           value={draftPlace}
           onChange={onPlaceChange}
-          placeholder="Location (e.g. Hyderabad)"
+          placeholder={voicePlaceholder(placeVoice.listening, "Location (e.g. Hyderabad)", "Gachibowli")}
+          trailing={<VoiceMicButton voice={placeVoice} className="size-8" />}
         />
+        <VoiceMessage voice={placeVoice} placement="inline" className="mt-0" />
 
         <button
           type="submit"

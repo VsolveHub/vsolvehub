@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 
 import { COLOR_TOKENS, Text, useMaxFontScale } from "@vsolve/mobile-ui";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
+
 import { EMPTY_PLACE, type PlaceFilterValue } from "./nearby";
 
 export interface PlaceFilterProps {
@@ -43,6 +45,17 @@ export function PlaceFilter({
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A spoken place shows as it is heard and searches once finished, like picking a suggestion.
+  const voice = useVoiceInput({
+    onPartial: (text) => {
+      setErrorMsg(null);
+      onChange({ ...EMPTY_PLACE, name: text }, false);
+    },
+    onFinal: (text) => {
+      setOpen(false);
+      onChange({ ...EMPTY_PLACE, name: text }, true);
+    },
+  });
 
   useEffect(() => {
     if (!apiKey || value.source !== "typed" || value.name.trim().length < SEARCH_MIN_CHARS) {
@@ -190,7 +203,7 @@ export function PlaceFilter({
         <TextInput
           maxFontSizeMultiplier={maxFontScale}
           accessibilityLabel="City or area"
-          placeholder={placeholder}
+          placeholder={voicePlaceholder(voice.listening, placeholder, "Gachibowli")}
           placeholderTextColor={COLOR_TOKENS.placeholderText}
           value={value.name}
           onChangeText={(text) => {
@@ -216,6 +229,8 @@ export function PlaceFilter({
             <X size={14} color={COLOR_TOKENS.textMuted} />
           </Pressable>
         ) : null}
+
+        <VoiceMicButton voice={voice} size="sm" className="mr-1" />
 
         <Pressable
           accessibilityRole="button"
@@ -259,6 +274,7 @@ export function PlaceFilter({
       {errorMsg ? (
         <Text className="mt-1 text-[11px] font-medium text-danger-text">{errorMsg}</Text>
       ) : null}
+      <VoiceMessage voice={voice} className="mt-1" />
     </View>
   );
 }

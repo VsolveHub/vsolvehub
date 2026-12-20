@@ -17,7 +17,7 @@ from tests.mobile.test_push import _user_from_bearer
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
-UNKNOWN_CODE = "rides_cancelled_captain"
+UNKNOWN_CODE = "not_a_push_template"
 
 
 @pytest.fixture(autouse=True)

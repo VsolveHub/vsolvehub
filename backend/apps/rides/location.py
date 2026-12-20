@@ -3,12 +3,11 @@
 PostgreSQL stays the truth for who is on duty (`CaptainDutySession`). Everything here can be lost
 and rebuilt from the next pings, so every key is short-lived:
 
-- `rides:geo:{area_id}:{vehicle_type}`: a GEO set of captains who can take a ride now.
+- `rides:geo:{vehicle_type}`: a GEO set of captains who can take a ride now, wherever they are.
 - `rides:pos:{partner_id}`: the last position (latitude, longitude, accuracy, heading,
   captured_at), gone 30 s after the last ping. Matching skips a GEO member without one.
 - `rides:lastping:{partner_id}`: gone 2 minutes after the last ping; duty ends without it.
 - `rides:member:{partner_id}`: which GEO set the captain is in, so they can be taken out.
-- `rides:area:{partner_id}`: the captain's service area, re-checked every 10 minutes.
 
 Every Redis failure is raised as `LocationStoreError`, never swallowed: the caller decides
 whether to refuse the request or log and carry on.
@@ -21,10 +20,8 @@ import redis
 from django.conf import settings
 
 __all__ = [
-    "AREA_RECHECK_SECONDS",
     "STALE_AFTER_SECONDS",
     "LocationStoreError",
-    "cached_area",
     "forget",
     "geo_key",
     "has_recent_ping",
@@ -32,15 +29,11 @@ __all__ = [
     "last_position",
     "nearby",
     "record_position",
-    "remember_area",
     "sweep_stale_members",
 ]
 
 POSITION_TTL_SECONDS = 30
 STALE_AFTER_SECONDS = 120
-AREA_RECHECK_SECONDS = 600
-#: Cached in place of an area id when the captain is outside every served area.
-NO_AREA = "-"
 
 _clients: dict[str, redis.Redis] = {}
 
@@ -67,8 +60,8 @@ def _run[T](action: Callable[[redis.Redis], T]) -> T:
         raise LocationStoreError("The live location store is unavailable.") from exc
 
 
-def geo_key(area_id: Any, vehicle_type: str) -> str:
-    return f"rides:geo:{area_id}:{vehicle_type}"
+def geo_key(vehicle_type: str) -> str:
+    return f"rides:geo:{vehicle_type}"
 
 
 def _pos(partner_id: Any) -> str:
@@ -81,10 +74,6 @@ def _last_ping(partner_id: Any) -> str:
 
 def _member(partner_id: Any) -> str:
     return f"rides:member:{partner_id}"
-
-
-def _area(partner_id: Any) -> str:
-    return f"rides:area:{partner_id}"
 
 
 def _get(r: redis.Redis, key: str) -> str | None:
@@ -100,18 +89,12 @@ def record_position(
     heading: float | None,
     captured_at: str,
     listed_in: str | None,
-    keep_listing: bool = False,
 ) -> None:
-    """Store a ping. `listed_in` is the GEO set the captain belongs in now, or None for none.
-
-    `keep_listing` leaves the captain in the set they are already in (their area is unknown
-    just now) and moves their point there.
-    """
+    """Store a ping. `listed_in` is the GEO set the captain belongs in now, or None for none."""
     member = str(partner_id)
 
     def write(r: redis.Redis) -> None:
         previous = _get(r, _member(partner_id))
-        target = previous if keep_listing else listed_in
         pipe = r.pipeline()
         pipe.hset(
             _pos(partner_id),
@@ -125,11 +108,11 @@ def record_position(
         )
         pipe.expire(_pos(partner_id), POSITION_TTL_SECONDS)
         pipe.set(_last_ping(partner_id), captured_at, ex=STALE_AFTER_SECONDS)
-        if previous and previous != target:
+        if previous and previous != listed_in:
             pipe.zrem(previous, member)
-        if target:
-            pipe.geoadd(target, (longitude, latitude, member))
-            pipe.set(_member(partner_id), target)
+        if listed_in:
+            pipe.geoadd(listed_in, (longitude, latitude, member))
+            pipe.set(_member(partner_id), listed_in)
         else:
             pipe.delete(_member(partner_id))
         pipe.execute()
@@ -145,9 +128,7 @@ def forget(partner_id: Any) -> None:
         pipe = r.pipeline()
         if previous:
             pipe.zrem(previous, str(partner_id))
-        pipe.delete(
-            _member(partner_id), _pos(partner_id), _last_ping(partner_id), _area(partner_id)
-        )
+        pipe.delete(_member(partner_id), _pos(partner_id), _last_ping(partner_id))
         pipe.execute()
 
     _run(clear)
@@ -176,19 +157,6 @@ def have_recent_pings(partner_ids: list[Any]) -> list[bool]:
         return [bool(found) for found in pipe.execute()]
 
     return _run(check)
-
-
-def cached_area(partner_id: Any) -> tuple[bool, str | None]:
-    """(known, area_id). Known with None means "outside every served area"."""
-    value = _run(lambda r: _get(r, _area(partner_id)))
-    if value is None:
-        return False, None
-    return True, None if value == NO_AREA else value
-
-
-def remember_area(partner_id: Any, area_id: Any) -> None:
-    value = NO_AREA if area_id is None else str(area_id)
-    _run(lambda r: r.set(_area(partner_id), value, ex=AREA_RECHECK_SECONDS))
 
 
 #: How many GEO members one search reads before the stale and inaccurate ones are dropped.

@@ -14,7 +14,18 @@ export type PushDestination =
   | { readonly type: "route"; readonly href: string }
   | { readonly type: "alerts" };
 
+/** A captain's ride push: the offer itself (with the button pressed on it), or its trip. */
+function rideHref(target: PushTarget | undefined, actionId: string | null = null): string | null {
+  if (target?.kind === "RIDE_OFFER" && target.id) {
+    const action = actionId === "accept" || actionId === "decline" ? `?action=${actionId}` : "";
+    return `/rides/offer/${target.id}${action}`;
+  }
+  return target?.kind === "CAPTAIN_TRIP" ? "/rides/trip" : null;
+}
+
 export function resolvePartnerPush(target: PushTarget): PushDestination {
+  const ride = rideHref(target);
+  if (ride !== null) return { type: "route", href: ride };
   if (target && "id" in target && typeof target.id === "string") {
     const href = targetHref(target as Schemas["NotificationTarget"]);
     if (href) return { type: "route", href };
@@ -74,6 +85,9 @@ function offerIdOf(data: PushPayload): string | null {
  * web link's screen when the app has it, else the alerts panel.
  */
 export function resolvePartnerPushData(data: PushPayload, actionId: string | null = null): PushDestination {
+  // First: the Expo path labels any `offer_id` as an instant job offer, a ride offer's included.
+  const ride = rideHref(data.target as PushTarget | undefined, actionId);
+  if (ride !== null) return { type: "route", href: ride };
   const offerId = offerIdOf(data);
   if (offerId !== null) return { type: "route", href: `/dispatch/${offerId}` };
   const visitOffer = visitOfferHref(data, actionId);

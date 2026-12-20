@@ -7,6 +7,7 @@ import {
   BlurBackdrop,
   Button,
   ErrorState,
+  FontScaleCap,
   Skeleton,
   Text as KitText,
   cn,
@@ -29,6 +30,13 @@ import { priceLineFontPx, servicePriceLine } from "@/features/catalog/price-line
 import { serviceHref } from "@/features/catalog/service-href";
 import { addsToServiceCopy, durationLabel } from "@/features/catalog/service-facts";
 import { PolicyList } from "@/features/catalog/view/service-screen";
+import { buildServiceFaqs } from "@/features/catalog/service-faqs";
+import { COVER_KINDS, coverPolicies, keepReadyItems, serviceEquipment } from "@/features/catalog/service-prep";
+import { useCancellationPolicy } from "@/features/legal/queries";
+import { CancellationTerms } from "./cancellation-terms";
+import { IconTileGrid, SECTION_HEADING_CLASS } from "./icon-tile-grid";
+import { ProcessSteps } from "./process-steps";
+import { ServiceFaqPreview } from "./service-faq-preview";
 import { AddToCartButton } from "@/features/catalog/view/add-to-cart-button";
 import { useIsDesktop } from "@/lib/responsive";
 import { TileDesktopSplitPane } from "./tile-desktop-split-pane";
@@ -214,9 +222,19 @@ function WhatYouCanBookModal({
     ...(detail?.media?.map((item) => item.url) ?? []),
   ].filter(Boolean) as string[];
 
-  const policies =
-    detail?.policies?.filter((policy) => policy.kind !== "PROCESS" && !/(?:warranty|guarantee|workmanship)/i.test(policy.text)) ?? [];
+  const cover = coverPolicies(detail?.policies);
   const variants = detail?.variants ?? [];
+  // The same steps the service page shows under "How it works", called "Our process" here.
+  const processSteps = detail?.policies?.filter((policy) => policy.kind === "PROCESS") ?? [];
+  // Every section below is read from the server and hidden when it has nothing to say.
+  const equipment = serviceEquipment(detail?.variants);
+  const keepReady = keepReadyItems(detail?.policies);
+  const cancellation = useCancellationPolicy();
+  // The cancellation ladder is the priced-visit policy, so only a service with priced options
+  // shows it. Day hire and quoted work have their own terms.
+  const showCancellation = detail !== undefined && variants.length > 0;
+  const faqs = detail ? buildServiceFaqs(detail) : [];
+  const fullDetailsHref = `/catalog/${categorySlug}/${service.slug}`;
 
   const leaveTo = (href: string) => {
     onClose();
@@ -343,20 +361,40 @@ function WhatYouCanBookModal({
               )}
             </View>
 
-            {policies.length > 0 ? (
+            {cover.length > 0 ? (
               <View className="rounded-2xl border border-line bg-white p-4 shadow-2xs">
-                <PolicyList policies={policies} />
+                <PolicyList policies={cover} kinds={COVER_KINDS} />
               </View>
             ) : isLoading ? (
               <Skeleton className="h-24 rounded-2xl" />
             ) : null}
 
+            {/* What the visit needs, the terms, and the common questions, at the website's size. */}
+            <FontScaleCap max={1}>
+              {/* Our process: the service page's steps, drawn by the same component */}
+              {processSteps.length > 0 ? (
+                <View>
+                  <Text accessibilityRole="header" className={SECTION_HEADING_CLASS}>
+                    Our process
+                  </Text>
+                  <ProcessSteps steps={processSteps} />
+                </View>
+              ) : null}
+              <IconTileGrid title="The professional brings" items={equipment} />
+              <IconTileGrid title="Please keep ready" items={keepReady} fallbackIcon="phosphor:check-circle" />
+              <PolicyList policies={detail?.policies ?? []} kinds={["GOOD_TO_KNOW"]} />
+              {showCancellation ? (
+                <CancellationTerms policy={cancellation.data} isLoading={cancellation.isLoading} />
+              ) : null}
+              <ServiceFaqPreview faqs={faqs} onSeeAll={() => leaveTo(`${fullDetailsHref}?section=questions`)} />
+            </FontScaleCap>
+
             <Pressable
               accessibilityRole="link"
-              onPress={() => leaveTo(`/catalog/${categorySlug}/${service.slug}`)}
+              onPress={() => leaveTo(fullDetailsHref)}
               className="flex-row items-center justify-center gap-1.5 pt-0.5"
             >
-              <Text className="shrink text-center text-xs font-bold text-action">View full service details, process & FAQs</Text>
+              <Text className="shrink text-center text-xs font-bold text-action">View full service details</Text>
               <ArrowRight size={14} color={COLOR_TOKENS.action} />
             </Pressable>
           </ScrollView>

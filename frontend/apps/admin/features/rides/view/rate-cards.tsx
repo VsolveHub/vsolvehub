@@ -28,6 +28,7 @@ import {
   type RateForm,
 } from "../model";
 import { useRateCards, useSaveRateCard, type RideRateCard } from "../queries";
+import { CopyRateCardsDialog } from "./copy-rate-cards";
 import { FilterGroup, Stacked, Table, Td, Th, Toolbar, vehicleLabel } from "./layout";
 
 const SHOW_OPTIONS = [
@@ -343,6 +344,7 @@ export function RateCards() {
   const [kindKey, setKindKey] = useState<KindFilterKey>("all");
   const [editing, setEditing] = useState<Editing | null>(null);
   const [switching, setSwitching] = useState<RideRateCard | null>(null);
+  const [copying, setCopying] = useState(false);
 
   if (cards.isPending) return <Spinner />;
   if (cards.isError) {
@@ -376,9 +378,14 @@ export function RateCards() {
       <Toolbar
         action={
           areas.length > 0 ? (
-            <Button size="sm" onClick={() => setEditing({ card: null })}>
-              Add rate card
-            </Button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setCopying(true)}>
+                Copy to areas
+              </Button>
+              <Button size="sm" onClick={() => setEditing({ card: null })}>
+                Add rate card
+              </Button>
+            </div>
           ) : null
         }
       >
@@ -435,6 +442,7 @@ export function RateCards() {
       )}
 
       {editing ? <RateCardDialog editing={editing} areas={areas} onClose={() => setEditing(null)} /> : null}
+      {copying ? <CopyRateCardsDialog onClose={() => setCopying(false)} /> : null}
       {switching ? <SwitchOff card={switching} onClose={() => setSwitching(null)} /> : null}
     </div>
   );

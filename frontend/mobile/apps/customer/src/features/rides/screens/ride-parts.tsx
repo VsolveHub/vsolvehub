@@ -2,33 +2,63 @@ import { useMutation } from "@tanstack/react-query";
 import { Button, Sheet, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import * as Location from "expo-location";
+import { Image } from "expo-image";
 import { CheckCircle2, Star } from "lucide-react-native";
 import { useState } from "react";
 import { Alert, Linking, Pressable, Share, View } from "react-native";
 
 import { rateCaptain, raiseRiderSos, type Place, type Ride } from "../queries";
 import { paymentNote } from "../parcel/model";
-import { firstName, shareTripText } from "../ride-stage";
+import { firstName, rideStage, shareTripText } from "../ride-stage";
 import { VEHICLES } from "../vehicles";
 
-/** Photo, name, rating and vehicle: the rider always sees these before the trip (brief §5.9). */
+/** The captain's photo, or the first letter of their name when they have none (or it cannot load). */
+export function CaptainAvatar({ name, photoUrl, size = 48 }: { name: string; photoUrl: string | null; size?: number }) {
+  return photoUrl ? (
+    <Image
+      accessibilityLabel={`Photo of ${name}`}
+      accessibilityIgnoresInvertColors
+      source={{ uri: photoUrl }}
+      style={{ width: size, height: size, borderRadius: size / 2 }}
+    />
+  ) : (
+    <View style={{ width: size, height: size, borderRadius: size / 2 }} className="items-center justify-center bg-surface-sunken">
+      <Text className="text-lg font-bold text-text">{name.trim().charAt(0).toUpperCase()}</Text>
+    </View>
+  );
+}
+
+/**
+ * Photo, name, rating, vehicle and the plate, large: shown from the moment a captain accepts to
+ * the end of the trip (brief §5.9). The server sends the full plate only while the ride is live; after
+ * it, just the last 4 characters, which are shown as such.
+ */
 export function CaptainCard({ ride }: { ride: Ride }) {
   const captain = ride.captain;
   if (!captain) return null;
   const vehicle = captain.vehicle;
+  const stage = rideStage(ride.state);
+  const live = stage === "coming" || stage === "arrived" || stage === "in_trip" || stage === "returning";
   return (
-    <View className="flex-row items-center gap-3 rounded-2xl border border-line bg-surface p-3">
-      <View className="flex-1">
-        <Text className="text-base font-bold text-text">
-          {captain.name}
-          {captain.rating != null ? `  ★ ${captain.rating.toFixed(1)}` : "  · New captain"}
-        </Text>
-        <Text className="text-sm text-text-muted">
-          {VEHICLES[vehicle.vehicle_type]?.name ?? vehicle.vehicle_type} · {vehicle.make_model}, {vehicle.colour}
-        </Text>
+    <View className="gap-3 rounded-2xl border border-line bg-surface p-3">
+      <View className="flex-row items-center gap-3">
+        <CaptainAvatar name={captain.name} photoUrl={captain.photo_url} />
+        <View className="flex-1">
+          <Text className="text-base font-bold text-text">{captain.name}</Text>
+          <Text className="text-sm text-text-muted">
+            {captain.rating != null ? `★ ${captain.rating.toFixed(1)}` : "New captain"}
+            {` · ${VEHICLES[vehicle.vehicle_type]?.name ?? vehicle.vehicle_type}`}
+          </Text>
+          <Text className="text-sm text-text-muted">{`${vehicle.make_model}, ${vehicle.colour}`}</Text>
+        </View>
       </View>
-      <View className="rounded-lg border border-line-strong bg-surface-sunken px-2.5 py-1.5">
-        <Text className="text-sm font-bold tracking-wider text-text">{vehicle.registration_number}</Text>
+      <View
+        accessibilityLabel={`Number plate ${live ? "" : "ending "}${vehicle.registration_number.split("").join(" ")}`}
+        className="items-center rounded-xl border-2 border-line-strong bg-surface-sunken py-2"
+      >
+        <Text className="text-2xl font-extrabold tracking-[0.2em] text-text">
+          {live ? vehicle.registration_number : `•••• ${vehicle.registration_number}`}
+        </Text>
       </View>
     </View>
   );

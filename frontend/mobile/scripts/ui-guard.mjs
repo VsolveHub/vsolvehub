@@ -59,6 +59,11 @@ const WEB_PARITY_PATHS = [
   "apps/customer/src/features/catalog/view/promo-banners.tsx",
   "apps/customer/src/features/catalog/view/service-detail-sections.tsx",
   "apps/customer/src/features/catalog/view/service-screen.tsx",
+  // The service sheet and page sections added 20 December 2026 (tools, keep ready, cancellation,
+  // common questions): the website's 11-13px tile labels, table rows and question rows.
+  "apps/customer/src/features/catalog/view/icon-tile-grid.tsx",
+  "apps/customer/src/features/catalog/view/cancellation-terms.tsx",
+  "apps/customer/src/features/catalog/view/service-faq-preview.tsx",
   // Customer account pages, ported from the website's (Rajesh, 9 December 2026): its 10-11px
   // badges and captions, and the wallet's one-line transaction note.
   "apps/customer/src/features/account/view/account-page-shell.tsx",

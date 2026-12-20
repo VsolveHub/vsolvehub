@@ -52,9 +52,12 @@ PROVIDER = "onesignal"
 #: offer's deadline (`responds_by`, carried as the context's `expires_at`).
 CREW_OFFER_PURPOSE = "m2.crew_offer.invited"
 
+#: Ride and parcel offers (`apps.rides.notify.new_offer`): answered the same way as a visit offer.
+RIDE_OFFER_PURPOSES = frozenset({"rides.rides_offer_new", "rides.parcel_offer_new"})
+
 #: A job offer is on a clock. These get the loud "Job offers" Android channel, a TTL that ends
 #: with the offer, and a collapse key so a re-send replaces rather than stacks.
-_OFFER_PURPOSES = frozenset({"partner.offer_created", CREW_OFFER_PURPOSE})
+_OFFER_PURPOSES = frozenset({"partner.offer_created", CREW_OFFER_PURPOSE}) | RIDE_OFFER_PURPOSES
 
 #: What OneSignal answers when nobody with that user id has a subscribed device. Retrying it
 #: cannot help, so it settles the intent at once instead of spending the retry budget.

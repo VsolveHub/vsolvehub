@@ -1061,7 +1061,9 @@ class Command(BaseCommand):
         Deactivated rather than deleted: a policy line is the wording a customer booked under.
         The good-to-know lines are the helpers service's, which state the day-hire payment rule.
         """
-        ServicePolicy.objects.filter(service=service).update(is_active=False)
+        ServicePolicy.objects.filter(service=service, kind__in=ServicePolicy.SEEDED_KINDS).update(
+            is_active=False
+        )
         rows = [
             *((ServicePolicy.Kind.INCLUDED, text) for text in trade.included),
             *((ServicePolicy.Kind.EXCLUDED, text) for text in trade.excluded),

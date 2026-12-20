@@ -1456,25 +1456,28 @@ class Command(BaseCommand):
                 "is_active": True,
             },
         )
+        configuration = {
+            "status": A1VariantConfiguration.Status.ACTIVE,
+            "scope_schema": {
+                "version": 1,
+                "questions": [
+                    {"code": "quantity", "kind": "INTEGER", "required": True, "minimum": 1},
+                ],
+            },
+            "out_of_scope_rules": list(trade.unsafe),
+            "evidence_policy": {
+                "before_photos_required": True,
+                "after_photos_required": True,
+                "completion_checklist_required": True,
+            },
+        }
+        # The tools only on create: after that they belong to `apply_service_prep` and Operations,
+        # and a re-seed must not rewrite them.
         A1VariantConfiguration.objects.update_or_create(
             variant=variant,
             version=1,
-            defaults={
-                "status": A1VariantConfiguration.Status.ACTIVE,
-                "scope_schema": {
-                    "version": 1,
-                    "questions": [
-                        {"code": "quantity", "kind": "INTEGER", "required": True, "minimum": 1},
-                    ],
-                },
-                "required_equipment": list(trade.equipment),
-                "out_of_scope_rules": list(trade.unsafe),
-                "evidence_policy": {
-                    "before_photos_required": True,
-                    "after_photos_required": True,
-                    "completion_checklist_required": True,
-                },
-            },
+            defaults=configuration,
+            create_defaults={**configuration, "required_equipment": list(trade.equipment)},
         )
         return variant
 
@@ -1756,7 +1759,9 @@ class Command(BaseCommand):
         if content is None:
             # No template is no claim: leave whatever lines the service already carries.
             return
-        ServicePolicy.objects.filter(service=service).update(is_active=False)
+        ServicePolicy.objects.filter(service=service, kind__in=ServicePolicy.SEEDED_KINDS).update(
+            is_active=False
+        )
 
         rows: list[tuple[str, str, str, int]] = [
             (ServicePolicy.Kind.PROCESS, step.title, step.text, order)

@@ -2,8 +2,7 @@
 
 import { useRef } from "react";
 
-import { useVoiceSearch } from "../use-voice-search";
-import { VoiceSearchButton, VoiceSearchMessage } from "./voice-search-button";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 
 /**
  * The home page's search box, with a microphone where the browser can listen.
@@ -14,7 +13,7 @@ import { VoiceSearchButton, VoiceSearchMessage } from "./voice-search-button";
  */
 export function HomeSearchField() {
   const inputRef = useRef<HTMLInputElement>(null);
-  const voice = useVoiceSearch({
+  const voice = useVoiceInput({
     onPartial: (text) => {
       if (inputRef.current) inputRef.current.value = text;
     },
@@ -34,15 +33,15 @@ export function HomeSearchField() {
         name="q"
         enterKeyHint="search"
         aria-label="Search for a service"
-        placeholder={voice.listening ? "Listening..." : "Search for a service..."}
+        placeholder={voicePlaceholder(voice.listening, "Search for a service...", "AC repair")}
         className={`w-full bg-[#f4f1ec] border-0 rounded-xl py-3.5 pl-11 ${
           voice.supported ? "pr-14" : "pr-4"
         } text-base text-navy-900 placeholder:text-text-secondary/70 focus:outline-none focus:ring-2 focus:ring-focus-ring/25 font-medium shadow-2xs`}
       />
       <div className="absolute inset-y-0 right-2 flex items-center">
-        <VoiceSearchButton voice={voice} />
+        <VoiceMicButton voice={voice} />
       </div>
-      <VoiceSearchMessage voice={voice} />
+      <VoiceMessage voice={voice} />
     </>
   );
 }

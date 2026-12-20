@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.152.0)
- * Checksum: 32a88dfb16761baa
+ * Source:   contracts/openapi/v1.yaml (version 1.160.0)
+ * Checksum: 3693aa7369ab5a24
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -2131,6 +2131,40 @@ export interface paths {
             cookie?: never;
         };
         get: operations["fulfilment_plan_sets_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geocoding/autocomplete/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Suggestions while typing a pickup or drop, nearest first as Google ranks them. */
+        get: operations["geocoding_autocomplete_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geocoding/places/{place_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The label and pin of the suggestion the person chose. */
+        get: operations["geocoding_places_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5320,6 +5354,23 @@ export interface paths {
         patch: operations["operations_rides_rate_cards_partial_update"];
         trace?: never;
     };
+    "/api/v1/operations/rides/rate-cards/copy/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Copy one area's active rate cards to other areas: a preview, then the confirmed copy. */
+        post: operations["operations_rides_rate_cards_copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/rides/sos/": {
         parameters: {
             query?: never;
@@ -5794,7 +5845,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The type of the None singleton. */
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
         post: operations["ops_coupons_activate_create"];
         delete?: never;
         options?: never;
@@ -5811,7 +5862,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The type of the None singleton. */
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
         post: operations["ops_coupons_end_create"];
         delete?: never;
         options?: never;
@@ -5828,7 +5879,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The type of the None singleton. */
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
         post: operations["ops_coupons_pause_create"];
         delete?: never;
         options?: never;
@@ -5845,7 +5896,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description The type of the None singleton. */
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
         post: operations["ops_coupons_resume_create"];
         delete?: never;
         options?: never;
@@ -11243,6 +11294,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rides/recent-places/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The rider's last few drop places, newest first (Taxi brief §5.1, RECENT). */
+        get: operations["rides_recent_places_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/safety-stories/": {
         parameters: {
             query?: never;
@@ -12928,6 +12996,42 @@ export interface components {
             /** @description While off duty: why and when the last duty ended, so the app can explain it. */
             last_duty_end: components["schemas"]["LastDutyEnd"] | null;
         };
+        /** @description The captain's Trips row: earnings, route, the rider's first name and the rating received. */
+        CaptainTrip: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["KindB9cEnum"];
+            readonly state: components["schemas"]["StateEnum"];
+            readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            pickup_address: string;
+            drop_address: string;
+            readonly fare_paise: number;
+            readonly final_fare_paise: number | null;
+            readonly payment_status: components["schemas"]["PaymentStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly completed_at: string | null;
+            readonly cancelled_by: components["schemas"]["CancelledByEnum"];
+            /** Format: date-time */
+            readonly pickup_at: string | null;
+            readonly rental_hours: number | null;
+            readonly round_trip: boolean;
+            /** Format: date-time */
+            readonly return_at: string | null;
+            /**
+             * Format: date-time
+             * @description A booked trip only: when the search for a captain starts.
+             */
+            readonly search_starts_at: string | null;
+            /** @description What this trip adds to the Earnings totals; 0 until it is completed. */
+            readonly earned_paise: number;
+            /** @description First name only; empty when the rider has none. */
+            readonly rider_first_name: string;
+            /** @description The stars the rider gave the captain, or null. */
+            readonly rating_received: number | null;
+            readonly route_polyline: string;
+        };
         CaptainVehicle: {
             readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
             readonly registration_number: string;
@@ -13688,6 +13792,39 @@ export interface components {
          * @enum {string}
          */
         ContentTypeEnum: "image/jpeg" | "image/png" | "application/pdf";
+        CopiedRateCard: {
+            /** Format: uuid */
+            service_area_id: string;
+            service_area_name: string;
+            vehicle_type: string;
+            kind: string;
+            outcome: components["schemas"]["CopiedRateCardOutcomeEnum"];
+        };
+        /**
+         * @description * `will_create` - will_create
+         *     * `created` - created
+         *     * `exists` - exists
+         * @enum {string}
+         */
+        CopiedRateCardOutcomeEnum: "will_create" | "created" | "exists";
+        CopyRateCardsRequest: {
+            /** Format: uuid */
+            source_area_id: string;
+            target_area_ids: string[];
+            /**
+             * @description False: only say what would be created. True: create them.
+             * @default false
+             */
+            confirm: boolean;
+        };
+        CopyRateCardsResult: {
+            confirmed: boolean;
+            /** @description Cards created (or that would be, in a preview). */
+            created: number;
+            /** @description Cards already active in the target: untouched. */
+            skipped: number;
+            cards: components["schemas"]["CopiedRateCard"][];
+        };
         CouponOffer: {
             code: string;
             title: string;
@@ -15790,6 +15927,19 @@ export interface components {
          * @enum {string}
          */
         HiringAsEnum: "INDIVIDUAL" | "BUSINESS";
+        /** @description The captain on a past ride, for the rider's Activity list. */
+        HistoryCaptain: {
+            name: string;
+            readonly photo_url: string | null;
+            readonly vehicle: components["schemas"]["HistoryVehicle"];
+        };
+        HistoryVehicle: {
+            vehicle_type: string;
+            make_model: string;
+            colour: string;
+            /** @description The last 4 characters of the plate. */
+            plate_last4: string;
+        };
         /** @description One payment a host made to the platform: a plan or a featured slot. */
         HostPayment: {
             /** Format: uuid */
@@ -19314,12 +19464,12 @@ export interface components {
             /** @default  */
             reason: string;
         };
-        PaginatedCaptainRideHistory: {
+        PaginatedCaptainTrips: {
             /** Format: uri */
             next: string | null;
             /** Format: uri */
             previous: string | null;
-            results: components["schemas"]["RideHistory"][];
+            results: components["schemas"]["CaptainTrip"][];
         };
         PaginatedOperationsCaptains: {
             /** Format: uri */
@@ -19347,14 +19497,14 @@ export interface components {
             next: string | null;
             /** Format: uri */
             previous: string | null;
-            results: components["schemas"]["RideHistory"][];
+            results: components["schemas"]["RiderRideHistory"][];
         };
         PaginatedRiderRideHistory: {
             /** Format: uri */
             next: string | null;
             /** Format: uri */
             previous: string | null;
-            results: components["schemas"]["RideHistory"][];
+            results: components["schemas"]["RiderRideHistory"][];
         };
         /**
          * @description * `BOOKING_GROUP` - Booking group
@@ -21934,6 +22084,15 @@ export interface components {
         PickupHoursUpdateRequest: {
             days: components["schemas"]["PickupDayInputRequest"][];
             closed_dates?: string[];
+        };
+        PlaceAutocompleteResponse: {
+            readonly results: components["schemas"]["PlacePrediction"][];
+        };
+        PlacePrediction: {
+            readonly place_id: string;
+            readonly main_text: string;
+            readonly secondary_text: string;
+            readonly distance_m: number | null;
         };
         PlaceSearchResponse: {
             readonly results: components["schemas"]["PlaceSuggestion"][];
@@ -24683,7 +24842,8 @@ export interface components {
             readonly rating: number | null;
             /** @description Only while the captain is on the way, at the pickup or in the trip. */
             readonly phone_number: string | null;
-            vehicle: components["schemas"]["CaptainVehicle"];
+            /** @description The full plate while the ride is live; only its last 4 characters after. */
+            readonly vehicle: components["schemas"]["CaptainVehicle"];
             /** @description The captain's last ping while it is fresh; null when the server doesn't know. */
             readonly position: components["schemas"]["CaptainPosition"] | null;
             /** @description Seconds to the pickup, while the captain is on the way; null if unknown. */
@@ -24705,35 +24865,6 @@ export interface components {
             /** Format: decimal */
             longitude: string | null;
             address: string;
-        };
-        /** @description One past or current ride in a list, for the rider or the captain. */
-        RideHistory: {
-            /** Format: uuid */
-            readonly id: string;
-            readonly kind: components["schemas"]["KindB9cEnum"];
-            readonly state: components["schemas"]["StateEnum"];
-            readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
-            pickup_address: string;
-            drop_address: string;
-            readonly fare_paise: number;
-            readonly final_fare_paise: number | null;
-            readonly payment_status: components["schemas"]["PaymentStatusEnum"];
-            /** Format: date-time */
-            readonly created_at: string;
-            /** Format: date-time */
-            readonly completed_at: string | null;
-            readonly cancelled_by: components["schemas"]["CancelledByEnum"];
-            /** Format: date-time */
-            readonly pickup_at: string | null;
-            readonly rental_hours: number | null;
-            readonly round_trip: boolean;
-            /** Format: date-time */
-            readonly return_at: string | null;
-            /**
-             * Format: date-time
-             * @description A booked trip only: when the search for a captain starts.
-             */
-            readonly search_starts_at: string | null;
         };
         /** @description A ride request on the captain's screen, with the server's deadline. */
         RideOffer: {
@@ -24805,6 +24936,42 @@ export interface components {
         RiderCancelRequest: {
             /** @description One of: CHANGED_MIND, CAPTAIN_DELAYED, WRONG_PICKUP, OTHER. */
             reason: string;
+        };
+        /** @description The rider's Activity row: the ride, who drove, how far it went and the route. */
+        RiderRideHistory: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["KindB9cEnum"];
+            readonly state: components["schemas"]["StateEnum"];
+            readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            pickup_address: string;
+            drop_address: string;
+            readonly fare_paise: number;
+            readonly final_fare_paise: number | null;
+            readonly payment_status: components["schemas"]["PaymentStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly completed_at: string | null;
+            readonly cancelled_by: components["schemas"]["CancelledByEnum"];
+            /** Format: date-time */
+            readonly pickup_at: string | null;
+            readonly rental_hours: number | null;
+            readonly round_trip: boolean;
+            /** Format: date-time */
+            readonly return_at: string | null;
+            /**
+             * Format: date-time
+             * @description A booked trip only: when the search for a captain starts.
+             */
+            readonly search_starts_at: string | null;
+            /** @description Null until a captain accepts, and when the captain's details were erased. */
+            readonly captain: components["schemas"]["HistoryCaptain"] | null;
+            /** @description The stars the rider gave, or null. */
+            readonly my_rating: number | null;
+            readonly distance_m: number;
+            readonly duration_s: number;
+            readonly route_polyline: string;
         };
         RidesAccess: {
             /** @description Whether Rides (rides, Pick up & Drop, Rental, Outstation) is open to the caller: false hides every Rides entry. Before launch only listed testers get true. */
@@ -25217,9 +25384,11 @@ export interface components {
          *     * `EXCLUDED` - Not included
          *     * `GOOD_TO_KNOW` - Good to know
          *     * `PROCESS` - Process step
+         *     * `CUSTOMER_PROVIDES` - Customer keeps ready
+         *     * `FAQ` - Common question
          * @enum {string}
          */
-        ServicePolicyKindEnum: "INCLUDED" | "EXCLUDED" | "GOOD_TO_KNOW" | "PROCESS";
+        ServicePolicyKindEnum: "INCLUDED" | "EXCLUDED" | "GOOD_TO_KNOW" | "PROCESS" | "CUSTOMER_PROVIDES" | "FAQ";
         ServiceQuestion: {
             /** Format: uuid */
             readonly id: string;
@@ -25271,6 +25440,7 @@ export interface components {
             readonly task_lines: components["schemas"]["A1TaskLine"][];
             required_skill_code: string;
             readonly questions: components["schemas"]["ServiceQuestion"][];
+            readonly equipment: string[];
         };
         ServiceabilityRequestRequest: {
             postal_code: string;
@@ -32560,6 +32730,102 @@ export interface operations {
             };
         };
     };
+    geocoding_autocomplete_retrieve: {
+        parameters: {
+            query: {
+                latitude?: number;
+                longitude?: number;
+                q: string;
+                radius_m?: number;
+                session: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceAutocompleteResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    geocoding_places_retrieve: {
+        parameters: {
+            query: {
+                session: string;
+            };
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceSuggestion"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     geocoding_reverse_create: {
         parameters: {
             query?: never;
@@ -39655,6 +39921,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RideRateCard"];
+                };
+            };
+        };
+    };
+    operations_rides_rate_cards_copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyRateCardsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CopyRateCardsRequest"];
+                "multipart/form-data": components["schemas"]["CopyRateCardsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyRateCardsResult"];
                 };
             };
         };
@@ -47818,7 +48109,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedCaptainRideHistory"];
+                    "application/json": components["schemas"]["PaginatedCaptainTrips"];
                 };
             };
         };
@@ -52476,6 +52767,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FareQuoteList"];
+                };
+            };
+        };
+    };
+    rides_recent_places_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceSearchResponse"];
                 };
             };
         };

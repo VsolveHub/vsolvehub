@@ -3,11 +3,12 @@
 import { useCallback, useId } from "react";
 import { Coffee, RotateCcw, Search, Wind } from "lucide-react";
 import { cn } from "@vsolve/ui";
-import { PlaceFilter, type PlaceFilterValue } from "@vsolve/ui/location-picker";
+import { EMPTY_PLACE, PlaceFilter, type PlaceFilterValue } from "@vsolve/ui/location-picker";
 
 import type { TaxonomyServiceItem } from "@/features/browse/taxonomy-tiles";
 import { hasPoint } from "@/features/browse/nearby";
 import { GOOGLE_MAPS_KEY } from "@/lib/google-maps";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 import {
   STAY_AMENITY_FILTERS,
   STAY_FURNISHING,
@@ -115,7 +116,8 @@ export interface StaySidebarFiltersProps {
   draftPlace: PlaceFilterValue;
   appliedPlace: PlaceFilterValue;
   onPlaceChange: (place: PlaceFilterValue, applyNow: boolean) => void;
-  onSearchSubmit: (e: React.FormEvent) => void;
+  /** Applies the search; `query` when the words are newer than `draftQuery` (voice). */
+  onSearchSubmit: (event?: React.FormEvent, query?: string) => void;
   sort: string;
   onSortChange: (sort: string) => void;
   ac?: boolean;
@@ -162,6 +164,18 @@ export function StaySidebarFilters({
   hasActiveFilters,
   onClearFilters,
 }: StaySidebarFiltersProps) {
+  // Speech fills each box as it is heard; the finished words search at once, with no Apply press.
+  const queryVoice = useVoiceInput({
+    onPartial: onDraftQueryChange,
+    onFinal: (text) => {
+      onDraftQueryChange(text);
+      onSearchSubmit(undefined, text);
+    },
+  });
+  const placeVoice = useVoiceInput({
+    onPartial: (text) => onPlaceChange({ ...EMPTY_PLACE, name: text }, false),
+    onFinal: (text) => onPlaceChange({ ...EMPTY_PLACE, name: text }, true),
+  });
   const chip = (active: boolean) =>
     cn(
       "cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
@@ -199,17 +213,21 @@ export function StaySidebarFilters({
             type="search"
             value={draftQuery}
             onChange={(e) => onDraftQueryChange(e.target.value)}
-            placeholder="Search PG, hostel, hotel..."
-            className="w-full bg-transparent py-2 text-[13px] text-navy-900 placeholder:text-text-muted focus:outline-none"
+            placeholder={voicePlaceholder(queryVoice.listening, "Search PG, hostel, hotel...", "PG")}
+            className="w-full min-w-0 bg-transparent py-2 text-[13px] text-navy-900 placeholder:text-text-muted focus:outline-none"
           />
+          <VoiceMicButton voice={queryVoice} className="-mr-1.5 size-8" />
         </label>
+        <VoiceMessage voice={queryVoice} placement="inline" className="mt-0" />
 
         <PlaceFilter
           apiKey={GOOGLE_MAPS_KEY}
           value={draftPlace}
           onChange={onPlaceChange}
-          placeholder="City or Area (e.g. Gachibowli)"
+          placeholder={voicePlaceholder(placeVoice.listening, "City or Area (e.g. Gachibowli)", "Gachibowli")}
+          trailing={<VoiceMicButton voice={placeVoice} className="size-8" />}
         />
+        <VoiceMessage voice={placeVoice} placement="inline" className="mt-0" />
 
         <button
           type="submit"

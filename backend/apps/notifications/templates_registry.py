@@ -703,7 +703,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     #: Context keys are the shared ones the feed test documents (`amount`, `partner_name`).
     "rides_offer_new": (
         "New ride request · {amount}",
-        "Open the app to accept: it goes to another captain in 15 seconds.",
+        "Pickup {pickup_km} km away, trip {trip_km} km. Accept before another captain does.",
     ),
     "rides_captain_assigned": (
         "{partner_name} is coming",
@@ -737,7 +737,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     # ---- VSolve Pick up & Drop (docs/parcel/README.md §4.3) --------------------------------
     "parcel_offer_new": (
         "New parcel request · {amount}",
-        "Open the app to accept: it goes to another captain in 15 seconds.",
+        "Pickup {pickup_km} km away, trip {trip_km} km. Accept before another captain does.",
     ),
     "parcel_captain_assigned": (
         "{partner_name} is coming for your parcel",

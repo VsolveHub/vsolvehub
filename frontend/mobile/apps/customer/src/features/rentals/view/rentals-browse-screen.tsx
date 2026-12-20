@@ -129,8 +129,9 @@ export function RentalsBrowseScreen() {
     setSelectedService(null);
   };
 
-  const handleSearchSubmit = () => {
-    setAppliedQuery(draftQuery);
+  // `overrideQuery` carries words newer than the draft state (voice, the clear button).
+  const handleSearchSubmit = (overrideQuery?: string) => {
+    setAppliedQuery(typeof overrideQuery === "string" ? overrideQuery : draftQuery);
     setAppliedPlace(draftPlace);
   };
 

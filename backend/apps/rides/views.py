@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 
 from apps.foundation.services import execute_idempotent
 from apps.locations.models import ServiceArea
+from apps.locations.serializers import PlaceSearchResponseSerializer
 from apps.partners.models import PartnerProfile
 from apps.partners.permissions import IsOperationsUser, IsPartnerUser
 from apps.rides import engine, selectors, services
@@ -43,8 +44,11 @@ from apps.rides.serializers import (
     CaptainPassSerializer,
     CaptainRideSerializer,
     CaptainStatusSerializer,
+    CaptainTripSerializer,
     CaptainVehicleSerializer,
     CaptainVehicleWriteSerializer,
+    CopyRateCardsResultSerializer,
+    CopyRateCardsSerializer,
     CurrentOfferSerializer,
     DeliverParcelSerializer,
     DutyStatusSerializer,
@@ -64,9 +68,9 @@ from apps.rides.serializers import (
     RateCardUpdateSerializer,
     RatingSerializer,
     RideCreateSerializer,
-    RideHistorySerializer,
     RideRateCardSerializer,
     RiderCancelSerializer,
+    RiderRideHistorySerializer,
     RidesAccessSerializer,
     RideSerializer,
     SosRequestSerializer,
@@ -113,6 +117,7 @@ __all__ = [
     "OpsPassPlanDetailView",
     "OpsPassPlansView",
     "OpsRateCardDetailView",
+    "OpsRateCardsCopyView",
     "OpsRateCardsView",
     "OpsRideCancelView",
     "OpsRideDetailView",
@@ -390,6 +395,45 @@ class OpsRateCardDetailView(APIView):
         return Response(RideRateCardSerializer(updated).data)
 
 
+class OpsRateCardsCopyView(APIView):
+    """Copy one area's active rate cards to other areas: a preview, then the confirmed copy."""
+
+    permission_classes = (IsOperationsUser,)
+
+    @extend_schema(
+        operation_id="operations_rides_rate_cards_copy",
+        request=CopyRateCardsSerializer,
+        responses=CopyRateCardsResultSerializer,
+    )
+    def post(self, request: Any) -> Response:
+        serializer = CopyRateCardsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        source = get_object_or_404(ServiceArea, id=data["source_area_id"])
+        target_ids = list(dict.fromkeys(data["target_area_ids"]))
+        targets = list(ServiceArea.objects.filter(id__in=target_ids).order_by("name"))
+        if len(targets) != len(target_ids):
+            raise ValidationError({"target_area_ids": "One of these areas does not exist."})
+        confirmed = data["confirm"]
+        items = services.copy_rate_cards(
+            actor=request.user, source_area=source, target_areas=targets, confirm=confirmed
+        )
+        cards = [
+            {
+                "service_area_id": item.service_area.pk,
+                "service_area_name": item.service_area.name,
+                "vehicle_type": item.vehicle_type,
+                "kind": item.kind,
+                "outcome": item.outcome,
+            }
+            for item in items
+        ]
+        made = sum(item.outcome in ("created", "will_create") for item in items)
+        return Response(
+            {"confirmed": confirmed, "created": made, "skipped": len(items) - made, "cards": cards}
+        )
+
+
 class OpsPassPlansView(APIView):
     """Every pass plan, and a new one."""
 
@@ -450,11 +494,11 @@ class RidesView(APIView):
     @extend_schema(
         operation_id="rides_list",
         parameters=[CURSOR_PARAMETER],
-        responses=page_serializer(RideHistorySerializer, "PaginatedRiderRideHistory"),
+        responses=page_serializer(RiderRideHistorySerializer, "PaginatedRiderRideHistory"),
     )
     def get(self, request: Any) -> Response:
         return paginated(
-            request, self, Ride.objects.filter(rider=request.user), RideHistorySerializer
+            request, self, selectors.rider_rides(request.user), RiderRideHistorySerializer
         )
 
     @extend_schema(
@@ -504,13 +548,24 @@ class BookedRidesView(APIView):
     @extend_schema(
         operation_id="rides_booked_list",
         parameters=[CURSOR_PARAMETER],
-        responses=page_serializer(RideHistorySerializer, "PaginatedRiderBookedRides"),
+        responses=page_serializer(RiderRideHistorySerializer, "PaginatedRiderBookedRides"),
     )
     def get(self, request: Any) -> Response:
-        rides = Ride.objects.filter(rider=request.user, state=RideState.BOOKED)
+        rides = selectors.rider_rides(request.user).filter(state=RideState.BOOKED)
         return paginated(
-            request, self, rides, RideHistorySerializer, pagination=SoonestFirstPagination
+            request, self, rides, RiderRideHistorySerializer, pagination=SoonestFirstPagination
         )
+
+
+class RecentPlacesView(APIView):
+    """The rider's last few drop places, newest first (Taxi brief §5.1, RECENT)."""
+
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(operation_id="rides_recent_places_list", responses=PlaceSearchResponseSerializer)
+    def get(self, request: Any) -> Response:
+        places = selectors.recent_drop_places(request.user)
+        return Response(PlaceSearchResponseSerializer({"results": places}).data)
 
 
 class RideDetailView(APIView):
@@ -1070,11 +1125,11 @@ class CaptainHistoryView(APIView):
     @extend_schema(
         operation_id="partner_rides_history_list",
         parameters=[CURSOR_PARAMETER],
-        responses=page_serializer(RideHistorySerializer, "PaginatedCaptainRideHistory"),
+        responses=page_serializer(CaptainTripSerializer, "PaginatedCaptainTrips"),
     )
     def get(self, request: Any) -> Response:
-        rides = Ride.objects.filter(captain=_partner(request.user))
-        return paginated(request, self, rides, RideHistorySerializer)
+        trips = selectors.captain_trips(_partner(request.user))
+        return paginated(request, self, trips, CaptainTripSerializer)
 
 
 class CaptainEarningsView(APIView):

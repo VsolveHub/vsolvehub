@@ -176,3 +176,53 @@ Phones:
 See **Needs owner** in the PR description. Add anything new found on the phones here:
 
 -
+
+---
+
+## 7. Rides v2 (`rides/v2`)
+
+For the PR from `rides/v2`, per `docs/rides-v2/README.md` §6. Same result codes as above.
+
+### 7.1 Automated
+
+Run from the folders shown. "Last run" says where each result came from: the full run on the final
+commit is still to do (see the last row), so nothing below claims more than it ran.
+
+| Command | Result | Last run |
+|---|---|---|
+| `pytest tests/rides tests/mobile tests/notifications -q --no-cov` (`backend/`) | 1900 passed, 8 failed after step 4.3. The 8: `mobile/test_auth` CSRF (1), `notifications/test_whatsapp_webhook` (4), `notifications/test_onesignal_transport_and_reconciliation` (2), `mobile/test_offer_event_stream` (1). The first 7 are the ones listed in §1 above; `test_offer_event_stream` is not, and none were re-checked on `main`. | after 4.3 |
+| `pytest tests/rides -q` | 1027 passed | after 4.6 |
+| `pytest tests/rides/test_rate_card_copy.py -q --reuse-db` | 17 passed | 4.9 |
+| `pytest tests/locations -q` | 66 passed | review fixes after 4.7 |
+| `pytest tests/rides/test_after_ride.py` (the 4 new captain Trips tests) | **not run**: the test Redis on port 56379 was unreachable | blocked |
+| `ruff check`, `ruff format --check`, `mypy` on `apps/rides`, `apps/locations` | clean | 4.9 |
+| `manage.py makemigrations --check` | no changes | 4.9 |
+| `pnpm contract:check` (`frontend/`) | up to date, contract 1.138.0 | 4.9 |
+| customer `pnpm exec jest src/features/rides` | 194 passed (19 suites) | 4.10 |
+| customer `pnpm exec tsc --noEmit`, `eslint src/features/rides` | clean (1 old `require()` warning) | 4.10 |
+| `packages/core` `jest places` | 6 passed | review fixes |
+| partner `pnpm exec jest src/features/rides` | 170 passed (16 suites) | 4.8 |
+| partner `tsc --noEmit`, `eslint src/features/rides` | clean | 4.8 |
+| admin `pnpm exec vitest run apps/admin/features/rides` (`frontend/`) | 78 passed | 4.9 |
+| customer `pnpm lint` | **fails**: `ui-guard` on old Rides files (`RideScreen`, `ChooseRideScreen`, `ParcelReviewScreen`, `ride-parts`, `WhereToScreen`, `draft`, `RideHistoryScreen`). Their counts equal `main`; `vehicle-icons.tsx` (4.10) no longer fails. | 4.10 |
+| partner full Jest | 1 failure, `stays/view/configuration-editor.test.tsx`, a file this work does not touch; not re-checked on `main` | after 4.3 |
+| `quality-static.cmd` | **not run** on this branch | to do |
+| Full §6 run on the final commit | **to do** (needs Redis on 56379, then every command above once more) | to do |
+
+### 7.2 On the phones
+
+Fill in the empty cells on the phones. V1 and V2 need the owner's 1.4.1 build.
+
+| # | Check | Result | Notes |
+|---|---|---|---|
+| V1 | Offer rings and is accepted: screen locked, app swiped away, silent, Do Not Disturb, Maps navigation on top | waiting for 1.4.1 | |
+| V2 | **Accept** and **Not for me** on the notification work without opening the app first | waiting for 1.4.1 | |
+| V3 | An unanswered offer moves to the next captain after 45 s; "No captain nearby" only at the real end | | |
+| V4 | Rider gets every alert with the app closed, each once | | |
+| V5 | A captain across a PIN border gets the offer | | |
+| V6 | Search: nearby first with distance; saved and recent places before typing; Outstation searches all of India | | |
+| V7 | Activity: captain name and photo, route map, fare breakdown, **Book again**, **Get help** | | |
+| V8 | Live trip: the vehicle icon glides and turns, no jumps; camera follows | | |
+| V9 | Smooth on a 2 GB Android phone (also: the searching pulse, the Choose ride sheet drag, the route drawing in) | | |
+| V10 | Captain Trips totals match the Earnings screen and Operations | | |
+| V11 | Operations copies cards to two areas; an existing card in a target is left alone | | |

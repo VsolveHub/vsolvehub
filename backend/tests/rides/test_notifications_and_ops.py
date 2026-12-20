@@ -10,7 +10,7 @@ from django.utils import timezone
 from apps.identity.models import User
 from apps.locations.models import ServiceArea
 from apps.notifications.models import NotificationIntent
-from apps.notifications.templates_registry import render_notification
+from apps.notifications.templates_registry import render_notification, render_notification_leniently
 from apps.partners.models import PartnerProfile
 from apps.rides import engine, location
 from apps.rides.models import Ride, RideOffer, RideRating, RideSosEvent
@@ -88,6 +88,16 @@ def test_a_new_offer_alerts_the_captain_once(rider: User, area: ServiceArea) -> 
     assert render_notification(template_code=alert.template_code, context=alert.context).title == (
         "New ride request · ₹51"
     )
+    # What the phone's alert needs: the deadline, how far the pickup is and how long the trip is.
+    offer = RideOffer.objects.get(ride=ride)
+    assert alert.context["expires_at"] == offer.expires_at.isoformat()
+    assert alert.context["pickup_distance_m"] == offer.pickup_distance_m
+    # The full-screen alert shows only the push's text, so the distances are written into it.
+    body = render_notification_leniently(
+        template_code=alert.template_code, context=alert.context
+    ).body
+    assert f"Pickup {offer.pickup_distance_m / 1000:.1f} km away" in body
+    assert f"trip {ride.quote.distance_m / 1000:.1f} km" in body
 
 
 def test_the_rider_hears_assigned_then_arrived(rider: User, area: ServiceArea) -> None:
@@ -259,7 +269,7 @@ def test_captains_list_shows_duty_pass_rides_rating_and_cancels(
         accuracy_m=10,
         heading=None,
         captured_at=timezone.now().isoformat(),
-        listed_in=location.geo_key(area.id, "BIKE"),
+        listed_in=location.geo_key("BIKE"),
     )
     ride = accepted(rider, area, ravi)
     at_pickup(ravi)

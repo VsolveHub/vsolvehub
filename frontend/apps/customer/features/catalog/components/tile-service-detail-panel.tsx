@@ -3,14 +3,20 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { IntentLink } from "@/components/intent-link";
 import { cn, formatMoney } from "@vsolve/ui";
-import { Clock, Ban, X } from "lucide-react";
+import { Clock, X } from "lucide-react";
 
 import { RemoteImage } from "@/components/remote-image";
 
 import { useServiceDetail, type ServiceCard, type ServiceDetail } from "../client-queries";
 import { durationLabel, policyTexts } from "../service-facts";
+import { keepReadyItems, serviceEquipment } from "../service-prep";
+import { useCancellationPolicy } from "@/features/legal/client-queries";
 import { TileCatalogAddButton } from "./tile-catalog-add-button";
 import { ServicePhoto } from "./category-artwork";
+import { IconTileGrid } from "./icon-tile-grid";
+import { CancellationTerms } from "./cancellation-terms";
+
+const PANEL_HEADING_CLASS = "text-[15px] font-extrabold text-navy-900";
 
 type BookableVariant = ServiceDetail["variants"][number];
 
@@ -178,6 +184,11 @@ export function TileServiceDetailPanel({
   const pricePaise =
     selectedVariant?.starting_price.amount_paise ?? service.starting_price?.amount_paise ?? null;
   const showVariantPicker = selectedVariant !== null;
+  const equipment = serviceEquipment(detail?.variants);
+  const keepReady = keepReadyItems(detail?.policies);
+  const cancellation = useCancellationPolicy();
+  // The priced-visit ladder, so only for a service with priced options.
+  const showCancellation = bookableVariants.length > 0;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -269,10 +280,24 @@ export function TileServiceDetailPanel({
         </section>
         ) : null}
 
-        <section className="mt-5">
-          <h3 className="text-[15px] font-extrabold text-navy-900">Service details</h3>
-          <dl className="mt-3 flex flex-col gap-3">
-            {duration ? (
+        <IconTileGrid
+          title="The professional brings"
+          items={equipment}
+          headingClassName={PANEL_HEADING_CLASS}
+          className="mt-5"
+        />
+        <IconTileGrid
+          title="Please keep ready"
+          fallbackIcon="phosphor:check-circle"
+          items={keepReady}
+          headingClassName={PANEL_HEADING_CLASS}
+          className="mt-5"
+        />
+
+        {duration ? (
+          <section className="mt-5">
+            <h3 className={PANEL_HEADING_CLASS}>Service details</h3>
+            <dl className="mt-3 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3 text-[13px]">
                 <dt className="flex items-center gap-2 font-medium text-text-secondary">
                   <Clock className="size-4 shrink-0" strokeWidth={1.8} />
@@ -280,17 +305,18 @@ export function TileServiceDetailPanel({
                 </dt>
                 <dd className="font-semibold text-navy-900">{duration}</dd>
               </div>
-            ) : null}
-            <div className="flex items-center justify-between gap-3 text-[13px]">
-              <dt className="flex items-center gap-2 font-medium text-text-secondary">
-                <Ban className="size-4 shrink-0" strokeWidth={1.8} />
-                Cancellation
-              </dt>
-              {/* The terms depend on the slot and are priced by the server at checkout. */}
-              <dd className="text-right font-semibold text-navy-900">Shown before you pay</dd>
-            </div>
-          </dl>
-        </section>
+            </dl>
+          </section>
+        ) : null}
+
+        {showCancellation ? (
+          <CancellationTerms
+            policy={cancellation.data}
+            isLoading={cancellation.isLoading}
+            headingClassName={PANEL_HEADING_CLASS}
+            className="mt-5"
+          />
+        ) : null}
       </div>
 
       <div className="shrink-0 border-t border-[#e7e2da] bg-white px-5 py-4">

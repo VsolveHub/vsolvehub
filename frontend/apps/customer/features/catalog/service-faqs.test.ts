@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ServiceDetail } from "./queries";
-import { buildServiceFaqs } from "./service-faqs";
+import { buildServiceFaqs, serverFaqs } from "./service-faqs";
 
 type Policy = ServiceDetail["policies"][number];
 
@@ -107,5 +107,57 @@ describe("buildServiceFaqs", () => {
   it("asks nothing it cannot answer from data", () => {
     // No price, duration, exclusions or warranty published: only the platform fact remains.
     expect(questions(detail())).toEqual(["Who will do the job?"]);
+  });
+});
+
+describe("questions Operations wrote (FAQ rows)", () => {
+  function faq(question: string, answer: string, display_order: number): Policy {
+    return { id: `faq-${question}`, kind: "FAQ", title: question, text: answer, display_order } as Policy;
+  }
+
+  const fixedPrice = detail({
+    starting_price: { amount_paise: 29_900, currency: "INR" },
+    variants: [variant("Standard service", 29_900, [60])],
+    policies: [
+      faq("What if the hinge needs replacing?", "The professional quotes the part first.", 2),
+      faq("Are spare parts included?", "No. Parts are quoted and approved by you first.", 1),
+      faq("  can i CANCEL? ", "Yes, free up to a day before.", 3),
+    ],
+  });
+
+  it("puts the written questions first, in display order", () => {
+    expect(questions(fixedPrice).slice(0, 3)).toEqual([
+      "Are spare parts included?",
+      "What if the hinge needs replacing?",
+      "can i CANCEL?",
+    ]);
+  });
+
+  it("drops a composed question that repeats a written one, ignoring case", () => {
+    const asked = questions(fixedPrice);
+    expect(asked.filter((question) => question.toLowerCase().trim() === "can i cancel?")).toHaveLength(1);
+    expect(asked).toContain("How much does AC Deep Cleaning cost?");
+  });
+
+  it("skips a written row with no question or no answer", () => {
+    expect(
+      serverFaqs([
+        faq("", "An answer with no question", 1),
+        faq("A question with no answer", "  ", 2),
+        faq("Kept", "Answer", 3),
+      ]),
+    ).toEqual([{ question: "Kept", answer: "Answer" }]);
+  });
+
+  it("points the composed cancel answer at the Cancellation policy section", () => {
+    const cancel = buildServiceFaqs(
+      detail({
+        starting_price: { amount_paise: 29_900, currency: "INR" },
+        variants: [variant("Standard service", 29_900)],
+      }),
+    ).find((entry) => entry.question === "Can I cancel?");
+    expect(cancel?.answer).toBe(
+      "Yes, from Your bookings. The fees are listed under Cancellation policy on this page.",
+    );
   });
 });

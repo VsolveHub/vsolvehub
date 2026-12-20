@@ -7,6 +7,8 @@ the phone. The owner signs this wording off in Phase 15.
 
 from dataclasses import dataclass
 
+from apps.notifications.templates_registry import render_notification_leniently
+
 
 class UnknownPushTemplateError(RuntimeError):
     """A PUSH `template_code` with no registered copy."""
@@ -65,19 +67,55 @@ _TEMPLATES: dict[str, _Template] = {
 }
 
 
+#: Rides and Pick up & Drop (`apps.rides.notify`). Their wording is the one in
+#: `notifications.templates_registry`; here is only what a tap opens: (kind, context id key).
+_RIDER_RIDE = ("RIDE", "ride_id")
+_CAPTAIN_OFFER = ("RIDE_OFFER", "offer_id")
+_CAPTAIN_TRIP = ("CAPTAIN_TRIP", "ride_id")
+
+_RIDES_TARGETS: dict[str, tuple[str, str]] = {
+    "rides_offer_new": _CAPTAIN_OFFER,
+    "parcel_offer_new": _CAPTAIN_OFFER,
+    "rides_cancelled_captain": _CAPTAIN_TRIP,
+    "rides_captain_assigned": _RIDER_RIDE,
+    "rides_captain_arrived": _RIDER_RIDE,
+    "rides_no_captain_found": _RIDER_RIDE,
+    "rides_finding_another_captain": _RIDER_RIDE,
+    "rides_cancelled_by_operations": _RIDER_RIDE,
+    "parcel_captain_assigned": _RIDER_RIDE,
+    "parcel_captain_arrived": _RIDER_RIDE,
+    "parcel_no_captain_found": _RIDER_RIDE,
+    "parcel_picked_up": _RIDER_RIDE,
+    "parcel_delivered": _RIDER_RIDE,
+    "parcel_returning": _RIDER_RIDE,
+    "parcel_returned": _RIDER_RIDE,
+    "parcel_item_not_allowed": _RIDER_RIDE,
+}
+
+
 def registered_push_template_codes() -> tuple[str, ...]:
-    return tuple(_TEMPLATES)
+    return (*_TEMPLATES, *_RIDES_TARGETS)
+
+
+def _target(kind: str, id_key: str, context: dict[str, object]) -> dict[str, str] | None:
+    raw_id = context.get(id_key)
+    if isinstance(raw_id, str) and raw_id:
+        return {"kind": kind, "id": raw_id}
+    return None
 
 
 def render_push_template(*, template_code: str, context: dict[str, object]) -> PushCopy:
+    if template_code in _RIDES_TARGETS:
+        # Lenient, as the feed is: one stored notice missing a value must not stop the sweep.
+        rendered = render_notification_leniently(template_code=template_code, context=context)
+        kind, id_key = _RIDES_TARGETS[template_code]
+        return PushCopy(rendered.title, rendered.body, _target(kind, id_key, context))
     template = _TEMPLATES.get(template_code)
     if template is None:
         raise UnknownPushTemplateError(template_code)
     target: dict[str, str] | None = None
     if template.target_kind and template.context_id_key:
-        raw_id = context.get(template.context_id_key)
-        if isinstance(raw_id, str) and raw_id:
-            target = {"kind": template.target_kind, "id": raw_id}
+        target = _target(template.target_kind, template.context_id_key, context)
     title, body = template.title, template.body
     if template_code == "partner_offer_created":
         title, body = _offer_copy(context, fallback=(title, body))

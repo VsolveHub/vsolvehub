@@ -32,6 +32,7 @@ __all__ = [
     "CaptainVehicle",
     "FareQuote",
     "ParcelDetails",
+    "RateCardCopy",
     "Ride",
     "RideKind",
     "RideOffer",
@@ -346,6 +347,37 @@ class RideRateCard(models.Model):
 
     def __str__(self) -> str:
         return f"{self.service_area_id}:{self.vehicle_type}:v{self.version}"
+
+
+class RateCardCopy(models.Model):
+    """One confirmed "copy rate cards" run by Operations: who, when, from which area, to which.
+
+    A preview writes nothing. A confirmed run always leaves a row, even when every card already
+    existed, so a repeat is on record too.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    source_area = models.ForeignKey(
+        "locations.ServiceArea", on_delete=models.PROTECT, related_name="+"
+    )
+    #: The target areas' ids, as the request listed them.
+    target_area_ids = models.JSONField()
+    created_count = models.PositiveIntegerField()
+    skipped_count = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self) -> str:
+        return f"copy from {self.source_area_id}: {self.created_count} created"
 
 
 class FareQuote(models.Model):
