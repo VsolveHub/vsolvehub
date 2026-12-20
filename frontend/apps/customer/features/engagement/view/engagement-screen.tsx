@@ -1176,7 +1176,7 @@ function StageMoneyDetails({ summary, detail }: { summary: string; detail: strin
  * not a delete. A dialog stating the amount is the difference between a
  * deliberate payment and a mis-tap on a list of stages.
  */
-function FundStageDialog({
+export function FundStageDialog({
   engagementId,
   stage,
   nouns,
@@ -1237,7 +1237,9 @@ function FundStageDialog({
 
   return (
     <Dialog
-      open
+      // Hidden while Razorpay Checkout is on screen: a second modal sits over the payment window
+      // and its Cancel is disabled, so the Customer could not reach the payment.
+      open={!isHandingOff}
       onOpenChange={(next) => {
         if (!next && !isWorking) onClose();
       }}
