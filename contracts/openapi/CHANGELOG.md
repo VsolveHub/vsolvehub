@@ -1,5 +1,17 @@
 # API Contract Changelog
 
+## 1.156.0 - Stays: hosts say which stays they accept (20 December 2026)
+
+- Host property `structured_fields` may hold `accepted_stays`: a non-empty list of distinct
+  `DAY`, `WEEK`, `MONTH`, `LONG`. Anything else is refused with `accepted_stays_invalid`. A
+  save that leaves it out keeps the saved answer, like the house rules.
+- `GET /api/v1/stays?stay_length=` keeps a listing that answered only if its `accepted_stays`
+  holds that length (and its minimum stay still fits). Listings that have not answered are
+  judged by minimum stay alone, as before.
+- Guests see "Stays accepted" among a property's highlights.
+- Where the property answers `furnishing` itself (apartments), a room's own `furnishing` is
+  dropped on save and ignored by `furnishing=` search; existing room copies were cleared.
+
 ## 1.155.0 - Stays search: rules, safety, stay length, radius, "without" choices (20 December 2026)
 
 - `GET /api/v1/stays`:

@@ -242,7 +242,7 @@ export function copyName(source: StayUnit, units: StayUnit[]): string {
 }
 
 /** The extra facilities the server accepts; anything older is kept as the host's own words. */
-export const ROOM_FACILITIES = ["Work desk", "Wardrobe", "TV", "Geyser", "Kitchenette", "Mini fridge"];
+export const ROOM_FACILITIES = ["Work desk", "Wardrobe", "TV", "Kitchenette", "Mini fridge"];
 
 /** Older rooms stored "Attached bathroom"; configurations store "Attached" or "Shared". */
 export function configurationBathroom(value: unknown): "Attached" | "Shared" {

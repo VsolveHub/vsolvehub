@@ -118,6 +118,14 @@ describe("adding a property, one page at a time", () => {
     expect(screen.getByRole("heading", { name: "About the place" })).toBeInTheDocument();
     expect(screen.getByText(/Is there a gate closing time/, { selector: "[role=alert], p, div" })).toBeTruthy();
     answerHouseRules();
+    // A monthly type comes with monthly and long stays ticked; the host takes weekly too, and
+    // unticking every stay holds the page.
+    const stays = within(screen.getByRole("group", { name: "Which stays do you accept?" }));
+    expect(stays.getByRole("button", { name: "Monthly" })).toHaveAttribute("aria-pressed", "true");
+    for (const name of ["Monthly", "3+ months"]) fireEvent.click(stays.getByRole("button", { name }));
+    fireEvent.click(continueButton());
+    expect(screen.getByText("Pick at least one stay length you accept.", { selector: "[role=alert], p, div" })).toBeTruthy();
+    for (const name of ["Weekly", "Monthly", "3+ months"]) fireEvent.click(stays.getByRole("button", { name }));
     fireEvent.click(continueButton());
 
     expect(screen.getByRole("heading", { name: "What's there?" })).toBeInTheDocument();
@@ -141,7 +149,13 @@ describe("adding a property, one page at a time", () => {
       variant_id: "apartment",
       title: "Lake View",
       location_text: "Hyderabad",
-      structured_fields: { parking: false, furnishing: "Semi furnished", wifi: true, ...RULE_ANSWERS },
+      structured_fields: {
+        parking: false,
+        furnishing: "Semi furnished",
+        wifi: true,
+        ...RULE_ANSWERS,
+        accepted_stays: ["WEEK", "MONTH", "LONG"],
+      },
       image_urls: [],
     })));
     client.clear();
@@ -222,6 +236,8 @@ describe("editing a saved property's page", () => {
         wifi: true,
         tenant_preference: "FAMILY",
         ...RULE_ANSWERS,
+        // Not answered before, so the stays its type suggests are saved once confirmed.
+        accepted_stays: ["MONTH", "LONG"],
       },
     }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());

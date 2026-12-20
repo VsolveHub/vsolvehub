@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/stays/view/configuration-editor.tsx
-import { configName, configurationBathroom, configurationPhotoSets, copyName, seedFacilities, uniqueConfigName } from "./room-management-model";
+import { configName, configurationBathroom, configurationPhotoSets, copyName, ROOM_FACILITIES, seedFacilities, uniqueConfigName } from "./room-management-model";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, ChoiceChips, Dialog, Text, useT, ErrorAnchor, useScrollToError } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -48,7 +48,7 @@ import { Choices, ErrorNote, FormField, Help, PreviewCard, Section, Toggle, ink,
 import { RoomPage } from "./rooms-workspace";
 import { Button, Input } from "./stays-controls";
 
-const FACILITIES = ["Work desk", "Wardrobe", "TV", "Geyser", "Kitchenette", "Mini fridge"];
+const FACILITIES = ROOM_FACILITIES;
 const MAX_PRICES = 5;
 const MAX_CUSTOM_FEATURES = 10;
 
@@ -147,6 +147,9 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
   const [balcony, setBalcony] = useState(typeof a.balcony === "string" ? a.balcony : "None");
   const [bathroom, setBathroom] = useState<string>(configurationBathroom(a.bathroom));
   const [furnishing, setFurnishing] = useState(typeof a.furnishing === "string" ? a.furnishing : "Furnished");
+  // Types that ask furnishing for the whole place (apartments) are not asked again per room.
+  const placeFields = (property.structured_fields ?? {}) as Record<string, unknown>;
+  const placeFurnishing = typeof placeFields.furnishing === "string" ? placeFields.furnishing : null;
   const [seeded] = useState(() => seedFacilities(a, seed ? unitCustomFeatures(seed) : []));
   const [extras, setExtras] = useState<string[]>(seeded.extras);
   const [size, setSize] = useState(a.size_sqft ? String(a.size_sqft) : "");
@@ -204,13 +207,14 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
     [cooling, balcony !== "None" ? `${balcony} balcony`.toLowerCase() : null].filter(Boolean).join(" · "),
     `${cooling} · ${bathroom.toLowerCase()} bathroom`,
     [cooling, balcony !== "None" ? `${balcony.toLowerCase()} balcony` : null, `${bathroom.toLowerCase()} bathroom`].filter(Boolean).join(" · "),
-    `${cooling} · ${furnishing.toLowerCase()}`,
+    `${cooling} · ${(placeFurnishing ?? furnishing).toLowerCase()}`,
   ])];
   const followsFacilities = !!source && facilityChanged && !nameEdited;
   const shownCustomName = followsFacilities ? uniqueConfigName(names[0]!, units, root?.id ?? "") : customName;
   const displayName = nameChoice === "__custom__" ? shownCustomName.trim() : names.includes(nameChoice) ? nameChoice : names[0]!;
   const roomName = configuration ? (root?.name ?? "") : type === "__other__" ? customType.trim() : type;
-  const attrs = { ...a, ac: cooling === "AC" ? "AC" : "Non AC", balcony, bathroom, furnishing, facilities: extras, ...(size ? { size_sqft: Number(size) } : {}), view };
+  const kept = Object.fromEntries(Object.entries(a).filter(([key]) => key !== "furnishing"));
+  const attrs = { ...(placeFurnishing ? kept : a), ac: cooling === "AC" ? "AC" : "Non AC", balcony, bathroom, ...(placeFurnishing ? {} : { furnishing }), facilities: extras, ...(size ? { size_sqft: Number(size) } : {}), view };
   if (!size) delete attrs.size_sqft;
   const prices = samePrice && root ? unitPrices(root, property.price_period) : pricesFrom(priceRows);
   const rate = prices?.[0]?.amount_paise ?? null;
@@ -405,7 +409,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                 <Choices label={t("stays.rooms.cooling")} value={cooling} choices={["AC", "Non-AC"]} onChange={changeFacility(setCooling)} />
                 <Choices label={t("stays.rooms.bathroom")} value={bathroom} choices={["Attached", "Shared"]} onChange={changeFacility(setBathroom)} />
                 <Choices label={t("stays.rooms.balcony")} value={balcony} choices={["None", "Private", "Shared"]} onChange={changeFacility(setBalcony)} />
-                <Choices label={t("stays.rooms.furnishing")} value={furnishing} choices={["Furnished", "Semi-furnished", "Unfurnished"]} onChange={changeFacility(setFurnishing)} />
+                {placeFurnishing ? null : <Choices label={t("stays.rooms.furnishing")} value={furnishing} choices={["Furnished", "Semi-furnished", "Unfurnished"]} onChange={changeFacility(setFurnishing)} />}
                 <Divided>
                   <Text className="text-sm font-semibold text-navy-900">{t("stays.rooms.additionalFacilities16")}</Text>
                   <View className="flex-row flex-wrap gap-2">

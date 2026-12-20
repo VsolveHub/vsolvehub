@@ -1,6 +1,7 @@
 "use client";
 
 import { ChoiceChips, Field, useT } from "@vsolve/ui";
+import { Check } from "lucide-react";
 
 /** House rules and safety every host answers yes or no. Guests filter stays by them. */
 export const HOUSE_RULE_KEYS = ["curfew", "visitors", "smoking", "pets", "alcohol", "security_guard"] as const;
@@ -63,5 +64,59 @@ export function HouseRulesQuestions({
         );
       })}
     </section>
+  );
+}
+
+/** The stay lengths a host takes. Guests' "Stay duration" filter shows exactly these. */
+export const STAY_LENGTH_KEYS = ["DAY", "WEEK", "MONTH", "LONG"] as const;
+export type StayLengthKey = (typeof STAY_LENGTH_KEYS)[number];
+const STAY_LENGTH_LABEL_KEYS: Record<StayLengthKey, string> = {
+  DAY: "stays.property.stays.daily",
+  WEEK: "stays.property.stays.weekly",
+  MONTH: "stays.property.stays.monthly",
+  LONG: "stays.property.stays.long",
+};
+
+/** What a saved property already said, or null when it has not answered yet. */
+export function acceptedStaysFrom(fields: unknown): StayLengthKey[] | null {
+  const source = fields && typeof fields === "object" ? (fields as Record<string, unknown>) : {};
+  const stays = source.accepted_stays;
+  if (!Array.isArray(stays)) return null;
+  return STAY_LENGTH_KEYS.filter((key) => stays.includes(key));
+}
+
+/** Until the host changes it, the type's own price period picks the likely stays. */
+export function defaultAcceptedStays(pricePeriod: string | undefined): StayLengthKey[] {
+  return pricePeriod === "NIGHT" ? ["DAY", "WEEK"] : ["MONTH", "LONG"];
+}
+
+export function AcceptedStaysQuestion({
+  value,
+  onChange,
+}: {
+  value: readonly StayLengthKey[];
+  onChange: (next: StayLengthKey[]) => void;
+}) {
+  const t = useT();
+  return (
+    <Field label={t("stays.property.stays.label")} required description={t("stays.property.stays.hint")}>
+      <div role="group" aria-label={t("stays.property.stays.label")} className="flex flex-wrap gap-2">
+        {STAY_LENGTH_KEYS.map((key) => {
+          const on = value.includes(key);
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(on ? value.filter((stay) => stay !== key) : STAY_LENGTH_KEYS.filter((stay) => stay === key || value.includes(stay)))}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition ${on ? "border-selected bg-selected-surface text-navy-700" : "border-line bg-surface text-text-secondary hover:border-selected"}`}
+            >
+              {on ? <Check className="size-4" aria-hidden /> : null}
+              {t(STAY_LENGTH_LABEL_KEYS[key])}
+            </button>
+          );
+        })}
+      </div>
+    </Field>
   );
 }

@@ -6,6 +6,8 @@ export interface StayTaxonomyVariant {
   room_schema?: { properties?: Record<string, unknown> } & Record<string, unknown>;
   amenity_options?: { key: string; label: string }[];
   room_name_suggestions?: string[];
+  /** "NIGHT" or "MONTH": what room rates for this type are quoted per. */
+  price_period?: string;
 }
 
 export interface StayTaxonomySubcategory {

@@ -46,8 +46,10 @@ it("copies the selected sibling's terms and only replaces its photos in the new 
   await fireEvent.press(screen.getByText("Create configuration"));
   await waitFor(() => expect(mockCreate).toHaveBeenCalledWith("property", expect.objectContaining({
     room_type_id: "root", configuration_name: "AC Garden 2", quantity: 0, prices,
-    deposit_paise: 700000, price_basis: "PER_BED", custom_features: ["Reading light"],
-    attributes: expect.objectContaining(garden.attributes), image_urls: ["https://example.test/room.jpg"],
+    // Geyser is no longer a room checkbox (hot water is a place amenity), so a copy keeps it
+    // as one of the room's own features.
+    deposit_paise: 700000, price_basis: "PER_BED", custom_features: ["Reading light", "Geyser"],
+    attributes: expect.objectContaining({ ac: "AC", facilities: [], size_sqft: 220 }), image_urls: ["https://example.test/room.jpg"],
   })));
   expect(mockAddRooms).not.toHaveBeenCalled();
   expect(garden.media[0]?.url).toBe("garden.jpg");

@@ -88,6 +88,16 @@ HOUSE_RULES: tuple[tuple[str, str], ...] = (
 _HOUSE_RULE_KEYS = frozenset(key for key, _label in HOUSE_RULES)
 #: How long a guest means to stay, in days, for the "Stay duration" filter.
 _STAY_LENGTH_DAYS = {"DAY": 1, "WEEK": 7, "MONTH": 30, "LONG": 90}
+#: The stay lengths a host takes, as guests read them. Stored as ``accepted_stays``.
+STAY_LENGTH_LABELS: dict[str, str] = {
+    "DAY": "Daily",
+    "WEEK": "Weekly",
+    "MONTH": "Monthly",
+    "LONG": "3+ months",
+}
+ACCEPTED_STAYS_KEY = "accepted_stays"
+#: Answers asked on one page only, kept when a save from any other screen leaves them out.
+_KEPT_ANSWER_KEYS = _HOUSE_RULE_KEYS | {ACCEPTED_STAYS_KEY}
 #: The guest's rule filters, as the answer each one needs.
 _RULE_FILTERS: dict[str, tuple[str, bool]] = {
     "no_curfew": ("curfew", False),
@@ -449,6 +459,18 @@ def amenity_options(property_schema: dict[str, Any]) -> list[dict[str, str]]:
     return [{"key": key, "label": label} for key, label in STAY_AMENITIES if key not in asked]
 
 
+def _without_place_answers(prop: Property, attributes: dict[str, Any]) -> dict[str, Any]:
+    """A room's details without what the place answers for itself.
+
+    Types such as apartments ask furnishing once for the whole place. A room copy (sent by an
+    older app) could contradict it, so the place's answer is the only one kept.
+    """
+    fields = prop.structured_fields if isinstance(prop.structured_fields, dict) else {}
+    if "furnishing" in fields and "furnishing" in attributes:
+        return {key: value for key, value in attributes.items() if key != "furnishing"}
+    return attributes
+
+
 def _validate_amenity_answers(fields: dict[str, Any], property_schema: dict[str, Any]) -> None:
     asked = property_schema.get("properties") or {}
     for key in _AMENITY_KEYS:
@@ -457,6 +479,18 @@ def _validate_amenity_answers(fields: dict[str, Any], property_schema: dict[str,
     for key in _HOUSE_RULE_KEYS:
         if key in fields and key not in asked and not isinstance(fields[key], bool):
             raise StayStateError(f"'{key}' must be yes or no.", code="house_rule_invalid")
+    if ACCEPTED_STAYS_KEY in fields:
+        stays = fields[ACCEPTED_STAYS_KEY]
+        if (
+            not isinstance(stays, list)
+            or not stays
+            or len(set(stays)) != len(stays)
+            or any(stay not in STAY_LENGTH_LABELS for stay in stays)
+        ):
+            raise StayStateError(
+                "Pick at least one of Daily, Weekly, Monthly or 3+ months.",
+                code="accepted_stays_invalid",
+            )
 
 
 def property_amenities(prop: Property) -> list[dict[str, str]]:
@@ -486,6 +520,16 @@ def property_highlights(prop: Property, property_schema: dict[str, Any]) -> list
             continue
         label = _HIGHLIGHT_LABELS.get(key) or key.replace("_", " ").capitalize()
         rows.append({"label": label, "value": str(value)})
+    stays = fields.get(ACCEPTED_STAYS_KEY)
+    if isinstance(stays, list) and stays:
+        rows.append(
+            {
+                "label": "Stays accepted",
+                "value": ", ".join(
+                    label for code, label in STAY_LENGTH_LABELS.items() if code in stays
+                ),
+            }
+        )
     rows.extend(house_rule_rows(fields, asked))
     return rows
 
@@ -866,6 +910,7 @@ def create_unit(  # noqa: PLR0912
     _validate_against(room_schema, attributes or {}, label="room details")
     if configuration_name:
         validate_configuration(attributes or {})
+    attributes = _without_place_answers(prop, attributes or {})
     floors = [validate_floor(prop, floor) for floor in room_floors or []]
     if floors and len(floors) != quantity:
         raise StayStateError("Assign one floor per room.", code="floor_invalid")
@@ -1078,7 +1123,7 @@ def update_unit(  # noqa: PLR0912, PLR0915
         config = _require_active_a9(unit.property.variant_id)
         _property_schema, room_schema, _names = split_stay_schema(config.property_schema)
         _validate_against(room_schema, attributes, label="room details")
-        unit.attributes = attributes
+        unit.attributes = _without_place_answers(unit.property, attributes)
         updates.append("attributes")
     if updates:
         updates.append("updated_at")
@@ -1176,12 +1221,12 @@ def update_property_ad(  # noqa: PLR0912
         property_schema, _room_schema, _names = split_stay_schema(config.property_schema)
         _validate_against(property_schema, structured_fields, label="structured fields")
         _validate_amenity_answers(structured_fields, property_schema)
-        # House rules are asked on one page only; a save from any other screen (or an older
-        # app) that leaves them out keeps the answers already given.
+        # House rules and accepted stays are asked on one page only; a save from any other
+        # screen (or an older app) that leaves them out keeps the answers already given.
         kept_rules = {
             key: value
             for key, value in (prop.structured_fields or {}).items()
-            if key in _HOUSE_RULE_KEYS and key not in structured_fields
+            if key in _KEPT_ANSWER_KEYS and key not in structured_fields
         }
         prop.structured_fields = {
             **kept_rules,
@@ -2151,11 +2196,13 @@ def public_properties(  # noqa: PLR0912, PLR0915
         )
     if furnishing:
         wanted = _FURNISHING_VALUES.get(furnishing.strip().lower(), ())
+        # A place that answers furnishing for itself (apartments) is judged by that answer;
+        # otherwise each room's own answer counts.
         rooms = rooms.filter(
-            models.Q(attributes__furnishing__in=wanted)
+            models.Q(property__structured_fields__furnishing__in=wanted)
             | (
-                models.Q(property__structured_fields__furnishing__in=wanted)
-                & ~models.Q(attributes__has_key="furnishing")
+                ~models.Q(property__structured_fields__has_key="furnishing")
+                & models.Q(attributes__furnishing__in=wanted)
             )
         )
 
@@ -2273,8 +2320,16 @@ def public_properties(  # noqa: PLR0912, PLR0915
             key, wanted = _RULE_FILTERS[rule]
             qs = qs.filter(**{f"structured_fields__{key}": wanted})
     qs = with_priority(with_featured(with_starting_price(qs)))
-    days = _STAY_LENGTH_DAYS.get(stay_length.strip().upper())
+    length = stay_length.strip().upper()
+    days = _STAY_LENGTH_DAYS.get(length)
     if days is not None:
+        # The host says which stays they take. A listing that has not said yet is judged by
+        # its minimum stay alone, so nobody drops out of results before answering.
+        accepted = f"structured_fields__{ACCEPTED_STAYS_KEY}"
+        qs = qs.filter(
+            models.Q(**{f"{accepted}__contains": [length]})
+            | ~models.Q(structured_fields__has_key=ACCEPTED_STAYS_KEY)
+        )
         # The minimum stay counts in the listing's own period: months for a monthly PG, nights
         # for a hotel. Keep listings whose minimum fits within the guest's stay.
         qs = qs.filter(

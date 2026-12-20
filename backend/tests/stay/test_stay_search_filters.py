@@ -10,8 +10,10 @@ from apps.stay.models import Property, Room
 from apps.stay.services import (
     StayStateError,
     house_rule_rows,
+    property_highlights,
     public_properties,
     update_property_ad,
+    update_unit,
 )
 from tests.stay.test_partner_flow_audit_fixes import _ids, _live, world  # noqa: F401
 
@@ -272,3 +274,64 @@ def test_a_save_that_leaves_out_house_rules_keeps_them(world):
     prop.refresh_from_db()
     assert prop.structured_fields["pets"] is True
     assert prop.structured_fields["wifi"] is False
+
+
+@pytest.mark.django_db
+def test_stay_length_follows_the_stays_a_host_accepts(world):
+    hotel = _fields(_live(world, title="Hotel short stays"), accepted_stays=["DAY", "WEEK"])
+    pg = _fields(
+        _live(world, title="PG long stays", prices=[{"period": "MONTH", "amount_paise": 900000}]),
+        accepted_stays=["MONTH", "LONG"],
+    )
+    unanswered = _live(world, title="Not answered yet")
+
+    def found(length):
+        return _ids(public_properties(stay_length=length)) & {hotel.id, pg.id, unanswered.id}
+
+    # The hotel turns away monthly guests even though its 1-night minimum would fit.
+    assert found("DAY") == {hotel.id, unanswered.id}
+    assert found("WEEK") == {hotel.id, unanswered.id}
+    assert found("MONTH") == {pg.id, unanswered.id}
+    assert found("LONG") == {pg.id, unanswered.id}
+
+
+@pytest.mark.django_db
+def test_accepted_stays_are_checked_kept_and_shown(world):
+    prop = _live(world, title="Accepts")
+    for bad in ([], ["DAY", "DAY"], ["YEAR"], "DAY"):
+        with pytest.raises(StayStateError) as caught:
+            update_property_ad(
+                prop=prop, host=world["host"], structured_fields={"accepted_stays": bad}
+            )
+        assert caught.value.code == "accepted_stays_invalid"
+
+    update_property_ad(
+        prop=prop, host=world["host"], structured_fields={"accepted_stays": ["WEEK", "DAY"]}
+    )
+    update_property_ad(prop=prop, host=world["host"], structured_fields={"wifi": True})
+
+    prop.refresh_from_db()
+    assert prop.structured_fields["accepted_stays"] == ["WEEK", "DAY"]
+    rows = property_highlights(prop, {})
+    assert {"label": "Stays accepted", "value": "Daily, Weekly"} in rows
+
+
+@pytest.mark.django_db
+def test_a_place_that_answers_furnishing_is_judged_by_it_not_its_rooms(world):
+    # An apartment says it is unfurnished; its room still carries the old editor's default.
+    flat = _live(world, title="Unfurnished flat", attributes={"furnishing": "Furnished"})
+    Property.objects.filter(id=flat.id).update(structured_fields={"furnishing": "Unfurnished"})
+    room_led = _live(world, title="Room says furnished", attributes={"furnishing": "Furnished"})
+
+    def found(value):
+        return _ids(public_properties(furnishing=value)) & {flat.id, room_led.id}
+
+    assert found("unfurnished") == {flat.id}
+    assert found("furnished") == {room_led.id}
+
+    # A save from an older app that still sends room furnishing does not bring it back.
+    flat.refresh_from_db()
+    unit = flat.units.get()
+    update_unit(unit=unit, host=world["host"], attributes={"furnishing": "Furnished", "ac": "AC"})
+    unit.refresh_from_db()
+    assert unit.attributes == {"ac": "AC"}
