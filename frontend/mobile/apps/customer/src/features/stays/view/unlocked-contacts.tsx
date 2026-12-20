@@ -12,9 +12,10 @@ import {
   fetchMyUnlocksPage,
   flagUnlock,
   useContactBalance,
+  useContactPlans,
   type MyStayUnlock,
 } from "../contact-queries";
-import { formatPhone } from "../model";
+import { formatPhone, gstLine } from "../model";
 import { ContactPackages } from "./contact-packages";
 
 function dateText(value: string | null | undefined): string {
@@ -30,6 +31,9 @@ export function UnlockedContacts({ enabled }: { enabled: boolean }) {
   const balance = useContactBalance(enabled);
   const list = usePagedList(MY_UNLOCKS_KEY, fetchMyUnlocksPage, { enabled });
   const [flagging, setFlagging] = useState<MyStayUnlock | null>(null);
+  // Someone with contacts left came for their owners; everyone else needs to know what a plan costs.
+  const hasPlan = (balance.data?.plan_credits_remaining ?? 0) > 0;
+  const plans = <ContactPlans enabled={enabled} />;
 
   return (
     <View className="gap-4">
@@ -46,10 +50,14 @@ export function UnlockedContacts({ enabled }: { enabled: boolean }) {
               Valid till {dateText(balance.data.plan_ends_at)}. Unused contacts end with the plan.
             </Text>
           ) : (
-            <Text className="text-xs text-text-secondary">When these run out, pick a plan from any property page.</Text>
+            <Text className="text-xs text-text-secondary">
+              {balance.data.free_remaining > 0 ? "Your free contacts are used first. After that, pick a plan." : "Pick a plan to see more owners' numbers."}
+            </Text>
           )}
         </View>
       ) : null}
+
+      {hasPlan ? null : plans}
 
       {list.error ? (
         <ErrorState
@@ -74,7 +82,42 @@ export function UnlockedContacts({ enabled }: { enabled: boolean }) {
           Load more
         </Button>
       ) : null}
+      {hasPlan ? plans : null}
       <FlagDialog unlock={flagging} onClose={() => setFlagging(null)} />
+    </View>
+  );
+}
+
+/**
+ * What each plan costs, before anyone runs out of free contacts. A plan is bought while unlocking
+ * an owner, so there is one way on from here: choose a property.
+ */
+function ContactPlans({ enabled }: { enabled: boolean }) {
+  const plans = useContactPlans(enabled);
+  if (plans.isLoading) return <Skeleton className="h-40 w-full" />;
+  if (plans.isError) {
+    return <ErrorState title="Could not load the contact plans" message="Try again in a moment." actionLabel="Retry" onAction={() => void plans.refetch()} />;
+  }
+  if (!plans.data?.length) return null;
+  return (
+    <View className="gap-3 rounded-card border border-line bg-surface p-4">
+      <View>
+        <Text accessibilityRole="header" className="text-base font-bold text-text">Contact plans</Text>
+        <Text className="mt-0.5 text-sm text-text-secondary">See more owners&apos; numbers, WhatsApp and exact addresses.</Text>
+      </View>
+      {plans.data.map((plan) => (
+        <View key={plan.id} className="rounded-control border border-line p-3">
+          <Text className="text-sm font-bold text-text">{plan.name}</Text>
+          <Text className="mt-1 text-lg font-extrabold text-text">{gstLine(plan.price)}</Text>
+          <Text className="text-xs text-text-secondary">
+            {plan.credits} {plan.credits === 1 ? "owner" : "owners"} · valid {plan.validity_days} days
+          </Text>
+        </View>
+      ))}
+      <Text className="text-xs text-text-secondary">To buy one, open a property and tap Contact Owner once your free contacts are used.</Text>
+      <Link href="/stays" asChild>
+        <Button>Find a property</Button>
+      </Link>
     </View>
   );
 }

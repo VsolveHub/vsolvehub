@@ -387,3 +387,8 @@ export function extraFilterCount(extras: StayExtraFilters): number {
     extras.amenities.length
   );
 }
+
+/** "₹99 + GST": a plan's price as guests read it. The Pay button shows the exact total. */
+export function gstLine(price: { base_paise: number; gst_paise: number }): string {
+  return `${formatPaise(price.base_paise)}${price.gst_paise > 0 ? " + GST" : ""}`;
+}

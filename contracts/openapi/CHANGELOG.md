@@ -1,5 +1,14 @@
 # API Contract Changelog
 
+## 1.159.0 - Stays: floors are picked from a fixed list (20 December 2026)
+
+- A room's floor and `PUT .../floors` accept only the listed floors: "Basement 2",
+  "Basement", "Lower ground floor", "Ground floor", "Upper ground floor", "1st floor" to
+  "50th floor", "Terrace". Older spellings of those ("Floor 1", "G") are still read as them;
+  any other name fails with `floor_invalid`. Free-text floor names are gone.
+- `managed_floors` is kept lowest first. Saved floors were mapped onto the list; names not
+  on it were cleared from their rooms.
+
 ## 1.158.0 - Stays: no floors step; one spelling per floor (20 December 2026)
 
 - Partner apps no longer have a "Which floors have guest rooms?" step; each room's floor is
