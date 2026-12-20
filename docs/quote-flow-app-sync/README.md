@@ -1,6 +1,6 @@
 # Quote-based service: is the app in sync with the website?
 
-Branch: `fix/quote-flow-app-sync` (from `main`, `aab7a868`). Two small fixes from the plan are already in the code on this branch, made before approval: C2 (`5676b069`) and P4 (`f9f1da3c`). Nothing else is changed. This file is the notes and the plan, for approval.
+Branch: `fix/quote-flow-app-sync` (from `main`, `aab7a868`). One small fix from the plan is already in the code on this branch, made before approval: P4 (`f9f1da3c`). C2 (`5676b069`) was also made, then reverted because it had no effect. Nothing else is changed. This file is the notes and the plan, for approval.
 
 ## 0. How this was checked
 
@@ -42,7 +42,7 @@ Severity: **Blocker** = the step cannot be done or is wrong in a way that costs 
 | P8 | 5 Before the visit | Partner | "Add to my calendar" button for a scheduled visit. | No button, only the date as text. | code only | **Wrong** (missing action) |
 | P9 | 2, 5, 6, 9 | Partner | All text comes from the translation files, so Telugu and Hindi partners see their own language. | Many texts are fixed English, for example "Take this visit", "Too far", "On site since", "Write the estimate", "Withdraw this estimate", and the raw stage status. Matching translation keys mostly exist already. | code only | **Wrong** for Telugu and Hindi partners |
 | C1 | 7+ Open the request | Customer | Phone-width request page has a **"Request details · Place, date and changes"** group: *Where the work is* (opens saved addresses), *When you need it — By {date}*, and, while the request can still be edited, **"Change or cancel this — Sending is free, nothing charged yet"** (goes back to the request form). | Only the *Where / Needed by / Budget you gave* fact list. No "Change or cancel this" row, no link to addresses. `grep` for "Change or cancel this" in the app: 0 hits. | seen live | **Not a difference for a sent request.** In the live run the phone-width website did not show this group either, before or after the estimate arrived. Both show the same "Request details: Address, timing and budget" block. |
-| C2 | 10 Finish | Customer | Final confirmation ("Confirm this job is finished?") says, when the job holds back a final payout: "Final milestone is approved, and {amount} of the milestone payout is held pending final release." | The same dialog omits that sentence. A customer confirming completion is not told that money is being held. | code only | **Wrong** (money text). Already fixed. This dialog did not appear in the live run, where the project was closed with the code. |
+| C2 | 10 Finish | Customer | The code has a "held pending final release" sentence in the "Confirm this job is finished?" dialog. | The sentence was missing from the same dialog. | code only | **Not a difference.** That dialog never opens for a project with a held payout, on the website or in the app: projects are closed with the completion code. Both already show the held amount under "Milestone sign-off" on the job page. |
 | C3 | 4 Start code | Customer | Project visit: `ArrivalCodePanel`. | Identical text and behaviour (Show code, expiry caption, Get a new code). | not taken | matches |
 | C4 | Visit (single bookings) | Customer | `VisitStartCode`: heading "Start code", line "Read this out to start the work — and only once they are with you.", the code is issued only when the customer presses **Show code**. | Heading "Your start code", other line, and the code is **requested automatically** as soon as the screen opens. | not taken | Wrong, but **not in the quote flow** (single bookings only). Listed so it is not lost; I will not change it unless you say so. |
 | C5 | 3 Choose visits and send | Customer | Phone width: "Most people compare two", "Widest spread of prices", "2 professionals selected". | The same text. | `screens/c5-step3-visits-website-desktop.png`, `screens/c5-step3-visits-app.png` | **Not a difference.** The first note compared the app with the **desktop** website, which uses another component (SITE VISITS tag, "No payment now", refund lines). The phone-width website uses the same text as the app. It becomes a real difference only if Q1 is answered "desktop". |
@@ -149,7 +149,7 @@ Grouped by screen. Size: S = under a day, M = 1–3 days, L = a week or more.
 
 | Item | Change | Files | Size |
 |---|---|---|---|
-| C2 | Add the "held pending final release" sentence to the completion confirmation. | `frontend/mobile/apps/customer/src/features/engagement/view/completion-panel.tsx` | S |
+| C2 | None. The sentence can never be shown, so there is nothing to match. | none | none |
 
 **Customer app: Choose visits and send (`requests/new/...`)**
 
@@ -166,7 +166,7 @@ Grouped by screen. Size: S = under a day, M = 1–3 days, L = a week or more.
 1. Section 6, item 4: may I fix the blocked stage payment on the website? It stops customers from paying, so I would do it first.
 2. Section 6, item 3: should we stop uncovered addresses on step 2, on the website and in the app?
 3. Q1 and Q2 in section 1.
-4. OK to go ahead with the plan in section 7, in this order: C2 and P4 (already done), C7, P7, P6, P5, P2, P8, P9, then P1, then P3 (small and safe first, the two large ports last, one PR each)?
+4. OK to go ahead with the plan in section 7, in this order: P4 (already done), C7, P7, P6, P5, P2, P8, P9, then P1, then P3 (small and safe first, the two large ports last, one PR each)?
 5. P1 and P3 are large. Is it right to make the app match the website fully, including the preview-gated Send, or should I split them into smaller releases?
 6. C4: change the single-booking start code too, or leave it, since it is outside the quote flow?
 7. No backend changes are needed for anything above.
