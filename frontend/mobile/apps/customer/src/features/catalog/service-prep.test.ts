@@ -3,7 +3,7 @@
 import type { ServiceDetail } from "./client-queries";
 import { buildServiceFaqs, serverFaqs } from "./service-faqs";
 import { keepReadyItems, serviceEquipment } from "./service-prep";
-import { toolIconKey, toolLabel } from "./tool-icons";
+import { KEEP_READY_ICON_FALLBACK, TOOL_ICON_FALLBACK, toolIconKey, toolLabel } from "./tool-icons";
 
 type Policy = ServiceDetail["policies"][number];
 
@@ -12,71 +12,21 @@ function policy(kind: Policy["kind"], text: string, display_order: number, title
 }
 
 describe("toolIconKey", () => {
+  // Which icon a label gets is tested in frontend/packages/query/src/service-sheet-icons.test.ts,
+  // shared with the website; these check the app uses that lookup.
   it.each([
-    ["drill", "drill"],
-    ["Power drill", "drill"],
-    ["screwdriver set", "screwdriver"],
-    ["measuring tape", "ruler"],
-    ["Ladder or stool", "ladder"],
-    ["multimeter", "multimeter"],
-    ["voltage tester", "tester"],
-    ["paint roller", "paint-roller"],
-    ["Clear work area", "move"],
-    ["Power point", "plug-zap"],
-    ["Water supply", "droplets"],
+    ["Screwdriver set", "phosphor:screwdriver"],
+    ["Drill", "google:tools_power_drill"],
+    ["Ladder or stool", "phosphor:ladder"],
+    ["Two clean towels", "phosphor:towel"],
+    ["Cordless drill", "google:tools_power_drill"],
   ])("%s → %s", (label, key) => {
     expect(toolIconKey(label)).toBe(key);
   });
 
-  it("gives a label nothing matches the wrench", () => {
-    expect(toolIconKey("sealant gun")).toBe("wrench");
-  });
-
   it("uses the caller's fallback when nothing matches", () => {
-    expect(toolIconKey("Shelves emptied", "circle-check")).toBe("circle-check");
-    expect(toolIconKey("Running water", "circle-check")).toBe("droplets");
-  });
-
-  // The same cases as the website's tool-icons.test.tsx: the two rule lists must match.
-  it.each([
-    ["Clamp meter", "gauge"],
-    ["Medical records", "stethoscope"],
-    ["Warranty card, if any", "file-text"],
-    ["Plants moved aside", "move"],
-    ["Design catalogue", "file-text"],
-    ["Two clean towels", "shirt"],
-    ["Storage boxes", "package"],
-    ["Pet's leash & collar", "paw-print"],
-    ["Floor cleared", "move"],
-    ["Ironing board", "shirt"],
-    ["Vaccination card", "stethoscope"],
-  ])("matches words, not fragments: %s → %s", (label, key) => {
-    expect(toolIconKey(label)).toBe(key);
-  });
-
-  it.each([
-    ["Hair dryer", "wind"],
-    ["Facial kit", "sparkles"],
-    ["Hair extensions", "sparkles"],
-    ["Wax heater", "flame"],
-    ["Pruning shears", "scissors"],
-    ["Bootable USB drive", "hard-drive"],
-    ["Suction tanker", "car"],
-    ["WiFi name & password", "wifi"],
-    ["Screen lock code", "key"],
-    ["Site contact person", "smartphone"],
-    ["Event date & venue", "calendar-clock"],
-    ["Work location", "map-pin"],
-    ["Guest count", "users"],
-    ["List of jobs", "list-checks"],
-    ["Design ideas", "lightbulb"],
-    ["New part, if bought", "package"],
-    ["Outdoor unit access", "move"],
-    ["MCB board access", "plug-zap"],
-    ["Main valve access", "droplets"],
-    ["Room sizes, if known", "ruler"],
-  ])("knows the service-sheet vocabulary: %s → %s", (label, key) => {
-    expect(toolIconKey(label)).toBe(key);
+    expect(toolIconKey("Sealant gun")).toBe(TOOL_ICON_FALLBACK);
+    expect(toolIconKey("Sealant gun", KEEP_READY_ICON_FALLBACK)).toBe(KEEP_READY_ICON_FALLBACK);
   });
 
   it("capitalises only the first letter of a label", () => {

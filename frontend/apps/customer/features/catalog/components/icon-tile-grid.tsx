@@ -1,4 +1,4 @@
-import { ToolIcon, toolLabel, type ToolIconKey } from "../tool-icons";
+import { TOOL_ICON_FALLBACK, ToolIcon, toolLabel, type ToolIconKey } from "../tool-icons";
 import { SECTION_HEADING_CLASS } from "./policy-list";
 
 /**
@@ -18,11 +18,11 @@ export function IconTileGrid({
   items,
   headingClassName,
   className,
-  fallbackIcon = "wrench",
+  fallbackIcon = TOOL_ICON_FALLBACK,
 }: {
   title: string;
   items: readonly string[];
-  /** The icon for an item no keyword matches: the wrench for tools, a tick for keep-ready items. */
+  /** The icon for an item nothing matches: a toolbox for tools, a tick for keep-ready items. */
   fallbackIcon?: ToolIconKey;
   /** The panel uses its own heading style; the sheet and page use the policy headings. */
   headingClassName?: string;
@@ -40,7 +40,7 @@ export function IconTileGrid({
         {items.map((item) => (
           <li key={item} className="flex min-w-0 items-center gap-2.5">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-navy-50">
-              <ToolIcon label={item} fallback={fallbackIcon} className="size-[18px] text-navy-800" />
+              <ToolIcon label={item} fallback={fallbackIcon} className="size-5 text-navy-800" />
             </span>
             <span className="min-w-0 break-words text-sm leading-snug text-navy-900 hyphens-auto">
               {toolLabel(item)}

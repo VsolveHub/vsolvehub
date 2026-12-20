@@ -404,7 +404,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
             <IconTileGrid
               title="Please keep ready"
               items={keepReady}
-              fallbackIcon="circle-check"
+              fallbackIcon="phosphor:check-circle"
               className="max-w-xl"
             />
             <PolicyList policies={service.policies} kinds={["GOOD_TO_KNOW"]} />
