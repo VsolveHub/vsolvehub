@@ -21,7 +21,11 @@ from apps.catalog.models import (
     Subcategory,
 )
 from apps.catalog.service_prep_content import (
+    LADDER,
     SERVICE_OVERRIDES,
+    SUBCATEGORY_DEFAULTS,
+    Prep,
+    _prep_problems,
     label_problems,
     prep_for,
     validate_content,
@@ -124,6 +128,28 @@ def test_a_label_that_would_not_sit_well_on_a_tile_is_flagged(label: str) -> Non
 
 def test_a_tile_sized_label_passes() -> None:
     assert label_problems("Power socket nearby") == []
+
+
+@pytest.mark.parametrize("tool", ["Ladder", "Step stool", "Ironing board", "Lawn mower"])
+def test_a_tool_too_big_for_a_two_wheeler_is_refused(tool: str) -> None:
+    problems = _prep_problems("probe", Prep(tools=(tool,), keep_ready=("Power socket nearby",)))
+
+    assert any("too big to carry" in problem for problem in problems)
+
+
+def test_no_service_asks_the_professional_to_carry_a_ladder() -> None:
+    every = [*SUBCATEGORY_DEFAULTS.values(), *SERVICE_OVERRIDES.values()]
+
+    assert not [tool for prep in every for tool in prep.tools if "ladder" in tool.casefold()]
+    # The jobs at height ask the customer for one instead.
+    assert any(LADDER in prep.keep_ready for prep in every)
+
+
+def test_a_one_item_list_without_its_comma_is_refused() -> None:
+    # ("Steam iron") is a string, not a tuple: it would show one tool per letter.
+    problems = _prep_problems("probe", Prep(tools="Steam iron"))  # type: ignore[arg-type]
+
+    assert problems == ['probe: tools must be a tuple of labels, like ("Drill",)']
 
 
 def test_career_listings_get_nothing() -> None:
@@ -256,6 +282,20 @@ def test_overwrite_replaces_both_lists_and_switches_off_rows_it_no_longer_needs(
     assert _keep_ready(service) == keep_ready
     # Nothing deleted: the spare rows are switched off.
     assert ServicePolicy.objects.filter(service=service, kind=KEEP_READY).count() == extra
+
+
+def test_overwrite_empties_tools_the_content_no_longer_lists() -> None:
+    # A quote-first trade lists no tools: an option there holding old ones is cleared on overwrite.
+    service = _service(*AC_PROJECTS, "test-ac-project")
+    configuration = _option(service, equipment=["Laptop"])
+
+    _run("--apply")
+    configuration.refresh_from_db()
+    assert configuration.required_equipment == ["Laptop"]
+
+    _run("--apply", "--overwrite")
+    configuration.refresh_from_db()
+    assert configuration.required_equipment == []
 
 
 def test_other_policy_kinds_are_never_touched() -> None:
