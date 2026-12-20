@@ -6,6 +6,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.catalog.models import (
+    A1VariantConfiguration,
     Category,
     PromoBanner,
     Service,
@@ -317,11 +318,54 @@ class ServiceQuestionSerializer(serializers.ModelSerializer[ServiceQuestion]):
         read_only_fields = fields
 
 
+def variant_equipment(variant: ServiceVariant) -> list[str]:
+    """The tools the professional brings for this option, from its ACTIVE A1 configuration.
+
+    Trimmed, blanks dropped, and repeats dropped ignoring case ("Drill" and "drill " are one), in
+    the order Operations wrote them. `[]` when the option has no ACTIVE configuration, or when the
+    configuration was not prefetched: the screen then hides the section rather than guessing.
+    """
+    configurations = cast(
+        list[A1VariantConfiguration],
+        getattr(variant, "active_a1_configurations", []),
+    )
+    if not configurations:
+        return []
+    raw = configurations[0].required_equipment
+    if not isinstance(raw, list):
+        return []
+    seen: set[str] = set()
+    tools: list[str] = []
+    for entry in raw:
+        if not isinstance(entry, str):
+            continue
+        label = entry.strip()
+        key = label.casefold()
+        if not label or key in seen:
+            continue
+        seen.add(key)
+        tools.append(label)
+    return tools
+
+
 class ServiceVariantConfigurationSerializer(ServiceVariantSummarySerializer):
     questions = ServiceQuestionSerializer(many=True, read_only=True)
+    #: "The professional brings" on the service sheet and page. Detail only: the cards do not
+    #: carry it, and what a Partner sees in a job offer is unchanged.
+    equipment = serializers.SerializerMethodField()
 
     class Meta(ServiceVariantSummarySerializer.Meta):
-        fields = (*ServiceVariantSummarySerializer.Meta.fields, "required_skill_code", "questions")
+        fields = (
+            *ServiceVariantSummarySerializer.Meta.fields,
+            "required_skill_code",
+            "questions",
+            "equipment",
+        )
+
+    @staticmethod
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_equipment(variant: ServiceVariant) -> list[str]:
+        return variant_equipment(variant)
 
 
 class RequirementVariantSerializer(serializers.ModelSerializer[ServiceVariant]):

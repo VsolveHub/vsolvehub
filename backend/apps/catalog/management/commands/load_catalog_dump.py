@@ -215,7 +215,9 @@ class Command(BaseCommand):
             # authored in `seed_m2_demo`, and overwriting them here is what put beauty-salon
             # exclusions on a demolition crew.
             return
-        ServicePolicy.objects.filter(service=service).update(is_active=False)
+        ServicePolicy.objects.filter(service=service, kind__in=ServicePolicy.SEEDED_KINDS).update(
+            is_active=False
+        )
         rows: list[tuple[str, str, str, int]] = [
             (ServicePolicy.Kind.PROCESS, step.title, step.text, order)
             for order, step in enumerate(content.process, start=1)

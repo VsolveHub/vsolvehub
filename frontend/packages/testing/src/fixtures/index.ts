@@ -333,6 +333,8 @@ export function serviceVariantConfiguration(
     ],
     required_skill_code: "electrical-general",
     questions: [serviceQuestion()],
+    // Contract 1.153.0: the tools the professional brings, from the active A1 configuration.
+    equipment: [],
     ...overrides,
   };
 }

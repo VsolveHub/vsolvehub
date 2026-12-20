@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.152.0
+  version: 1.153.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -14146,7 +14146,8 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/activate/:
     post:
       operationId: ops_coupons_activate_create
-      description: The type of the None singleton.
+      description: Stopping a coupon needs no step-up, so spending can be stopped
+        at once.
       parameters:
       - in: path
         name: coupon_id
@@ -14174,7 +14175,8 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/end/:
     post:
       operationId: ops_coupons_end_create
-      description: The type of the None singleton.
+      description: Stopping a coupon needs no step-up, so spending can be stopped
+        at once.
       parameters:
       - in: path
         name: coupon_id
@@ -14202,7 +14204,8 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/pause/:
     post:
       operationId: ops_coupons_pause_create
-      description: The type of the None singleton.
+      description: Stopping a coupon needs no step-up, so spending can be stopped
+        at once.
       parameters:
       - in: path
         name: coupon_id
@@ -14230,7 +14233,8 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/resume/:
     post:
       operationId: ops_coupons_resume_create
-      description: The type of the None singleton.
+      description: Stopping a coupon needs no step-up, so spending can be stopped
+        at once.
       parameters:
       - in: path
         name: coupon_id
@@ -62118,12 +62122,16 @@ components:
       - EXCLUDED
       - GOOD_TO_KNOW
       - PROCESS
+      - CUSTOMER_PROVIDES
+      - FAQ
       type: string
       description: |-
         * `INCLUDED` - Included
         * `EXCLUDED` - Not included
         * `GOOD_TO_KNOW` - Good to know
         * `PROCESS` - Process step
+        * `CUSTOMER_PROVIDES` - Customer keeps ready
+        * `FAQ` - Common question
     ServiceQuestion:
       type: object
       properties:
@@ -62277,9 +62285,15 @@ components:
           items:
             $ref: '#/components/schemas/ServiceQuestion'
           readOnly: true
+        equipment:
+          type: array
+          items:
+            type: string
+          readOnly: true
       required:
       - code
       - description
+      - equipment
       - fulfilment_archetype
       - id
       - image_url

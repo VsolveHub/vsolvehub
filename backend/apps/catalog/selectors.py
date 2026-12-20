@@ -11,6 +11,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
 from apps.catalog.models import (
+    A1VariantConfiguration,
     A10VariantConfiguration,
     Category,
     M2VariantConfiguration,
@@ -72,6 +73,23 @@ def _public_variants() -> QuerySet[ServiceVariant]:
             Prefetch("task_rates", queryset=task_rates, to_attr="current_task_rates"),
         )
         .order_by("display_order", "name")
+    )
+
+
+def _public_variants_with_equipment() -> QuerySet[ServiceVariant]:
+    """`_public_variants`, plus each option's ACTIVE A1 configuration for "The professional brings".
+
+    Only the service detail reads it, so the category cards and cart suggestions do not pay the
+    extra query. One query for every option, whatever their number.
+    """
+    return _public_variants().prefetch_related(
+        Prefetch(
+            "a1_configurations",
+            queryset=A1VariantConfiguration.objects.filter(
+                status=A1VariantConfiguration.Status.ACTIVE,
+            ),
+            to_attr="active_a1_configurations",
+        ),
     )
 
 
@@ -372,7 +390,11 @@ def public_service_by_slug(service_slug: str) -> Service:
         )
         .select_related("subcategory", "subcategory__category")
         .prefetch_related(
-            Prefetch("variants", queryset=_public_variants(), to_attr="public_variants"),
+            Prefetch(
+                "variants",
+                queryset=_public_variants_with_equipment(),
+                to_attr="public_variants",
+            ),
             Prefetch(
                 "variants",
                 queryset=_requirement_variants(),

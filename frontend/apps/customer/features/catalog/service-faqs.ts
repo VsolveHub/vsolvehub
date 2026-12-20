@@ -11,19 +11,42 @@ export interface ServiceFaq {
 /**
  * Questions a customer asks before booking, answered from this service's own data.
  *
- * The contract has no FAQ field, so these are composed rather than stored — and a
- * question is only asked when the answer is something the server published or
- * something the product demonstrably does:
+ * Questions Operations wrote for this service (`FAQ` policy rows, contract 1.153.0)
+ * come first, in their published order. The rest are composed rather than stored,
+ * and a composed question is only asked when the answer is something the server
+ * published or something the product demonstrably does:
  *
  * - price, duration, exclusions and warranty come from the service payload;
  * - "confirmed only once a professional accepts" is the booking invariant the
  *   group screens already enforce;
- * - cancellation points at the terms the review step and checkout show, rather
- *   than quoting a window this page cannot know.
+ * - cancellation points at the Cancellation policy section on the same page,
+ *   which shows the server's live fees, rather than quoting a fee here.
+ *
+ * A composed question that repeats one Operations wrote (case ignored) is dropped,
+ * so the written answer wins.
  *
  * Nothing here states a rating, a response time or a guarantee.
  */
 export function buildServiceFaqs(service: ServiceDetail): ServiceFaq[] {
+  const written = serverFaqs(service.policies);
+  const asked = new Set(written.map((faq) => questionKey(faq.question)));
+  return [...written, ...composedFaqs(service).filter((faq) => !asked.has(questionKey(faq.question)))];
+}
+
+/** The `FAQ` rows Operations wrote: `title` is the question, `text` the answer. */
+export function serverFaqs(policies: ServiceDetail["policies"]): ServiceFaq[] {
+  return policies
+    .filter((policy) => policy.kind === "FAQ")
+    .sort((a, b) => a.display_order - b.display_order)
+    .map((policy) => ({ question: policy.title.trim(), answer: policy.text.trim() }))
+    .filter((faq) => faq.question !== "" && faq.answer !== "");
+}
+
+function questionKey(question: string): string {
+  return question.trim().toLocaleLowerCase();
+}
+
+function composedFaqs(service: ServiceDetail): ServiceFaq[] {
   const faqs: ServiceFaq[] = [];
   const name = service.name;
   // Priced A1 variants are booked straight into the cart. `bookable_variant_id` is set only
@@ -100,7 +123,7 @@ export function buildServiceFaqs(service: ServiceDetail): ServiceFaq[] {
     faqs.push({
       question: "Can I cancel?",
       answer:
-        "Yes, from Your bookings. The cancellation terms for your slot, including any fee, are shown before you pay.",
+        "Yes, from Your bookings. The fees are listed under Cancellation policy on this page.",
     });
   }
 

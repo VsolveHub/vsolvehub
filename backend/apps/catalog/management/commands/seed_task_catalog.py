@@ -1756,7 +1756,9 @@ class Command(BaseCommand):
         if content is None:
             # No template is no claim: leave whatever lines the service already carries.
             return
-        ServicePolicy.objects.filter(service=service).update(is_active=False)
+        ServicePolicy.objects.filter(service=service, kind__in=ServicePolicy.SEEDED_KINDS).update(
+            is_active=False
+        )
 
         rows: list[tuple[str, str, str, int]] = [
             (ServicePolicy.Kind.PROCESS, step.title, step.text, order)
