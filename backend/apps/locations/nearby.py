@@ -77,6 +77,7 @@ def nearest_first[Model: models.Model](
     longitude: str,
     place_name: str = "",
     area_only: bool = False,
+    radius_km: float | None = None,
 ) -> models.QuerySet[Model]:
     """Listings within ``NEARBY_RADIUS_KM`` of ``point``, nearest first, annotated ``distance_km``.
 
@@ -87,8 +88,10 @@ def nearest_first[Model: models.Model](
     private: the distance then tells a guest nothing the area pin does not already show.
     """
     lat0, lng0 = point
-    lat_span = NEARBY_RADIUS_KM / KM_PER_DEGREE
-    lng_span = NEARBY_RADIUS_KM / (KM_PER_DEGREE * max(math.cos(math.radians(lat0)), 0.01))
+    # A guest may ask for a closer circle, never a wider one.
+    radius = NEARBY_RADIUS_KM if radius_km is None else max(1.0, min(radius_km, NEARBY_RADIUS_KM))
+    lat_span = radius / KM_PER_DEGREE
+    lng_span = radius / (KM_PER_DEGREE * max(math.cos(math.radians(lat0)), 0.01))
     in_box = models.Q(
         **{
             f"{latitude}__gte": Decimal(str(lat0 - lat_span)),
@@ -122,7 +125,7 @@ def nearest_first[Model: models.Model](
     nearby: models.QuerySet[Model] = (
         queryset.filter(in_box | unpinned_named)
         .annotate(distance_km=distance)
-        .filter(models.Q(distance_km__lte=NEARBY_RADIUS_KM) | models.Q(distance_km__isnull=True))
+        .filter(models.Q(distance_km__lte=radius) | models.Q(distance_km__isnull=True))
         .order_by(models.F("distance_km").asc(nulls_last=True), "-id")
     )
     return nearby

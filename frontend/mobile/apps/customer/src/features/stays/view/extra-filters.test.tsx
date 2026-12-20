@@ -49,4 +49,47 @@ describe("stay extra filters", () => {
     expect(screen.getByText("Move-in date")).toBeTruthy();
     expect(screen.queryByText("Move-out date")).toBeNull();
   });
+
+  it("sets non-AC and no food through the page, and keeps the two bathroom choices apart", async () => {
+    const onChange = jest.fn();
+    const onAcChange = jest.fn();
+    const onFoodChange = jest.fn();
+    await render(
+      <ExtraFilters
+        extras={{ ...EMPTY_EXTRA_FILTERS, attachedBathroom: true }}
+        onChange={onChange}
+        ac={true}
+        onAcChange={onAcChange}
+        food={false}
+        onFoodChange={onFoodChange}
+      />,
+    );
+    await fireEvent.press(screen.getByText("Non-AC"));
+    expect(onAcChange).toHaveBeenLastCalledWith(false);
+    await fireEvent.press(screen.getByText("No food"));
+    expect(onFoodChange).toHaveBeenLastCalledWith(undefined);
+    await fireEvent.press(screen.getByText("Meals included"));
+    expect(onFoodChange).toHaveBeenLastCalledWith(true);
+    await fireEvent.press(screen.getByText("Shared bathroom"));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sharedBathroom: true, attachedBathroom: false }),
+    );
+  });
+
+  it("picks rules and a stay duration, and shows distance only with a searched place", async () => {
+    const onChange = await setup({ ...EMPTY_EXTRA_FILTERS, rules: ["pets"] });
+    expect(screen.queryByText("Within 5 km")).toBeNull();
+    await fireEvent.press(screen.getByText("No curfew"));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ rules: ["pets", "no_curfew"] }));
+    await fireEvent.press(screen.getByText("Pets allowed"));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ rules: [] }));
+    await fireEvent.press(screen.getByText("3+ months"));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ stayLength: "LONG" }));
+
+    await cleanup();
+    const near = jest.fn();
+    await render(<ExtraFilters extras={EMPTY_EXTRA_FILTERS} onChange={near} showDistance />);
+    await fireEvent.press(screen.getByText("Within 5 km"));
+    expect(near).toHaveBeenLastCalledWith(expect.objectContaining({ radiusKm: 5 }));
+  });
 });

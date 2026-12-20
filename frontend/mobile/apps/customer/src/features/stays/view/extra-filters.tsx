@@ -6,6 +6,9 @@ import {
   STAY_FLOORS,
   STAY_FURNISHING,
   STAY_LAYOUTS,
+  STAY_LENGTHS,
+  STAY_RADII,
+  STAY_RULE_FILTERS,
   STAY_SHARING,
   type StayExtraFilters,
 } from "../model";
@@ -17,10 +20,23 @@ export function ExtraFilters({
   children,
   extras: x,
   onChange,
+  ac,
+  onAcChange,
+  food,
+  onFoodChange,
+  showDistance = false,
 }: {
   children?: ReactNode;
   extras?: StayExtraFilters;
   onChange?: (next: StayExtraFilters) => void;
+  /** The page's own AC choice: true, false (non-AC) or unset. */
+  ac?: boolean;
+  onAcChange?: (ac?: boolean) => void;
+  /** The page's own meals choice: true (included), false (no food) or unset. */
+  food?: boolean;
+  onFoodChange?: (food?: boolean) => void;
+  /** Only with a searched point does a distance mean anything. */
+  showDistance?: boolean;
 }) {
   const [picking, setPicking] = useState<"in" | "out" | null>(null);
   if (!x || !onChange) return <View className="flex-row flex-wrap gap-1.5">{children}</View>;
@@ -53,9 +69,25 @@ export function ExtraFilters({
             amenities: selected ? x.amenities.filter((a) => a !== key) : [...x.amenities, key],
           });
         })}
-        {chip("Attached bathroom", x.attachedBathroom, { attachedBathroom: !x.attachedBathroom })}
+        {onAcChange ? chip("Non-AC", ac === false, {}, () => onAcChange(ac === false ? undefined : false)) : null}
+        {chip("Attached bathroom", x.attachedBathroom, { attachedBathroom: !x.attachedBathroom, sharedBathroom: false })}
+        {chip("Shared bathroom", Boolean(x.sharedBathroom), { sharedBathroom: !x.sharedBathroom, attachedBathroom: false })}
         {chip("Available now", x.availableNow, { availableNow: !x.availableNow })}
       </View>
+      {onFoodChange ? (
+        <>
+          <Text className="mt-1 border-t border-line/70 pt-3 text-[11px] font-bold uppercase tracking-wider text-text-muted">Food plan</Text>
+          <View className="flex-row flex-wrap gap-1.5">
+            {chip("Meals included", food === true, {}, () => onFoodChange(food === true ? undefined : true))}
+            {chip("Breakfast", x.amenities.includes("breakfast"), {
+              amenities: x.amenities.includes("breakfast")
+                ? x.amenities.filter((a) => a !== "breakfast")
+                : [...x.amenities, "breakfast"],
+            })}
+            {chip("No food", food === false, {}, () => onFoodChange(food === false ? undefined : false))}
+          </View>
+        </>
+      ) : null}
       <Text className="mt-1 border-t border-line/70 pt-3 text-[11px] font-bold uppercase tracking-wider text-text-muted">Layout</Text>
       <View className="flex-row flex-wrap gap-1.5">
         {STAY_LAYOUTS.map((layout) =>
@@ -90,6 +122,30 @@ export function ExtraFilters({
           : null}
         {x.checkIn ? chip("Clear dates", false, { checkIn: undefined, checkOut: undefined }) : null}
       </View>
+      <Text className="mt-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">Rules & safety</Text>
+      <View className="flex-row flex-wrap gap-1.5">
+        {STAY_RULE_FILTERS.map(({ key, label }) => {
+          const rules = x.rules ?? [];
+          const on = rules.includes(key);
+          return chip(label, on, { rules: on ? rules.filter((rule) => rule !== key) : [...rules, key] });
+        })}
+      </View>
+      <Text className="mt-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">Stay duration</Text>
+      <View className="flex-row flex-wrap gap-1.5">
+        {STAY_LENGTHS.map(({ label, value }) =>
+          chip(label, x.stayLength === value, { stayLength: x.stayLength === value ? undefined : value }),
+        )}
+      </View>
+      {showDistance ? (
+        <>
+          <Text className="mt-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">Distance</Text>
+          <View className="flex-row flex-wrap gap-1.5">
+            {STAY_RADII.map((km) =>
+              chip(`Within ${km} km`, x.radiusKm === km, { radiusKm: x.radiusKm === km ? undefined : km }),
+            )}
+          </View>
+        </>
+      ) : null}
       <TouchDatePicker
         open={picking === "in"}
         onOpenChange={(open) => setPicking(open ? "in" : null)}

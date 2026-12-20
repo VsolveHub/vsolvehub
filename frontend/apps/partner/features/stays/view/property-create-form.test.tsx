@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,31 @@ vi.mock("next/navigation", () => ({
   useRouter: () => router,
 }));
 vi.mock("@/features/location/view/find-on-map", () => ({ FindOnMap: () => null }));
+const RULE_QUESTIONS = [
+  "Is there a gate closing time (curfew)?",
+  "Are visitors allowed?",
+  "Is smoking allowed?",
+  "Are pets allowed?",
+  "Is alcohol allowed?",
+  "Is there a security guard?",
+];
+const group = (name: string | RegExp) => within(screen.getByRole("radiogroup", { name }));
+/** Answers every house rule: pets and the guard yes, the rest no. */
+function answerHouseRules() {
+  for (const question of RULE_QUESTIONS) {
+    const yes = question.includes("pets") || question.includes("guard");
+    fireEvent.click(group(question).getByRole("radio", { name: yes ? "Yes" : "No" }));
+  }
+}
+const RULE_ANSWERS = {
+  curfew: false,
+  visitors: false,
+  smoking: false,
+  pets: true,
+  alcohol: false,
+  security_guard: true,
+};
+
 vi.mock("@/features/stays/queries", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/stays/queries")>();
   return { ...actual, createPartnerStayProperty: vi.fn(), updatePartnerStayProperty: vi.fn() };
@@ -86,8 +111,13 @@ describe("adding a property, one page at a time", () => {
     fireEvent.click(continueButton());
 
     expect(screen.getByRole("heading", { name: "About the place" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "No" }));
+    fireEvent.click(group(/Parking/).getByRole("radio", { name: "No" }));
     fireEvent.click(screen.getByRole("radio", { name: "Semi-furnished" }));
+    // The house rules must all be answered before moving on.
+    fireEvent.click(continueButton());
+    expect(screen.getByRole("heading", { name: "About the place" })).toBeInTheDocument();
+    expect(screen.getByText(/Is there a gate closing time/, { selector: "[role=alert], p, div" })).toBeTruthy();
+    answerHouseRules();
     fireEvent.click(continueButton());
 
     expect(screen.getByRole("heading", { name: "What's there?" })).toBeInTheDocument();
@@ -99,7 +129,8 @@ describe("adding a property, one page at a time", () => {
 
     fireEvent.click(dockBack());
     fireEvent.click(dockBack());
-    expect(screen.getByRole("radio", { name: "No" })).toBeChecked();
+    expect(group(/Parking/).getByRole("radio", { name: "No" })).toBeChecked();
+    expect(group("Are pets allowed?").getByRole("radio", { name: "Yes" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Semi-furnished" })).toBeChecked();
     fireEvent.click(continueButton());
     expect(screen.getByRole("checkbox", { name: "WiFi" })).toBeChecked();
@@ -110,7 +141,7 @@ describe("adding a property, one page at a time", () => {
       variant_id: "apartment",
       title: "Lake View",
       location_text: "Hyderabad",
-      structured_fields: { parking: false, furnishing: "Semi furnished", wifi: true },
+      structured_fields: { parking: false, furnishing: "Semi furnished", wifi: true, ...RULE_ANSWERS },
       image_urls: [],
     })));
     client.clear();
@@ -174,14 +205,24 @@ describe("editing a saved property's page", () => {
       <PropertyDetailsEditor property={saved} variant={propertyTypes[0]!.variant} step="about" onBack={vi.fn()} onSaved={onSaved} />,
     );
 
-    expect(screen.getByRole("radio", { name: "Yes" })).toBeChecked();
+    expect(group(/Parking/).getByRole("radio", { name: "Yes" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Family" })).toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: "No" }));
+    fireEvent.click(group(/Parking/).getByRole("radio", { name: "No" }));
+    // A property saved before house rules were asked must answer them now.
+    fireEvent.click(screen.getByRole("button", { name: "Save & continue" }));
+    expect(update).not.toHaveBeenCalled();
+    answerHouseRules();
     fireEvent.click(screen.getByRole("button", { name: "Save & continue" }));
 
     // The server replaces these answers whole, so the amenity and tenant answers go too.
     await waitFor(() => expect(update).toHaveBeenCalledWith("property-1", {
-      structured_fields: { parking: false, furnishing: "Fully furnished", wifi: true, tenant_preference: "FAMILY" },
+      structured_fields: {
+        parking: false,
+        furnishing: "Fully furnished",
+        wifi: true,
+        tenant_preference: "FAMILY",
+        ...RULE_ANSWERS,
+      },
     }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     client.clear();

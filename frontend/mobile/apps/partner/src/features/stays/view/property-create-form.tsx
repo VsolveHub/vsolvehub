@@ -27,6 +27,7 @@ import { AmenityChecklist } from "./amenity-checklist";
 import { MAX_PHOTOS, PhotoGrid, draftsFor, useSavedPhotos, type PhotoDraft } from "./building-photos";
 import type { PickedPhoto } from "./photo-source";
 import { roomError } from "./room-management-ui";
+import { HouseRulesQuestions, houseRulesFrom, missingHouseRule, type HouseRules } from "./house-rules";
 import { SchemaQuestions } from "./schema-questions";
 import { DETAIL_STEPS, stepPath, type DetailStep, type FlowStep, type SavedStep } from "./setup-status";
 import { amenitiesFrom, answersFrom, collectSchemaAnswers, customAmenitiesFrom, schemaPropertyMap } from "./stay-form-helpers";
@@ -44,6 +45,7 @@ type PropertyDraft = {
   pin: Pin | null;
   answers: Record<string, string>;
   tenantPreference: string;
+  houseRules: HouseRules;
   amenities: Record<string, boolean>;
   customAmenities: string[];
   description: string;
@@ -56,6 +58,7 @@ const EMPTY_DRAFT: PropertyDraft = {
   pin: null,
   answers: {},
   tenantPreference: "ANY",
+  houseRules: {},
   amenities: {},
   customAmenities: [],
   description: "",
@@ -92,7 +95,9 @@ function stepProblem(step: DetailStep, draft: PropertyDraft, location: string, v
   }
   if (step === "about") {
     const collected = collectSchemaAnswers(variant?.property_schema, draft.answers, t);
-    return "missing" in collected ? t("stays.property.chooseMissing", { field: collected.missing }) : null;
+    if ("missing" in collected) return t("stays.property.chooseMissing", { field: collected.missing });
+    const rule = missingHouseRule(draft.houseRules, t);
+    return rule ? t("stays.property.rules.missing", { field: rule }) : null;
   }
   return null;
 }
@@ -171,6 +176,7 @@ function AboutPage({ draft, patch, variant }: { draft: PropertyDraft; patch: Pat
           />
         </Field>
       ) : null}
+      <HouseRulesQuestions value={draft.houseRules} onChange={(houseRules) => patch({ houseRules })} />
     </View>
   );
 }
@@ -277,7 +283,7 @@ function PropertyCreateFlow() {
       title: draft.title.trim(),
       description: draft.description.trim(),
       location_text: location.trim(),
-      structured_fields: { ...collected.values, ...draft.amenities, ...tenant },
+      structured_fields: { ...collected.values, ...draft.amenities, ...tenant, ...draft.houseRules },
       image_urls: photos.map((photo) => photo.remoteUrl).filter((url): url is string => Boolean(url)),
       custom_amenities: draft.customAmenities,
       pin: draft.pin,
@@ -363,6 +369,7 @@ function draftFrom(property: SavedProperty, variant: StayTaxonomyVariant | undef
     pin: property.latitude && property.longitude ? { latitude: property.latitude, longitude: property.longitude } : null,
     answers: answersFrom(fields),
     tenantPreference: typeof fields.tenant_preference === "string" ? fields.tenant_preference : "ANY",
+    houseRules: houseRulesFrom(fields),
     amenities: amenitiesFrom(fields, variant?.amenity_options),
     customAmenities: customAmenitiesFrom(property),
     description: property.description ?? "",
@@ -426,7 +433,7 @@ export function PropertyDetailsEditor({
     }
     const tenant = !asksGender(variant) && draft.tenantPreference !== "ANY" ? { tenant_preference: draft.tenantPreference } : {};
     save.mutate({
-      structured_fields: { ...collected.values, ...draft.amenities, ...tenant },
+      structured_fields: { ...collected.values, ...draft.amenities, ...tenant, ...draft.houseRules },
       ...(step === "amenities" ? { custom_amenities: draft.customAmenities } : {}),
     });
   }

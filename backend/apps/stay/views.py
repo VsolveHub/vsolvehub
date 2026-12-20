@@ -198,6 +198,21 @@ def _query_date(request: Any, name: str) -> date | None:
         return None
 
 
+def _query_flag(request: Any, name: str) -> bool | None:
+    """true or false when the guest chose one, else None (no filter)."""
+    value = request.query_params.get(name)
+    if value in _TRUE:
+        return True
+    if value in ("false", "0", "False"):
+        return False
+    return None
+
+
+def _query_int(request: Any, name: str) -> int | None:
+    value = request.query_params.get(name, "")
+    return int(value) if value.isdigit() else None
+
+
 class StayBrowseView(APIView):
     permission_classes = (permissions.AllowAny,)
 
@@ -240,7 +255,8 @@ class StayBrowseView(APIView):
                 "attached_bathroom",
                 OpenApiTypes.BOOL,
                 OpenApiParameter.QUERY,
-                description="Only rooms with an attached bathroom.",
+                description="true: only rooms with an attached bathroom. false: only rooms "
+                "with a shared one.",
             ),
             OpenApiParameter(
                 "amenities",
@@ -253,6 +269,27 @@ class StayBrowseView(APIView):
                 OpenApiTypes.BOOL,
                 OpenApiParameter.QUERY,
                 description="Only listings with a free room that can be moved into today.",
+            ),
+            OpenApiParameter(
+                "rules",
+                OpenApiTypes.STR,
+                OpenApiParameter.QUERY,
+                description="Comma-separated: no_curfew, visitors, smoking, pets, alcohol, "
+                "security_guard. Listings that have not answered are left out.",
+            ),
+            OpenApiParameter(
+                "stay_length",
+                OpenApiTypes.STR,
+                OpenApiParameter.QUERY,
+                enum=["DAY", "WEEK", "MONTH", "LONG"],
+                description="How long the guest stays (LONG is 3 months). Keeps listings whose "
+                "minimum stay, counted in their own price period, fits.",
+            ),
+            OpenApiParameter(
+                "radius_km",
+                OpenApiTypes.INT,
+                OpenApiParameter.QUERY,
+                description="With lat and lng: only listings this close, 1 to 25 km.",
             ),
             OpenApiParameter(
                 "floor",
@@ -319,7 +356,7 @@ class StayBrowseView(APIView):
             tenant_preference=tenant_preference,
             layout=request.query_params.get("layout", ""),
             furnishing=request.query_params.get("furnishing", ""),
-            attached_bathroom=request.query_params.get("attached_bathroom") in _TRUE,
+            attached_bathroom=_query_flag(request, "attached_bathroom"),
             amenities=tuple(
                 part.strip()
                 for part in request.query_params.get("amenities", "").split(",")
@@ -327,6 +364,13 @@ class StayBrowseView(APIView):
             ),
             available_now=request.query_params.get("available_now") in _TRUE,
             floor=request.query_params.get("floor", ""),
+            rules=tuple(
+                part.strip()
+                for part in request.query_params.get("rules", "").split(",")
+                if part.strip()
+            ),
+            stay_length=request.query_params.get("stay_length", ""),
+            radius_km=_query_int(request, "radius_km"),
             sort=sort_param,
             near=point_from(request),
             limit=limit,

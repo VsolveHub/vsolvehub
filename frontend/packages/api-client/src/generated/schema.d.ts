@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.154.0)
- * Checksum: 65f122695d550a2a
+ * Source:   contracts/openapi/v1.yaml (version 1.155.0)
+ * Checksum: 527f3418558e7217
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -53093,7 +53093,7 @@ export interface operations {
                 ac?: boolean;
                 /** @description Comma-separated: wifi, parking, lift, power_backup, laundry, ... */
                 amenities?: string;
-                /** @description Only rooms with an attached bathroom. */
+                /** @description true: only rooms with an attached bathroom. false: only rooms with a shared one. */
                 attached_bathroom?: boolean;
                 /** @description Only listings with a free room that can be moved into today. */
                 available_now?: boolean;
@@ -53117,11 +53117,17 @@ export interface operations {
                 offset?: number;
                 price_period?: string;
                 q?: string;
+                /** @description With lat and lng: only listings this close, 1 to 25 km. */
+                radius_km?: number;
+                /** @description Comma-separated: no_curfew, visitors, smoking, pets, alcohol, security_guard. Listings that have not answered are left out. */
+                rules?: string;
                 service?: string;
                 /** @description Guests to a room. 4 means four or more. */
                 sharing_count?: number;
                 /** @description newest, price_asc, price_desc or rating_desc. With a place or Near Me, nearest first. */
                 sort?: string;
+                /** @description How long the guest stays (LONG is 3 months). Keeps listings whose minimum stay, counted in their own price period, fits. */
+                stay_length?: "DAY" | "LONG" | "MONTH" | "WEEK";
                 /** @description ANY, BACHELOR_MALE, BACHELOR_FEMALE, FAMILY, WORKING_PROFESSIONAL or STUDENT. Also matches the gender and occupant a PG or hostel gives. */
                 tenant_preference?: string;
             };

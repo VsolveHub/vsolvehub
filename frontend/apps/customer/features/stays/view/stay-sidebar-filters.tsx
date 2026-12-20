@@ -15,6 +15,9 @@ import {
   STAY_FLOORS,
   STAY_FURNISHING,
   STAY_LAYOUTS,
+  STAY_LENGTHS,
+  STAY_RADII,
+  STAY_RULE_FILTERS,
   STAY_SHARING,
   type StayExtraFilters,
 } from "../model";
@@ -107,10 +110,10 @@ function SidebarPriceSlider({
 
 const TENANT_OPTIONS = [
   { value: "", label: "Anyone" },
-  { value: "BACHELOR_MALE", label: "Bachelor (M)" },
-  { value: "BACHELOR_FEMALE", label: "Ladies" },
+  { value: "BACHELOR_MALE", label: "Men" },
+  { value: "BACHELOR_FEMALE", label: "Women" },
   { value: "FAMILY", label: "Family" },
-  { value: "WORKING_PROFESSIONAL", label: "Professional" },
+  { value: "WORKING_PROFESSIONAL", label: "Working professionals" },
   { value: "STUDENT", label: "Students" },
 ] as const;
 
@@ -126,8 +129,12 @@ export interface StaySidebarFiltersProps {
   onSortChange: (sort: string) => void;
   ac?: boolean;
   onToggleAc: () => void;
+  /** Sets AC on, off (non-AC rooms) or unset. */
+  onAcChange?: (ac?: boolean) => void;
   food?: boolean;
   onToggleFood: () => void;
+  /** Sets meals included, no food, or unset. */
+  onFoodChange?: (food?: boolean) => void;
   tenantPreference?: string;
   onTenantPreferenceChange: (pref?: string) => void;
   services: readonly TaxonomyServiceItem[];
@@ -153,8 +160,10 @@ export function StaySidebarFilters({
   onSortChange,
   ac,
   onToggleAc,
+  onAcChange,
   food,
   onToggleFood,
+  onFoodChange,
   tenantPreference,
   onTenantPreferenceChange,
   services,
@@ -279,19 +288,16 @@ export function StaySidebarFilters({
             <Wind className="size-3" />
             AC Included
           </button>
-          <button
-            type="button"
-            onClick={onToggleFood}
-            className={cn(
-              "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors",
-              food
-                ? "border border-[#EA580C] bg-[#FFF8F3] text-[#EA580C]"
-                : "border border-[#e7e2da] bg-[#FAF9F7] text-navy-800 hover:border-navy-300",
-            )}
-          >
-            <Coffee className="size-3" />
-            Meals Included
-          </button>
+          {onAcChange ? (
+            <button
+              type="button"
+              aria-pressed={ac === false}
+              onClick={() => onAcChange(ac === false ? undefined : false)}
+              className={chip(ac === false)}
+            >
+              Non-AC
+            </button>
+          ) : null}
           {extras ? (
             <>
               {STAY_AMENITY_FILTERS.map(({ key, label }) => {
@@ -317,10 +323,18 @@ export function StaySidebarFilters({
               <button
                 type="button"
                 aria-pressed={extras.attachedBathroom}
-                onClick={() => setExtras({ attachedBathroom: !extras.attachedBathroom })}
+                onClick={() => setExtras({ attachedBathroom: !extras.attachedBathroom, sharedBathroom: false })}
                 className={chip(extras.attachedBathroom)}
               >
                 Attached bathroom
+              </button>
+              <button
+                type="button"
+                aria-pressed={Boolean(extras.sharedBathroom)}
+                onClick={() => setExtras({ sharedBathroom: !extras.sharedBathroom, attachedBathroom: false })}
+                className={chip(Boolean(extras.sharedBathroom))}
+              >
+                Shared bathroom
               </button>
               <button
                 type="button"
@@ -435,8 +449,112 @@ export function StaySidebarFilters({
               />
             </label>
           </div>
+          <span className="mt-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+            Rules & safety
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {STAY_RULE_FILTERS.map(({ key, label }) => {
+              const rules = extras.rules ?? [];
+              const on = rules.includes(key);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setExtras({ rules: on ? rules.filter((rule) => rule !== key) : [...rules, key] })}
+                  className={chip(on)}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <span className="mt-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+            Stay duration
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {STAY_LENGTHS.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={extras.stayLength === value}
+                onClick={() => setExtras({ stayLength: extras.stayLength === value ? undefined : value })}
+                className={chip(extras.stayLength === value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {hasPoint(appliedPlace) ? (
+            <>
+              <span className="mt-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                Distance
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {STAY_RADII.map((km) => (
+                  <button
+                    key={km}
+                    type="button"
+                    aria-pressed={extras.radiusKm === km}
+                    onClick={() => setExtras({ radiusKm: extras.radiusKm === km ? undefined : km })}
+                    className={chip(extras.radiusKm === km)}
+                  >
+                    Within {km} km
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
         </div>
       ) : null}
+
+      {/* Food plan */}
+      <div className="flex flex-col gap-2 border-t border-[#e7e2da]/70 pt-3">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+          Food plan
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleFood}
+            className={cn(
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors",
+              food
+                ? "border border-[#EA580C] bg-[#FFF8F3] text-[#EA580C]"
+                : "border border-[#e7e2da] bg-[#FAF9F7] text-navy-800 hover:border-navy-300",
+            )}
+          >
+            <Coffee className="size-3" />
+            Meals Included
+          </button>
+          {extras ? (
+            <button
+              type="button"
+              aria-pressed={extras.amenities.includes("breakfast")}
+              onClick={() =>
+                setExtras({
+                  amenities: extras.amenities.includes("breakfast")
+                    ? extras.amenities.filter((item) => item !== "breakfast")
+                    : [...extras.amenities, "breakfast"],
+                })
+              }
+              className={chip(extras.amenities.includes("breakfast"))}
+            >
+              Breakfast
+            </button>
+          ) : null}
+          {onFoodChange ? (
+            <button
+              type="button"
+              aria-pressed={food === false}
+              onClick={() => onFoodChange(food === false ? undefined : false)}
+              className={chip(food === false)}
+            >
+              No food
+            </button>
+          ) : null}
+        </div>
+      </div>
 
       {/* Tenant Preference */}
       <div className="flex flex-col gap-2 border-t border-[#e7e2da]/70 pt-3">

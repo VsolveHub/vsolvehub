@@ -4,6 +4,27 @@ import { EMPTY_EXTRA_FILTERS, extraFilterCount, extraFilterParams } from "./mode
 import { gstLine } from "./view/contact-owner-card";
 
 describe("stay extra filters", () => {
+  it("sends shared bathroom, rules, stay length and radius, and counts each", () => {
+    const extras = {
+      ...EMPTY_EXTRA_FILTERS,
+      sharedBathroom: true,
+      rules: ["pets", "no_curfew"],
+      stayLength: "MONTH" as const,
+      radiusKm: 5,
+    };
+    expect(extraFilterParams(extras)).toEqual({
+      attached_bathroom: false,
+      rules: "pets,no_curfew",
+      stay_length: "MONTH",
+      radius_km: 5,
+    });
+    expect(extraFilterCount(extras)).toBe(5);
+  });
+
+  it("never sends an unset filter, so the page's own AC and meals choices stand", () => {
+    expect(Object.keys(extraFilterParams(EMPTY_EXTRA_FILTERS))).toEqual([]);
+  });
+
   it("sends nothing when no extra filter is on", () => {
     expect(extraFilterParams(EMPTY_EXTRA_FILTERS)).toEqual({
       layout: undefined,
@@ -61,11 +82,8 @@ describe("stay extra filters", () => {
   it("drops a move-out that is not after the move-in, or has no move-in", () => {
     expect(
       extraFilterParams({ ...EMPTY_EXTRA_FILTERS, checkIn: "2027-01-10", checkOut: "2027-01-10" }),
-    ).toMatchObject({ check_in: "2027-01-10", check_out: undefined });
-    expect(extraFilterParams({ ...EMPTY_EXTRA_FILTERS, checkOut: "2027-01-10" })).toMatchObject({
-      check_in: undefined,
-      check_out: undefined,
-    });
+    ).toEqual({ check_in: "2027-01-10" });
+    expect(extraFilterParams({ ...EMPTY_EXTRA_FILTERS, checkOut: "2027-01-10" })).toEqual({});
   });
 });
 

@@ -35,6 +35,7 @@ import {
   type EditableDetailStep,
   type FlowStep,
 } from "./setup-status";
+import { HouseRulesQuestions, houseRulesFrom, missingHouseRule, type HouseRules } from "./house-rules";
 import { amenitiesFrom, answersFrom, collectSchemaAnswers, schemaPropertyMap, splitBySize } from "./stay-form-helpers";
 import { StaySetupChrome, StayStepDock, StayStepPage } from "./stay-setup-chrome";
 
@@ -62,6 +63,7 @@ export type PropertyDraft = {
   pin: Pin | null;
   answers: Record<string, string>;
   tenantPreference: string;
+  houseRules: HouseRules;
   amenities: Record<string, boolean>;
   customAmenities: string[];
   description: string;
@@ -105,6 +107,7 @@ function emptyDraft(location: string): PropertyDraft {
     pin: null,
     answers: {},
     tenantPreference: "ANY",
+    houseRules: {},
     amenities: {},
     customAmenities: [],
     description: "",
@@ -124,6 +127,7 @@ export function draftFrom(property: StayProperty, variant: StayTaxonomyVariant |
     pin: property.latitude && property.longitude ? { latitude: property.latitude, longitude: property.longitude } : null,
     answers: answersFrom(fields),
     tenantPreference: typeof fields.tenant_preference === "string" ? fields.tenant_preference : "ANY",
+    houseRules: houseRulesFrom(fields),
     amenities: amenitiesFrom(fields, variant?.amenity_options),
     customAmenities: propertyCustomAmenities(property),
     description: property.description ?? "",
@@ -146,7 +150,7 @@ function structuredFields(
   const tenant = !asksGender(variant) && draft.tenantPreference && draft.tenantPreference !== "ANY"
     ? { tenant_preference: draft.tenantPreference }
     : {};
-  return { values: { ...collected.values, ...draft.amenities, ...tenant } };
+  return { values: { ...collected.values, ...draft.amenities, ...tenant, ...draft.houseRules } };
 }
 
 /** What stops a page from moving on, or null. */
@@ -164,7 +168,9 @@ function stepProblem(
   }
   if (step === "about") {
     const collected = collectSchemaAnswers(variant?.property_schema, draft.answers, t);
-    return "missing" in collected ? t("stays.property.chooseMissing", { field: collected.missing }) : null;
+    if ("missing" in collected) return t("stays.property.chooseMissing", { field: collected.missing });
+    const rule = missingHouseRule(draft.houseRules, t);
+    return rule ? t("stays.property.rules.missing", { field: rule }) : null;
   }
   return null;
 }
@@ -293,6 +299,7 @@ function AboutPage({
           />
         </Field>
       ) : null}
+      <HouseRulesQuestions value={draft.houseRules} onChange={(houseRules) => patch({ houseRules })} />
     </div>
   );
 }

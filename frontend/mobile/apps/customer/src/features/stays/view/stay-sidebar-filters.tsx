@@ -107,6 +107,8 @@ export interface StaySidebarFiltersProps {
   onSelectServiceSlug: (slug?: string) => void;
   filterAc?: boolean;
   onToggleAc: () => void;
+  onAcChange?: (ac?: boolean) => void;
+  onFoodChange?: (food?: boolean) => void;
   extras?:StayExtraFilters; onExtrasChange?:(x:StayExtraFilters)=>void;
   filterFood?: boolean;
   onToggleFood: () => void;
@@ -133,6 +135,8 @@ export function StaySidebarFilters({
   onSelectServiceSlug,
   filterAc,
   onToggleAc,
+  onAcChange,
+  onFoodChange,
   extras,onExtrasChange,filterFood,
   onToggleFood,
   tenantPreference,
@@ -283,9 +287,18 @@ export function StaySidebarFilters({
 
       <View className="gap-2 border-t border-line/70 pt-3">
         <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">Amenities</Text>
-        <ExtraFilters extras={extras} onChange={onExtrasChange}>
+        <ExtraFilters
+          extras={extras}
+          onChange={onExtrasChange}
+          ac={filterAc}
+          onAcChange={onAcChange}
+          food={filterFood}
+          onFoodChange={onFoodChange}
+          showDistance={hasPoint(appliedPlace)}
+        >
           <Pressable accessibilityRole="button" accessibilityState={{ selected: filterAc === true }} hitSlop={8} onPress={onToggleAc} className={chipClass(filterAc === true, true)}><Wind size={12} color={filterAc === true ? COLOR_TOKENS.action : COLOR_TOKENS.textSecondary} /><Text className={chipText(filterAc === true, true)}>AC Included</Text></Pressable>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: filterFood === true }} hitSlop={8} onPress={onToggleFood} className={chipClass(filterFood === true, true)}><Coffee size={12} color={filterFood === true ? COLOR_TOKENS.action : COLOR_TOKENS.textSecondary} /><Text className={chipText(filterFood === true, true)}>Meals Included</Text></Pressable>
+          {/* With the extra filters, meals sit under "Food plan" there instead. */}
+          {!(extras && onExtrasChange && onFoodChange) ? <Pressable accessibilityRole="button" accessibilityState={{ selected: filterFood === true }} hitSlop={8} onPress={onToggleFood} className={chipClass(filterFood === true, true)}><Coffee size={12} color={filterFood === true ? COLOR_TOKENS.action : COLOR_TOKENS.textSecondary} /><Text className={chipText(filterFood === true, true)}>Meals Included</Text></Pressable> : null}
         </ExtraFilters>
       </View>
 

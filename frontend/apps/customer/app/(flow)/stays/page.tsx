@@ -182,8 +182,8 @@ function StaysBrowseContent() {
   const activeFilterCount =
     (appliedQuery.trim() ? 1 : 0) +
     (appliedPlace.name.trim() || appliedPlace.latitude !== null ? 1 : 0) +
-    (ac ? 1 : 0) +
-    (food ? 1 : 0) +
+    (ac !== undefined ? 1 : 0) +
+    (food !== undefined ? 1 : 0) +
     (tenantPreference ? 1 : 0) +
     (serviceSlug ? 1 : 0) +
     (minPrice !== undefined || maxPrice !== undefined ? 1 : 0) +
@@ -234,8 +234,10 @@ function StaysBrowseContent() {
           onSortChange={setSort}
           ac={ac}
           onToggleAc={() => setAc((v) => (v ? undefined : true))}
+          onAcChange={setAc}
           food={food}
           onToggleFood={() => setFood((v) => (v ? undefined : true))}
+          onFoodChange={setFood}
           tenantPreference={tenantPreference}
           onTenantPreferenceChange={setTenantPreference}
           services={activeTile.services}

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.154.0
+  version: 1.155.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -27538,7 +27538,8 @@ paths:
         name: attached_bathroom
         schema:
           type: boolean
-        description: Only rooms with an attached bathroom.
+        description: 'true: only rooms with an attached bathroom. false: only rooms
+          with a shared one.'
       - in: query
         name: available_now
         schema:
@@ -27625,6 +27626,17 @@ paths:
         schema:
           type: string
       - in: query
+        name: radius_km
+        schema:
+          type: integer
+        description: 'With lat and lng: only listings this close, 1 to 25 km.'
+      - in: query
+        name: rules
+        schema:
+          type: string
+        description: 'Comma-separated: no_curfew, visitors, smoking, pets, alcohol,
+          security_guard. Listings that have not answered are left out.'
+      - in: query
         name: service
         schema:
           type: string
@@ -27639,6 +27651,17 @@ paths:
           type: string
         description: newest, price_asc, price_desc or rating_desc. With a place or
           Near Me, nearest first.
+      - in: query
+        name: stay_length
+        schema:
+          type: string
+          enum:
+          - DAY
+          - LONG
+          - MONTH
+          - WEEK
+        description: How long the guest stays (LONG is 3 months). Keeps listings whose
+          minimum stay, counted in their own price period, fits.
       - in: query
         name: tenant_preference
         schema:

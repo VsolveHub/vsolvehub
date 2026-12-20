@@ -1,5 +1,19 @@
 # API Contract Changelog
 
+## 1.155.0 - Stays search: rules, safety, stay length, radius, "without" choices (20 December 2026)
+
+- `GET /api/v1/stays`:
+  - `ac=false` keeps non-AC rooms and `food=false` stays without food; both were ignored before.
+  - `attached_bathroom=false` keeps rooms with a shared bathroom.
+  - `rules`: comma-separated `no_curfew`, `visitors`, `smoking`, `pets`, `alcohol`,
+    `security_guard`. Listings that have not answered are left out.
+  - `stay_length`: `DAY`, `WEEK`, `MONTH` or `LONG` (3 months). Keeps listings whose
+    `min_stay_nights`, counted in their own price period, fits.
+  - `radius_km`: with `lat` and `lng`, 1 to 25 km.
+- Property `structured_fields` take `curfew`, `visitors`, `smoking`, `pets`, `alcohol` and
+  `security_guard`, each true or false (`house_rule_invalid` otherwise). Guests see the answers
+  among the property's highlights.
+
 ## 1.154.0 - Stays search: floor, "4+" sharing and students (20 December 2026)
 
 - `GET /api/v1/stays` takes `floor`: `ground`, `1`, `2`, `3` or `4plus`. It keeps listings with a
