@@ -51,6 +51,35 @@ Severity: **Blocker** = the step cannot be done or is wrong in a way that costs 
 - Partner Offers list and Accept/Decline, Partner arrival code boxes, customer visit tracker: strings match; the app adds error and retry wording the website does not have (listed under "to ask" if you want those removed).
 - Receipt: the app has Download PDF and Share.
 
+## 4b. Second code pass (20 Dec): more screens compared, almost all match
+
+Method: for each website file I pulled every user-facing sentence and checked that it appears in the app file (wrapping and punctuation ignored). Both directions. Then I opened each hit to see if it is real or only a phone-width, desktop-only or screen-reader-only string. Still code only, nothing was run for this pass.
+
+**Matches (no difference found):**
+
+- Cancel a request (`cancel-section`), request status copy (`request-state`), "Request sent" (`requirement-sent`).
+- Quotes list, comparison, reject-a-quote dialog, price-ask sheet, estimate detail, confirm choice, question thread and question inbox. The app only adds retry and not-found wording, and "Send message" / "No questions asked yet" in the thread.
+- Customer stage review (`stage-review`): the same approve, problem and "files cannot be opened here yet" text on both sides. The "files cannot be opened" limit is on the website too, so it is not an app gap.
+- Project handover, delay-claim and vendor-transfer panels: same text (differences were only line-wrapping).
+- Request timeline: the app has "Show N earlier updates", same as the website.
+
+**Seen in the scan and ruled out (not a difference at phone width):**
+
+- "Nobody sees your phone number or your door number...": desktop side rail only (`hidden lg:`).
+- "Pay one stage at a time", "Tax, changes and refunds": hidden below `sm` on the website.
+- "Where this has got to", the price-ask radio group label: screen-reader only.
+- Shopping list PDF viewer ("Close and try again"): the website shows an in-page viewer; the app shares the PDF through the phone's share sheet instead. A platform choice, same file.
+- "Your visit plan": the desktop rail label.
+
+**Confirmed:** C1 is real at phone width. The "Place, date and changes" group sits in a block marked `lg:hidden`, so it is shown on a phone-width website, and the app has none of its text (searched the whole app: "Change or cancel this", "Place, date and changes" and "Back to requests" have 0 hits).
+
+**Outside the quote flow (crew bookings, lead-only), listed so they are not lost:**
+
+- Lead-only job page: the website's "You pay the professional directly / Not a Vsolve booking" banner (`ModePanel`) is not in the app's job page. The app shows a shorter version only on the stage review.
+- Crew booking receipt and crew day cards use different labels on the website ("Original booking total", "Base crew charges", "Approved changes") and in the app ("Total booking price", "V Solve Hub booking fee").
+
+**Partner side: this method does not work.** The partner website draws its text from translation keys (`t("...")`), so literal text does not line up with the app. The partner rows P1 to P4 (compared by key and by structure) stand, and no new partner rows were added from this pass. Partner screens still need the live run.
+
 ## 5. Not compared yet (needs the live run)
 
 Cancelling a request; a partner declining an offer; the 5-minute accept window and its timer; the Requests list and Projects tab inside the Activity tab (strings match, layout and counts not checked); Razorpay popup behaviour on the app; Quotes → question answered by partner (app side of the thread); stage approval photo viewer; notifications and push; pull-to-refresh and the back button on each screen; empty, loading and error screens; prices, GST, totals and dates **as rendered** (the code paths are shared, but I have not seen the numbers).
