@@ -330,7 +330,7 @@ function WhatYouCanBookModal({
 
           {/* SECTION 3: What the visit needs, the terms, and the common questions */}
           <IconTileGrid title="The professional brings" items={equipment} />
-          <IconTileGrid title="Please keep ready" items={keepReady} fallbackIcon="circle-check" />
+          <IconTileGrid title="Please keep ready" items={keepReady} fallbackIcon="phosphor:check-circle" />
           <PolicyList policies={detail?.policies ?? []} kinds={["GOOD_TO_KNOW"]} />
           {showCancellation ? (
             <CancellationTerms policy={cancellation.data} isLoading={cancellation.isLoading} />

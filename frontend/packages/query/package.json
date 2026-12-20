@@ -14,7 +14,8 @@
     "./partner-preferences": "./src/partner-preferences.ts",
     "./partner-hours": "./src/partner-hours.ts",
     "./partner-areas": "./src/partner-areas.ts",
-    "./partner-readiness": "./src/partner-readiness.ts"
+    "./partner-readiness": "./src/partner-readiness.ts",
+    "./service-sheet-icons": "./src/service-sheet-icons.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

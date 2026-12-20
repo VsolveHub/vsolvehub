@@ -3,7 +3,7 @@ import { PALETTE, Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 
-import { ToolIcon, toolLabel, type ToolIconKey } from "@/features/catalog/tool-icons";
+import { TOOL_ICON_FALLBACK, ToolIcon, toolLabel, type ToolIconKey } from "@/features/catalog/tool-icons";
 
 /** The small uppercase heading every service-sheet section uses (web `SECTION_HEADING_CLASS`). */
 export const SECTION_HEADING_CLASS = "text-sm font-bold uppercase tracking-[0.08em] text-text-secondary";
@@ -41,12 +41,12 @@ export function IconTileGrid({
   title,
   items,
   className,
-  fallbackIcon = "wrench",
+  fallbackIcon = TOOL_ICON_FALLBACK,
 }: {
   title: string;
   items: readonly string[];
   className?: string;
-  /** The icon for an item no keyword matches: the wrench for tools, a tick for keep-ready items. */
+  /** The icon for an item nothing matches: a toolbox for tools, a tick for keep-ready items. */
   fallbackIcon?: ToolIconKey;
 }) {
   const { fontScale } = useWindowDimensions();
@@ -70,7 +70,7 @@ export function IconTileGrid({
             {row.map((item) => (
               <View key={item} testID="icon-tile" className="min-w-0 flex-1 flex-row items-center gap-2.5">
                 <View className="size-8 items-center justify-center rounded-full bg-navy-50">
-                  <ToolIcon label={item} fallback={fallbackIcon} size={18} color={PALETTE.navy[800]} />
+                  <ToolIcon label={item} fallback={fallbackIcon} size={20} color={PALETTE.navy[800]} />
                 </View>
                 <Text className="min-w-0 flex-1 text-sm leading-snug text-navy-900">{toolLabel(item)}</Text>
               </View>

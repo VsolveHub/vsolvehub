@@ -288,7 +288,7 @@ export function TileServiceDetailPanel({
         />
         <IconTileGrid
           title="Please keep ready"
-          fallbackIcon="circle-check"
+          fallbackIcon="phosphor:check-circle"
           items={keepReady}
           headingClassName={PANEL_HEADING_CLASS}
           className="mt-5"

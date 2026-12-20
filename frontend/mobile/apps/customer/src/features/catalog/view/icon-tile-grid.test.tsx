@@ -52,4 +52,16 @@ describe("IconTileGrid", () => {
     await layout(200);
     expect(screen.getByTestId("icon-tile-list").props.children).toHaveLength(3);
   });
+
+  it("draws each label's own icon, and the tick for a keep-ready item nothing matches", async () => {
+    await render(
+      <IconTileGrid title="Please keep ready" items={["Ladder or stool", "Sealant gun"]} fallbackIcon="phosphor:check-circle" />,
+    );
+
+    // The icons are hidden from screen readers (the label is the accessible text), so the query
+    // has to ask for hidden elements.
+    const hidden = { includeHiddenElements: true };
+    expect(screen.getByTestId("tool-icon-phosphor:ladder", hidden)).toBeTruthy();
+    expect(screen.getByTestId("tool-icon-phosphor:check-circle", hidden)).toBeTruthy();
+  });
 });
