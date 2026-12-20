@@ -8,6 +8,8 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
 
+import { JobAlertsBanner } from "@/features/job-alerts/view/job-alerts-banner";
+
 import { START_FAILED_MESSAGE, goOffDuty, goOnDuty, locationSwitchOn, turnOnLocation } from "../duty";
 import { nextSetupStep, offDutyMessage } from "../model/duty-setup";
 import { blockedReasonTexts, vehicleTypeName, type CaptainStatus } from "../model/shell";
@@ -218,6 +220,10 @@ export function CaptainHome() {
           {earnings.data ? `${earnings.data.rides} rides` : earnings.isError ? "Couldn't load earnings" : " "}
         </Text>
       </View>
+
+      {/* The same silent check as Home's: ride offers ring through the job alert too, so a captain
+          who never did its setup (full-screen alerts, alarm volume, battery) is asked here. */}
+      <JobAlertsBanner />
 
       <View className="rounded-2xl bg-surface p-4 gap-2">
         <Text className="text-xs font-semibold uppercase text-text-muted">Duty</Text>

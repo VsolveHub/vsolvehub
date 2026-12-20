@@ -46,6 +46,10 @@ jest.mock("react-native-maps", () => {
   const { View } = jest.requireActual("react-native");
   return { __esModule: true, default: View, Marker: View, Polyline: View };
 });
+jest.mock("@/features/job-alerts/view/job-alerts-banner", () => {
+  const { Text } = jest.requireActual("react-native");
+  return { JobAlertsBanner: () => <Text>Job alerts check</Text> };
+});
 jest.mock("expo-device", () => ({ manufacturer: "realme" }));
 jest.mock("expo-intent-launcher", () => ({ startActivityAsync: jest.fn(), ActivityAction: {} }));
 jest.mock("../queries", () => ({
@@ -154,6 +158,13 @@ describe("CaptainHome", () => {
   it("shows an error with a retry", async () => {
     mockStatus = { isPending: false, isError: true, error: new Error("down"), refetch: jest.fn() };
     expect((await render(<CaptainHome />)).getByText("We couldn't load your captain details")).toBeTruthy();
+  });
+
+  it("carries Home's job alert check, so a ride-only captain is asked to set up the ring", async () => {
+    const view = await render(<CaptainHome />);
+
+    expect(view.getByText("Job alerts check")).toBeTruthy();
+    expect(view.getByText("You're off duty")).toBeTruthy();
   });
 
   it("opens the duty steps when the one-time setup is not done yet", async () => {
