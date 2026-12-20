@@ -5,6 +5,7 @@ import { Button, Card, ErrorState, Spinner, useT } from "@vsolve/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
+import { homeForApplication } from "@/features/session/model/redirect";
 import { getApiClient } from "@/lib/api/browser";
 import { usePartnerApplication } from "../queries";
 
@@ -53,7 +54,10 @@ export function ApplyGuard({ children }: { children: ReactNode }) {
 
   const isUnauthenticated = guard.status === "unauthenticated";
 
-  // An approved partner must never see the onboarding / application screens again.
+  // An approved partner must never see the onboarding / application screens again. They go
+  // Home, like signing in does: the site's "Become a partner" buttons all lead here, so an
+  // approved partner who signs in through one would otherwise land on their documents.
+  // Documents stay one tap away under Me.
   const application = usePartnerApplication({
     enabled: guard.status === "authenticated",
   });
@@ -61,7 +65,7 @@ export function ApplyGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (isApproved) {
-      router.replace("/me/documents");
+      router.replace(homeForApplication("APPROVED"));
     }
   }, [isApproved, router]);
 
