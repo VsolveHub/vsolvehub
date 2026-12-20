@@ -314,29 +314,35 @@ class Command(BaseCommand):
                     },
                 )
                 operational_policy = M1_VARIANT_OPERATIONAL_POLICIES[seed.slug]
+                configuration = {
+                    "status": A1VariantConfiguration.Status.ACTIVE,
+                    "scope_schema": {
+                        "version": 1,
+                        "questions": [
+                            {
+                                "code": "quantity",
+                                "kind": "INTEGER",
+                                "required": True,
+                                "minimum": 1,
+                            },
+                        ],
+                    },
+                    "out_of_scope_rules": operational_policy["unsafe"],
+                    "evidence_policy": {
+                        "before_photos_required": True,
+                        "after_photos_required": True,
+                        "completion_checklist_required": True,
+                    },
+                }
+                # The tools only on create: after that they belong to `apply_service_prep` and
+                # Operations, and a re-seed must not rewrite them.
                 A1VariantConfiguration.objects.update_or_create(
                     variant=variant,
                     version=1,
-                    defaults={
-                        "status": A1VariantConfiguration.Status.ACTIVE,
-                        "scope_schema": {
-                            "version": 1,
-                            "questions": [
-                                {
-                                    "code": "quantity",
-                                    "kind": "INTEGER",
-                                    "required": True,
-                                    "minimum": 1,
-                                },
-                            ],
-                        },
+                    defaults=configuration,
+                    create_defaults={
+                        **configuration,
                         "required_equipment": operational_policy["equipment"],
-                        "out_of_scope_rules": operational_policy["unsafe"],
-                        "evidence_policy": {
-                            "before_photos_required": True,
-                            "after_photos_required": True,
-                            "completion_checklist_required": True,
-                        },
                     },
                 )
                 ServicePolicy.objects.update_or_create(

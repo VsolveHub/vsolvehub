@@ -1081,7 +1081,7 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
         {hasVisitDetails ? (
           <View className="mt-8 gap-6 rounded-[1rem] bg-white p-4 sm:p-6 md:p-8 shadow-sm">
             <IconTileGrid title="The professional brings" items={equipment} />
-            <IconTileGrid title="Please keep ready" items={keepReady} />
+            <IconTileGrid title="Please keep ready" items={keepReady} fallbackIcon="circle-check" />
             <PolicyList policies={service.policies} kinds={["GOOD_TO_KNOW"]} />
             {showCancellation ? (
               <CancellationTerms policy={cancellationPolicy.data} isLoading={cancellationPolicy.isLoading} />

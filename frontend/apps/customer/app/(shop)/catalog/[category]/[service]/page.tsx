@@ -401,7 +401,12 @@ export default async function ServiceDetailPage({ params }: PageProps) {
         {hasVisitDetails ? (
           <section className="mt-8 flex flex-col gap-6 rounded-[1rem] bg-white p-4 sm:p-6 md:p-8 shadow-sm">
             <IconTileGrid title="The professional brings" items={equipment} className="max-w-xl" />
-            <IconTileGrid title="Please keep ready" items={keepReady} className="max-w-xl" />
+            <IconTileGrid
+              title="Please keep ready"
+              items={keepReady}
+              fallbackIcon="circle-check"
+              className="max-w-xl"
+            />
             <PolicyList policies={service.policies} kinds={["GOOD_TO_KNOW"]} />
             <CancellationTerms policy={cancellation} className="max-w-xl" />
           </section>

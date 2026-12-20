@@ -664,7 +664,9 @@ class ServicePolicy(models.Model):
         PROCESS = "PROCESS", "Process step"
         #: Something the Customer keeps ready before the visit ("Power point", "Ladder or
         #: stool"). `text` is a short label of one to three words, shown under an icon;
-        #: `title` stays blank. Entered by Operations in Django admin, never by a seed.
+        #: `title` stays blank. Written by Operations in Django admin, or by
+        #: `apply_service_prep` from `service_prep_content.py`, which fills only a service that
+        #: has none. Never by a catalog seed or import.
         CUSTOMER_PROVIDES = "CUSTOMER_PROVIDES", "Customer keeps ready"
         #: One question a Customer asks before booking this service. `title` is the question
         #: and `text` the answer. Entered by Operations in Django admin, never by a seed.
