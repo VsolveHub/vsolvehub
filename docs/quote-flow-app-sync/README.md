@@ -1,6 +1,6 @@
 # Quote-based service: is the app in sync with the website?
 
-Branch: `fix/quote-flow-app-sync` (from `main`, `aab7a868`). Nothing is changed in the code yet. This file is the notes and the plan, for approval.
+Branch: `fix/quote-flow-app-sync` (from `main`, `aab7a868`). Two small fixes from the plan are already in the code on this branch, made before approval: C2 (`5676b069`) and P4 (`f9f1da3c`). Nothing else is changed. This file is the notes and the plan, for approval.
 
 ## 0. Read this first: what this pass is, and what it is not
 
