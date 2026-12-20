@@ -1,5 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { FakeRecognition } from "@/features/voice/fake-recognition";
 
 /**
  * The website booking assistant: always on (no build switch), login before it opens, "AI" said
@@ -85,6 +87,34 @@ describe("AssistantWidget", () => {
     hooks.signedIn = true;
     hooks.mode = "guided";
     hooks.conversationTokens = [];
+  });
+
+  it("adds spoken words to what is typed without sending, and Send stops listening", () => {
+    FakeRecognition.install();
+    try {
+      openChat();
+      const box = screen.getByRole("textbox", { name: "Your message" });
+      fireEvent.change(box, { target: { value: "Need" } });
+
+      fireEvent.click(screen.getByRole("button", { name: "Speak your message" }));
+      expect(box).toHaveAttribute("placeholder", "Listening… try “AC repair”");
+      const recogniser = FakeRecognition.last!;
+      act(() => recogniser.hear("AC repair tomorrow", false));
+
+      expect(box).toHaveValue("Need AC repair tomorrow");
+      expect(hooks.send).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      expect(hooks.send).toHaveBeenCalledWith("Need AC repair tomorrow", expect.anything());
+      expect(recogniser.abort).toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Speak your message" })).toBeInTheDocument();
+
+      // Words the recogniser sends after Send do not refill the box.
+      act(() => recogniser.hear("AC repair tomorrow evening", true));
+      expect(box).toHaveValue("");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("asks a signed-out visitor to log in instead of opening the chat", () => {

@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/app/page.tsx.
 // Supports 100% faithful desktop layout matching the web customer portal when on desktop,
 // while leaving the mobile version 100% unchanged.
-import { COLOR_TOKENS, EmptyState, MAX_FONT_SCALE, Text, useToast } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, EmptyState, MAX_FONT_SCALE, Text } from "@vsolve/mobile-ui";
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "expo-router";
 import { Pressable, RefreshControl, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
@@ -10,7 +10,6 @@ import Svg, { Circle, Line, Path, Polyline, Rect } from "react-native-svg";
 import { CategoryArtwork } from "@/features/catalog/category-artwork";
 import { useCategories, usePromoBanners, type Category } from "@/features/catalog/client-queries";
 import { groupHomeRepairs, type HomeItem } from "@/features/catalog/home-category-groups";
-import { useVoiceSearch } from "@/features/catalog/use-voice-search";
 import {
   GroupedDesktopTile,
   GroupedMobileTile,
@@ -23,6 +22,7 @@ import { SafetyStoriesTray } from "@/features/stories/view/safety-stories-tray";
 import { DesktopHeroCarousel, HeroBannerCarousel } from "@/features/catalog/view/hero-banner-carousel";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { useIsDesktop } from "@/lib/responsive";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 
 export function HomeScreen() {
   const isDesktop = useIsDesktop();
@@ -279,7 +279,6 @@ function MobileHomeScreen() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const searchInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const toast = useToast();
   const categories = useCategories();
   const promoBannersQuery = usePromoBanners();
   const [refreshing, setRefreshing] = useState(false);
@@ -304,16 +303,14 @@ function MobileHomeScreen() {
     router.push((q ? { pathname: "/catalog", params: { q } } : "/catalog") as never);
   };
 
-  const voice = useVoiceSearch({
+  // Speech fills the box as it is heard; the finished words open the search, like pressing search.
+  // Builds without the speech module focus the box, so the keyboard's own mic can be used.
+  const voice = useVoiceInput({
+    inputRef: searchInputRef,
     onPartial: setQuery,
     onFinal: (text) => {
       setQuery(text);
       submitSearch(text);
-    },
-    // Builds without the speech module: open the keyboard so its own dictation mic can be used.
-    onUnavailable: () => {
-      searchInputRef.current?.focus();
-      toast.notify("Tap the microphone on your keyboard to speak your search.", "info");
     },
   });
 
@@ -331,38 +328,28 @@ function MobileHomeScreen() {
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
       }
     >
-      <View className="h-12 flex-row items-center rounded-xl bg-warm-100 px-4">
-        <Svg viewBox="0 0 20 20" width={16} height={16} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={2.5}>
-          <Circle cx={9} cy={9} r={6} />
-          <Path d="m20 20-4.5-4.5" strokeLinecap="round" />
-        </Svg>
-        <TextInput
-          ref={searchInputRef}
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-          value={query}
-          onChangeText={setQuery}
-          // Same as the web: submitting opens the catalogue's `?q=` search.
-          onSubmitEditing={() => submitSearch(query)}
-          returnKeyType="search"
-          accessibilityLabel="Search for a service"
-          placeholder={voice.listening ? "Listening..." : "Search for a service..."}
-          placeholderTextColor="rgba(107,101,96,0.7)"
-          className="ml-3 h-12 flex-1 text-sm font-medium text-navy-900"
-        />
-        <Pressable
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={voice.listening ? "Stop voice search" : "Search by voice"}
-          accessibilityState={{ selected: voice.listening }}
-          onPress={voice.toggle}
-          className={`ml-2 h-9 w-9 items-center justify-center rounded-full ${voice.listening ? "bg-action" : "active:bg-surface-sunken"}`}
-        >
-          <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={voice.listening ? COLOR_TOKENS.actionText : COLOR_TOKENS.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-            <Rect x={9} y={2} width={6} height={12} rx={3} />
-            <Path d="M19 10v1a7 7 0 0 1-14 0v-1" />
-            <Path d="M12 18v4" />
+      <View>
+        <View className="h-12 flex-row items-center rounded-xl bg-warm-100 px-4">
+          <Svg viewBox="0 0 20 20" width={16} height={16} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={2.5}>
+            <Circle cx={9} cy={9} r={6} />
+            <Path d="m20 20-4.5-4.5" strokeLinecap="round" />
           </Svg>
-        </Pressable>
+          <TextInput
+            ref={searchInputRef}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            value={query}
+            onChangeText={setQuery}
+            // Same as the web: submitting opens the catalogue's `?q=` search.
+            onSubmitEditing={() => submitSearch(query)}
+            returnKeyType="search"
+            accessibilityLabel="Search for a service"
+            placeholder={voicePlaceholder(voice.listening, "Search for a service...", "AC repair")}
+            placeholderTextColor="rgba(107,101,96,0.7)"
+            className="ml-3 h-12 flex-1 text-sm font-medium text-navy-900"
+          />
+          <VoiceMicButton voice={voice} className="ml-2" />
+        </View>
+        <VoiceMessage voice={voice} className="px-1" />
       </View>
 
       <HeroBannerCarousel />

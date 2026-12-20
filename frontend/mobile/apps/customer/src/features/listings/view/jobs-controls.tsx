@@ -23,6 +23,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
+
 type Option = { value: string; label: string };
 
 export interface JobsControlsProps {
@@ -171,6 +173,15 @@ export function JobsControls(props: JobsControlsProps) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => props.onQueryChange(value.trim()), 300);
   };
+  // Speech shows as it is heard; the finished words search straight away.
+  const voice = useVoiceInput({
+    onPartial: setText,
+    onFinal: (value) => {
+      clearTimeout(timer.current);
+      setText(value);
+      props.onQueryChange(value.trim());
+    },
+  });
 
   const close = () => {
     setSheet(null);
@@ -263,18 +274,22 @@ export function JobsControls(props: JobsControlsProps) {
         </View>
       </View>
 
-      <View className="min-h-[50px] flex-row items-center gap-2.5 rounded-2xl border border-line bg-surface px-3.5">
-        <Search size={18} color={COLOR_TOKENS.textMuted} />
-        <TextInput
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-          value={text}
-          onChangeText={type}
-          placeholder="Job title or skill"
-          placeholderTextColor={COLOR_TOKENS.textMuted}
-          accessibilityLabel="Search jobs"
-          returnKeyType="search"
-          className="flex-1 p-0 text-base text-text"
-        />
+      <View>
+        <View className="min-h-[50px] flex-row items-center gap-2.5 rounded-2xl border border-line bg-surface pl-3.5 pr-2">
+          <Search size={18} color={COLOR_TOKENS.textMuted} />
+          <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            value={text}
+            onChangeText={type}
+            placeholder={voicePlaceholder(voice.listening, "Job title or skill", "electrician")}
+            placeholderTextColor={COLOR_TOKENS.textMuted}
+            accessibilityLabel="Search jobs"
+            returnKeyType="search"
+            className="flex-1 p-0 text-base text-text"
+          />
+          <VoiceMicButton voice={voice} />
+        </View>
+        <VoiceMessage voice={voice} className="px-1" />
       </View>
 
       <View className="flex-row gap-2.5">

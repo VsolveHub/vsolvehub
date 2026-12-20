@@ -24,6 +24,8 @@ import {
 } from "@vsolve/query";
 import { Sheet } from "@vsolve/ui";
 
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
+
 
 /** From 700px the bottom sheets float as a card in the middle. */
 const SHEET = "min-[700px]:mb-6 min-[700px]:max-w-[520px] min-[700px]:rounded-[24px]";
@@ -147,6 +149,15 @@ export function PhoneJobsControls({
     clearTimeout(timer.current);
     timer.current = setTimeout(() => onQueryChange(value.trim()), 300);
   };
+  // Speech shows as it is heard; the finished words search straight away.
+  const voice = useVoiceInput({
+    onPartial: setText,
+    onFinal: (value) => {
+      clearTimeout(timer.current);
+      setText(value);
+      onQueryChange(value.trim());
+    },
+  });
 
   const close = () => {
     setSheet(null);
@@ -220,18 +231,22 @@ export function PhoneJobsControls({
       </div>
       </div>
 
-      <label className="flex min-h-[50px] items-center gap-2.5 rounded-2xl border border-line bg-surface px-3.5 focus-within:border-navy-900">
-        <Search className="size-[18px] shrink-0 text-text-muted" aria-hidden />
-        <input
-          type="search"
-          value={text}
-          onChange={(event) => type(event.target.value)}
-          placeholder="Job title or skill"
-          aria-label="Search jobs"
-          // 16px stops iOS zooming the page when the field is focused.
-          className="min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-muted"
-        />
-      </label>
+      <div className="relative">
+        <label className="flex min-h-[50px] items-center gap-2.5 rounded-2xl border border-line bg-surface pr-2 pl-3.5 focus-within:border-navy-900">
+          <Search className="size-[18px] shrink-0 text-text-muted" aria-hidden />
+          <input
+            type="search"
+            value={text}
+            onChange={(event) => type(event.target.value)}
+            placeholder={voicePlaceholder(voice.listening, "Job title or skill", "electrician")}
+            aria-label="Search jobs"
+            // 16px stops iOS zooming the page when the field is focused.
+            className="min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-muted"
+          />
+          <VoiceMicButton voice={voice} />
+        </label>
+        <VoiceMessage voice={voice} />
+      </div>
 
       <div className="grid grid-cols-2 gap-2.5">
         <button

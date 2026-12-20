@@ -4,6 +4,7 @@ import { Pressable, TextInput, View } from "react-native";
 
 import type { PlaceFilterValue } from "@/features/browse/nearby";
 import { PlaceFilter } from "@/features/browse/place-filter";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 import type { RentalTaxonomyService } from "../model";
 
 const PRICE_PRESETS: { label: string; min?: number; max?: number }[] = [
@@ -16,7 +17,8 @@ const PRICE_PRESETS: { label: string; min?: number; max?: number }[] = [
 export interface RentalSidebarFiltersProps {
   draftQuery: string;
   onDraftQueryChange: (q: string) => void;
-  onSearchSubmit: () => void;
+  /** Applies the search; `query` when the words are newer than `draftQuery` (voice, clear). */
+  onSearchSubmit: (query?: string) => void;
   draftPlace: PlaceFilterValue;
   onPlaceChange: (place: PlaceFilterValue, applyNow: boolean) => void;
   nestedServices: RentalTaxonomyService[];
@@ -45,6 +47,14 @@ export function RentalSidebarFilters({
   onClearFilters,
 }: RentalSidebarFiltersProps) {
   const maxFontScale = useMaxFontScale();
+  // Speech fills the box as it is heard and the finished words search at once: no Apply tap.
+  const voice = useVoiceInput({
+    onPartial: onDraftQueryChange,
+    onFinal: (text) => {
+      onDraftQueryChange(text);
+      onSearchSubmit(text);
+    },
+  });
   return (
     <View className="gap-4">
       {/* Search box */}
@@ -56,24 +66,29 @@ export function RentalSidebarFilters({
             maxFontSizeMultiplier={maxFontScale}
             value={draftQuery}
             onChangeText={onDraftQueryChange}
-            onSubmitEditing={onSearchSubmit}
+            onSubmitEditing={() => onSearchSubmit()}
             returnKeyType="search"
-            placeholder="Search tools, cameras, AC..."
+            accessibilityLabel="Search equipment"
+            placeholder={voicePlaceholder(voice.listening, "Search tools, cameras, AC...", "drill machine")}
             placeholderTextColor={COLOR_TOKENS.textMuted}
             className="flex-1 text-xs text-navy-900"
           />
           {draftQuery ? (
             <Pressable
               hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
               onPress={() => {
                 onDraftQueryChange("");
-                onSearchSubmit();
+                onSearchSubmit("");
               }}
             >
               <X size={14} color={COLOR_TOKENS.textMuted} />
             </Pressable>
           ) : null}
+          <VoiceMicButton voice={voice} size="sm" />
         </View>
+        <VoiceMessage voice={voice} className="mt-0" />
       </View>
 
       {/* Location / Place filter */}

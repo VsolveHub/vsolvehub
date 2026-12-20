@@ -17,6 +17,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { filterBookingsBySearch } from "@/features/activity/model/booking-search";
+import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 import { groupListLine } from "@/features/activity/model/group-list-line";
 import {
   BOOKING_STATUS_COPY,
@@ -504,6 +505,8 @@ function BookingStatusTabs({
 }
 
 function BookingsSearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  // Speech fills the box as it is heard; the list below filters itself, as for typing.
+  const voice = useVoiceInput({ onPartial: onChange, onFinal: onChange });
   return (
     <View className="w-full min-w-0">
       <Text className="sr-only">Search bookings</Text>
@@ -516,24 +519,29 @@ function BookingsSearchField({ value, onChange }: { value: string; onChange: (va
           onChangeText={onChange}
           // Keep the same search hint as the customer website; the native field scrolls it when
           // the full hint does not fit on a narrow phone.
-          placeholder="Search by service name, booking ID or keyword…"
+          placeholder={voicePlaceholder(voice.listening, "Search by service name, booking ID or keyword…", "AC repair")}
           autoComplete="off"
           enterKeyHint="search"
           accessibilityLabel="Search bookings"
-          className="h-12 rounded-card border border-line bg-surface pl-11 pr-11 text-sm text-navy-900"
+          className={`h-12 rounded-card border border-line bg-surface pl-11 text-sm text-navy-900 ${value.length > 0 ? "pr-20" : "pr-12"}`}
         />
-        {value.length > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            hitSlop={8}
-            onPress={() => onChange("")}
-            className="absolute right-2 top-1/2 size-8 -translate-y-1/2 items-center justify-center rounded-control"
-          >
-            <X size={16} color={COLOR_TOKENS.textMuted} strokeWidth={2} />
-          </Pressable>
-        ) : null}
+        {/* The mic stays put, so it can always be tapped again to stop; Clear sits beside it. */}
+        <View className="absolute right-1.5 top-1/2 -translate-y-1/2 flex-row items-center">
+          {value.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={8}
+              onPress={() => onChange("")}
+              className="size-8 items-center justify-center rounded-control"
+            >
+              <X size={16} color={COLOR_TOKENS.textMuted} strokeWidth={2} />
+            </Pressable>
+          ) : null}
+          <VoiceMicButton voice={voice} />
+        </View>
       </View>
+      <VoiceMessage voice={voice} className="px-1" />
     </View>
   );
 }
