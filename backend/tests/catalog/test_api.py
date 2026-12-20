@@ -2,12 +2,14 @@ from datetime import timedelta
 from http import HTTPStatus
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.catalog.icons import ServiceIconKey
 from apps.catalog.models import (
+    A1VariantConfiguration,
     Category,
     Service,
     ServicePolicy,
@@ -17,6 +19,9 @@ from apps.catalog.models import (
     Subcategory,
 )
 from apps.pricing.models import PricingPolicy, ServiceRate, TaskRate
+from apps.requirements.management.commands.import_catalog_v3 import (
+    Command as ImportCatalogV3,
+)
 
 pytestmark = pytest.mark.django_db
 CURRENT_RATE_PAISE = 19_900
@@ -299,3 +304,235 @@ def test_service_icon_key_is_rejected_outside_the_controlled_vocabulary() -> Non
             short_description="Must fail before publication.",
             status=Service.Status.ACTIVE,
         )
+
+
+def _configuration(
+    variant: ServiceVariant,
+    *,
+    version: int,
+    status: str,
+    equipment: list[object],
+) -> A1VariantConfiguration:
+    return A1VariantConfiguration.objects.create(
+        variant=variant,
+        version=version,
+        status=status,
+        required_equipment=equipment,
+    )
+
+
+def _priced_option(service: Service, *, code: str) -> ServiceVariant:
+    option = ServiceVariant.objects.create(
+        service=service,
+        code=code,
+        name=f"Option {code}",
+        pricing_strategy=ServiceVariant.PricingStrategy.DURATION,
+        booking_archetype=ServiceVariant.BookingArchetype.A1_TASK_VISIT,
+        required_skill_code="electrician",
+        tax_category_code="technician-repair",
+    )
+    ServiceRate.objects.create(variant=option, amount_paise=CURRENT_RATE_PAISE)
+    return option
+
+
+def test_service_detail_publishes_equipment_from_the_active_configuration_only() -> None:
+    service, variant = _service()
+    ServiceRate.objects.create(variant=variant, amount_paise=CURRENT_RATE_PAISE)
+    _configuration(
+        variant,
+        version=1,
+        status=A1VariantConfiguration.Status.RETIRED,
+        equipment=["old ladder"],
+    )
+    _configuration(
+        variant,
+        version=2,
+        status=A1VariantConfiguration.Status.ACTIVE,
+        equipment=["screwdriver set", "drill", "measuring tape"],
+    )
+    _configuration(
+        variant,
+        version=3,
+        status=A1VariantConfiguration.Status.DRAFT,
+        equipment=["draft tester"],
+    )
+    bare = _priced_option(service, code="bare")
+    _configuration(
+        bare,
+        version=1,
+        status=A1VariantConfiguration.Status.DRAFT,
+        equipment=["draft only"],
+    )
+
+    response = APIClient().get(f"/api/v1/services/{service.slug}/")
+
+    assert response.status_code == HTTPStatus.OK
+    by_code = {row["code"]: row for row in response.json()["variants"]}
+    assert by_code["standard"]["equipment"] == ["screwdriver set", "drill", "measuring tape"]
+    assert by_code["bare"]["equipment"] == []
+
+
+def test_service_detail_equipment_is_empty_without_any_configuration() -> None:
+    service, variant = _service()
+    ServiceRate.objects.create(variant=variant, amount_paise=CURRENT_RATE_PAISE)
+
+    response = APIClient().get(f"/api/v1/services/{service.slug}/")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["variants"][0]["equipment"] == []
+
+
+def test_service_detail_equipment_is_trimmed_and_deduplicated_ignoring_case() -> None:
+    service, variant = _service()
+    ServiceRate.objects.create(variant=variant, amount_paise=CURRENT_RATE_PAISE)
+    _configuration(
+        variant,
+        version=1,
+        status=A1VariantConfiguration.Status.ACTIVE,
+        equipment=["Drill", "  ", "drill ", " Spirit level ", "", 7, "SPIRIT LEVEL", "tester"],
+    )
+
+    response = APIClient().get(f"/api/v1/services/{service.slug}/")
+
+    assert response.json()["variants"][0]["equipment"] == ["Drill", "Spirit level", "tester"]
+
+
+def test_category_cards_do_not_carry_equipment() -> None:
+    _service_row, variant = _service()
+    ServiceRate.objects.create(variant=variant, amount_paise=CURRENT_RATE_PAISE)
+    _configuration(
+        variant,
+        version=1,
+        status=A1VariantConfiguration.Status.ACTIVE,
+        equipment=["drill"],
+    )
+
+    response = APIClient().get("/api/v1/categories/technician/services/")
+
+    assert response.status_code == HTTPStatus.OK
+    assert "equipment" not in response.json()[0]
+    assert "variants" not in response.json()[0]
+
+
+def test_customer_provides_and_faq_policies_are_published_with_title_and_text() -> None:
+    service, variant = _service()
+    ServiceRate.objects.create(variant=variant, amount_paise=CURRENT_RATE_PAISE)
+    ServicePolicy.objects.create(
+        service=service,
+        kind=ServicePolicy.Kind.CUSTOMER_PROVIDES,
+        text="Power point",
+        display_order=1,
+    )
+    ServicePolicy.objects.create(
+        service=service,
+        kind=ServicePolicy.Kind.CUSTOMER_PROVIDES,
+        text="Ladder or stool",
+        display_order=2,
+        is_active=False,
+    )
+    ServicePolicy.objects.create(
+        service=service,
+        kind=ServicePolicy.Kind.FAQ,
+        title="Are spare parts included?",
+        text="No. Parts are quoted and approved by you before they are fitted.",
+        display_order=1,
+    )
+    ServicePolicy.objects.create(
+        service=service,
+        kind=ServicePolicy.Kind.FAQ,
+        title="Switched off question",
+        text="Never shown.",
+        display_order=2,
+        is_active=False,
+    )
+
+    response = APIClient().get(f"/api/v1/services/{service.slug}/")
+
+    assert response.status_code == HTTPStatus.OK
+    policies = [
+        (row["kind"], row["title"], row["text"], row["display_order"])
+        for row in response.json()["policies"]
+    ]
+    assert ("CUSTOMER_PROVIDES", "", "Power point", 1) in policies
+    assert (
+        "FAQ",
+        "Are spare parts included?",
+        "No. Parts are quoted and approved by you before they are fitted.",
+        1,
+    ) in policies
+    assert all(text not in {"Ladder or stool", "Never shown."} for _, _, text, _ in policies)
+
+
+def test_service_detail_query_count_does_not_grow_with_options() -> None:
+    service, variant = _service()
+    ServiceRate.objects.create(variant=variant, amount_paise=CURRENT_RATE_PAISE)
+    _configuration(
+        variant,
+        version=1,
+        status=A1VariantConfiguration.Status.ACTIVE,
+        equipment=["drill"],
+    )
+    client = APIClient()
+    url = f"/api/v1/services/{service.slug}/"
+    client.get(url)  # Warm any one-off lookups so both measurements compare like with like.
+
+    with CaptureQueriesContext(connection) as one_option:
+        assert client.get(url).status_code == HTTPStatus.OK
+
+    for code in ("second", "third", "fourth"):
+        option = _priced_option(service, code=code)
+        _configuration(
+            option,
+            version=1,
+            status=A1VariantConfiguration.Status.ACTIVE,
+            equipment=[f"{code} tool"],
+        )
+
+    with CaptureQueriesContext(connection) as four_options:
+        response = client.get(url)
+
+    assert response.status_code == HTTPStatus.OK
+    assert len(response.json()["variants"]) == 4
+    assert len(four_options) == len(one_option)
+
+
+def test_catalog_import_rewrites_only_the_kinds_it_owns() -> None:
+    """A re-run of the import keeps the lines Operations entered by hand."""
+    service, _variant = _service()
+    keep_ready = ServicePolicy.objects.create(
+        service=service,
+        kind=ServicePolicy.Kind.CUSTOMER_PROVIDES,
+        text="Power point",
+    )
+    question = ServicePolicy.objects.create(
+        service=service,
+        kind=ServicePolicy.Kind.FAQ,
+        title="Are parts included?",
+        text="No, they are quoted first.",
+    )
+    retired = ServicePolicy.objects.create(
+        service=service,
+        kind=ServicePolicy.Kind.EXCLUDED,
+        text="A line the template no longer has",
+        display_order=9,
+    )
+
+    ImportCatalogV3._write_policies(
+        service=service,
+        included=("Labour for the repair",),
+        excluded=(),
+        good_to_know="Extra work is approved by you first.",
+    )
+
+    keep_ready.refresh_from_db()
+    question.refresh_from_db()
+    retired.refresh_from_db()
+    assert keep_ready.is_active
+    assert question.is_active
+    assert not retired.is_active
+    assert ServicePolicy.objects.filter(
+        service=service,
+        kind=ServicePolicy.Kind.INCLUDED,
+        text="Labour for the repair",
+        is_active=True,
+    ).exists()

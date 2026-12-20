@@ -2582,7 +2582,9 @@ class Command(BaseCommand):
         good_to_know: str,
         process: tuple[tuple[str, str], ...] = (),
     ) -> None:
-        ServicePolicy.objects.filter(service=service).update(is_active=False)
+        ServicePolicy.objects.filter(service=service, kind__in=ServicePolicy.SEEDED_KINDS).update(
+            is_active=False
+        )
         rows = [
             *((ServicePolicy.Kind.INCLUDED, "", text) for text in included),
             *((ServicePolicy.Kind.EXCLUDED, "", text) for text in excluded),

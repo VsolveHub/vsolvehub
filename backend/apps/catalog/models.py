@@ -1,7 +1,7 @@
 """Marketable services and their configurable booking questions."""
 
 import uuid
-from typing import Final
+from typing import ClassVar, Final
 
 from django.conf import settings
 from django.db import models
@@ -662,6 +662,23 @@ class ServicePolicy(models.Model):
         #: policy line — a sentence about the service, ordered, switchable off — and the only
         #: thing it needed that the others did not was a short heading.
         PROCESS = "PROCESS", "Process step"
+        #: Something the Customer keeps ready before the visit ("Power point", "Ladder or
+        #: stool"). `text` is a short label of one to three words, shown under an icon;
+        #: `title` stays blank. Entered by Operations in Django admin, never by a seed.
+        CUSTOMER_PROVIDES = "CUSTOMER_PROVIDES", "Customer keeps ready"
+        #: One question a Customer asks before booking this service. `title` is the question
+        #: and `text` the answer. Entered by Operations in Django admin, never by a seed.
+        FAQ = "FAQ", "Common question"
+
+    #: The kinds the catalog seed and import commands write. A command that re-writes a
+    #: service's lines switches off only these, so a re-run never touches what Operations
+    #: entered by hand (`CUSTOMER_PROVIDES`, `FAQ`).
+    SEEDED_KINDS: ClassVar[tuple[str, ...]] = (
+        Kind.INCLUDED,
+        Kind.EXCLUDED,
+        Kind.GOOD_TO_KNOW,
+        Kind.PROCESS,
+    )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="policies")

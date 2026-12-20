@@ -8,7 +8,31 @@ export interface ServiceFaq {
   answer: string;
 }
 
+/**
+ * Questions Operations wrote for this service (`FAQ` policy rows, contract 1.153.0) come first,
+ * in their published order, then the composed ones. A composed question that repeats a written
+ * one (case ignored) is dropped, so the written answer wins.
+ */
 export function buildServiceFaqs(service: ServiceDetail): ServiceFaq[] {
+  const written = serverFaqs(service.policies);
+  const asked = new Set(written.map((faq) => questionKey(faq.question)));
+  return [...written, ...composedFaqs(service).filter((faq) => !asked.has(questionKey(faq.question)))];
+}
+
+/** The `FAQ` rows Operations wrote: `title` is the question, `text` the answer. */
+export function serverFaqs(policies: ServiceDetail["policies"]): ServiceFaq[] {
+  return policies
+    .filter((policy) => policy.kind === "FAQ")
+    .sort((a, b) => a.display_order - b.display_order)
+    .map((policy) => ({ question: policy.title.trim(), answer: policy.text.trim() }))
+    .filter((faq) => faq.question !== "" && faq.answer !== "");
+}
+
+function questionKey(question: string): string {
+  return question.trim().toLocaleLowerCase();
+}
+
+function composedFaqs(service: ServiceDetail): ServiceFaq[] {
   const faqs: ServiceFaq[] = [];
   const name = service.name;
   const isFixedPrice = service.variants.length > 0;
@@ -82,7 +106,7 @@ export function buildServiceFaqs(service: ServiceDetail): ServiceFaq[] {
     faqs.push({
       question: "Can I cancel?",
       answer:
-        "Yes, from Your bookings. The cancellation terms for your slot, including any fee, are shown before you pay.",
+        "Yes, from Your bookings. The fees are listed under Cancellation policy on this page.",
     });
   }
 

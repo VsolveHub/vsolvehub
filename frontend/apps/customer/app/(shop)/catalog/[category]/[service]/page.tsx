@@ -15,6 +15,8 @@ import { Breadcrumbs } from "@/features/catalog/components/breadcrumbs";
 import { FitOutServicePicker } from "@/features/catalog/components/fit-out-service-picker";
 import { ServiceJsonLd } from "@/features/catalog/components/service-json-ld";
 import { PolicyList } from "@/features/catalog/components/policy-list";
+import { IconTileGrid } from "@/features/catalog/components/icon-tile-grid";
+import { CancellationTerms } from "@/features/catalog/components/cancellation-terms";
 import { ProcessSteps } from "@/features/catalog/components/process-steps";
 import { RecordServiceView } from "@/features/catalog/components/record-service-view";
 import { ServiceCard } from "@/features/catalog/components/service-card";
@@ -31,6 +33,14 @@ import { PromoBanners } from "@/features/catalog/components/promo-banners";
 import { categoryHeadline } from "@/features/catalog/components/tile-desktop-rating";
 import { buildServiceFaqs } from "@/features/catalog/service-faqs";
 import { addsToServiceCopy, durationLabel } from "@/features/catalog/service-facts";
+import {
+  COVER_KINDS,
+  coverPolicies,
+  hasPleaseNote,
+  keepReadyItems,
+  serviceEquipment,
+} from "@/features/catalog/service-prep";
+import { getPublishedCancellationPolicy } from "@/features/legal/queries";
 import { clampDescription, SERVICE_CITY, SITE_NAME } from "@/lib/site";
 
 type PageProps = { params: Promise<{ category: string; service: string }> };
@@ -75,11 +85,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ServiceDetailPage({ params }: PageProps) {
   const { category: categorySlug, service: serviceSlug } = await params;
 
-  const [service, category, categoryServices, promoBanners] = await Promise.all([
+  const [service, category, categoryServices, promoBanners, cancellationPolicy] = await Promise.all([
     getService(serviceSlug),
     getCategory(categorySlug),
     getCategoryServices(categorySlug),
     getPromoBanners(categorySlug),
+    getPublishedCancellationPolicy(),
   ]);
 
   if (!service || !category) notFound();
@@ -113,6 +124,18 @@ export default async function ServiceDetailPage({ params }: PageProps) {
   // Split out here rather than inside `PolicyList`, which groups the three kinds a customer
   // reads as bullet lists. A numbered sequence is a different shape and gets its own section.
   const processSteps = service.policies.filter((policy) => policy.kind === "PROCESS");
+  const cover = coverPolicies(service.policies);
+  const equipment = serviceEquipment(service.variants);
+  const keepReady = keepReadyItems(service.policies);
+  const pleaseNote = hasPleaseNote(service.policies);
+  // The ladder is the priced-visit policy: only a service with priced options shows it. A failed
+  // read is `null`, and the section is then hidden rather than quoting a remembered fee.
+  const cancellation =
+    service.variants.length > 0 && cancellationPolicy !== null && cancellationPolicy.bands.length > 0
+      ? cancellationPolicy
+      : null;
+  const hasVisitDetails =
+    equipment.length > 0 || keepReady.length > 0 || pleaseNote || cancellation !== null;
 
   // Seeded descriptions often repeat the short one; print the long copy only when it says more.
   const showDescription = addsToServiceCopy(service.description ?? "", service.short_description);
@@ -368,9 +391,19 @@ export default async function ServiceDetailPage({ params }: PageProps) {
           </section>
         ) : null}
 
-        {service.policies.some((p) => p.kind !== "PROCESS") ? (
+        {cover.length > 0 ? (
           <section className="mt-8 rounded-[1rem] bg-white p-4 sm:p-6 md:p-8 shadow-sm">
-            <PolicyList policies={service.policies.filter((p) => p.kind !== "PROCESS")} />
+            <PolicyList policies={cover} kinds={COVER_KINDS} />
+          </section>
+        ) : null}
+
+        {/* The same order as the service sheet: tools, what to keep ready, notes, then terms. */}
+        {hasVisitDetails ? (
+          <section className="mt-8 flex flex-col gap-6 rounded-[1rem] bg-white p-4 sm:p-6 md:p-8 shadow-sm">
+            <IconTileGrid title="The professional brings" items={equipment} className="max-w-xl" />
+            <IconTileGrid title="Please keep ready" items={keepReady} className="max-w-xl" />
+            <PolicyList policies={service.policies} kinds={["GOOD_TO_KNOW"]} />
+            <CancellationTerms policy={cancellation} className="max-w-xl" />
           </section>
         ) : null}
 

@@ -2274,7 +2274,9 @@ class Command(BaseCommand):
         a customer was shown when they booked.
         """
 
-        ServicePolicy.objects.filter(service=service).update(is_active=False)
+        ServicePolicy.objects.filter(service=service, kind__in=ServicePolicy.SEEDED_KINDS).update(
+            is_active=False
+        )
         rows: list[tuple[str, str, int]] = [
             (ServicePolicy.Kind.INCLUDED, text, order)
             for order, text in enumerate(included, start=1)
