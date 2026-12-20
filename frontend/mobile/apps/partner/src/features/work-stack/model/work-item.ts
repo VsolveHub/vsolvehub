@@ -418,29 +418,21 @@ function isVendorsMove(enquiry: EnquirySummary): boolean {
 }
 
 /**
- * Whether an `INVITED` enquiry's own clock has already run out, by the one
- * server instant this merge has in hand.
+ * An enquiry that is still an open offer: invited, not answered.
  *
- * Mirrors `isOfferLive`'s shape but is deliberately not that function: an
- * enquiry has no `status` value produced by expiring locally (the server
- * still says `INVITED` until it re-reads), so this is presentation-only,
- * closing the same poll-staleness window the crew-offer lapse guard closes —
- * the list endpoint already stopped returning a lapsed invitation, this is
- * the fifteen-or-so seconds before the next page reflects that. `serverNow`
- * absent means no calibrated instant is available at all, so nothing is
- * judged against a guess and the row is kept.
+ * Owner decision (docs/quote-flow-app-sync/owner-decisions.md section 3): such an offer is never a
+ * card. It reaches the partner as the ringing offer sheet; if it lapses or is passed it goes to
+ * "Missed offers". The card list shows only work the partner already took. An invited enquiry
+ * whose visit is already booked (`fixed_visit_status === "BOOKED"`) is the partner's own work.
+ * The server stops returning a lapsed invitation (status becomes EXPIRED), so no clock is needed.
  */
-function isEnquiryLapsed(enquiry: EnquirySummary, serverNow: string | null): boolean {
-  if (enquiry.status !== "INVITED" || serverNow === null) return false;
-  return new Date(enquiry.responds_by).getTime() <= new Date(serverNow).getTime();
+export function isOpenEnquiryOffer(enquiry: EnquirySummary): boolean {
+  return enquiry.status === "INVITED" && enquiry.fixed_visit_status !== "BOOKED";
 }
 
-function fromEnquiries(
-  enquiries: readonly EnquirySummary[],
-  serverNow: string | null,
-): WorkItem[] {
+function fromEnquiries(enquiries: readonly EnquirySummary[]): WorkItem[] {
   return enquiries
-    .filter((enquiry) => isVendorsMove(enquiry) && !isEnquiryLapsed(enquiry, serverNow))
+    .filter((enquiry) => isVendorsMove(enquiry) && !isOpenEnquiryOffer(enquiry))
     .map((enquiry) => ({
       kind: "enquiry" as const,
       key: `enquiry:${enquiry.id}`,
@@ -832,7 +824,7 @@ export function toWorkItems(sources: {
     // comparator already does that on `respondsBy` without knowing which source
     // produced the row.
     ...fromDirectOffers(sources.directOffers),
-    ...fromEnquiries(sources.enquiries, sources.serverNow),
+    ...fromEnquiries(sources.enquiries),
     ...fromQuotedEnquiries(sources.enquiries),
     ...fromEngagements(sources.engagements),
     ...fromJobs(sources.jobs),

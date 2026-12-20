@@ -55,9 +55,17 @@ CREW_OFFER_PURPOSE = "m2.crew_offer.invited"
 #: Ride and parcel offers (`apps.rides.notify.new_offer`): answered the same way as a visit offer.
 RIDE_OFFER_PURPOSES = frozenset({"rides.rides_offer_new", "rides.parcel_offer_new"})
 
+#: An enquiry and a visit at the customer's time are offers too (`apps.requirements.notifications`):
+#: same loud channel, TTL and buttons. Both carry `offer_id` (the invitation) and `expires_at`.
+ENQUIRY_OFFER_PURPOSES = frozenset({"m2.invitation.received", "m2.fixed_visit_offer.received"})
+
 #: A job offer is on a clock. These get the loud "Job offers" Android channel, a TTL that ends
 #: with the offer, and a collapse key so a re-send replaces rather than stacks.
-_OFFER_PURPOSES = frozenset({"partner.offer_created", CREW_OFFER_PURPOSE}) | RIDE_OFFER_PURPOSES
+_OFFER_PURPOSES = (
+    frozenset({"partner.offer_created", CREW_OFFER_PURPOSE})
+    | RIDE_OFFER_PURPOSES
+    | ENQUIRY_OFFER_PURPOSES
+)
 
 #: What OneSignal answers when nobody with that user id has a subscribed device. Retrying it
 #: cannot help, so it settles the intent at once instead of spending the retry budget.
@@ -206,10 +214,13 @@ def _send(
     if refusal is not None:
         return refusal
     options: dict[str, Any] | None = {"priority": 10}
-    if intent.purpose in _OFFER_PURPOSES:
-        options = _offer_options(
-            intent.context or {}, is_crew_offer=intent.purpose == CREW_OFFER_PURPOSE
-        )
+    context = intent.context or {}
+    # An enquiry with no deadline is an ordinary notice, not an offer.
+    is_offer = intent.purpose in _OFFER_PURPOSES and (
+        intent.purpose not in ENQUIRY_OFFER_PURPOSES or bool(context.get("expires_at"))
+    )
+    if is_offer:
+        options = _offer_options(context, is_crew_offer=intent.purpose == CREW_OFFER_PURPOSE)
     app_id, rest_key = onesignal.app_credentials(
         "CUSTOMER" if intent.audience == NotificationIntent.Audience.CUSTOMER else "PARTNER"
     )
@@ -254,6 +265,18 @@ def _send(
     )
 
 
+def _add_offer_data(data: dict[str, Any], context: dict[str, Any]) -> None:
+    """Copy the offer keys the phone's full-screen alert reads from the context into `data`."""
+
+    for key in _OFFER_DATA_KEYS:
+        value = context.get(key)
+        if isinstance(value, str) and value:
+            data[key] = value
+    net_paise = context.get("net_paise")
+    if isinstance(net_paise, int) and not isinstance(net_paise, bool):
+        data["net_paise"] = net_paise
+
+
 def deliver_push_intent_by_onesignal(
     *, intent: NotificationIntent, title: str, body: str, target: dict[str, str] | None
 ) -> None:
@@ -268,13 +291,7 @@ def deliver_push_intent_by_onesignal(
         "purpose": intent.purpose,
         "target": target,
     }
-    for key in _OFFER_DATA_KEYS:
-        value = context.get(key)
-        if isinstance(value, str) and value:
-            data[key] = value
-    net_paise = context.get("net_paise")
-    if isinstance(net_paise, int) and not isinstance(net_paise, bool):
-        data["net_paise"] = net_paise
+    _add_offer_data(data, context)
     outcome = _send(intent=intent, title=title, body=body, data=data, target=target)
     logger.info(
         "onesignal_push_intent_delivered",
@@ -334,6 +351,8 @@ def _mirror_once(
             value = (intent.context or {}).get(key)
             if isinstance(value, str) and value:
                 data[key] = value
+    elif intent.purpose in ENQUIRY_OFFER_PURPOSES:
+        _add_offer_data(data, intent.context or {})
     outcome = _send(intent=intent, title=title, body=body, data=data, target=target)
     NotificationDelivery.objects.create(
         intent=intent,

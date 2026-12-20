@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { describeError } from "@vsolve/query/native";
-import { ConfirmAction, ErrorState, Spinner, Text, buttonStyles, formatMoney, useT } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ConfirmAction, ErrorState, Spinner, Text, buttonStyles, formatMoney, useT } from "@vsolve/mobile-ui";
+import { MessageCircle } from "lucide-react-native";
 
 import { CrewMixTable } from "@/features/crew-offer/view/crew-mix-table";
 import { ProposalStatus } from "@/features/proposal/view/proposal-status";
@@ -90,11 +91,23 @@ function EnquiryDecision({ detail }: { readonly detail: EnquiryDetail }) {
   const estimateHref = `/work/enquiries/${enquiry.id}/estimate`;
   const closed = !permissions.canAccept && !permissions.canQuote && !permissions.canDecline;
   const showsDestination = enquiry.siteAddress !== null;
+  // The take-or-pass screen: a project visit the customer picked a time for, still waiting for an answer.
+  const isFixedTimeOffer =
+    isProject && visit === null && enquiry.fixedVisitStart !== null && (enquiry.status === "INVITED" || enquiry.status === "ACCEPTED");
+
+  if (isFixedTimeOffer) {
+    return (
+      <Screen>
+        <FixedTimeOffer enquiry={enquiry} onMessage={() => setMessaging(true)} />
+        <ClarificationThread enquiry={enquiry} open={messaging} onOpenChange={setMessaging} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
       <ScrollView className="flex-1" contentContainerClassName="flex-grow">
-        <EnquiryHero enquiry={enquiry} isProject={isProject} showsEarning={visit !== null} />
+        <EnquiryHero enquiry={enquiry} isProject={isProject} showsEarning={visit !== null} onMessage={() => setMessaging(true)} />
         <View className="flex-col gap-3 px-4 py-4">
           {isProject ? <ProjectNow enquiry={enquiry} visit={visit} closed={closed} /> : null}
           <CrewMixTable lines={enquiry.crewMix} />
@@ -176,7 +189,7 @@ function EnquiryDecision({ detail }: { readonly detail: EnquiryDetail }) {
   );
 }
 
-function EnquiryHero({ enquiry, isProject, showsEarning }: { readonly enquiry: EnquiryRecord; readonly isProject: boolean; readonly showsEarning: boolean }) {
+function EnquiryHero({ enquiry, isProject, showsEarning, onMessage }: { readonly enquiry: EnquiryRecord; readonly isProject: boolean; readonly showsEarning: boolean; readonly onMessage: () => void }) {
   const t = useT();
   const showsLocality = enquiry.siteAddress === null && enquiry.approximateArea.trim() !== "";
   return (
@@ -203,6 +216,14 @@ function EnquiryHero({ enquiry, isProject, showsEarning }: { readonly enquiry: E
           <Pictogram name="new" size="md" className="text-surface" />
         </View>
       )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("stays.enquiry.message")}
+        onPress={onMessage}
+        className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-navy-800 active:opacity-70"
+      >
+        <MessageCircle size={22} color={COLOR_TOKENS.surface} />
+      </Pressable>
     </View>
   );
 }

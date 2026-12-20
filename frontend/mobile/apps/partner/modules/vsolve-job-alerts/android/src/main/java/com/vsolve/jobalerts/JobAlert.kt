@@ -5,9 +5,11 @@ import org.json.JSONObject
 /**
  * One alert this module rings for, read from a push's `data` (`apps.mobile.onesignal_delivery`).
  *
- * Three kinds: a real visit offer (`partner.offer_created`), a ride or parcel offer
- * (`rides.rides_offer_new`, `rides.parcel_offer_new`) and the setup's test alert
- * (`partner.job_alert_test`). Every other push is left to OneSignal to draw as usual.
+ * Five kinds: a real visit offer (`partner.offer_created`), a ride or parcel offer
+ * (`rides.rides_offer_new`, `rides.parcel_offer_new`), the two enquiry offers (a visit at the time
+ * the customer picked, `m2.fixed_visit_offer.received`, and a quote invitation,
+ * `m2.invitation.received`) and the setup's test alert (`partner.job_alert_test`). Every other
+ * push is left to OneSignal to draw as usual.
  */
 data class JobAlert(
   val kind: Kind,
@@ -18,14 +20,19 @@ data class JobAlert(
   /** When the offer's answer window closes (epoch ms). The ring never outlives it. */
   val expiresAtMillis: Long,
 ) {
-  enum class Kind { OFFER, RIDE_OFFER, TEST }
+  enum class Kind { OFFER, RIDE_OFFER, ENQUIRY_VISIT_OFFER, ENQUIRY_INVITATION, TEST }
 
   val notificationId: Int get() = key.hashCode()
+
+  /** An enquiry offer (fixed visit or quote invitation): `key` is the invitation id. */
+  val isEnquiry: Boolean get() = kind == Kind.ENQUIRY_VISIT_OFFER || kind == Kind.ENQUIRY_INVITATION
 
   companion object {
     const val OFFER_PURPOSE = "partner.offer_created"
     const val TEST_PURPOSE = "partner.job_alert_test"
     val RIDE_OFFER_PURPOSES = setOf("rides.rides_offer_new", "rides.parcel_offer_new")
+    const val FIXED_VISIT_PURPOSE = "m2.fixed_visit_offer.received"
+    const val INVITATION_PURPOSE = "m2.invitation.received"
 
     /** A test alert rings for this long: long enough to hear with the phone in a pocket. */
     private const val TEST_RING_MILLIS = 30_000L
@@ -47,6 +54,22 @@ data class JobAlert(
             key = offerId,
             title = title?.takeIf { it.isNotBlank() } ?: if (isRide) "New ride request" else "New job",
             body = body?.takeIf { it.isNotBlank() } ?: data.optString("service_label"),
+            expiresAtMillis = deadline,
+          )
+        }
+        FIXED_VISIT_PURPOSE, INVITATION_PURPOSE -> {
+          val isVisit = purpose == FIXED_VISIT_PURPOSE
+          val offerId = data.optString("offer_id").takeIf { it.isNotBlank() } ?: return null
+          val deadline = parseInstant(data.optString("expires_at")) ?: (nowMillis + FALLBACK_RING_MILLIS)
+          if (deadline <= nowMillis) return null
+          val what = listOf(data.optString("service_label"), data.optString("area"))
+            .filter { it.isNotBlank() }
+            .joinToString(" · ")
+          JobAlert(
+            kind = if (isVisit) Kind.ENQUIRY_VISIT_OFFER else Kind.ENQUIRY_INVITATION,
+            key = offerId,
+            title = title?.takeIf { it.isNotBlank() } ?: if (isVisit) "New visit offer" else "New enquiry",
+            body = body?.takeIf { it.isNotBlank() } ?: what,
             expiresAtMillis = deadline,
           )
         }

@@ -75,6 +75,8 @@ class IncomingJobActivity : Activity() {
     val heading = when (kind) {
       JobAlert.Kind.TEST.name -> "TEST JOB ALERT"
       JobAlert.Kind.RIDE_OFFER.name -> "NEW RIDE REQUEST"
+      JobAlert.Kind.ENQUIRY_VISIT_OFFER.name -> "NEW VISIT OFFER"
+      JobAlert.Kind.ENQUIRY_INVITATION.name -> "NEW ENQUIRY"
       else -> "NEW JOB"
     }
     val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()

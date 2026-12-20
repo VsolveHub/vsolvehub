@@ -27,6 +27,7 @@ import { DeclineDialog } from "@/features/enquiry/view/decline-dialog";
 import { RequirementSummary } from "@/features/enquiry/view/requirement-summary";
 import { getApiClient } from "@/lib/api/browser";
 
+import { showEnquiryOfferBrowserNotification } from "./enquiry-offer-notification";
 import { OfferAlertDialog } from "./offer-alert-dialog";
 import { useBookingAlertSound } from "./use-booking-alert-sound";
 import { stopBookingAlertLoop } from "./booking-alert-audio";
@@ -466,6 +467,7 @@ export function PartnerLiveDelivery({
   workspaceKeys?: readonly string[];
 }) {
   const pathname = usePathname();
+  const t = useT();
   const enabled = offersEnabled || invitationsEnabled || crewOffersEnabled;
   const queryClient = useQueryClient();
   /** Pending interrupts, soonest-clock first; the head is the one on screen. */
@@ -495,6 +497,13 @@ export function PartnerLiveDelivery({
     (payload: NotificationCreatedPayload, invitationId: string) => {
       if (!notificationDeduper.current(payload.notification_id)) return;
       setAlertSound(true);
+      /* Tab in the background: tell the browser too, with catalog text only (no customer data). */
+      const kind = payload.purpose === LIVE_FIXED_VISIT_PURPOSE ? "fixedVisit" : "open";
+      showEnquiryOfferBrowserNotification({
+        tag: `vsolve-enquiry-offer-${invitationId}`,
+        title: t(`enquiryOffer.notification.title.${kind}`),
+        body: t(`enquiryOffer.notification.body.${kind}`),
+      });
       setQueue((prev) =>
         enqueueBooking(prev, {
           kind: "invitation",
@@ -506,7 +515,7 @@ export function PartnerLiveDelivery({
       void queryClient.invalidateQueries({ queryKey: m2QueryKeys.notifications.unreadCount() });
       void queryClient.invalidateQueries({ queryKey: m2QueryKeys.invitations.all });
     },
-    [queryClient],
+    [queryClient, t],
   );
 
   const showCrewOffer = useCallback((invitationId: string) => {

@@ -664,6 +664,79 @@ def test_the_crew_offer_notice_carries_the_deadline_the_push_ttl_is_built_from(
     assert intent.context["expires_at"] == deadline
 
 
+def _enquiry_event(
+    event_type: str, invitation_id: object, requirement_id: object, **payload: object
+) -> OutboxEvent:
+    return OutboxEvent.objects.create(
+        aggregate_type="vendor_invitation",
+        aggregate_id=invitation_id,
+        event_type=event_type,
+        idempotency_key=f"test:{uuid.uuid4()}",
+        payload={
+            "requirement_id": str(requirement_id),
+            "vendor_invitation_id": str(invitation_id),
+            **payload,
+        },
+    )
+
+
+def test_a_fixed_visit_offer_carries_the_ringing_context(world: M2World) -> None:
+    requirement = submitted_requirement(world=world)
+    invitation = invitation_for(requirement=requirement, partner=world.vendor)
+    deadline = (timezone.now() + timedelta(minutes=5)).isoformat()
+    start = (timezone.now() + timedelta(days=1)).isoformat()
+    event = _enquiry_event(
+        "m2.fixed_visit_offer.received",
+        invitation.id,
+        requirement.id,
+        visit_start=start,
+        visit_earning_paise=120_000,
+        responds_by=deadline,
+    )
+
+    (intent,) = notify_for_outbox_event(event)
+
+    context = intent.context
+    assert context["offer_id"] == str(invitation.id)
+    assert context["expires_at"] == deadline
+    assert context["requested_start"] == start
+    assert context["net_paise"] == 120_000
+    assert context["service_label"] == requirement.variant.service.name
+    assert context["amount"] == "\u20b91,200"
+    # Approximate area only, and no customer identity anywhere in the context.
+    assert "customer_name" not in context
+    assert "phone" not in str(context).lower()
+
+
+def test_a_quote_invitation_rings_without_a_fixed_amount(world: M2World) -> None:
+    requirement = submitted_requirement(world=world)
+    invitation = invitation_for(requirement=requirement, partner=world.vendor)
+    deadline = (timezone.now() + timedelta(hours=2)).isoformat()
+    event = _enquiry_event(
+        "m2.invitation.received", invitation.id, requirement.id, responds_by=deadline
+    )
+
+    (intent,) = notify_for_outbox_event(event)
+
+    assert intent.context["offer_id"] == str(invitation.id)
+    assert intent.context["expires_at"] == deadline
+    assert "net_paise" not in intent.context
+
+
+@pytest.mark.parametrize("event_type", ["m2.invitation.received", "m2.fixed_visit_offer.received"])
+def test_an_enquiry_without_a_deadline_is_not_marked_as_an_offer(
+    world: M2World, event_type: str
+) -> None:
+    requirement = submitted_requirement(world=world)
+    invitation = invitation_for(requirement=requirement, partner=world.vendor)
+    event = _enquiry_event(event_type, invitation.id, requirement.id, responds_by=None)
+
+    (intent,) = notify_for_outbox_event(event)
+
+    assert "offer_id" not in intent.context
+    assert "expires_at" not in intent.context
+
+
 # --------------------------------------------------------------------------------------------
 # B4: what the offer says
 # --------------------------------------------------------------------------------------------
