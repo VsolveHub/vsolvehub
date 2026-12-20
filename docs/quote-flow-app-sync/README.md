@@ -36,12 +36,17 @@ Severity: **Blocker** = the step cannot be done or is wrong in a way that costs 
 | P2 | 6 Send estimate | Partner | One way to build an estimate. | A two-button switch, "Item and labour" / "Stage total", and the "Stage total" mode is a small inline form (days, rupees, tax included/extra) that **does not exist on the website**. It sends a one-stage estimate. | not taken | **Wrong** (invented screen) |
 | P3 | 9 Do the stage | Partner | The stage screen is `EngagementDetail` with `StagePanel` (start control, review-clock line, start failure), `EvidenceComposer` (upload progress, upload failure, submit failure), agreement, amendment, payout and history panels. | `StageScreen` (81 lines): title, **the raw status code** (for example `PENDING`), Start, Add a photo, a note box, Submit. No evidence list, no upload progress, no payout, agreement or history panels. The Submit button uses a Rentals text key (`rentals.ads.submitForReview`). | not taken | **Blocker** |
 | P4 | 5 Arrival | Partner | "Ask {name} for their arrival code" built as one sentence. Under the code boxes: the code description, or the wrong-code message. | The heading is two glued fragments (`screens.ask` + name + `screens.forTheirArrivalCode`) and falls back to "the customer". Helper line is `work.jobCode.hint` instead of the website's description. "There is no booked visit on this enquiry." and "It has either already started, or it is not one Vsolve can start yet." are hard-coded English; the website uses `visit.arrival.notWaiting.*` keys. | not taken | **Wrong** (text, and not translatable) |
+| P5 | 2 Offer | Partner | Second button "Pass on this one". The sheet is titled "Why pass?" and has a "Keep it open" button. Tapping the area opens "Location details" with a note on when the exact address is shown. | Second button "Pass". The sheet is titled "Pass on this visit", with an extra line "Tell us why so the next offer fits better.", and has no "Keep it open". The area opens one line: "Near {area}. The street is shared after payment." | not taken | **Wrong** (text). The countdown ring is missing too: Looks different. |
+| P6 | 5 Visit page | Partner | `/work/enquiries/[id]/visit` shows the address, the visit card and the action bar. Finishing a visit and reporting a no-show both ask for confirmation first. | A bare page with a title and buttons. **"Finish the visit" and "Customer was not there" act at once, with no confirmation.** No address. Wrong-account and no-visit messages differ. | not taken | **Wrong**, with a risk of a mistaken tap. I found no link to this page in either version, so it may only open from a direct link. |
+| P7 | 5 Visit card | Partner | The Visit / On site / Estimate steps are hidden when the visit was cancelled or somebody did not show up. | The steps still show, with "Visit" highlighted, as if the visit were going ahead. | not taken | **Wrong** |
+| P8 | 5 Before the visit | Partner | "Add to my calendar" button for a scheduled visit. | No button, only the date as text. | not taken | **Wrong** (missing action) |
+| P9 | 2, 5, 6, 9 | Partner | All text comes from the translation files, so Telugu and Hindi partners see their own language. | Many texts are fixed English, for example "Take this visit", "Too far", "On site since", "Write the estimate", "Withdraw this estimate", and the raw stage status. Matching translation keys mostly exist already. | not taken | **Wrong** for Telugu and Hindi partners |
 | C1 | 7+ Open the request | Customer | Phone-width request page has a **"Request details · Place, date and changes"** group: *Where the work is* (opens saved addresses), *When you need it — By {date}*, and, while the request can still be edited, **"Change or cancel this — Sending is free, nothing charged yet"** (goes back to the request form). | Only the *Where / Needed by / Budget you gave* fact list. No "Change or cancel this" row, no link to addresses. `grep` for "Change or cancel this" in the app: 0 hits. | not taken | **Wrong**; edit is unreachable. **(live check:** whether the website shows the group at phone width, not only in the desktop side rail.) |
 | C2 | 10 Finish | Customer | Final confirmation ("Confirm this job is finished?") says, when the job holds back a final payout: "Final milestone is approved, and {amount} of the milestone payout is held pending final release." | The same dialog omits that sentence. A customer confirming completion is not told that money is being held. | not taken | **Wrong** (money text) |
 | C3 | 4 Start code | Customer | Project visit: `ArrivalCodePanel`. | Identical text and behaviour (Show code, expiry caption, Get a new code). | not taken | matches |
 | C4 | Visit (single bookings) | Customer | `VisitStartCode`: heading "Start code", line "Read this out to start the work — and only once they are with you.", the code is issued only when the customer presses **Show code**. | Heading "Your start code", other line, and the code is **requested automatically** as soon as the screen opens. | not taken | Wrong, but **not in the quote flow** (single bookings only). Listed so it is not lost; I will not change it unless you say so. |
-| C5 | 3 Choose visits and send | Customer | Header tag **SITE VISITS** and a green **No payment now** badge. Plan cards: "1 professional ₹49 Refunded if it never happens", "2 professionals ₹99 Unused visits refunded", "3 professionals ₹199 Unused visits refunded". Under the cards: "Change this until the first professional confirms a time." | No tag and no badge. Plan rows say "Most people compare two" (2) and "Widest spread of prices" (3), nothing under 1; the refund lines are missing. Under the rows: "2 professionals selected", and the change-until-confirmed line is missing. | `screens/c5-step3-visits-website-desktop.png`, `screens/c5-step3-visits-app.png` | **Wrong** (text). **(live check:** the website shot is desktop width; retake at phone width.) |
-| C6 | 3 Choose visits and send | Customer | "Choose each visit time" shows rows "Visit 1 / Choose a time / Choose" and "Visit 2 ...", and "0 of 2 visit times chosen". | Red box "We could not load visit times. Nothing has been selected. Check your connection and try again." **Try again** did not help, so no visit time can be chosen and **Send a request** stays disabled. The backend window showed an error at that moment (text not yet captured). | `screens/c5-step3-visits-app.png` | **Blocker** (flow cannot continue). **(live check:** need the backend error to say whether the cause is the app or the API.) |
+| C5 | 3 Choose visits and send | Customer | Phone width: "Most people compare two", "Widest spread of prices", "2 professionals selected". | The same text. | `screens/c5-step3-visits-website-desktop.png`, `screens/c5-step3-visits-app.png` | **Not a difference.** The first note compared the app with the **desktop** website, which uses another component (SITE VISITS tag, "No payment now", refund lines). The phone-width website uses the same text as the app. It becomes a real difference only if Q1 is answered "desktop". |
+| C6 | 3 Choose visits and send | Customer | With a covered address (PIN 500032) the visit times load. | "We could not load visit times" for an address with PIN **500033**. | `screens/c5-step3-visits-app.png` | **Not an app difference.** The two runs used different addresses. The server answers 409 "Add a serviceable address before choosing visit times" because 500033 is not a covered area. The phone-width website has the same code and should fail the same way (read from code, not run). See section 6, item 3. |
 
 ## 4. Checked, and the app matches the phone-width website
 
@@ -78,7 +83,13 @@ Method: for each website file I pulled every user-facing sentence and checked th
 - Lead-only job page: the website's "You pay the professional directly / Not a Vsolve booking" banner (`ModePanel`) is not in the app's job page. The app shows a shorter version only on the stage review.
 - Crew booking receipt and crew day cards use different labels on the website ("Original booking total", "Base crew charges", "Approved changes") and in the app ("Total booking price", "V Solve Hub booking fee").
 
-**Partner side: this method does not work.** The partner website draws its text from translation keys (`t("...")`), so literal text does not line up with the app. The partner rows P1 to P4 (compared by key and by structure) stand, and no new partner rows were added from this pass. Partner screens still need the live run.
+**Partner side, compared through the translation keys (20 Dec).** I turned the website's keys into their English text and compared that with the app, then read both files for the main screens.
+
+- New differences: P5 to P9 in section 3.
+- Confirmed: P1 and P3 are large gaps. 82 of the 148 texts in the website's estimate composer, and most of the texts in its stage, evidence, agreement, change-request and payout panels, are nowhere in the app.
+- Matches: the order of blocks on the enquiry page, the held-visit card, the customer card, the project job page (total, stage list, cancellation card, rating), and the estimate status card (same facts, totals, revision and discount actions; its fixed English is in P9).
+- Not a gap: the website's older estimate screens (item-wise, labour-wise, charges, installments, tap estimate) are not what its estimate page opens, so the app does not need them.
+- Crew job pages also differ, but they are outside the quote flow.
 
 ## 5. Not compared yet (needs the live run)
 
@@ -88,6 +99,7 @@ Cancelling a request; a partner declining an offer; the 5-minute accept window a
 
 1. `frontend/apps/customer/features/engagement/view/completion-panel.tsx` line 167: the text reads "do not confirm **?** raise a problem". It is a plain `?` where a dash was meant. The app has the dash. I would leave the app as it is.
 2. Already in `frontend/mobile/WEB-ISSUES.md`: the visit-plan chooser says "Your request still sends, and it costs nothing" while Send is blocked until a plan is chosen.
+3. **Uncovered address is not stopped (website at phone width and app).** On step 2 a customer can continue with an address we do not cover. Step 3 then says "We could not load visit times... Check your connection and try again", which is the wrong reason, and retrying never helps. The "We do not cover this address yet" message exists but is not shown on this screen. Suggestion: show it on step 2 and do not let the customer continue. This would change the website as well, so it needs your decision.
 
 ## 7. Plan (nothing is built until you say OK)
 
@@ -105,6 +117,16 @@ Grouped by screen. Size: S = under a day, M = 1–3 days, L = a week or more.
 | Item | Change | Files | Size |
 |---|---|---|---|
 | P3 | Replace `StageScreen` with a port of `EngagementDetail` + `StagePanel` + `EvidenceComposer` (+ the agreement, amendment, payout, history panels the website shows), and show the status as a name, not a code. | `frontend/mobile/apps/partner/src/features/engagement/view/stage-work-screen.tsx` and new `stage-panel.tsx`, `evidence-composer.tsx`, `engagement-detail.tsx` | **L** |
+
+**Partner app: Offer and visit (`work/enquiries/[id]`, `.../visit`)**
+
+| Item | Change | Files | Size |
+|---|---|---|---|
+| P5 | Use the website's text for the Pass button, its sheet and "Location details"; add "Keep it open". | `frontend/mobile/apps/partner/src/features/enquiry/view/fixed-time-offer.tsx` | S |
+| P6 | Build the page from the visit card and action bar the app already has, which brings the confirmations. | `frontend/mobile/apps/partner/src/features/visit/view/visit-screen.tsx` | S |
+| P7 | Hide the steps for cancelled and no-show visits. | `frontend/mobile/apps/partner/src/features/enquiry/view/visit-now-card.tsx` | S |
+| P8 | Add "Add to my calendar". First check whether it needs a new phone package. | `frontend/mobile/apps/partner/src/features/enquiry/view/visit-action-bar.tsx` | S to M |
+| P9 | Replace fixed English with the existing translation keys. The estimate and stage screens get this from P1 and P3. | `features/enquiry/view/*`, `features/visit/*`, `features/proposal/view/proposal-status.tsx` | M |
 
 **Partner app: Arrival (`work/enquiries/[id]/arrival`)**
 
@@ -124,13 +146,21 @@ Grouped by screen. Size: S = under a day, M = 1–3 days, L = a week or more.
 |---|---|---|---|
 | C2 | Add the "held pending final release" sentence to the completion confirmation. | `frontend/mobile/apps/customer/src/features/engagement/view/completion-panel.tsx` | S |
 
+**Customer app: Choose visits and send (`requests/new/...`)**
+
+| Item | Change | Files | Size |
+|---|---|---|---|
+| C5 | None. The app already matches the phone-width website. | none | none |
+| C6 | None for this task. If you approve section 6, item 3: show the coverage message on step 2 and block Continue, on the website and in the app. | app: `features/requirement/view/new-request-screen.tsx`; website: `features/requirement/view/requirement-flow.tsx` | S |
+
 **Live run (before any build)**
 Do the 10-step flow plus the extras in section 5 on the website and in both apps, take both screenshots per difference, fill the Screenshots column, and add the rows I could not see from code. I would do the website screenshots myself if you agree; the app screenshots need your phone or emulator, so please tell me how you want to hand them over.
 
 ## 8. Decisions I need from you
 
+0. Section 6, item 3: should we stop uncovered addresses on step 2, on the website and in the app?
 1. Q1 and Q2 in section 1.
-2. OK to go ahead with the plan in section 7, in this order: C2, P4, P2, C1, then P1, then P3 (small and safe first, the two large ports last, one PR each)?
+2. OK to go ahead with the plan in section 7, in this order: C2 and P4 (already done), P7, P6, P5, P2, C1, P8, P9, then P1, then P3 (small and safe first, the two large ports last, one PR each)?
 3. P1 and P3 are large. Is it right to make the app match the website fully, including the preview-gated Send, or should I split them into smaller releases?
 4. C4: change the single-booking start code too, or leave it, since it is outside the quote flow?
 5. No backend changes are needed for anything above.
