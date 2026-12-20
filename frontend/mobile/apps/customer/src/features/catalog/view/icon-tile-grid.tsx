@@ -2,7 +2,7 @@
 import { PALETTE, Text } from "@vsolve/mobile-ui";
 import { View } from "react-native";
 
-import { ToolIcon, toolLabel } from "@/features/catalog/tool-icons";
+import { ToolIcon, toolLabel, type ToolIconKey } from "@/features/catalog/tool-icons";
 
 /** The small uppercase heading every service-sheet section uses (web `SECTION_HEADING_CLASS`). */
 export const SECTION_HEADING_CLASS = "text-sm font-bold uppercase tracking-[0.08em] text-text-secondary";
@@ -20,10 +20,13 @@ export function IconTileGrid({
   title,
   items,
   className,
+  fallbackIcon = "wrench",
 }: {
   title: string;
   items: readonly string[];
   className?: string;
+  /** The icon for an item no keyword matches: the wrench for tools, a tick for keep-ready items. */
+  fallbackIcon?: ToolIconKey;
 }) {
   if (items.length === 0) return null;
   const rows: string[][] = [];
@@ -43,7 +46,7 @@ export function IconTileGrid({
                 testID="icon-tile"
                 className="min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-line/70 bg-white px-1 py-2.5"
               >
-                <ToolIcon label={item} size={28} color={PALETTE.navy[800]} />
+                <ToolIcon label={item} fallback={fallbackIcon} size={28} color={PALETTE.navy[800]} />
                 <Text numberOfLines={2} className="text-center text-[11px] font-semibold leading-tight text-navy-900">
                   {toolLabel(item)}
                 </Text>

@@ -32,6 +32,53 @@ describe("toolIconKey", () => {
     expect(toolIconKey("sealant gun")).toBe("wrench");
   });
 
+  it("uses the caller's fallback when nothing matches", () => {
+    expect(toolIconKey("Shelves emptied", "circle-check")).toBe("circle-check");
+    expect(toolIconKey("Running water", "circle-check")).toBe("droplets");
+  });
+
+  // The same cases as the website's tool-icons.test.tsx: the two rule lists must match.
+  it.each([
+    ["Clamp meter", "gauge"],
+    ["Medical records", "stethoscope"],
+    ["Warranty card, if any", "file-text"],
+    ["Plants moved aside", "move"],
+    ["Design catalogue", "file-text"],
+    ["Two clean towels", "shirt"],
+    ["Storage boxes", "package"],
+    ["Pet's leash & collar", "paw-print"],
+    ["Floor cleared", "move"],
+    ["Ironing board", "shirt"],
+    ["Vaccination card", "stethoscope"],
+  ])("matches words, not fragments: %s → %s", (label, key) => {
+    expect(toolIconKey(label)).toBe(key);
+  });
+
+  it.each([
+    ["Hair dryer", "wind"],
+    ["Facial kit", "sparkles"],
+    ["Hair extensions", "sparkles"],
+    ["Wax heater", "flame"],
+    ["Pruning shears", "scissors"],
+    ["Bootable USB drive", "hard-drive"],
+    ["Suction tanker", "car"],
+    ["WiFi name & password", "wifi"],
+    ["Screen lock code", "key"],
+    ["Site contact person", "smartphone"],
+    ["Event date & venue", "calendar-clock"],
+    ["Work location", "map-pin"],
+    ["Guest count", "users"],
+    ["List of jobs", "list-checks"],
+    ["Design ideas", "lightbulb"],
+    ["New part, if bought", "package"],
+    ["Outdoor unit access", "move"],
+    ["MCB board access", "plug-zap"],
+    ["Main valve access", "droplets"],
+    ["Room sizes, if known", "ruler"],
+  ])("knows the service-sheet vocabulary: %s → %s", (label, key) => {
+    expect(toolIconKey(label)).toBe(key);
+  });
+
   it("capitalises only the first letter of a label", () => {
     expect(toolLabel("screwdriver set")).toBe("Screwdriver set");
     expect(toolLabel("MCB tester")).toBe("MCB tester");

@@ -1,20 +1,41 @@
 import type { ComponentType, SVGProps } from "react";
 import {
   Cable,
+  CalendarClock,
   Camera,
+  Car,
+  CircleCheck,
   Drill,
   Droplets,
+  FileText,
+  Flame,
   Flashlight,
   Gauge,
   Hammer,
+  HardDrive,
   HardHat,
+  KeyRound,
+  Laptop,
+  Lightbulb,
+  ListChecks,
+  MapPin,
   Move,
+  Package,
   PaintRoller,
   Paintbrush,
+  PawPrint,
   PlugZap,
   Ruler,
   Scissors,
+  Shirt,
+  Smartphone,
+  Sparkles,
   SprayCan,
+  Stethoscope,
+  Thermometer,
+  Users,
+  Wifi,
+  Wind,
   Wrench,
 } from "lucide-react";
 
@@ -22,9 +43,13 @@ import {
  * An icon for a tool or a "keep ready" item, picked by keyword from its label.
  *
  * The labels are free text Operations type ("screwdriver set", "Ladder or stool"), so this is a
- * keyword match, not a lookup: the first rule whose keyword appears in the label wins, and a label
- * nothing matches gets the wrench. The label underneath is always the real text, so a loose match
- * only ever costs a less specific picture.
+ * keyword match, not a lookup: the first rule with a keyword in the label wins, and a label nothing
+ * matches gets the caller's fallback (the wrench for tools, a tick for keep-ready items). The label
+ * underneath is always the real text, so a loose match only ever costs a less specific picture.
+ *
+ * A keyword matches a whole word or its plural ("towel" matches "towels", "box" matches "boxes"),
+ * never the inside of a longer word: "lamp" is not in "clamp", "cord" is not in "records", "car" is
+ * not in "card". A keyword ending in `*` matches any word it starts ("clear*" finds "cleared").
  *
  * `lucide-react` has no ladder, screwdriver, multimeter or tester, so those four are drawn below
  * in the same 24px, 2px-stroke line style.
@@ -37,24 +62,46 @@ export type ToolIconKey =
   | "tester"
   | "drill"
   | "hammer"
+  | "thermometer"
+  | "stethoscope"
+  | "paw-print"
+  | "flame"
+  | "scissors"
+  | "sparkles"
+  | "wind"
   | "paint-roller"
   | "paintbrush"
   | "ruler"
-  | "scissors"
   | "cable"
   | "flashlight"
   | "camera"
   | "hard-hat"
   | "spray-can"
+  | "shirt"
+  | "smartphone"
+  | "wifi"
+  | "key"
+  | "car"
+  | "file-text"
+  | "list-checks"
+  | "calendar-clock"
+  | "users"
+  | "plug-zap"
   | "droplets"
   | "gauge"
   | "move"
-  | "plug-zap"
-  | "wrench";
+  | "package"
+  | "laptop"
+  | "hard-drive"
+  | "map-pin"
+  | "lightbulb"
+  | "wrench"
+  | "circle-check";
 
 /**
- * Ordered: a more specific word must come before a word it contains or that commonly appears
- * beside it ("multimeter" before "meter", "drill" before "power", "roller" before "paint").
+ * Ordered: a more specific word must come before a word that commonly appears beside it
+ * ("multimeter" before "meter", "drill" before "power", "roller" before "paint", "pet" before
+ * "dryer", "move" before "unit" so "Outdoor unit access" is about access).
  */
 const RULES: readonly (readonly [ToolIconKey, readonly string[]])[] = [
   ["ladder", ["ladder", "stool", "step"]],
@@ -62,29 +109,188 @@ const RULES: readonly (readonly [ToolIconKey, readonly string[]])[] = [
   ["multimeter", ["multimeter", "multi meter"]],
   ["tester", ["tester", "testing pen", "line tester"]],
   ["drill", ["drill"]],
-  ["hammer", ["hammer", "mallet"]],
+  ["hammer", ["hammer", "mallet", "chisel"]],
+  ["thermometer", ["thermometer"]],
+  ["stethoscope", ["stethoscope", "medical", "medicine", "vet", "doctor", "vaccin*", "allerg*"]],
+  ["paw-print", ["pet", "leash", "treats", "poop", "clicker", "groom*"]],
+  ["flame", ["heat*", "flat iron", "stove"]],
+  ["scissors", ["scissor", "cutter", "blade", "knife", "shears", "trimmer", "clipper", "saw"]],
+  [
+    "sparkles",
+    [
+      "facial",
+      "makeup",
+      "skin",
+      "peel",
+      "branded",
+      "styling",
+      "wax",
+      "polish*",
+      "mehendi",
+      "manicure",
+      "pedicure",
+      "nail",
+      "airbrush",
+      "hair extension",
+      "massage",
+      "spatula",
+      "thread",
+      "tweezer",
+      "spa",
+      "pad",
+      "cosmetic",
+    ],
+  ],
+  ["wind", ["dryer", "blower", "vacuum", "fogging", "steamer"]],
   ["paint-roller", ["roller"]],
-  ["paintbrush", ["brush", "paint", "putty"]],
-  ["ruler", ["tape", "measur", "ruler", "level"]],
-  ["scissors", ["scissor", "cutter", "blade", "knife"]],
+  ["paintbrush", ["brush", "paint", "putty", "sponge"]],
+  ["ruler", ["tape", "measur*", "ruler", "level", "size", "sq ft", "depth"]],
   ["cable", ["wire", "cable", "cord"]],
-  ["flashlight", ["torch", "flashlight", "work light", "lamp"]],
-  ["camera", ["camera", "photo"]],
-  ["hard-hat", ["helmet", "safety", "glove", "goggle", "mask"]],
-  ["spray-can", ["spray", "chemical", "cleaner", "cleaning"]],
-  ["droplets", ["water", "bucket", "tap"]],
-  ["gauge", ["gauge", "pressure", "meter"]],
-  ["move", ["clear", "space", "area", "access", "furniture", "move"]],
-  ["plug-zap", ["power", "plug", "socket", "extension", "electric"]],
+  ["flashlight", ["torch", "flashlight", "work light", "lamp", "light*", "well-lit"]],
+  ["camera", ["camera", "photo", "video", "dvr", "nvr"]],
+  ["hard-hat", ["helmet", "safety", "glove", "goggle", "mask", "harness"]],
+  [
+    "spray-can",
+    [
+      "spray*",
+      "chemical",
+      "cleaner",
+      "cleaning",
+      "sanitis*",
+      "sanitiz*",
+      "disinfect*",
+      "disposable",
+      "microfibre",
+      "degreas*",
+      "detergent",
+      "lubricant",
+      "scrub*",
+      "shampoo",
+    ],
+  ],
+  ["shirt", ["cape", "towel", "cloth", "clothes", "outfit", "t-shirt", "apron", "dress", "iron*", "jewellery"]],
+  ["smartphone", ["phone", "mobile", "smartphone", "contact"]],
+  ["wifi", ["wifi", "router", "network", "internet", "isp"]],
+  ["key", ["key", "lock", "password", "login", "code"]],
+  ["car", ["car", "vehicle", "parking", "tanker"]],
+  [
+    "file-text",
+    [
+      "paper",
+      "document",
+      "proof",
+      "card",
+      "bill",
+      "receipt",
+      "record",
+      "report",
+      "plan",
+      "drawing",
+      "agreement",
+      "permission",
+      "manual",
+      "catalogue",
+      "spec",
+      "boq",
+      "brief",
+      "rules",
+      "order",
+    ],
+  ],
+  [
+    "list-checks",
+    [
+      "list",
+      "duties",
+      "jobs",
+      "points",
+      "items",
+      "issues",
+      "inventory",
+      "menu",
+      "names",
+      "roles",
+      "noted",
+      "must-have",
+      "song",
+      "script",
+      "caption",
+      "text",
+    ],
+  ],
+  ["calendar-clock", ["date", "timing", "timeline", "schedule", "duration", "shift", "routine"]],
+  ["users", ["guest", "staff", "kids", "people", "crew"]],
+  ["plug-zap", ["power", "plug", "socket", "extension", "electric*", "battery", "mcb", "generator"]],
+  [
+    "droplets",
+    [
+      "water*",
+      "bucket",
+      "tap",
+      "washed",
+      "hose",
+      "jet*",
+      "pump",
+      "pool",
+      "drain*",
+      "tank",
+      "sink",
+      "plunger",
+      "squeegee",
+      "bath*",
+      "valve",
+      "skimmer",
+    ],
+  ],
+  ["gauge", ["gauge", "pressure", "meter", "detector"]],
+  ["move", ["clear*", "space", "area", "access", "furniture", "mov*"]],
+  [
+    "package",
+    [
+      "bought",
+      "part",
+      "unit",
+      "box",
+      "supplies",
+      "valuables",
+      "material",
+      "groceries",
+      "packed",
+      "products",
+      "fittings",
+      "stand",
+    ],
+  ],
+  ["laptop", ["laptop", "computer", "software", "printer", "device"]],
+  ["hard-drive", ["usb", "hard drive", "data"]],
+  ["map-pin", ["venue", "address", "location", "site", "route", "place", "spot"]],
+  ["lightbulb", ["idea", "theme", "style", "reference"]],
   ["wrench", ["spanner", "wrench", "plier", "tool"]],
 ];
 
-export function toolIconKey(label: string): ToolIconKey {
+// The label is lower-cased before matching, and plain ASCII classes run the same on the web and in
+// the app's Hermes engine.
+const LETTER_OR_DIGIT = /[a-z0-9]/;
+/** After a whole-word keyword: an optional plural ending, then no further letter or digit. */
+const WORD_END = /^(?:e?s)?(?![a-z0-9])/;
+
+/** Whether `keyword` appears in `text` as a word (or its plural), or as a word start for `x*`. */
+function hasKeyword(text: string, keyword: string): boolean {
+  const prefix = keyword.endsWith("*");
+  const word = prefix ? keyword.slice(0, -1) : keyword;
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+    const startsWord = at === 0 || !LETTER_OR_DIGIT.test(text.charAt(at - 1));
+    if (startsWord && (prefix || WORD_END.test(text.slice(at + word.length)))) return true;
+  }
+  return false;
+}
+
+export function toolIconKey(label: string, fallback: ToolIconKey = "wrench"): ToolIconKey {
   const text = label.toLocaleLowerCase();
   for (const [key, keywords] of RULES) {
-    if (keywords.some((keyword) => text.includes(keyword))) return key;
+    if (keywords.some((keyword) => hasKeyword(text, keyword))) return key;
   }
-  return "wrench";
+  return fallback;
 }
 
 /** "screwdriver set" → "Screwdriver set". The rest of the label is left as Operations wrote it. */
@@ -176,11 +382,41 @@ const ICONS: Record<ToolIconKey, IconComponent> = {
   move: Move,
   "plug-zap": PlugZap,
   wrench: Wrench,
+  thermometer: Thermometer,
+  stethoscope: Stethoscope,
+  "paw-print": PawPrint,
+  flame: Flame,
+  sparkles: Sparkles,
+  wind: Wind,
+  shirt: Shirt,
+  smartphone: Smartphone,
+  wifi: Wifi,
+  key: KeyRound,
+  car: Car,
+  "file-text": FileText,
+  "list-checks": ListChecks,
+  "calendar-clock": CalendarClock,
+  users: Users,
+  package: Package,
+  laptop: Laptop,
+  "hard-drive": HardDrive,
+  "map-pin": MapPin,
+  lightbulb: Lightbulb,
+  "circle-check": CircleCheck,
 };
 
 /** The icon for a label. Decorative: the label beside it is the accessible text. */
-export function ToolIcon({ label, className }: { label: string; className?: string }) {
-  const key = toolIconKey(label);
+export function ToolIcon({
+  label,
+  className,
+  fallback = "wrench",
+}: {
+  label: string;
+  className?: string;
+  /** The icon when no keyword matches: the wrench for tools, a tick for keep-ready items. */
+  fallback?: ToolIconKey;
+}) {
+  const key = toolIconKey(label, fallback);
   const Icon = ICONS[key];
   return <Icon className={className} aria-hidden data-tool-icon={key} />;
 }

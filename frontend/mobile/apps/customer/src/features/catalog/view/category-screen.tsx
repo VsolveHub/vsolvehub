@@ -381,7 +381,7 @@ function WhatYouCanBookModal({
                 </View>
               ) : null}
               <IconTileGrid title="The professional brings" items={equipment} />
-              <IconTileGrid title="Please keep ready" items={keepReady} />
+              <IconTileGrid title="Please keep ready" items={keepReady} fallbackIcon="circle-check" />
               <PolicyList policies={detail?.policies ?? []} kinds={["GOOD_TO_KNOW"]} />
               {showCancellation ? (
                 <CancellationTerms policy={cancellation.data} isLoading={cancellation.isLoading} />
