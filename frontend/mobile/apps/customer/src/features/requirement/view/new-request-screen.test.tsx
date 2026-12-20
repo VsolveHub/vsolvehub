@@ -271,3 +271,51 @@ test("Where and when saves the address and date, then offers the server's prices
   await fireEvent.press(view.getByText("Send a request"));
   expect(mockSubmit).not.toHaveBeenCalled();
 });
+
+const TIME_BLOCK_VARIANT: MockVariant = {
+  id: "variant-a3",
+  name: "Crew by the day",
+  fulfilment_archetype: "A3_TIME_BLOCK",
+  questions: [],
+};
+
+test("a sent request opens its own page straight away, as on the website", async () => {
+  mockServiceState = service([TIME_BLOCK_VARIANT]);
+  mockCreate.mockResolvedValue({
+    id: "req-9",
+    status: "DRAFT",
+    inferred_lifecycle: "A3_TIME_BLOCK",
+  });
+  mockSave.mockResolvedValue({ id: "req-9", status: "DRAFT" });
+  mockSubmit.mockResolvedValue({
+    id: "req-9",
+    is_free: true,
+    quote_delivery_deadline_at: "2026-12-27T04:00:00Z",
+  });
+
+  const view = await render(<NewRequestScreen serviceSlug="custom-furniture-work" />);
+
+  await fireEvent.press(view.getByText("Ready to start"));
+  await fireEvent.press(
+    view
+      .getAllByRole("radio")
+      .find((element) => String(element.props.accessibilityLabel ?? "").startsWith("Today"))!,
+  );
+  await fireEvent.press(view.getByText("Use this date"));
+  await fireEvent.press(view.getByText("Continue →"));
+  await waitFor(() => {
+    expect(view.getByText("Send a request")).toBeTruthy();
+  });
+
+  await fireEvent.press(view.getByText("Send a request"));
+
+  await waitFor(() => {
+    expect(mockSubmit).toHaveBeenCalledWith({ requirementId: "req-9", allowDuplicate: false });
+  });
+  await waitFor(() => {
+    expect(mockReplace).toHaveBeenCalledWith("/requests/req-9");
+  });
+  // No in-between "sent" page, and no promise about money the request page does not make.
+  expect(view.queryByText("Your request is with us")).toBeNull();
+  expect(view.queryByText("Follow this request")).toBeNull();
+});

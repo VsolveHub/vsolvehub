@@ -77,12 +77,11 @@ import {
   useSubmitRequirement,
   type RequirementDraft,
 } from "../queries";
-import { RequirementSent } from "./requirement-sent";
 
 /**
  * "Tell us what you need" — the request flow for workforce (A3) and project (A5) services, as the
  * website draws it at phone width: the wizard shell with its step meter, "What needs doing?",
- * "Where and when" and "Choose visits & send", then "Your request is with us".
+ * "Where and when" and "Choose visits & send", then the request's own page.
  *
  * The steps are read off the catalogue with the web's own `activeScreens`: a variant that
  * publishes no questions opens on "Where and when" and counts "1 of 2". As on the web, leaving
@@ -515,19 +514,6 @@ function RequestFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialAnswer]);
 
-  const submitted = submitRequirement.data;
-  if (submitted !== undefined) {
-    return (
-      <RequirementSent
-        requirementId={submitted.id}
-        isFree={submitted.is_free}
-        quoteDeadlineAt={submitted.quote_delivery_deadline_at}
-        onFollowRequest={() => router.replace(`/requests/${submitted.id}` as never)}
-        onBrowse={() => router.replace("/catalog" as never)}
-      />
-    );
-  }
-
   const whatComplete = requiredAnswered(brief.whatQuestions, answers);
   const setupAccessQuestion = brief.setupAccessQuestion;
   const whereComplete =
@@ -634,10 +620,13 @@ function RequestFlow({
         });
       }
 
-      await submitRequirement.mutateAsync({
+      const submitted = await submitRequirement.mutateAsync({
         requirementId: prepared.requirementId,
         allowDuplicate: false,
       });
+      // The website lands on the request's own page ("Finding the best professionals for this
+      // job") as soon as it is sent; there is no separate "sent" page.
+      router.replace(`/requests/${submitted.id}` as never);
     } catch (error) {
       // A refused write is shown from its own mutation. Anything else — a visit time that went
       // while the Customer looked at it — is said here rather than swallowed.
