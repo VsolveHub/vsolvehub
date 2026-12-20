@@ -1,6 +1,7 @@
 // Ported from frontend/apps/partner/features/profile/view/partner-documents-view.tsx
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import type { Schemas } from "@vsolve/api-client";
-import { Card, COLOR_TOKENS, ErrorState, FontScaleCap, PALETTE, Skeleton, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
+import { useTranslator, Card, COLOR_TOKENS, ErrorState, FontScaleCap, PALETTE, Skeleton, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -27,7 +28,7 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
-import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { trackLabelKey } from "@/features/application/model/status";
 import { formatBytes } from "@/features/application/model/upload";
@@ -139,6 +140,7 @@ function BackLink() {
 }
 
 export function PartnerDocumentsView() {
+  const { locale } = useTranslator();
   const t = useT();
   const router = useRouter();
   const applicationQuery = usePartnerApplication();
@@ -211,9 +213,7 @@ export function PartnerDocumentsView() {
     {
       label: t("me.documents.experience"),
       value:
-        app.experience_years > 0
-          ? t("me.documents.years", { count: app.experience_years })
-          : t("me.documents.entryLevel"),
+        experienceLabel(app, locale) || "—",
     },
     { label: t("me.documents.created"), value: formatDate(app.created_at) },
     { label: t("me.documents.statusLabel"), value: statusLabel, valueClass: STATUS_TEXT[tone] },

@@ -49,6 +49,14 @@ class PartnerAvailabilityExceptionInputSerializer(serializers.Serializer[dict[st
         return attrs
 
 
+class PartnerLeaveSerializer(serializers.Serializer[dict[str, object]]):
+    """Inclusive local dates, across all working areas. Clear removes only days off."""
+
+    starts_on = serializers.DateField()
+    ends_on = serializers.DateField()
+    on_leave = serializers.BooleanField()
+
+
 class PartnerScheduleUpdateSerializer(serializers.Serializer[dict[str, object]]):
     rules = PartnerAvailabilityRuleInputSerializer(many=True)
     exceptions = PartnerAvailabilityExceptionInputSerializer(many=True)
@@ -122,6 +130,13 @@ class OperationsPartnerScheduleSerializer(PartnerScheduleSerializer):
     consents = OperationsScheduleConsentSerializer(many=True, read_only=True)
 
 
+_CAPTURED_AT_HELP = (
+    "When the device took this fix, in server time. Omitted by older clients, whose fix is then "
+    "taken as read just now. A fix older than the freshness window, or ahead of the server "
+    "clock, is never recorded as the live location."
+)
+
+
 class PartnerGoOnlineSerializer(serializers.Serializer[dict[str, object]]):
     #: Optional, and only a hint. The server records the session in one of the Partner's own
     #: areas (`presence._working_area_link`): offers reach a Partner from every area they hold,
@@ -136,6 +151,10 @@ class PartnerGoOnlineSerializer(serializers.Serializer[dict[str, object]]):
     )
     accuracy_m = serializers.IntegerField(min_value=1, max_value=10_000)
     consent_version = serializers.CharField(max_length=80)
+    captured_at = serializers.DateTimeField(
+        required=False,
+        help_text=_CAPTURED_AT_HELP,
+    )
 
 
 class PartnerPresenceHeartbeatSerializer(serializers.Serializer[dict[str, object]]):
@@ -156,6 +175,10 @@ class PartnerPresenceHeartbeatSerializer(serializers.Serializer[dict[str, object
     )
     accuracy_m = serializers.IntegerField(required=False, min_value=1, max_value=10_000)
     consent_version = serializers.CharField(required=False, max_length=80)
+    captured_at = serializers.DateTimeField(
+        required=False,
+        help_text=_CAPTURED_AT_HELP + " Only with a location refresh.",
+    )
 
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
         location_fields = {"latitude", "longitude", "accuracy_m", "consent_version"}
@@ -164,6 +187,8 @@ class PartnerPresenceHeartbeatSerializer(serializers.Serializer[dict[str, object
             raise serializers.ValidationError(
                 "A location refresh requires latitude, longitude, accuracy_m, and consent_version.",
             )
+        if "captured_at" in attrs and not supplied_fields:
+            raise serializers.ValidationError("captured_at is only sent with a location refresh.")
         return attrs
 
 
@@ -172,7 +197,20 @@ class PartnerPresenceSessionRequestSerializer(serializers.Serializer[dict[str, o
 
 
 class PartnerPresenceSerializer(serializers.ModelSerializer[PartnerOnlineSession]):
+    instant_block_reason = serializers.SerializerMethodField()
+    background_reachable = serializers.SerializerMethodField()
     server_now = serializers.SerializerMethodField()
+
+    def get_instant_block_reason(self, session: PartnerOnlineSession) -> str | None:
+        from apps.partners.dispatch import instant_status  # noqa: PLC0415
+
+        return instant_status(session.partner)
+
+    def get_background_reachable(self, session: PartnerOnlineSession) -> bool:
+        from apps.partners.services.presence import partner_reachable_on_phone  # noqa: PLC0415
+
+        return partner_reachable_on_phone(session.partner_id)
+
     #: Online, but no instant or same-day offers until then, after missed visits
     #: (`fulfilment.visit_clock`). Null, or in the past, when there is no pause.
     instant_paused_until = serializers.DateTimeField(
@@ -187,6 +225,8 @@ class PartnerPresenceSerializer(serializers.ModelSerializer[PartnerOnlineSession
             "started_at",
             "last_persisted_heartbeat_at",
             "server_now",
+            "instant_block_reason",
+            "background_reachable",
             "instant_paused_until",
         )
         read_only_fields = fields

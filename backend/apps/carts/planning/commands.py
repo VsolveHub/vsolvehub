@@ -143,7 +143,7 @@ def _starts_by_item(
 
 
 @transaction.atomic
-def create_fulfilment_plan_set(  # noqa: PLR0912, PLR0915
+def create_fulfilment_plan_set(  # noqa: PLR0912
     *,
     customer: User,
     cart: Cart,
@@ -168,34 +168,33 @@ def create_fulfilment_plan_set(  # noqa: PLR0912, PLR0915
     submitted = dict(preferred_starts or {})
     if booking_mode == "INSTANT":
         groups = scheduling_groups(cart=locked_cart, area=service_area, at=now)
-        total_duration = sum(g.estimated_duration_minutes for g in groups)
-        variant_ids = {entry.item.variant_id for entry in items}
-        horizon_end = now + timedelta(days=settings.M1_SCHEDULED_MAX_DAYS + 1)
-        snapshot_obj = load_snapshot(
-            variant_ids=variant_ids,
-            area=service_area,
-            horizon_start=now,
-            horizon_end=horizon_end,
-            destination=address,
-        )
-        instant_avail = compute_instant_availability(
-            area=service_area,
-            snapshot=snapshot_obj,
-            duration=total_duration,
-            now=now,
-        )
-        if not instant_avail.is_available or instant_avail.earliest_starts_at is None:
-            raise FulfilmentPlanUnavailableApiError(
-                reasons=[
-                    {
-                        "cart_item_id": None,
-                        "reason": instant_avail.unavailable_reason or "instant_unavailable",
-                    }
-                ]
-            )
         for group in groups:
-            if group.key not in submitted:
-                submitted[group.key] = instant_avail.earliest_starts_at
+            variants = {
+                entry.item.variant_id for entry in items if entry.item.id in group.cart_item_ids
+            }
+            snapshot_obj = load_snapshot(
+                variant_ids=variants,
+                area=service_area,
+                horizon_start=now,
+                horizon_end=now + timedelta(days=1),
+                destination=address,
+            )
+            instant_avail = compute_instant_availability(
+                area=service_area,
+                snapshot=snapshot_obj,
+                duration=group.estimated_duration_minutes,
+                now=now,
+            )
+            if not instant_avail.is_available or instant_avail.earliest_starts_at is None:
+                raise FulfilmentPlanUnavailableApiError(
+                    reasons=[
+                        {
+                            "cart_item_id": None,
+                            "reason": instant_avail.unavailable_reason or "instant_unavailable",
+                        }
+                    ]
+                )
+            submitted[group.key] = instant_avail.earliest_starts_at
 
     starts_by_item = _starts_by_item(
         cart=locked_cart,
@@ -227,6 +226,8 @@ def create_fulfilment_plan_set(  # noqa: PLR0912, PLR0915
             rules=rules,
             area=service_area,
             preferred_start=earliest,
+            destination=address,
+            instant=booking_mode == "INSTANT",
         )
     except ValueError as exc:
         raise FulfilmentPlanUnavailableApiError(
@@ -241,6 +242,8 @@ def create_fulfilment_plan_set(  # noqa: PLR0912, PLR0915
                 area=service_area,
                 postal_code=address.postal_code,
                 starts_by_item=starts_by_item,
+                destination=address,
+                instant=booking_mode == "INSTANT",
                 policy=pricing,
             )
         )

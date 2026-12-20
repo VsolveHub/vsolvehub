@@ -14,6 +14,24 @@ const mockClient = {
 };
 
 const mockCompleteOrOpenCheckout = jest.fn();
+const mockRefresh = jest.fn();
+const mockFunding = { coupon_code: "SAVE100", coin_burn_amount: 50, expected_to_pay_paise: 235000 };
+
+jest.mock("@vsolve/query/native", () => ({
+  ...jest.requireActual("@vsolve/query/native"),
+  usePaymentBox: (_client: unknown, reference: unknown) =>
+    reference === null
+      ? { preview: null, funding: null, refresh: mockRefresh }
+      : { preview: { to_pay_paise: 235000 }, funding: mockFunding, refresh: mockRefresh },
+}));
+
+jest.mock("@/features/payment/view/pay-box", () => {
+  const { Text } = jest.requireActual("@vsolve/mobile-ui");
+  return {
+    PayBox: () => <Text>pay box</Text>,
+    AmountChangedNotice: () => <Text>amount changed</Text>,
+  };
+});
 
 jest.mock("@vsolve/mobile-core", () => ({
   getApiClient: () => mockClient,
@@ -148,7 +166,8 @@ describe("AmendmentPanel", () => {
 
     // Confirm dialog opens
     expect(await view.findByText("Accept this change?")).toBeTruthy();
-    const confirmBtn = await view.findByText("Yes, accept it");
+    expect(view.getByText("pay box")).toBeTruthy();
+    const confirmBtn = await view.findByText(/^Accept and pay/);
     fireEvent.press(confirmBtn);
 
     await waitFor(() => {
@@ -158,10 +177,52 @@ describe("AmendmentPanel", () => {
           params: expect.objectContaining({
             path: { engagement_amendment_id: "amend-1" },
           }),
+          body: mockFunding,
         }),
       );
       expect(mockCompleteOrOpenCheckout).toHaveBeenCalledWith("888");
     });
+  });
+
+  it("asks for the total again when it changed before the Customer accepted", async () => {
+    mockClient.GET.mockResolvedValue(
+      ok({
+        amendments: [
+          {
+            id: "amend-3",
+            kind: "CHANGE_ORDER",
+            status: "PROPOSED",
+            reason: "One more coat",
+            delta_paise: 250000,
+            currency: "INR",
+            lines: [],
+            stage_id: null,
+            responded_at: null,
+            applied_at: null,
+            created_at: "2026-08-11T10:00:00+05:30",
+            expires_at: "2026-08-12T10:00:00+05:30",
+          },
+        ],
+      }),
+    );
+    mockClient.POST.mockResolvedValueOnce({
+      data: undefined,
+      // The API's error envelope, as `apps.loyalty.exceptions` sends it.
+      error: { error: { code: "payment_preview_changed", message: "The amount changed.", details: null } },
+      response: new Response(null, { status: 409 }),
+    });
+
+    const view = await render(
+      <AmendmentPanel engagement={mockEngagement} nouns={mockNouns} />,
+      { wrapper: createWrapper() },
+    );
+
+    fireEvent.press(await view.findByText("Accept this change"));
+    fireEvent.press(await view.findByText(/^Accept and pay/));
+
+    expect(await view.findByText("amount changed")).toBeTruthy();
+    expect(mockRefresh).toHaveBeenCalled();
+    expect(mockCompleteOrOpenCheckout).not.toHaveBeenCalled();
   });
 
   it("handles decline mutation on decline press", async () => {

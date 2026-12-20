@@ -67,7 +67,7 @@ def test_go_online_flag_off_does_not_create_shift(
 
 @pytest.mark.django_db
 @patch("apps.partners.services.presence._assert_operational_eligibility")
-def test_go_online_flag_on_creates_and_reuses_shift(
+def test_go_online_flag_on_replaces_session_without_a_shift(
     _mock_elig, approved_partner: tuple[PartnerProfile, ServiceArea], partner_user: User
 ):
     profile, area = approved_partner
@@ -81,13 +81,7 @@ def test_go_online_flag_on_creates_and_reuses_shift(
             consent_version="v1",
         )
         assert session1.ended_at is None
-        shifts = list(PartnerShift.objects.filter(partner=profile, ended_at__isnull=True))
-        assert len(shifts) == 1
-        shift1 = shifts[0]
-        assert shift1.scheduled_end_at > timezone.now()
-
-        # Simulate returning to foreground / going online again: should reuse active shift
-        services.go_online(
+        session2 = services.go_online(
             user=partner_user,
             service_area_id=area.id,
             latitude=Decimal("17.441000"),
@@ -95,14 +89,15 @@ def test_go_online_flag_on_creates_and_reuses_shift(
             accuracy_m=15,
             consent_version="v1",
         )
-        shifts_after = list(PartnerShift.objects.filter(partner=profile, ended_at__isnull=True))
-        assert len(shifts_after) == 1
-        assert shifts_after[0].id == shift1.id
+        session1.refresh_from_db()
+        assert session1.end_reason == PartnerOnlineSession.EndReason.REPLACED
+        assert session2.ended_at is None
+        assert not PartnerShift.objects.filter(partner=profile).exists()
 
 
 @pytest.mark.django_db
 @patch("apps.partners.services.presence._assert_operational_eligibility")
-def test_go_offline_flag_on_ends_session_and_shift(
+def test_go_offline_flag_on_ends_the_only_session(
     _mock_elig, approved_partner: tuple[PartnerProfile, ServiceArea], partner_user: User
 ):
     profile, area = approved_partner
@@ -121,9 +116,7 @@ def test_go_offline_flag_on_ends_session_and_shift(
         assert session.ended_at is not None
         assert session.end_reason == PartnerOnlineSession.EndReason.PARTNER_OFFLINE
 
-        shift = PartnerShift.objects.get(partner=profile)
-        assert shift.ended_at is not None
-        assert shift.end_reason == PartnerShift.EndReason.PARTNER_LOGOUT
+        assert not PartnerShift.objects.filter(partner=profile).exists()
 
 
 @pytest.mark.django_db

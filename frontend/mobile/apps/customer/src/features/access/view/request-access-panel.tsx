@@ -1,14 +1,17 @@
 // Ported from frontend/apps/customer/features/access/view/request-access-panel.tsx, with the
 // unlock surface ported from unlock-panel.tsx. The A3 instant booking is the website's
 // `CrewDispatchPanel`; the A5 plan is its `VisitPlanCheckout` around the `VisitTracker`.
-import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { Badge, Button, EmptyState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { getApiClient, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import { Badge, Button, EmptyState, Skeleton, Text, buttonStyles, formatMoney } from "@vsolve/mobile-ui";
 import {
   bookingPhase,
   canCheckOutVisitPlan,
   canReadFullEstimates,
   unlockPhase,
   visitPlanPhase,
+  isPaymentPreviewChanged,
+  usePaymentBox,
+  type PaymentReference,
   type UnlockPhase,
 } from "@vsolve/query/native";
 import { Link } from "expo-router";
@@ -18,6 +21,7 @@ import { Pressable, View } from "react-native";
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
 import { useRateCardState } from "@/features/crew/queries";
 import { CrewDispatchPanel } from "@/features/crew/view/crew-dispatch-panel";
+import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { firstStageOf, toQuoteListView } from "@/features/quotes/adapters";
 import { useCustomerQuotes } from "@/features/quotes/queries";
 import { timelineLabel } from "@/features/quotes/view/quote-card";
@@ -121,23 +125,34 @@ function A3QuoteAccess({
   const teasers = teasersQuery.data === undefined ? null : toTeaserListView(teasersQuery.data);
   const phase = unlock === null ? null : unlockPhase(unlock);
   const priceLabel = unlockPriceLabel(unlock?.price_paise ?? null);
+  const reference: PaymentReference | null =
+    phase === "purchasable" || phase === "failed"
+      ? { kind: "QUOTE_UNLOCK", reference_id: requirementId }
+      : null;
+  const box = usePaymentBox(getApiClient(), reference);
 
   async function startUnlockPayment() {
+    const funding = box.funding;
+    if (funding === null) return;
     setHandoffError(null);
     try {
       const started = await checkout.mutateAsync({
         requirementId,
         isRetryAfterFailure: phase === "failed",
+        funding,
       });
       setIsHandingOff(true);
       await completeOrOpenCheckout(String(started.payment_attempt_id));
       void unlockQuery.refetch();
     } catch (error) {
+      if (isPaymentPreviewChanged(error)) void box.refresh();
       setHandoffError(error);
     } finally {
       setIsHandingOff(false);
     }
   }
+
+  const checkoutError = checkout.error ?? handoffError;
 
   if (isResolvingDoor || unlockQuery.isPending || teasersQuery.isPending) {
     return <Skeleton className="h-32 w-full" />;
@@ -190,15 +205,22 @@ function A3QuoteAccess({
         <UnlockAction
           phase={phase ?? "not_yet"}
           priceLabel={priceLabel}
+          payBox={reference ? <PayBox box={box} reference={reference} /> : null}
+          toPayPaise={box.preview?.to_pay_paise ?? null}
+          payDisabled={box.funding === null}
           requirementId={requirementId}
           isStarting={checkout.isPending || isHandingOff}
           onStart={() => profileGate.run(() => void startUnlockPayment())}
         />
-        <AccessRefusal
-          error={checkout.error ?? handoffError}
-          attempting="unlock these quotes"
-          supportAction={supportAction}
-        />
+        {isPaymentPreviewChanged(checkoutError) ? (
+          <AmountChangedNotice />
+        ) : (
+          <AccessRefusal
+            error={checkoutError}
+            attempting="unlock these quotes"
+            supportAction={supportAction}
+          />
+        )}
       </View>
       {profileGate.dialog}
     </Card>
@@ -229,16 +251,26 @@ function TeaserRow({ teaser }: { teaser: TeaserView }) {
 function UnlockAction({
   phase,
   priceLabel,
+  payBox,
+  toPayPaise,
+  payDisabled,
   requirementId,
   isStarting,
   onStart,
 }: {
   phase: UnlockPhase;
   priceLabel: string | null;
+  /** V Coins and To pay, shown above the button while the unlock can be bought. */
+  payBox: ReactNode;
+  /** The server's To pay, or null until it has answered. */
+  toPayPaise: number | null;
+  payDisabled: boolean;
   requirementId: string;
   isStarting: boolean;
   onStart: () => void;
 }) {
+  const amountLabel = toPayPaise === null ? priceLabel : formatMoney(toPayPaise);
+
   switch (phase) {
     case "unavailable":
       return (
@@ -270,14 +302,17 @@ function UnlockAction({
               back later.
             </Body>
           )}
-          <Button block loading={isStarting} loadingLabel="Starting your payment" disabled={priceLabel === null} onPress={onStart}>
-            {phase === "failed"
-              ? priceLabel === null
-                ? "Try again"
-                : `Try again — ${priceLabel}`
-              : priceLabel === null
-                ? "Unlock the quotes"
-                : `Unlock the quotes for ${priceLabel}`}
+          {payBox}
+          <Button block loading={isStarting} loadingLabel="Starting your payment" disabled={priceLabel === null || payDisabled} onPress={onStart}>
+            {toPayPaise === 0
+              ? "Confirm"
+              : phase === "failed"
+                ? amountLabel === null
+                  ? "Try again"
+                  : `Try again — ${amountLabel}`
+                : amountLabel === null
+                  ? "Unlock the quotes"
+                  : `Unlock the quotes for ${amountLabel}`}
           </Button>
         </View>
       );

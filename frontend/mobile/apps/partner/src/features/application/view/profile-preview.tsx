@@ -1,6 +1,7 @@
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { ApiRequestError, type Schemas } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import { ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
+import { ErrorState, Spinner, Text, useT, useTranslator } from "@vsolve/mobile-ui";
 import { useCurrentSession } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import { Check, CheckCircle2, MapPin, Pencil, User } from "lucide-react-native";
@@ -367,14 +368,17 @@ function ContactSection({ application }: SectionProps) {
 }
 
 function AboutSection({ application }: SectionProps) {
+  const { locale } = useTranslator();
+  const experience = application.track === "SERVICES" ? experienceLabel(application, locale) : "";
   const t = useT();
   return (
     <>
       <Row label={t("apply.about.fullName.label")} value={application.display_name || "Not set"} />
-      <Row
-        label={isListingTrack(application.track) ? "About you (optional)" : "About Your Work (Bio)"}
-        value={application.biography || "Not set"}
-      />
+      {!!experience && <Row label={t("apply.about.experience.label")} value={experience} />}
+      {(isListingTrack(application.track) || !!application.biography) && <Row
+        label={t(isListingTrack(application.track) ? "apply.about.bioListing.label" : "apply.about.bio.label")}
+        value={application.biography || t("apply.review.notSet")}
+      />}
     </>
   );
 }
@@ -421,9 +425,14 @@ function areaName(reference: ApplicationReference, id: string): string {
 }
 
 function AreasSection({ application, reference }: SectionProps) {
+  const t = useT();
+  if (application.base_postal_code && application.travel_radius_km) {
+    return <Text>{application.base_postal_code} · {t("prefs.km", { km: application.travel_radius_km })}</Text>;
+  }
   if (application.service_area_ids.length === 0) return <NotSet />;
   return (
     <View style={styles.chips}>
+      {!!application.travel_radius_km && <Text style={styles.chipText}>{t("prefs.km", { km: application.travel_radius_km })}</Text>}
       {application.service_area_ids.map((id) => (
         <View key={id} style={styles.chip}>
           <MapPin size={12} color="#453f37" strokeWidth={2} />
@@ -442,6 +451,10 @@ function HoursSection({ application, reference }: SectionProps) {
     return <Text style={styles.muted}>{t("screens.weCouldNotLoadYourHours")}</Text>;
   }
 
+  if (application.working_hours_required === false) {
+    return <Text>{t(!application.service_area_ids.length ? "apply.schedule.noHoursNeededYet" :
+      application.instant_only && application.service_variant_ids.length ? "prefs.instantNote" : "prefs.exempt")}</Text>;
+  }
   const rules = availability.data.rules.filter((rule) => rule.is_active);
   if (application.service_area_ids.length === 0 || rules.length === 0) return <NotSet />;
 

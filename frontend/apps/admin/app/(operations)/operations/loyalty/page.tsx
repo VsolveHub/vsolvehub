@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@vsolve/ui";
+import { Suspense } from "react";
 
 import { LoyaltyWorkspace } from "@/features/loyalty/view/loyalty-workspace";
 
@@ -13,9 +14,12 @@ export default function LoyaltyOperationsPage() {
     <div>
       <PageHeader
         title="Wallet and loyalty"
-        description="Wallet limits, V Coins campaigns and the referral program. Changes apply without a deploy; referrals keep the terms that applied when the friend signed up."
+        description="Customer wallets, V Coins and referrals: who has what, and the rules behind them."
       />
-      <LoyaltyWorkspace />
+      {/* Suspense: the workspace keeps its tab in the URL (`?tab=`). */}
+      <Suspense fallback={null}>
+        <LoyaltyWorkspace />
+      </Suspense>
     </div>
   );
 }

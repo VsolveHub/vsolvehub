@@ -6,6 +6,7 @@ from typing import cast
 from uuid import UUID
 
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Prefetch
 from django.db.models.query import QuerySet
 from django.http import HttpResponse
@@ -22,11 +23,13 @@ from rest_framework.views import APIView
 from apps.commerce.documents import order_invoice_spec, render_pdf, sample_booking_receipt_spec
 from apps.commerce.exceptions import PaymentConflictError, PaymentProviderUnavailableError
 from apps.commerce.models import Order, PaymentAttempt, Refund, TaxDocument
-from apps.commerce.providers import PaymentProviderError, get_payment_provider
+from apps.commerce.providers import PaymentProviderError, verify_razorpay_webhook
 from apps.commerce.serializers import (
     OrderSerializer,
     PaymentAttemptCreateSerializer,
     PaymentAttemptSerializer,
+    PaymentPreviewRequestSerializer,
+    PaymentPreviewSerializer,
     PublishedCancellationPolicySerializer,
     RefundCreateSerializer,
     RefundPageSerializer,
@@ -42,6 +45,8 @@ from apps.commerce.services import (
     record_verified_webhook,
     request_unit_refund,
 )
+from apps.commerce.services.customer_payments import load_requested_payment
+from apps.commerce.services.payment_preview import build_payment_preview
 from apps.foundation.services import execute_idempotent
 from apps.identity.models import User
 from apps.partners.permissions import (
@@ -53,6 +58,7 @@ from apps.pricing.selectors import current_cancellation_policy
 from common.errors.serializers import ApiErrorSerializer
 from common.pagination import OperationsNewestFirstPagination
 from common.schema import IDEMPOTENCY_KEY_HEADER
+from common.throttling import ThrottledWriteMixin
 
 RAZORPAY_SIGNATURE_HEADER = OpenApiParameter(
     name="X-Razorpay-Signature",
@@ -121,6 +127,8 @@ class PaymentAttemptCollectionView(APIView):
                     idempotency_key=key,
                     wallet_amount_paise=serializer.validated_data.get("wallet_amount_paise", 0),
                     coin_burn_amount=serializer.validated_data.get("coin_burn_amount", 0),
+                    coupon_code=serializer.validated_data.get("coupon_code", ""),
+                    expected_to_pay_paise=serializer.validated_data.get("expected_to_pay_paise"),
                 )
             except (PaymentAttempt.DoesNotExist, ValueError) as exc:
                 raise PaymentConflictError(str(exc)) from exc
@@ -140,6 +148,45 @@ class PaymentAttemptCollectionView(APIView):
         if result.replayed:
             response["Idempotent-Replay"] = "true"
         return response
+
+
+class PaymentPreviewView(ThrottledWriteMixin, APIView):
+    """What a payment would come to with a coupon, V Coins and the wallet. Changes nothing."""
+
+    permission_classes = (IsAuthenticated,)
+    # Limited per customer, because a secret coupon code could otherwise be guessed here.
+    throttle_scope = "payment_preview"
+
+    @extend_schema(
+        tags=["Payments"],
+        request=PaymentPreviewRequestSerializer,
+        responses={
+            200: PaymentPreviewSerializer,
+            400: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+            409: ApiErrorSerializer,
+        },
+    )
+    def post(self, request: Request) -> Response:
+        serializer = PaymentPreviewRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = cast(User, request.user)
+        try:
+            payment, started = load_requested_payment(data, customer=user)
+            preview = build_payment_preview(
+                customer=user,
+                payment=payment,
+                coupon_code=cast(str, data["coupon_code"]),
+                use_coins=bool(data["use_coins"]),
+                use_wallet=bool(data["use_wallet"]),
+                started=started,
+            )
+        except ObjectDoesNotExist as exc:
+            raise NotFound() from exc
+        except ValueError as exc:
+            raise PaymentConflictError(str(exc)) from exc
+        return Response(PaymentPreviewSerializer(preview).data)
 
 
 class PaymentAttemptDetailView(APIView):
@@ -235,6 +282,7 @@ def _normalise_webhook(payload: dict[str, object]) -> tuple[str, dict[str, objec
             "amount_paise": _positive_amount(entity.get("amount")),
             "currency": str(entity.get("currency", "")),
             "status": status_by_event[event_type],
+            "failure_reason": str(entity.get("error_description") or "")[:240],
         }
     if event_type.startswith("refund."):
         entity = _mapping(_mapping(event_payload.get("refund"), "refund").get("entity"), "entity")
@@ -273,8 +321,7 @@ class RazorpayWebhookView(APIView):
         event_id = request.headers.get("X-Razorpay-Event-Id", "")
         if not signature or not event_id:
             raise ValidationError("Webhook signature and event ID are required.")
-        provider = get_payment_provider(provider_code="razorpay")
-        if not provider.verify_webhook(body=raw_body, signature=signature):
+        if not verify_razorpay_webhook(body=raw_body, signature=signature):
             raise ValidationError("Webhook signature is invalid.", code="webhook_signature_invalid")
         try:
             decoded = json.loads(raw_body)
@@ -445,7 +492,7 @@ class OrderDetailView(APIView):
     def get(self, request: Request, order_id: UUID) -> Response:
         user = cast(User, request.user)
         order = get_object_or_404(
-            Order.objects.prefetch_related(
+            Order.objects.select_related("checkout").prefetch_related(
                 "bookings",
                 Prefetch("tax_documents", queryset=TaxDocument.objects.prefetch_related("lines")),
             ),
@@ -501,7 +548,9 @@ class TaxDocumentDownloadView(APIView):
     def get(self, request: Request, document_id: UUID) -> HttpResponse:
         user = cast(User, request.user)
         document = get_object_or_404(
-            TaxDocument.objects.prefetch_related("lines").select_related("order__customer"),
+            TaxDocument.objects.prefetch_related("lines").select_related(
+                "order__customer", "order__checkout"
+            ),
             id=document_id,
             order__customer=user,
         )

@@ -253,6 +253,10 @@ REST_FRAMEWORK = {
         # "Yes, I will wait" from the status link: one tap per visit, so a tight limit.
         "booking_status_answer": "10/min",
         "geocoding": "30/min",
+        "partner_coverage_preview": "60/min",
+        # The pay box (`commerce.views.PaymentPreviewView`), keyed per customer. Far above anyone
+        # flipping switches on a pay screen; low enough that coupon codes cannot be guessed.
+        "payment_preview": "30/min",
         "serviceability": "60/min",
         # M2 abuse controls (`M2-BE-803`), enforced by `common.throttling.ScopedWriteThrottle`
         # and keyed per authenticated user.
@@ -314,6 +318,9 @@ REST_FRAMEWORK = {
 M1_PARTNER_SEARCH_TIMEOUT_SECONDS = 180
 # The payment window for rentals, stays and other one-off payments.
 M1_PAYMENT_WINDOW_SECONDS = 300
+# How long an unpaid wallet top-up stays open. Longer than a booking because it holds nobody's time
+# or stock; long enough to finish a slow bank page or retry a declined card.
+WALLET_TOP_UP_WINDOW_SECONDS = 1800
 # How long a professional found for a home-visit booking is held for the Customer to pay (owner
 # decision 2026-11-29: 10 minutes; 5 left too many found professionals released unpaid). The
 # checkout and its payment follow this hold, so they expire with it. Tunable per environment.
@@ -354,6 +361,8 @@ M1_OFFER_STREAM_MAX_SECONDS = 300
 M1_OFFER_STREAM_REPLAY_SECONDS = 30
 M1_QUOTE_TTL_SECONDS = 15 * 60
 M1_PARTNER_OFFER_TIMEOUT_SECONDS = 45
+M1_INSTANT_OFFER_TIMEOUT_SECONDS = 30
+M1_INSTANT_RADII_KM = (2, 4, 6)
 M1_PARTNER_SEARCH_CANDIDATE_LIMIT = 3
 M1_PARTNER_UNDO_TIMEOUT_SECONDS = 120
 M1_CART_ITEM_LIMIT = env.int("M1_CART_ITEM_LIMIT", default=50)
@@ -480,7 +489,7 @@ BOOKING_FEE_GST_BASIS_POINTS = 1_800
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.140.0",
+    "VERSION": "1.152.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -1109,8 +1118,10 @@ M2_VISIT_SLOT_TOKEN_TTL_SECONDS = env.int("M2_VISIT_SLOT_TOKEN_TTL_SECONDS", def
 M2_VISIT_PLAN_HOLD_SECONDS = env.int("M2_VISIT_PLAN_HOLD_SECONDS", default=1800)
 PARTNER_PRESENCE_TTL_SECONDS = env.int("PARTNER_PRESENCE_TTL_SECONDS", default=90)
 # 7200: a Partner whose phone OneSignal can reach stays online with the app closed, because the
-# offer rings the phone. Two hours without opening the app ends it, and so does missing
-# `PARTNER_MAX_CONSECUTIVE_MISSED_OFFERS` offers in a row; either way the Partner is told.
+# offer rings the phone. Every heartbeat renews it, including the location reports the Android
+# app sends in the background, so this is an inactivity limit, not a session length: two hours
+# with no heartbeat at all ends it, and so does missing `PARTNER_MAX_CONSECUTIVE_MISSED_OFFERS`
+# offers in a row; either way the Partner is told.
 PARTNER_PRESENCE_BACKGROUND_TTL_SECONDS = env.int(
     "PARTNER_PRESENCE_BACKGROUND_TTL_SECONDS", default=7200
 )
@@ -1126,6 +1137,12 @@ PARTNER_LOCATION_MAX_ACCURACY_METERS = env.int(
 PARTNER_LOCATION_STALE_SECONDS = env.int(
     "PARTNER_LOCATION_STALE_SECONDS",
     default=30 * 60,
+)
+# A phone online in the background reports roughly every ten minutes. When its newest fix is this
+# old, the Partner gets one "Refresh your location" notice, before the fix turns stale above.
+PARTNER_LOCATION_REMINDER_SECONDS = env.int(
+    "PARTNER_LOCATION_REMINDER_SECONDS",
+    default=20 * 60,
 )
 
 # Wave: the A5 arrival code.
@@ -1238,6 +1255,22 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.assignments.tasks.reconcile_booking_group_dispatch",
         "schedule": 10.0,
     },
+    "stays-process-monetisation": {
+        "task": "apps.stay.tasks.process_stay_monetisation",
+        "schedule": 3600.0,
+    },
+    "stays-expire-stale-enquiries": {
+        "task": "apps.stay.tasks.expire_stale_stay_enquiries",
+        "schedule": 3600.0,
+    },
+    "stays-expire-stale-visits": {
+        "task": "apps.stay.tasks.expire_stale_stay_visits",
+        "schedule": 3600.0,
+    },
+    "stays-process-bookings": {
+        "task": "apps.stay.tasks.process_stay_bookings",
+        "schedule": 3600.0,
+    },
     "rides-expire-captain-passes": {
         "task": "apps.rides.tasks.expire_captain_passes",
         "schedule": 60.0,
@@ -1314,6 +1347,10 @@ CELERY_BEAT_SCHEDULE = {
     "reconcile-partner-presence-sessions": {
         "task": "apps.partners.tasks.reconcile_partner_presence_sessions",
         "schedule": 60.0,
+    },
+    "remind-partners-to-refresh-location": {
+        "task": "apps.partners.tasks.remind_partners_to_refresh_location",
+        "schedule": 120.0,
     },
     "reconcile-partner-shifts": {
         "task": "apps.partners.tasks.reconcile_partner_shifts",

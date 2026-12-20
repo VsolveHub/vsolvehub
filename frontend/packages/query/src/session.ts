@@ -14,7 +14,7 @@ import {
   type ApiClient,
   type Schemas,
 } from "@vsolve/api-client";
-import { useEffect } from "react";
+import { createContext, useContext, useEffect } from "react";
 
 import { SESSION_STATE } from "./freshness";
 import { queryKeys } from "./keys";
@@ -456,11 +456,29 @@ export function useVerifyOtp(
 }
 
 /**
+ * Where this app signs people in, base path included. Set once on `QueryProvider`.
+ *
+ * Operations has no `/login`: its sign-in form is its front page. And behind the shared gateway
+ * `/login` is the customer app, so `/ops` and `/partner` have to name their own.
+ */
+export const SignInPathContext = createContext("/login");
+
+/** Where to go after signing out, or null when already on the sign-in page. */
+export function afterSignOutPath(pathname: string, signInPath: string): string | null {
+  // Only a page that is nothing but a login can be stayed on. Operations' front page is also its
+  // signed-in home, so it still has to reload.
+  const onLoginPage =
+    signInPath.endsWith("/login") &&
+    (pathname === signInPath || pathname.startsWith(`${signInPath}/`));
+  return onLoginPage ? null : signInPath;
+}
+
+/**
  * Drops browser state that would otherwise follow the next person into a new
  * application. The CSRF token lives in a module variable, so a client-side
  * route change keeps it; a full navigation is what actually forgets it.
  */
-function leaveSignedInApp(): void {
+function leaveSignedInApp(signInPath: string): void {
   clearAllIdempotencyKeys();
   if (typeof window === "undefined") return;
   try {
@@ -468,10 +486,10 @@ function leaveSignedInApp(): void {
   } catch {
     // Storage can be blocked. The cookie expiry is the credential.
   }
-  const path = window.location.pathname;
-  if (path === "/login" || path.startsWith("/login/")) return;
+  const target = afterSignOutPath(window.location.pathname, signInPath);
+  if (target === null) return;
   try {
-    window.location.assign("/login");
+    window.location.assign(target);
   } catch {
     // jsdom has no navigation. The cache clear above still stands.
   }
@@ -479,6 +497,7 @@ function leaveSignedInApp(): void {
 
 export function useLogout(apiClient: ApiClient): UseMutationResult<void, Error, void> {
   const queryClient = useQueryClient();
+  const signInPath = useContext(SignInPathContext);
 
   return useMutation({
     mutationFn: async () => {
@@ -498,7 +517,7 @@ export function useLogout(apiClient: ApiClient): UseMutationResult<void, Error, 
     onSettled: () => {
       queryClient.clear();
       publishToTabs({ type: "session.logout" });
-      leaveSignedInApp();
+      leaveSignedInApp(signInPath);
     },
     retry: false,
   });

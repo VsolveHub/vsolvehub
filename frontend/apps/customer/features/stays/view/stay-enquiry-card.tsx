@@ -26,6 +26,9 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
   const [confirming, setConfirming] = useState(false);
   const statusInfo = getEnquiryStatusBadge(enquiry.status);
   const cancellable = canCancelStayEnquiry(enquiry.status);
+  const ownerShown =
+    Boolean(enquiry.host_phone) ||
+    ["SUBMITTED", "RESPONDED", "CONFIRMED"].includes(enquiry.status ?? "");
 
   const cancel = useMutation({
     mutationFn: () => cancelStayEnquiry(enquiry.id),
@@ -90,7 +93,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
         </div>
       </div>
 
-      {enquiry.host_phone ? (
+      {ownerShown ? (
         <div className="mt-4 flex flex-col gap-2">
           {enquiry.status === "SUBMITTED" ? (
             <p className="text-xs font-medium text-text">
@@ -120,11 +123,6 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
             Host Message ({enquiry.responded_at ? formatDate(enquiry.responded_at) : "Recently"}):
           </div>
           <p className="whitespace-pre-line leading-relaxed">{enquiry.host_response}</p>
-        </div>
-      ) : enquiry.status === "SUBMITTED" && !enquiry.host_phone ? (
-        <div className="mt-3 flex items-center gap-2 text-xs text-text-secondary">
-          <Clock className="size-3.5 text-text-secondary" />
-          <span>The owner will call you shortly.</span>
         </div>
       ) : null}
 

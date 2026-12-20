@@ -102,9 +102,37 @@ function visitPlanState(
   };
 }
 
+const PREVIEW_PATH = "/api/v1/customer/payment-preview/";
+
+const preview: Schemas["PaymentPreview"] = {
+  amount_paise: 9900,
+  price_paise: 9900,
+  taxes_and_fee_paise: 0,
+  deposit_paise: 0,
+  payment_attempt_id: null,
+  coupon: null,
+  coupon_error: null,
+  coins: {
+    allowed: true,
+    usable_coins: 0,
+    saving_paise: 0,
+    applied_coins: 0,
+    discount_paise: 0,
+    spendable_coins: 0,
+    pending_coins: 0,
+    next_unlock_coins: 0,
+    next_unlock_at: null,
+  },
+  wallet: { allowed: false, balance_paise: 0, applied_paise: 0 },
+  to_pay_paise: 9900,
+};
+
 const checkout: Schemas["AccessCheckout"] = {
   payment_attempt_id: "attempt-1",
   amount_paise: 9900,
+  coupon_discount_paise: 0,
+  coin_discount_paise: 0,
+  razorpay_amount_paise: 9900,
   currency: "INR",
   provider: "fake",
   provider_order_id: "fake_order_attempt_1",
@@ -158,7 +186,10 @@ describe("request-detail visit payment", () => {
     fireEvent.click(payButton);
 
     expect(await screen.findByRole("dialog", { name: "Pay for the visits" })).toBeInTheDocument();
-    expect(client.POST).not.toHaveBeenCalled();
+    expect(client.POST).not.toHaveBeenCalledWith(
+      "/api/v1/requirements/{requirement_id}/visit-plan/checkout/",
+      expect.anything(),
+    );
   });
 
   it("starts checkout and opens Razorpay for it after confirmation", async () => {
@@ -166,6 +197,9 @@ describe("request-detail visit payment", () => {
     client.POST.mockImplementation((path: string) => {
       if (path === "/api/v1/requirements/{requirement_id}/visit-plan/checkout/") {
         return Promise.resolve(ok(checkout, 201));
+      }
+      if (path === PREVIEW_PATH) {
+        return Promise.resolve(ok(preview));
       }
       return Promise.resolve(ok({}));
     });
@@ -175,12 +209,18 @@ describe("request-detail visit payment", () => {
       await screen.findByRole("button", { name: "Pay ₹99 and lock the visits" }),
     );
     const dialog = await screen.findByRole("dialog", { name: "Pay for the visits" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Pay ₹99" }));
+    const pay = within(dialog).getByRole("button", { name: "Pay ₹99" });
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.click(pay);
 
     await waitFor(() =>
       expect(handoff.complete).toHaveBeenCalledWith("attempt-1", expect.anything()),
     );
-    expect(client.POST).toHaveBeenCalledTimes(1);
+    expect(
+      client.POST.mock.calls.filter(
+        ([path]) => path === "/api/v1/requirements/{requirement_id}/visit-plan/checkout/",
+      ),
+    ).toHaveLength(1);
   });
 
   it("shows the server-provided share for every visit", async () => {
@@ -256,7 +296,7 @@ function scheduledVisit(id: string): Schemas["SiteVisit"] {
       display_name: "M2 Demo Vendor 1",
       business_type: "INDIVIDUAL",
       is_verified: true,
-      experience_years: 6,
+      experience_band: "", experience_years: 6,
       photo_url: null,
     },
     fee_paise: 4950,

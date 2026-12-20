@@ -38,10 +38,12 @@ from .capture import (
     _validate_payment_amount,
     apply_provider_payment,
     capture_authorized_payment,
+    complete_if_nothing_to_pay,
 )
 from .payments import (
     _locked_payment_context,
     create_provider_order,
+    ensure_same_funding,
     initiate_payment_attempt,
     initiate_standalone_payment_attempt,
 )
@@ -89,7 +91,9 @@ __all__ = [
     "apply_provider_payment",
     "attempt_belongs_to",
     "capture_authorized_payment",
+    "complete_if_nothing_to_pay",
     "create_provider_order",
+    "ensure_same_funding",
     "initiate_payment_attempt",
     "initiate_standalone_payment_attempt",
     "process_payment_webhook",

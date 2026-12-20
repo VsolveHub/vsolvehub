@@ -1,5 +1,4 @@
 import uuid
-from datetime import timedelta
 
 import pytest
 from django.utils import timezone
@@ -10,9 +9,9 @@ from apps.identity.models import User
 from apps.locations.models import ServiceArea
 from apps.partners.models import (
     PartnerLocation,
+    PartnerOnlineSession,
     PartnerProfile,
     PartnerPushSubscription,
-    PartnerShift,
 )
 
 pytestmark = pytest.mark.django_db
@@ -303,7 +302,7 @@ def test_push_subscription_instant_eligibility(auth_client: APIClient, partner_u
     area = ServiceArea.objects.create(slug="eligibility-area", name="Eligibility Area")
     now = timezone.now()
 
-    # Initially no shift, no location -> instant_eligible is False
+    # Initially no session, no location -> instant_eligible is False
     sub_id = str(uuid.uuid4())
     res1 = auth_client.post(
         "/api/v1/partner/push-subscriptions/sync/",
@@ -313,13 +312,7 @@ def test_push_subscription_instant_eligibility(auth_client: APIClient, partner_u
     assert res1.status_code == status.HTTP_201_CREATED
     assert res1.json()["instant_eligible"] is False
 
-    # Add active shift
-    PartnerShift.objects.create(
-        partner=profile,
-        service_area=area,
-        started_at=now - timedelta(hours=1),
-        scheduled_end_at=now + timedelta(hours=3),
-    )
+    PartnerOnlineSession.objects.create(partner=profile, service_area=area)
 
     # Still missing fresh location
     res2 = auth_client.post(

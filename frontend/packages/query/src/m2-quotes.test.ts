@@ -25,9 +25,11 @@ function visitPlanState(status: string | null): VisitPlanState {
             shares: [],
           },
     available_tiers: [],
+    hold_expires_at: null,
     visits: [],
     checkout_available: false,
     can_read_full_estimates: false,
+    hold_expires_at: null,
     server_now: "2026-08-16T10:00:00Z",
   } as VisitPlanState;
 }

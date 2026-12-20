@@ -30,7 +30,7 @@ def attempt_belongs_to(*, attempt: PaymentAttempt, customer_id: UUID) -> bool:
     return _standalone_attempt_belongs_to(attempt=attempt, customer_id=customer_id)
 
 
-def _standalone_attempt_belongs_to(*, attempt: PaymentAttempt, customer_id: UUID) -> bool:
+def _standalone_attempt_belongs_to(*, attempt: PaymentAttempt, customer_id: UUID) -> bool:  # noqa: PLR0912
     """Whose charge is a checkout-free `PaymentAttempt`?
 
     Deliberately **not** `@transaction.atomic`. It is three `.exists()` reads, it is only ever
@@ -116,6 +116,18 @@ def _standalone_attempt_belongs_to(*, attempt: PaymentAttempt, customer_id: UUID
         from apps.stay.models import StaySubscription  # noqa: PLC0415
 
         owned = StaySubscription.objects.filter(
+            payment_attempt=attempt, host__user_id=customer_id
+        ).exists()
+    elif purpose == PaymentAttempt.Purpose.A9_STAY_CONTACT_PLAN:
+        from apps.stay.models import StayContactPass  # noqa: PLC0415
+
+        owned = StayContactPass.objects.filter(
+            payment_attempt=attempt, customer_id=customer_id
+        ).exists()
+    elif purpose == PaymentAttempt.Purpose.A9_STAY_FEATURED_SLOT:
+        from apps.stay.models import StayFeaturedSlot  # noqa: PLC0415
+
+        owned = StayFeaturedSlot.objects.filter(
             payment_attempt=attempt, host__user_id=customer_id
         ).exists()
     elif purpose == PaymentAttempt.Purpose.RIDE_CAPTAIN_PASS:
@@ -211,7 +223,7 @@ def simulate_capture(*, attempt_id: UUID, customer_id: UUID) -> Order | None:
     payment = FakePaymentProvider.record_payment(
         provider_payment_id=f"fake_pay_{attempt.id.hex}",
         provider_order_id=attempt.provider_order_id,
-        amount_paise=attempt.amount_paise,
+        amount_paise=attempt.gateway_amount_paise,
         currency=attempt.currency,
     )
     return apply_provider_payment(payment=payment, provider_code=FakePaymentProvider.code)

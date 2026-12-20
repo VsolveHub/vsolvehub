@@ -1,49 +1,40 @@
-"""Deterministic candidate ordering, recorded so Operations can explain it.
+"""Mode-aware dispatch with recorded, reproducible eligibility and workload factors."""
 
-There is no business ranking in M1. Candidate order is a stable sort on Partner UUID —
-arbitrary, but reproducible. Explainability here is therefore not about justifying a
-score, because no code computes one. It is about recording honestly what actually decided
-the order, and giving every Partner who was considered and passed over a named reason
-rather than silent absence from a queryset.
-
-The pool is bounded to the unit's service area on purpose. A wider pool would be both
-unbounded to compute and a disclosure of Partner identities with no bearing on the job.
-The boundary is written into the document so a reader can see where the explanation stops.
-
-Same-day units also require an active `PartnerOnlineSession` (spec §11.1). Advance
-units do not — nobody toggles online on Sunday for a Tuesday job. The boundary is the
-same horizon as reachability: `requested_start <= now + M1_TODAY_LEAD_TIME_MINUTES`.
-"""
-
-import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from statistics import median_low
 from typing import Final
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
 from psycopg.types.range import Range
 
-from apps.assignments.models import AssignmentAttempt, Reservation
-from apps.carts.availability import schedule_available_partner_ids
+from apps.assignments.models import AssignmentAttempt, PartnerOffer, Reservation
+from apps.carts.availability import (
+    AvailabilitySnapshot,
+    earliest_reachable,
+    snapshot_for_pool,
+)
 from apps.carts.models import BookingGroup, FulfilmentUnit
-from apps.identity.account_status import account_is_closing, pending_deletion_user_ids
-from apps.mobile.models import PushDevice
+from apps.identity.account_status import pending_deletion_user_ids
+from apps.partners.coverage import coverage_filter
+from apps.partners.dispatch import (
+    accepts_scheduled,
+    active_sessions,
+    distance_to,
+    in_range,
+    instant_status,
+)
 from apps.partners.models import (
     PartnerApplication,
-    PartnerLocation,
-    PartnerOnlineSession,
     PartnerProfile,
-    PartnerPushSubscription,
-    PartnerShift,
 )
 
-logger = logging.getLogger(__name__)
-
-RANKING_POLICY: Final[str] = "service_area_stable_uuid"
-RANKING_POLICY_VERSION: Final[int] = 1
+RANKING_POLICY: Final[str] = "travel_band_workload_rotation"
+RANKING_POLICY_VERSION: Final[int] = 2
 
 
 class ExclusionReason(models.TextChoices):
@@ -58,16 +49,26 @@ class ExclusionReason(models.TextChoices):
     PUSH_OPTED_OUT = "PUSH_OPTED_OUT", "Push notifications opted out"
     PUSH_PERMISSION_DENIED = "PUSH_PERMISSION_DENIED", "Push permission denied"
     PUSH_SUBSCRIPTION_STALE = "PUSH_SUBSCRIPTION_STALE", "Push subscription is stale"
+    TOO_FAR = "outside_travel_range", "Outside travel range"
+    CANNOT_ARRIVE = "cannot_arrive", "Cannot reach the arrival window"
+    PENDING_OFFER = "pending_offer", "Has another overlapping offer"
     LOCATION_STALE = "location_stale", "Location fix is stale"
     ALREADY_BOOKED = "already_booked", "Already booked at the requested time"
     #: Paused from instant and same-day offers after missed visits (`fulfilment.visit_clock`).
     INSTANT_PAUSED = "instant_paused", "Paused from instant jobs after missed visits"
+    #: Instant jobs only, scheduled jobs paused, or no current agreement to automatic scheduled
+    #: assignment (`partners.dispatch.accepts_scheduled`). Named so Operations can see why.
+    NOT_ACCEPTING_SCHEDULED = (
+        "not_accepting_scheduled",
+        "Not accepting scheduled jobs (instant only, paused or not agreed)",
+    )
 
 
 @dataclass(frozen=True, slots=True)
 class CandidateEvaluation:
     partner: PartnerProfile
     exclusions: tuple[str, ...]
+    factors: dict[str, object] = field(default_factory=dict)
 
     @property
     def included(self) -> bool:
@@ -87,11 +88,12 @@ class UnitRanking:
     def provenance(self, *, unit: FulfilmentUnit, selected: PartnerProfile) -> dict[str, object]:
         """Build the Operations-readable record of this decision."""
 
+        factors = {item.partner.id: item.factors for item in self.evaluations}
         ranked: list[dict[str, object]] = [
             {
                 "partner_id": str(partner.id),
                 "rank": index,
-                "factors": {"tiebreak_partner_id": str(partner.id)},
+                "factors": factors[partner.id],
             }
             for index, partner in enumerate(self.ordered, start=1)
         ]
@@ -144,280 +146,212 @@ def is_same_day_unit(*, unit: FulfilmentUnit, now: datetime | None = None) -> bo
     return unit.requested_start <= clock + timedelta(minutes=settings.M1_TODAY_LEAD_TIME_MINUTES)
 
 
-def _exclusions_for(  # noqa: PLR0912
+def _workload(
+    ids: list[UUID], *, unit: FulfilmentUnit, starts_at: datetime, instant: bool
+) -> dict[UUID, int]:
+    """Minutes of reserved work on the visit day (instant) or its local Monday-Sunday week."""
+    local = starts_at.astimezone(ZoneInfo(unit.service_area.timezone))
+    start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    if not instant:
+        start -= timedelta(days=start.weekday())
+    end = start + timedelta(days=1 if instant else 7)
+    rows = Reservation.objects.filter(
+        partner_id__in=ids,
+        status__in=(Reservation.Status.TENTATIVE, Reservation.Status.CONFIRMED),
+        occupied_range__overlap=Range(start, end, "[)"),
+    ).exclude(fulfilment_unit=unit)
+    minutes: dict[UUID, int] = {}
+    for pid, occupied in rows.values_list("partner_id", "occupied_range"):
+        work_end = occupied.upper - timedelta(minutes=settings.M1_TURNAROUND_MINUTES)
+        overlap = min(end, work_end) - max(start, occupied.lower)
+        minutes[pid] = minutes.get(pid, 0) + max(0, int(overlap.total_seconds() // 60))
+    return minutes
+
+
+def _pending_offers(unit: FulfilmentUnit, ids: list[UUID], now: datetime) -> set[UUID]:
+    buffer = timedelta(minutes=settings.M1_TURNAROUND_MINUTES)
+    end = unit.requested_start + timedelta(minutes=unit.estimated_duration_minutes) + buffer
+    rows = PartnerOffer.objects.filter(
+        partner_id__in=ids,
+        status=PartnerOffer.Status.OFFERED,
+        expires_at__gt=now,
+        fulfilment_unit__requested_start__lt=end,
+    ).exclude(fulfilment_unit=unit)
+    return {
+        pid
+        for pid, start, duration in rows.values_list(
+            "partner_id",
+            "fulfilment_unit__requested_start",
+            "fulfilment_unit__estimated_duration_minutes",
+        )
+        if start + timedelta(minutes=duration) + buffer > unit.requested_start
+    }
+
+
+def _capacity_reason(
     *,
-    candidate: PartnerProfile,
-    required: frozenset[str],
-    attempted: frozenset[str],
-    online_partner_ids: frozenset[UUID],
-    require_online: bool,
-    feature_push_gated: bool,
-    active_shift_ids: frozenset[UUID],
-    push_capable_ids: frozenset[UUID],
-    fresh_location_ids: frozenset[UUID],
-    schedule_available_ids: frozenset[UUID],
-    booked_ids: frozenset[UUID],
-    closing_user_ids: frozenset[UUID] | None = None,
-    freshness_cutoff: datetime | None = None,
-    unit_id: UUID | None = None,
-    now: datetime | None = None,
-) -> tuple[str, ...]:
+    unit: FulfilmentUnit,
+    start: datetime,
+    snapshot: AvailabilitySnapshot,
+    pid: UUID,
+    instant: bool,
+    now: datetime,
+) -> str | None:
+    duration = unit.estimated_duration_minutes
+    if (
+        not instant
+        and not snapshot.project_visit
+        and not accepts_scheduled(
+            snapshot._partners[pid], consented=pid in snapshot.scheduled_consented
+        )
+    ):
+        return ExclusionReason.NOT_ACCEPTING_SCHEDULED
+    available = (
+        snapshot.leave_allows(pid, start, duration)
+        if instant
+        else snapshot._schedule_allows(pid, starts_at=start, duration_minutes=duration)
+    )
+    if not available:
+        return ExclusionReason.UNAVAILABLE_AT_START
+    if snapshot._is_reserved(pid, starts_at=start, duration_minutes=duration):
+        return ExclusionReason.ALREADY_BOOKED
+    deadline = start + timedelta(minutes=unit.arrival_window_minutes if instant else 0)
+    if earliest_reachable(snapshot=snapshot, partner_id=pid, now=now) > deadline:
+        return ExclusionReason.CANNOT_ARRIVE
+    return None
+
+
+def _travel_band(km: float | None, instant: bool) -> int | None:
+    if km is None:
+        return None
+    if instant:
+        return next((r for r in settings.M1_INSTANT_RADII_KM if km <= r), None)
+    return int(km // 5)
+
+
+def _profile_exclusions(
+    partner: PartnerProfile, required: set[UUID], closing: set[UUID]
+) -> list[str]:
     reasons: list[str] = []
-    application = getattr(candidate, "application", None)
-    closing = (
-        candidate.user_id in closing_user_ids
-        if closing_user_ids is not None
-        else account_is_closing(candidate.user_id)
-    )
-    if application is None or closing or application.status != PartnerApplication.Status.APPROVED:
+    app = getattr(partner, "application", None)
+    if (
+        app is None
+        or app.status != PartnerApplication.Status.APPROVED
+        or partner.user_id in closing
+    ):
         reasons.append(ExclusionReason.APPLICATION_NOT_APPROVED)
-    offered = {str(link.variant_id) for link in candidate.service_links.all() if link.is_active}
-    if not required or not required.issubset(offered):
+    skills = {link.variant_id for link in partner.service_links.all() if link.is_active}
+    if not required or not required.issubset(skills):
         reasons.append(ExclusionReason.VARIANT_NOT_OFFERED)
-    if str(candidate.id) in attempted:
-        reasons.append(ExclusionReason.ALREADY_ATTEMPTED)
-
-    paused_until = candidate.instant_paused_until
-    if require_online and paused_until is not None and paused_until > (now or timezone.now()):
-        reasons.append(ExclusionReason.INSTANT_PAUSED)
-    elif require_online:
-        if feature_push_gated:
-            if candidate.id not in active_shift_ids:
-                reasons.append(ExclusionReason.NO_ACTIVE_SHIFT)
-            elif candidate.id not in push_capable_ids:
-                sub = (
-                    PartnerPushSubscription.objects.filter(partner_id=candidate.id)
-                    .order_by("-updated_at")
-                    .first()
-                )
-                if sub is None:
-                    reasons.append(ExclusionReason.NO_ACTIVE_PUSH_SUBSCRIPTION)
-                    logger.info(
-                        "dispatch_candidate_excluded_no_active_subscription",
-                        extra={
-                            "partner_id": str(candidate.id),
-                            "unit_id": str(unit_id) if unit_id else "",
-                            "exclusion_reason": "NO_ACTIVE_PUSH_SUBSCRIPTION",
-                        },
-                    )
-                elif sub.permission_state.lower() == "denied":
-                    reasons.append(ExclusionReason.PUSH_PERMISSION_DENIED)
-                    logger.info(
-                        "dispatch_candidate_excluded_permission_denied",
-                        extra={
-                            "partner_id": str(candidate.id),
-                            "unit_id": str(unit_id) if unit_id else "",
-                            "exclusion_reason": "PUSH_PERMISSION_DENIED",
-                        },
-                    )
-                elif not sub.opted_in or not sub.is_active:
-                    reasons.append(ExclusionReason.PUSH_OPTED_OUT)
-                    logger.info(
-                        "dispatch_candidate_excluded_opted_out",
-                        extra={
-                            "partner_id": str(candidate.id),
-                            "unit_id": str(unit_id) if unit_id else "",
-                            "exclusion_reason": "PUSH_OPTED_OUT",
-                        },
-                    )
-                elif freshness_cutoff and sub.last_verified_at < freshness_cutoff:
-                    reasons.append(ExclusionReason.PUSH_SUBSCRIPTION_STALE)
-                    logger.info(
-                        "dispatch_candidate_excluded_stale_subscription",
-                        extra={
-                            "partner_id": str(candidate.id),
-                            "unit_id": str(unit_id) if unit_id else "",
-                            "exclusion_reason": "PUSH_SUBSCRIPTION_STALE",
-                        },
-                    )
-                else:
-                    reasons.append(ExclusionReason.NO_ACTIVE_PUSH_SUBSCRIPTION)
-                    logger.info(
-                        "dispatch_candidate_excluded_no_active_subscription",
-                        extra={
-                            "partner_id": str(candidate.id),
-                            "unit_id": str(unit_id) if unit_id else "",
-                            "exclusion_reason": "NO_ACTIVE_PUSH_SUBSCRIPTION",
-                        },
-                    )
-            elif candidate.id not in fresh_location_ids:
-                reasons.append(ExclusionReason.LOCATION_STALE)
-        elif candidate.id not in online_partner_ids:
-            reasons.append(ExclusionReason.OFFLINE_FOR_SAME_DAY)
-
-    # Availability is read last so a Partner excluded for the wrong service is not also
-    # reported as unavailable.
-    if not reasons and candidate.id not in schedule_available_ids:
-        reasons.append(ExclusionReason.UNAVAILABLE_AT_START)
-    if not reasons and candidate.id in booked_ids:
-        reasons.append(ExclusionReason.ALREADY_BOOKED)
-    return tuple(reasons)
+    return reasons
 
 
-def _booked_partner_ids(*, unit: FulfilmentUnit, partner_ids: list[UUID]) -> frozenset[UUID]:
-    """Partners in the pool holding a live reservation that overlaps this unit's occupied range.
+def _last_attempts(ids: list[UUID], *, instant: bool) -> dict[UUID, datetime]:
+    mode = BookingGroup.BookingMode.INSTANT if instant else BookingGroup.BookingMode.SCHEDULED
+    attempts = AssignmentAttempt.objects.filter(
+        candidate_id__in=ids,
+        fulfilment_unit__booking_group__booking_mode=mode,
+    )
+    return {
+        row["candidate_id"]: row["at"]
+        for row in attempts.values("candidate_id").annotate(at=models.Max("created_at"))
+    }
 
-    Widened by `M1_TURNAROUND_MINUTES`, the same range `directly_assign` and `accept_unit_offer`
-    write and the planner's `_eligible_partner_ids` probes, so a Partner ranking treats as free is
-    one the exclusion constraint will accept. The unit's own holds are left out: a held unit's
-    Partner is not busy with somebody else, and Operations reads this ranking for held units.
+
+def evaluate_unit_candidates(
+    unit: FulfilmentUnit, *, accepting: UUID | None = None, rescheduling_at: datetime | None = None
+) -> UnitRanking:
+    """Use the same checks for initial dispatch, an acceptance or a new scheduled slot.
+
+    A previous attempt belongs to the initial search. It cannot exclude the partner
+    accepting that offer or the partner keeping a booking at a different time.
     """
-
-    if not partner_ids:
-        return frozenset()
-    occupied = Range(
-        unit.requested_start,
-        unit.requested_start
-        + timedelta(minutes=unit.estimated_duration_minutes + settings.M1_TURNAROUND_MINUTES),
-        "[)",
-    )
-    return frozenset(
-        Reservation.objects.filter(
-            partner_id__in=partner_ids,
-            status__in=(Reservation.Status.TENTATIVE, Reservation.Status.CONFIRMED),
-            occupied_range__overlap=occupied,
-        )
-        .exclude(fulfilment_unit=unit)
-        .values_list("partner_id", flat=True)
-        .distinct()
-    )
-
-
-def evaluate_unit_candidates(unit: FulfilmentUnit) -> UnitRanking:
-    """Classify every Partner in the unit's service area as ranked or excluded."""
-
-    required = frozenset(str(value) for value in unit_variant_ids(unit))
-    attempted = frozenset(
-        str(value)
-        for value in AssignmentAttempt.objects.filter(fulfilment_unit=unit).values_list(
-            "candidate_id", flat=True
-        )
-    )
-    pool = list(
-        PartnerProfile.objects.filter(
-            service_area_links__service_area=unit.service_area,
-            service_area_links__is_active=True,
-        )
-        .select_related("application")
-        .prefetch_related("service_links")
-        .distinct()
-        .order_by("id")
-    )
-    pool_ids = [partner.id for partner in pool]
-    require_online = is_same_day_unit(unit=unit)
-    feature_push_gated = getattr(settings, "FEATURE_PUSH_GATED_INSTANT", False)
     now = timezone.now()
-    freshness_days = getattr(settings, "PUSH_SUBSCRIPTION_FRESHNESS_DAYS", 30)
-    freshness_cutoff = now - timedelta(days=freshness_days) if feature_push_gated else None
-
-    online_partner_ids: frozenset[UUID] = frozenset()
-    active_shift_ids: frozenset[UUID] = frozenset()
-    push_capable_ids: frozenset[UUID] = frozenset()
-    fresh_location_ids: frozenset[UUID] = frozenset()
-
-    if require_online and pool_ids:
-        if feature_push_gated:
-            now = timezone.now()
-            active_shift_ids = frozenset(
-                PartnerShift.objects.filter(
-                    partner_id__in=pool_ids,
-                    ended_at__isnull=True,
-                    scheduled_end_at__gt=now,
-                ).values_list("partner_id", flat=True)
+    start = rescheduling_at or unit.requested_start
+    instant = rescheduling_at is None and is_same_day_unit(unit=unit, now=now)
+    area = unit.service_area
+    required = set(unit_variant_ids(unit))
+    attempted: set[UUID] = set()
+    if rescheduling_at is None and accepting is None:
+        attempted = set(
+            AssignmentAttempt.objects.filter(fulfilment_unit=unit).values_list(
+                "candidate_id", flat=True
             )
-            web_push_ids = frozenset(
-                PartnerPushSubscription.objects.filter(
-                    partner_id__in=pool_ids,
-                    is_active=True,
-                    opted_in=True,
-                    last_verified_at__gte=freshness_cutoff,
-                )
-                .exclude(
-                    permission_state__iexact="denied",
-                )
-                .values_list("partner_id", flat=True)
-            )
-            # PartnerPushSubscription above holds the partner app's OneSignal subscriptions too
-            # (platform ANDROID/IOS). Expo devices count only while that path is the one in use.
-            mobile_push_ids: frozenset[UUID] = (
-                frozenset(
-                    PushDevice.objects.filter(
-                        user__partner_profile__id__in=pool_ids,
-                        disabled_at__isnull=True,
-                        session__revoked_at__isnull=True,
-                        session__expires_at__gt=now,
-                    ).values_list("user__partner_profile__id", flat=True)
-                )
-                if getattr(settings, "MOBILE_PUSH_PROVIDER", "") != "onesignal"
-                else frozenset()
-            )
-            push_capable_ids = web_push_ids | mobile_push_ids
-            max_age = getattr(settings, "PARTNER_LOCATION_MAX_AGE_MINUTES", 30)
-            fresh_location_ids = frozenset(
-                PartnerLocation.objects.filter(
-                    partner_id__in=pool_ids,
-                    captured_at__gte=now - timedelta(minutes=max_age),
-                ).values_list("partner_id", flat=True)
-            )
-        else:
-            online_partner_ids = frozenset(
-                PartnerOnlineSession.objects.filter(
-                    partner_id__in=pool_ids,
-                    ended_at__isnull=True,
-                ).values_list("partner_id", flat=True)
-            )
-
-    schedule_available_ids = schedule_available_partner_ids(
-        partner_ids=pool_ids,
-        area=unit.service_area,
-        starts_at=unit.requested_start,
-        duration_minutes=unit.estimated_duration_minutes,
-    )
-    booked_ids = _booked_partner_ids(unit=unit, partner_ids=pool_ids)
-
-    # One bounded lookup, rather than a deletion query for every candidate.
-    closing_user_ids = frozenset(
-        pending_deletion_user_ids().filter(user_id__in=[candidate.user_id for candidate in pool])
-    )
-    evaluations: list[CandidateEvaluation] = []
-    for candidate in pool:
-        exclusions = _exclusions_for(
-            candidate=candidate,
-            required=required,
-            attempted=attempted,
-            online_partner_ids=online_partner_ids,
-            require_online=require_online,
-            feature_push_gated=feature_push_gated,
-            active_shift_ids=active_shift_ids,
-            push_capable_ids=push_capable_ids,
-            fresh_location_ids=fresh_location_ids,
-            schedule_available_ids=schedule_available_ids,
-            booked_ids=booked_ids,
-            closing_user_ids=closing_user_ids,
-            freshness_cutoff=now
-            - timedelta(days=getattr(settings, "PUSH_SUBSCRIPTION_FRESHNESS_DAYS", 30))
-            if feature_push_gated
-            else None,
-            unit_id=unit.id,
-            now=now,
         )
-        if not exclusions:
-            logger.info(
-                "instant_candidate_included",
-                extra={
-                    "partner_id": str(candidate.id),
-                    "unit_id": str(unit.id),
-                },
+    pool = (
+        PartnerProfile.objects.filter(
+            coverage_filter(area, destination=unit.booking_group.address, live=instant)
+        )
+        .select_related("application", "latest_location")
+        .prefetch_related("service_links")
+    )
+    if accepting is not None:
+        pool = pool.filter(pk=accepting)
+    profiles = {p.id: p for p in pool}
+    ids = list(profiles)
+    snapshot = snapshot_for_pool(
+        partners=profiles,
+        area=area,
+        destination=unit.booking_group.address,
+        horizon_start=start,
+        horizon_end=start
+        + timedelta(minutes=unit.estimated_duration_minutes + settings.M1_TURNAROUND_MINUTES),
+        exclude_unit_id=unit.id,
+    )
+    closing = set(
+        pending_deletion_user_ids().filter(user_id__in=[p.user_id for p in profiles.values()])
+    )
+    online = active_sessions(ids, now) if instant else frozenset()
+    pending = _pending_offers(unit, ids, now) if instant and accepting is None else set()
+    workload = (
+        _workload(ids, unit=unit, starts_at=start, instant=instant) if accepting is None else {}
+    )
+    last = _last_attempts(ids, instant=instant) if accepting is None else {}
+    distances = {
+        pid: distance_to(partner, snapshot.destination, instant=instant)
+        for pid, partner in profiles.items()
+    }
+    bands = {pid: _travel_band(km, instant) for pid, km in distances.items()}
+    known = [
+        value
+        for pid, value in bands.items()
+        if value is not None and pid not in snapshot.outside_range
+    ]
+    # Legacy profiles have no recorded base. Keep them in rotation at the pool's
+    # middle priority, without claiming an unmeasured distance.
+    middle = median_low(known) if known else None
+    ranked = []
+    for pid, partner in profiles.items():
+        reasons = _profile_exclusions(partner, required, closing)
+        if pid in attempted:
+            reasons.append(ExclusionReason.ALREADY_ATTEMPTED)
+        if pid in pending:
+            reasons.append(ExclusionReason.PENDING_OFFER)
+        if instant and (reason := instant_status(partner, online=pid in online)):
+            reasons.append(reason)
+        km = distances[pid]
+        if not reasons and not in_range(partner, km, instant=instant):
+            reasons.append(ExclusionReason.TOO_FAR)
+        if not reasons and (
+            reason := _capacity_reason(
+                unit=unit, start=start, snapshot=snapshot, pid=pid, instant=instant, now=now
             )
-        else:
-            logger.info(
-                "instant_candidate_excluded",
-                extra={
-                    "partner_id": str(candidate.id),
-                    "unit_id": str(unit.id),
-                    "reasons": list(exclusions),
-                },
-            )
-        evaluations.append(CandidateEvaluation(partner=candidate, exclusions=exclusions))
-
-    return UnitRanking(evaluations=tuple(evaluations))
+        ):
+            reasons.append(reason)
+        band = bands[pid]
+        minutes = workload.get(pid, 0)
+        recent = last.get(pid)
+        stamp = recent.timestamp() if recent else float("-inf")
+        rotation = (stamp, minutes) if instant else (minutes, stamp)
+        factors: dict[str, object] = {
+            "distance_band": band,
+            "booked_minutes": minutes,
+            "last_attempt_at": recent.isoformat() if recent else None,
+            "tiebreak_partner_id": str(pid),
+        }
+        priority = band if band is not None else middle
+        key = (priority is None, priority, *rotation, str(pid))
+        ranked.append(
+            (key, CandidateEvaluation(partner=partner, exclusions=tuple(reasons), factors=factors))
+        )
+    return UnitRanking(tuple(item for _, item in sorted(ranked, key=lambda pair: pair[0])))

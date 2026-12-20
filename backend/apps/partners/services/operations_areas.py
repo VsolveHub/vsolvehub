@@ -826,6 +826,13 @@ def notify_area_requests(
         ):
             template_code = "area-ready-in-review"
         elif app.status == PartnerApplication.Status.APPROVED:
+            if PartnerServiceArea.objects.filter(
+                partner=app.partner, service_area=area, is_active=False
+            ).exists():
+                skipped_applications.append(
+                    {"application_id": str(app.id), "status": app.status, "reason": "area_disabled"}
+                )
+                continue
             # FLOW.md section 2: an approved partner gets the area added with their usual hours,
             # and is told once it is true (the add itself sends the message).
             try:
@@ -947,6 +954,16 @@ def add_area_to_approved_partner(
             status_code=400,
         )
 
+    # A repeated add must not replace this area's custom schedule.
+    if partner.service_area_links.filter(service_area=area, is_active=True).exists():
+        return {
+            "status": "added",
+            "service_area_id": str(area.id),
+            "service_area_name": area.name,
+            "rules_copied_count": 0,
+            "exceptions_copied_count": 0,
+        }
+
     # Link partner to area
     _link, _ = PartnerServiceArea.objects.update_or_create(
         partner=partner,
@@ -960,16 +977,20 @@ def add_area_to_approved_partner(
         PartnerAvailabilityRule.objects.filter(
             partner=partner,
             is_active=True,
+            service_area_id__in=partner.service_area_links.filter(is_active=True).values(
+                "service_area_id"
+            ),
         )
+        .exclude(service_area=area)
         .values("service_area_id")
         .annotate(count=Count("id"))
         .order_by("-count"),
     )
 
-    if not area_rule_counts:
+    if not area_rule_counts and partner_variant_ids and not partner.instant_only:
         raise PartnerNoScheduleToCopyError
 
-    source_area_id = area_rule_counts[0]["service_area_id"]
+    source_area_id = area_rule_counts[0]["service_area_id"] if area_rule_counts else None
     source_rules = list(
         PartnerAvailabilityRule.objects.filter(
             partner=partner,
@@ -997,6 +1018,14 @@ def add_area_to_approved_partner(
     PartnerAvailabilityRule.objects.bulk_create(new_rules)
 
     # Copy active exceptions too
+    if source_area_id is None:
+        source_area_id = (
+            partner.service_area_links.filter(is_active=True)
+            .exclude(service_area=area)
+            .order_by("enabled_at", "id")
+            .values_list("service_area_id", flat=True)
+            .first()
+        )
     source_exceptions = list(
         PartnerAvailabilityException.objects.filter(
             partner=partner,

@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.commerce import home_money
+from apps.commerce.financial_alerts import FinancialAlertListView, FinancialAlertResolveView
 from apps.commerce.views import (
     CheckoutPaymentView,
     FinanceRefundCollectionView,
@@ -10,6 +11,7 @@ from apps.commerce.views import (
     PaymentAttemptCollectionView,
     PaymentAttemptDetailView,
     PaymentAttemptReconcileView,
+    PaymentPreviewView,
     PublishedCancellationPolicyView,
     RazorpayWebhookView,
     RefundDetailView,
@@ -19,6 +21,11 @@ from apps.commerce.views import (
 )
 
 urlpatterns = [
+    path("operations/financial-exceptions/", FinancialAlertListView.as_view()),
+    path(
+        "operations/financial-exceptions/<uuid:alert_id>/resolve",
+        FinancialAlertResolveView.as_view(),
+    ),
     # Operations: the Home services Money tab.
     path("ops/home-services/money", home_money.MoneySummaryView.as_view(), name="ops-home-money"),
     path(
@@ -29,6 +36,7 @@ urlpatterns = [
     # Public: what the Refund & Cancellation page states, and the receipt reviewers ask to see.
     path("legal/cancellation-policy/", PublishedCancellationPolicyView.as_view()),
     path("legal/sample-receipt/", SampleReceiptView.as_view()),
+    path("customer/payment-preview/", PaymentPreviewView.as_view()),
     path("payment-attempts/", PaymentAttemptCollectionView.as_view()),
     path("payment-attempts/<uuid:attempt_id>/", PaymentAttemptDetailView.as_view()),
     path(

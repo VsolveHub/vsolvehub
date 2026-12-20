@@ -28,6 +28,7 @@ from typing import Any
 from django.db import transaction
 from django.utils import timezone
 
+from apps.commerce.services.customer_payments import NO_FUNDING, FundingRequest
 from apps.rental.models import (
     AssetReservation,
     RentalAsset,
@@ -294,7 +295,9 @@ def reject_quote(
 
 
 @transaction.atomic
-def accept_quote(*, booking: RentalBooking, customer: Any) -> RentalBooking:
+def accept_quote(
+    *, booking: RentalBooking, customer: Any, funding: FundingRequest = NO_FUNDING
+) -> RentalBooking:
     """Agree the price and start the one payment for rent, fee, deposit and transport."""
     booking, request = _lock(booking)
     _require_customer(booking, customer)
@@ -323,7 +326,7 @@ def accept_quote(*, booking: RentalBooking, customer: Any) -> RentalBooking:
         )
     )
     # Paid on capture by ``complete_rental_booking_payment``, which confirms the reservation.
-    initiate_rental_booking_payment(booking=booking)
+    initiate_rental_booking_payment(booking=booking, funding=funding)
     _notify(
         recipient_id=booking.asset.partner.user_id,
         audience="PARTNER",
@@ -337,7 +340,9 @@ def accept_quote(*, booking: RentalBooking, customer: Any) -> RentalBooking:
 
 
 @transaction.atomic
-def switch_to_pickup(*, booking: RentalBooking, customer: Any) -> RentalBooking:
+def switch_to_pickup(
+    *, booking: RentalBooking, customer: Any, funding: FundingRequest = NO_FUNDING
+) -> RentalBooking:
     """Drop the delivery and book as self pickup. Allowed until the customer has paid."""
     booking, request = _lock(booking)
     _require_customer(booking, customer)
@@ -374,7 +379,7 @@ def switch_to_pickup(*, booking: RentalBooking, customer: Any) -> RentalBooking:
             "updated_at",
         )
     )
-    initiate_rental_booking_payment(booking=booking)
+    initiate_rental_booking_payment(booking=booking, funding=funding)
     return booking
 
 

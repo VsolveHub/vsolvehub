@@ -1,7 +1,13 @@
 // Ported from frontend/apps/customer/features/payment/view/payment-workspace.tsx
 import type { Schemas } from "@vsolve/api-client";
-import { handoffTarget, RazorpayCheckout } from "@vsolve/mobile-core";
-import { describeError, useServerCountdown } from "@vsolve/query/native";
+import { getApiClient, handoffTarget, RazorpayCheckout } from "@vsolve/mobile-core";
+import {
+  describeError,
+  isPaymentPreviewChanged,
+  usePaymentBox,
+  useServerCountdown,
+  type PaymentReference,
+} from "@vsolve/query/native";
 import { ActionBar, AppHeader, Badge, Button, ErrorState, formatMoney, Screen, Skeleton, Text } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -22,7 +28,7 @@ import {
   useStartPayment,
   type PaymentAllocation,
 } from "@/features/payment/queries";
-import { CheckoutLoyaltyOptions, useCheckoutLoyalty } from "./checkout-loyalty-options";
+import { AmountChangedNotice, PayBox } from "./pay-box";
 import { CancellationLadder } from "@/features/booking/view/cancellation-ladder";
 
 const ALLOCATION_KIND_LABEL: Record<Schemas["QuoteLineKindEnum"], string> = {
@@ -108,9 +114,12 @@ export function PayScreen({ groupId }: { groupId: string }) {
   const [handoffError, setHandoffError] = useState<string | null>(null);
   const profileGate = useProfileCompletionGate("payment");
 
-  const payablePaise =
-    group?.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0) ?? 0;
-  const loyalty = useCheckoutLoyalty(payablePaise);
+  const reference: PaymentReference | null =
+    checkoutId !== null && group?.recovery_action === "PAYMENT_REQUIRED"
+      ? { kind: "CHECKOUT", reference_id: checkoutId }
+      : null;
+  const box = usePaymentBox(getApiClient(), reference);
+  const refreshBox = box.refresh;
 
   const attempt = attemptQuery.data ?? checkoutPayment.data ?? startPayment.data ?? null;
   const countdown = useServerCountdown(attempt?.expires_at ?? null);
@@ -127,7 +136,8 @@ export function PayScreen({ groupId }: { groupId: string }) {
     void attemptQuery.refetch();
     void checkoutPayment.refetch();
     void groupQuery.refetch();
-  }, [attemptQuery, checkoutPayment, groupQuery]);
+    void refreshBox();
+  }, [attemptQuery, checkoutPayment, groupQuery, refreshBox]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -158,6 +168,7 @@ export function PayScreen({ groupId }: { groupId: string }) {
 
   async function handleStartPayment() {
     if (group === null || checkoutId === null || group.checkout_version === null) return;
+    if (box.preview === null || box.funding === null) return;
     markPayStarted(groupId);
     setHandoffError(null);
     try {
@@ -165,11 +176,14 @@ export function PayScreen({ groupId }: { groupId: string }) {
         checkoutId,
         expectedCheckoutVersion: group.checkout_version,
         groupId: group.id,
-        walletAmountPaise: loyalty.walletAmountPaise,
-        coinBurnAmount: loyalty.coinBurnAmount,
+        walletAmountPaise: box.preview.wallet.applied_paise,
+        coinBurnAmount: box.funding.coin_burn_amount,
+        couponCode: box.funding.coupon_code,
+        expectedToPayPaise: box.funding.expected_to_pay_paise,
       });
       setStartedId(created.id);
-    } catch {
+    } catch (error) {
+      if (isPaymentPreviewChanged(error)) void refreshBox();
       // The relevant mutation owns the visible error while the screen stays retryable.
     }
   }
@@ -252,10 +266,11 @@ export function PayScreen({ groupId }: { groupId: string }) {
               size="lg"
               block
               loading={startPayment.isPending}
+              disabled={!box.ready}
               loadingLabel="Opening payment"
               onPress={() => profileGate.run(() => void handleStartPayment())}
             >
-              Continue to payment
+              {box.preview?.to_pay_paise === 0 ? "Confirm" : "Continue to payment"}
             </Button>
           </ActionBar>
         }
@@ -264,12 +279,16 @@ export function PayScreen({ groupId }: { groupId: string }) {
         <Text className="mt-1 text-sm text-text-secondary">
           Every visit has a professional committed to it. Paying now confirms the booking; until then the professionals are held, not booked.
         </Text>
-        {startPayment.isError ? (
+        {isPaymentPreviewChanged(startPayment.error) ? (
+          <View className="mt-4">
+            <AmountChangedNotice />
+          </View>
+        ) : startPayment.isError ? (
           <Text className="mt-4 text-sm text-critical" accessibilityRole="alert">
             {describeError(startPayment.error, "mutation").message}
           </Text>
         ) : null}
-        <CheckoutLoyaltyOptions loyalty={loyalty} />
+        {reference ? <PayBox box={box} reference={reference} /> : null}
 
       <View className="mt-4">
         <CancellationLadder />
@@ -328,27 +347,38 @@ export function PayScreen({ groupId }: { groupId: string }) {
           <Money value={attempt.amount} className="shrink-0 text-xl font-bold tabular-nums text-text" />
         </View>
         {(attempt.coin_discount_paise ?? 0) > 0 || (attempt.wallet_reserved_paise ?? 0) > 0 ? (
-          <View className="mt-3 border-t border-line pt-2 gap-1">
+          <View className="mt-3 border-t border-line pt-3 gap-1">
             {(attempt.coin_discount_paise ?? 0) > 0 ? (
-              <View className="flex-row justify-between">
-                <Text className="text-sm text-text-secondary">Coin discount</Text>
+              <View className="flex-row flex-wrap justify-between gap-x-3 gap-y-1">
+                <Text className="text-sm text-text-secondary">Paid with V Coins</Text>
                 <Text className="text-sm tabular-nums text-success-text">
-                  -{formatMoney(attempt.coin_discount_paise!)}
+                  −{formatMoney(attempt.coin_discount_paise!)}
                 </Text>
               </View>
             ) : null}
             {(attempt.wallet_reserved_paise ?? 0) > 0 ? (
-              <View className="flex-row justify-between">
-                <Text className="text-sm text-text-secondary">Paid from wallet</Text>
+              <View className="flex-row flex-wrap justify-between gap-x-3 gap-y-1">
+                <Text className="text-sm text-text-secondary">From your wallet</Text>
                 <Text className="text-sm tabular-nums text-text-secondary">
-                  -{formatMoney(attempt.wallet_reserved_paise!)}
+                  −{formatMoney(attempt.wallet_reserved_paise!)}
                 </Text>
               </View>
             ) : null}
+            <View className="flex-row flex-wrap justify-between gap-x-3 gap-y-1">
+              <Text className="text-sm font-semibold text-text">
+                {phase === "paid" ? "Paid online" : "Left to pay online"}
+              </Text>
+              <Text className="text-sm font-semibold tabular-nums text-text">
+                {formatMoney(attempt.razorpay_amount_paise)}
+              </Text>
+            </View>
           </View>
         ) : null}
         <AllocationList attempt={attempt} group={group} />
       </View>
+      {reference && box.locked && phase !== "paid" ? (
+        <PayBox box={box} reference={reference} />
+      ) : null}
 
       {phase === "paid" ? (
         <View className="mt-4">

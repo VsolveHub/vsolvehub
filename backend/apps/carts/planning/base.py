@@ -18,16 +18,17 @@ from uuid import UUID
 
 from django.conf import settings
 from django.db import models
-from psycopg.types.range import Range
+from django.utils import timezone
 
-from apps.assignments.models import Reservation
+from apps.carts.availability import (
+    arrival_window_for_duration,
+    load_snapshot,
+    reachability_by_partner,
+)
 from apps.carts.item_inputs import current_item_inputs
 from apps.carts.models import Cart, CartItem, ServiceCompatibilityRule
 from apps.catalog.models import A1VariantConfiguration
-from apps.identity.account_status import pending_deletion_user_ids
-from apps.locations.models import ServiceArea
-from apps.partners.models import PartnerApplication, PartnerProfile
-from apps.partners.selectors import partner_available_during
+from apps.locations.models import Address, ServiceArea
 from apps.pricing.models import TaskRate
 
 MIN_PARALLEL_UNITS = 2
@@ -145,41 +146,34 @@ def _eligible_partner_ids(
     area: ServiceArea,
     starts_at: datetime,
     duration_minutes: int,
+    destination: Address | None = None,
+    instant: bool = False,
 ) -> tuple[UUID, ...]:
-    candidates = PartnerProfile.objects.exclude(user_id__in=pending_deletion_user_ids()).filter(
-        application__status=PartnerApplication.Status.APPROVED,
-        service_area_links__service_area=area,
-        service_area_links__is_active=True,
+    snapshot = load_snapshot(
+        variant_ids={item.item.variant_id for item in items},
+        area=area,
+        horizon_start=starts_at,
+        horizon_end=starts_at
+        + timedelta(minutes=duration_minutes + settings.M1_TURNAROUND_MINUTES),
+        destination=destination,
     )
-    for entry in items:
-        candidates = candidates.filter(
-            service_links__variant=entry.item.variant,
-            service_links__is_active=True,
+    now = timezone.now()
+    if instant:
+        return tuple(
+            sorted(
+                pid
+                for pid in snapshot.instant_candidates(now)
+                if snapshot.instant_available_at(
+                    pid,
+                    starts_at,
+                    duration_minutes,
+                    now,
+                    arrival_window_for_duration(duration_minutes),
+                )
+            )
         )
-    # Widened by the turnaround buffer so this probe agrees with both what a
-    # reservation actually occupies (Task 5) and the grid's own snapshot
-    # (`availability.AvailabilitySnapshot._is_reserved`) — a Partner the grid
-    # shows as free must be a Partner this probe can actually book.
-    occupied_range = Range(
-        starts_at,
-        starts_at + timedelta(minutes=duration_minutes + settings.M1_TURNAROUND_MINUTES),
-        "[)",
-    )
-    reserved_partner_ids = set(
-        Reservation.objects.filter(
-            status__in=(Reservation.Status.TENTATIVE, Reservation.Status.CONFIRMED),
-            occupied_range__overlap=occupied_range,
-        ).values_list("partner_id", flat=True)
-    )
-    available = [
-        partner.id
-        for partner in candidates.distinct().order_by("id")
-        if partner.id not in reserved_partner_ids
-        if partner_available_during(
-            partner=partner,
-            service_area=area,
-            starts_at=starts_at,
-            duration_minutes=duration_minutes,
-        )
-    ]
-    return tuple(available)
+    free = snapshot.free_partner_ids(starts_at=starts_at, duration_minutes=duration_minutes)
+    if destination is None:
+        return free
+    arrival = reachability_by_partner(snapshot=snapshot, now=now)
+    return tuple(pid for pid in free if arrival[pid] <= starts_at)

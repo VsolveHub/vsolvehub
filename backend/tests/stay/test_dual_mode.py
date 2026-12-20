@@ -86,6 +86,7 @@ def _seed_stay(*, booking_mode: str, slug: str) -> tuple[Property, Unit, Partner
         name="Room 1",
         sharing_count=1,
         nightly_rate_paise=150000,
+        prices=[{"period": "NIGHT", "amount_paise": 150000}],
         is_active=True,
     )
     return prop, unit, partner
@@ -106,19 +107,20 @@ def test_enquiry_mode_rejects_reservation():
         )
 
 
-def test_reservation_mode_rejects_enquiry():
+def test_reservation_mode_property_still_takes_enquiries():
+    # Since the enquiry launch every stay can be asked about, whatever its booking mode.
     prop, unit, _ = _seed_stay(booking_mode="RESERVATION", slug="hotels")
     customer = User.objects.create_user(phone_number="+919900003302")
     check_in = date.today() + timedelta(days=7)
     check_out = check_in + timedelta(days=3)
-    with pytest.raises(StayStateError, match="requires a reservation"):
-        create_enquiry(
-            customer=customer,
-            property_id=prop.id,
-            check_in=check_in,
-            check_out=check_out,
-            unit_id=unit.id,
-        )
+    enquiry = create_enquiry(
+        customer=customer,
+        property_id=prop.id,
+        check_in=check_in,
+        check_out=check_out,
+        unit_id=unit.id,
+    )
+    assert enquiry.status == StayEnquiry.Status.SUBMITTED
 
 
 def test_reservation_creates_held_stay():

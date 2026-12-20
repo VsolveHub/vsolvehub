@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURED_CARD_CLASS, FeaturedTag } from "./featured-tag";
 import Link from "next/link";
 import { ArrowRight, MapPin, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@vsolve/ui";
@@ -53,7 +54,7 @@ export function StayCard({ property }: StayCardProps) {
             : null;
 
   return (
-    <article className="group relative flex flex-col justify-between overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-xs transition hover:border-line-strong hover:shadow-raised">
+    <article className={`group relative flex flex-col justify-between overflow-hidden rounded-[var(--radius-card)] border ${property.is_featured ? FEATURED_CARD_CLASS : "border-line"} bg-surface p-5 shadow-xs transition hover:border-line-strong hover:shadow-raised`}>
       {/* Stretched link under content. Content is pointer-events-none so clicks
           reach the link; SaveHeart re-enables pointer events. */}
       <Link
@@ -93,10 +94,11 @@ export function StayCard({ property }: StayCardProps) {
         {/* Title and Host */}
         <div>
           <h3 className="text-lg font-bold text-text group-hover:text-action">
+            {property.is_featured ? <FeaturedTag /> : null}
             {property.title}
           </h3>
           <p className="mt-0.5 text-xs font-medium text-text-secondary">
-            Hosted by <span className="font-semibold text-text">{property.host_name}</span>
+            Listed by a <span className="font-semibold text-text">verified owner</span>
           </p>
         </div>
 

@@ -21,6 +21,7 @@ from django.utils import timezone
 from psycopg.types.range import Range
 
 from apps.assignments.models import Reservation
+from apps.assignments.ranking import evaluate_unit_candidates
 from apps.carts.availability import load_snapshot
 from apps.carts.exceptions import BookingGroupConflictApiError
 from apps.carts.models import BookingGroup, FulfilmentUnit
@@ -42,9 +43,10 @@ from apps.fulfilment.services import (
     record_transition,
 )
 from apps.locations.models import Address, ServiceArea
+from apps.locations.pauses import is_area_paused
 from apps.locations.services import check_serviceability
+from apps.partners.dispatch import distance_to, in_range
 from apps.partners.models import PartnerProfile
-from apps.partners.selectors import partner_available_during
 
 from .base import _guard_group_idempotency_key, _locked_group_bookings
 
@@ -164,24 +166,6 @@ def _earliest_reschedule_start() -> Any:
     return timezone.now() + timedelta(minutes=settings.M1_RESCHEDULE_MIN_NOTICE_MINUTES)
 
 
-def _partner_has_other_reservation(
-    *,
-    partner: PartnerProfile,
-    starts_at: Any,
-    duration_minutes: int,
-    exclude_reservation_id: UUID | None,
-) -> bool:
-    occupied_end = starts_at + timedelta(minutes=duration_minutes + settings.M1_TURNAROUND_MINUTES)
-    conflicts = Reservation.objects.filter(
-        partner=partner,
-        status__in=(Reservation.Status.TENTATIVE, Reservation.Status.CONFIRMED),
-        occupied_range__overlap=Range(starts_at, occupied_end, "[)"),
-    )
-    if exclude_reservation_id is not None:
-        conflicts = conflicts.exclude(id=exclude_reservation_id)
-    return conflicts.exists()
-
-
 def customer_is_choosing(booking: Booking) -> bool:
     """The partner handed the visit back too late for a replacement search, and the Customer is
     choosing a new time or a refund (`replacement.attempt_booking_replacement`)."""
@@ -207,45 +191,15 @@ def _resolve_reschedule_partner(
     partner handed back: they are never matched to it again.
     """
 
-    duration = unit.estimated_duration_minutes
-    if (
-        keep_original
-        and partner_available_during(
-            partner=booking.partner,
-            service_area=unit.service_area,
-            starts_at=new_requested_start,
-            duration_minutes=duration,
-        )
-        and not _partner_has_other_reservation(
-            partner=booking.partner,
-            starts_at=new_requested_start,
-            duration_minutes=duration,
-            exclude_reservation_id=booking.reservation_id,
-        )
-    ):
-        return booking.partner
-
-    variant_ids = tuple(
-        unit.lines.filter(cart_item__isnull=False)
-        .order_by("position")
-        .values_list("cart_item__variant_id", flat=True)
-        .distinct()
-    )
-    snapshot = load_snapshot(
-        variant_ids=variant_ids,
-        area=unit.service_area,
-        horizon_start=new_requested_start,
-        horizon_end=new_requested_start
-        + timedelta(minutes=duration + settings.M1_TURNAROUND_MINUTES),
-        destination=unit.booking_group.address,
-    )
-    free_ids = snapshot.free_partner_ids(starts_at=new_requested_start, duration_minutes=duration)
-    # The original Partner's own reservation still occupies the slot in the snapshot —
-    # exclude them so we do not "re-match" onto themselves after the availability check failed.
-    alternatives = [partner_id for partner_id in free_ids if partner_id != booking.partner_id]
-    if not alternatives:
+    if not unit.service_area.is_active or is_area_paused(unit.service_area):
         raise PartnerUnavailableApiError
-    return PartnerProfile.objects.get(id=alternatives[0])
+    candidates = evaluate_unit_candidates(unit, rescheduling_at=new_requested_start).ordered
+    if keep_original and booking.partner in candidates:
+        return booking.partner
+    for candidate in candidates:
+        if candidate.pk != booking.partner_id:
+            return candidate
+    raise PartnerUnavailableApiError
 
 
 def _guard_unit_reschedulable(
@@ -596,6 +550,12 @@ def change_booking_group_address(
         for booking in Booking.objects.select_for_update().filter(fulfilment_unit__in=units)
     }
 
+    point = (new_address.latitude, new_address.longitude)
+    if any(
+        booking.partner_id and not in_range(booking.partner, distance_to(booking.partner, point))
+        for booking in bookings_by_unit_id.values()
+    ):
+        raise OutsideServiceableAreaApiError
     group.address = new_address
     group.version += 1
     group.save(update_fields=("address", "version", "updated_at"))

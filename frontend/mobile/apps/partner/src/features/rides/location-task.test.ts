@@ -1,5 +1,5 @@
 import type { LocationObject } from "expo-location";
-import { resetClockForTests } from "./model/clock";
+import { resetClockForTests } from "@/features/location/clock";
 import { LOCATION_OPTIONS, resetLocationTaskForTests, sendNewestPing } from "./location-task";
 
 const mockRequest = jest.fn();

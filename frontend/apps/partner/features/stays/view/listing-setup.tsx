@@ -23,9 +23,11 @@ import {
   type StayTaxonomyVariant,
   type StayUnit,
 } from "../queries";
+import { planErrorText } from "./plan-errors";
+
 import { GuestPreview } from "./guest-preview";
 import { PropertyDetailsEditor } from "./property-create-form";
-import { configName, roomGroups } from "./room-management-model";
+import { configName, configurationsWithoutPhoto, roomGroups } from "./room-management-model";
 import { FloorPicker, RoomEditor } from "./rooms-inventory";
 import {
   EDITABLE_DETAIL_STEPS,
@@ -201,7 +203,7 @@ function UnitPhoto({ unit }: { unit: StayUnit }) {
 
 function RoomsStep({ property, onBack, onNext }: { property: StayProperty; onBack: () => void; onNext: () => void }) {
   const t = useT();
-  const [addTo, setAddTo] = useState<string | null>(null);
+  const [addTo, setAddTo] = useState<{ rootId: string; unitId: string } | null>(null);
   const groups = roomGroups(property.units ?? []);
   const rooms = allRooms(property);
   const newTypeHref = `/stays/properties/${property.id}/rooms/new?from=setup`;
@@ -236,7 +238,7 @@ function RoomsStep({ property, onBack, onNext }: { property: StayProperty; onBac
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <Button size="sm" variant={count ? "outline" : "primary"} icon={<Plus className="size-4" />} onClick={() => setAddTo(root.id)}>
+                      <Button size="sm" variant={count ? "outline" : "primary"} icon={<Plus className="size-4" />} onClick={() => setAddTo({ rootId: root.id, unitId: unit.id })}>
                         {t("stays.setup.rooms.addRooms")}
                       </Button>
                       <Link
@@ -261,7 +263,7 @@ function RoomsStep({ property, onBack, onNext }: { property: StayProperty; onBac
         ) : null}
       </StayStepPage>
       <StayStepDock onBack={onBack} primary={{ label: t("stays.setup.continue"), onClick: onNext, disabled: !rooms.length }} />
-      {addTo ? <RoomEditor property={property} rootId={addTo} onClose={() => setAddTo(null)} /> : null}
+      {addTo ? <RoomEditor property={property} rootId={addTo.rootId} initialUnitId={addTo.unitId} onClose={() => setAddTo(null)} /> : null}
     </>
   );
 }
@@ -322,6 +324,7 @@ function ReviewStep({
   const qc = useQueryClient();
   const router = useRouter();
   const [confirmed, setConfirmed] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const units = property.units ?? [];
   const rooms = allRooms(property);
@@ -329,8 +332,15 @@ function ReviewStep({
   const status = stayListingStatus(property, t);
   const archived = property.listing_status === "ARCHIVED";
   const canPublish = !archived && (property.moderation_status === "DRAFT" || property.moderation_status === "REJECTED");
+  // Asked once, at the owner's first publish; every later property already carries the answer.
+  const askConsent = canPublish && !property.contact_consent_at;
   const publish = useMutation({
-    mutationFn: () => partnerStayPropertyAction(property.id, "publish"),
+    mutationFn: async () => {
+      if (askConsent) {
+        await partnerStayPropertyAction(property.id, "share-contact");
+      }
+      return partnerStayPropertyAction(property.id, "publish");
+    },
     onSuccess: (updated) => {
       qc.setQueryData<StayProperty[]>(["partner-stays", "properties"], (all) => all?.map((p) => (p.id === updated.id ? updated : p)));
       void qc.invalidateQueries({ queryKey: ["partner-stays"] });
@@ -338,6 +348,7 @@ function ReviewStep({
     },
   });
   const shown = units.find((unit) => unit.id === preview);
+  const unphotographed = configurationsWithoutPhoto(units);
 
   const rows: { label: string; value: string; step: SavedStep }[] = [
     { label: t("stays.setup.step.name"), value: [property.title, property.location_text].filter(Boolean).join(" · "), step: "name" },
@@ -388,10 +399,29 @@ function ReviewStep({
           </ul>
         </div>
 
+        {unphotographed.length ? (
+          <p role="alert" className="rounded-control border border-danger-line bg-danger-surface p-3 text-sm text-danger-text">
+            {t("stays.setup.review.needPhoto", { names: unphotographed.join(", ") })}
+          </p>
+        ) : null}
         {canPublish ? (
           <label className="flex items-start gap-3 rounded-card border border-line bg-surface p-4 text-sm">
             <input type="checkbox" className="mt-0.5 size-5 accent-current" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
             <span>{t("stays.setup.review.confirm")}</span>
+          </label>
+        ) : null}
+        {askConsent ? (
+          <label className="flex items-start gap-3 rounded-card border border-line bg-surface p-4 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-5 accent-current"
+              checked={consent}
+              onChange={(event) => setConsent(event.target.checked)}
+            />
+            <span>
+              <span className="font-semibold">{t("stays.consent.label")}</span>
+              <span className="block text-xs text-text-secondary">{t("stays.consent.setupHelp")}</span>
+            </span>
           </label>
         ) : null}
         {canPublish && reviewOnPublish(property) ? (
@@ -404,13 +434,17 @@ function ReviewStep({
 
       <StayStepDock
         onBack={onBack}
-        error={publish.isError ? friendlyErrorMessage(publish.error) : null}
+        error={
+          publish.isError
+            ? (planErrorText(publish.error, t) ?? friendlyErrorMessage(publish.error))
+            : null
+        }
         primary={
           canPublish
             ? {
                 label: t("stays.setup.review.publish"),
                 onClick: () => publish.mutate(),
-                disabled: !confirmed || !rooms.length,
+                disabled: !confirmed || (askConsent && !consent) || !rooms.length || unphotographed.length > 0,
                 loading: publish.isPending,
                 loadingLabel: t("stays.setup.review.publishing"),
               }

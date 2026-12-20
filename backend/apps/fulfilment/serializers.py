@@ -1365,6 +1365,9 @@ class AmendmentApprovalResultSerializer(serializers.Serializer[dict[str, Any]]):
     amendment = ScopeAmendmentSerializer()
     payment_attempt_id = serializers.UUIDField()
     amount_paise = serializers.IntegerField()
+    coupon_discount_paise = serializers.IntegerField()
+    coin_discount_paise = serializers.IntegerField()
+    razorpay_amount_paise = serializers.IntegerField()
     currency = serializers.CharField()
 
 

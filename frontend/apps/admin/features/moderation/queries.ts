@@ -4,7 +4,7 @@ import { fetchAllPages, type Page } from "@vsolve/query";
 import { getApiClient } from "@/lib/api/browser";
 
 export type OpsRentalAsset = Schemas["RentalAsset"];
-export type OpsStayProperty = Schemas["Property"];
+export type OpsStayProperty = Schemas["OpsProperty"];
 export type ModerationAction = "APPROVE" | "REJECT" | "REMOVE" | "REINSTATE";
 
 export type OpsRentalDisputePhoto = {
@@ -233,8 +233,12 @@ export type OpsStaySubscriptionPlan = {
   code: string;
   name: string;
   price_paise: number;
+  quarterly_price_paise?: number | null;
+  annual_price_paise?: number | null;
   duration_days: number;
   max_properties: number;
+  max_rooms?: number;
+  included_featured_slots?: number;
   details?: string;
   is_active: boolean;
 };
@@ -243,8 +247,12 @@ export type StayPlanDraft = {
   code: string;
   name: string;
   price_paise: number;
+  quarterly_price_paise: number | null;
+  annual_price_paise: number | null;
   duration_days: number;
   max_properties: number;
+  max_rooms: number;
+  included_featured_slots: number;
   details?: string;
   is_active: boolean;
 };

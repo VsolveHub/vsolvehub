@@ -72,6 +72,7 @@ function order(overrides: Partial<Schemas["Order"]> = {}): Schemas["Order"] {
     status: "CONFIRMED",
     version: 1,
     total: money(32800),
+    payment_split: null,
     bookings: [],
     tax_documents: [taxDocument()],
     created_at: "2026-11-29T15:24:00Z",
@@ -90,7 +91,7 @@ const paidGroup = group({
       id: "unit-1",
       status: "BOOKED",
       starts_at: "2026-11-30T04:30:00Z",
-      professional: { display_name: "Ravi K.", headline: "Carpenter", experience_years: 6 },
+      professional: { display_name: "Ravi K.", headline: "Carpenter", experience_band: "", experience_years: 6 },
       lines: [
         unitLine({ id: "service", label: "Cupboard / Hinge Repair x 1", amount: money(29900) }),
         unitLine({ id: "top-up", kind: "MINIMUM_VISIT_ADJUSTMENT", label: "Minimum visit charge top-up", amount: money(0) }),
@@ -224,4 +225,46 @@ test("says there is no receipt for a booking that has not been paid for", async 
   const view = await showing(group({ id: "group-999", order_id: null }), null);
 
   expect(view.getByText("There is no receipt yet")).toBeTruthy();
+});
+
+test("shows the wallet money and the online payment behind the total", async () => {
+  const view = await showing(
+    paidGroup,
+    order({
+      payment_split: {
+        coins_used: 0,
+        coin_discount: money(0),
+        wallet: money(10000),
+        online: money(22800),
+        paid: money(32800),
+      },
+    }),
+  );
+
+  expect(view.getByText("How you paid")).toBeTruthy();
+  expect(view.getByText("From your wallet")).toBeTruthy();
+  expect(view.getByText("₹100")).toBeTruthy();
+  expect(view.getByText("Paid online")).toBeTruthy();
+  expect(view.getByText("₹228")).toBeTruthy();
+  expect(view.queryByText(/V Coins/)).toBeNull();
+});
+
+test("lists V Coins as a way of paying, not as a discount", async () => {
+  const view = await showing(
+    paidGroup,
+    order({
+      payment_split: {
+        coins_used: 100,
+        coin_discount: money(1000),
+        wallet: money(0),
+        online: money(31800),
+        paid: money(31800),
+      },
+    }),
+  );
+
+  expect(view.getByText("How you paid")).toBeTruthy();
+  expect(view.getByText("V Coins (100 coins)")).toBeTruthy();
+  expect(view.getByText("Paid online")).toBeTruthy();
+  expect(view.queryByText(/discount/i)).toBeNull();
 });

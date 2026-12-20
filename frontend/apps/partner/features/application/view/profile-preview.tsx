@@ -1,8 +1,9 @@
 "use client";
 
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { ApiRequestError, type Schemas } from "@vsolve/api-client";
 import { useCurrentSession } from "@vsolve/query";
-import { Badge, ErrorState, Skeleton, buttonStyles, cn, useT } from "@vsolve/ui";
+import { Badge, ErrorState, Skeleton, buttonStyles, cn, useT, useTranslator } from "@vsolve/ui";
 import { Check, CheckCircle2, MapPin, Pencil, User } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -381,6 +382,8 @@ function ContactSection({ application, t }: SectionProps) {
 }
 
 function AboutSection({ application, t }: SectionProps) {
+  const { locale } = useTranslator();
+  const experience = application.track === "SERVICES" ? experienceLabel(application, locale) : "";
   const notSet = t("apply.review.notSet");
   const bioLabel = isListingTrack(application.track) ? "apply.about.bioListing.label" : "apply.about.bio.label";
   return (
@@ -388,9 +391,10 @@ function AboutSection({ application, t }: SectionProps) {
       <Row name={t("apply.about.fullName.label")}>
         <p className={value}>{application.display_name || notSet}</p>
       </Row>
-      <Row name={t(bioLabel)}>
+      {experience && <Row name={t("apply.about.experience.label")}><p className={value}>{experience}</p></Row>}
+      {(isListingTrack(application.track) || application.biography) && <Row name={t(bioLabel)}>
         <p className={`${value} whitespace-pre-line`}>{application.biography || notSet}</p>
-      </Row>
+      </Row>}
     </>
   );
 }
@@ -432,10 +436,14 @@ function areaName(reference: ApplicationReference, id: string): string | undefin
 }
 
 function AreasSection({ application, reference, t }: SectionProps) {
+  if (application.base_postal_code && application.travel_radius_km) {
+    return <p className={chip}>{application.base_postal_code} · {t("prefs.km", { km: application.travel_radius_km })}</p>;
+  }
   const names = application.service_area_ids.map((id) => areaName(reference, id)).filter(Boolean);
   if (names.length === 0) return <p className={muted}>{t("apply.review.notSet")}</p>;
   return (
     <ul className="flex flex-wrap gap-1.5">
+      {application.travel_radius_km && <li className={chip}>{t("prefs.km", { km: application.travel_radius_km })}</li>}
       {names.map((name) => (
         <li key={name} className={chip}>
           <MapPin size={12} aria-hidden />
@@ -451,6 +459,10 @@ function HoursSection({ application, reference, t }: SectionProps) {
   if (availability.isPending) return <Skeleton className="h-16 w-full" />;
   if (availability.isError) return <p className={muted}>{t("apply.schedule.loadError.title")}</p>;
 
+  if (application.working_hours_required === false) {
+    return <p>{t(!application.service_area_ids.length ? "apply.schedule.noHoursNeededYet" :
+      application.instant_only && application.service_variant_ids.length ? "prefs.instantNote" : "prefs.exempt")}</p>;
+  }
   const rules = availability.data.rules.filter((rule) => rule.is_active);
   if (application.service_area_ids.length === 0 || rules.length === 0) {
     return <p className={muted}>{t("apply.review.notSet")}</p>;

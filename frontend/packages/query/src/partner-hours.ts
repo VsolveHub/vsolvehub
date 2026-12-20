@@ -1,3 +1,5 @@
+import type { Schemas } from "@vsolve/api-client";
+
 /**
  * Weekly working hours for onboarding, shared by the website and the phone apps.
  *
@@ -178,4 +180,51 @@ export function expandExceptions<T extends { serviceAreaId: string }>(
       serviceAreaId,
     })),
   );
+}
+
+type EditablePeriod = PresetPeriod & { key: string };
+
+export function suggestedWeek(areaId: string): EditablePeriod[] {
+  return presetPeriods("fulltime", [areaId]).map(period => ({ ...period, key: "day-" + period.weekday }));
+}
+
+export function simpleWeek(periods: readonly WeeklyShift[]): boolean {
+  return new Set(periods.map(p => p.weekday)).size === periods.length &&
+    periods.every(p => !p.endsNextDay && p.startsAt === periods[0]?.startsAt && p.endsAt === periods[0]?.endsAt);
+}
+
+export function validClock(value: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+export function toggleDay(periods: EditablePeriod[], weekday: number, serviceAreaId: string, startsAt: string, endsAt: string) {
+  return periods.some(p => p.weekday === weekday)
+    ? periods.filter(p => p.weekday !== weekday)
+    : [...periods, { key: "day-" + weekday, weekday, serviceAreaId, startsAt, endsAt, endsNextDay: false }]
+        .sort((a, b) => a.weekday - b.weekday);
+}
+
+/** A common week is expanded exactly once. Preserve per-area exceptions on every PUT. */
+export function scheduleUpdate(
+  saved: Schemas["PartnerSchedule"] | undefined,
+  areaIds: readonly string[],
+  week: readonly WeeklyShift[],
+  edited: boolean,
+): Schemas["PartnerScheduleUpdateRequest"] {
+  const active = (saved?.rules ?? []).filter(rule => rule.is_active && areaIds.includes(rule.service_area_id));
+  const targets = edited ? areaIds : areaIds.filter(id => !active.some(rule => rule.service_area_id === id));
+  const retained = edited ? [] : active.map(({ service_area_id, weekday, starts_at, ends_at, ends_next_day }) =>
+    ({ service_area_id, weekday, starts_at, ends_at, ends_next_day }));
+  return {
+    rules: [...retained, ...expandWeeklySet(week, targets).map(period => ({
+      service_area_id: period.serviceAreaId,
+      weekday: period.weekday,
+      starts_at: period.startsAt + ":00",
+      ends_at: period.endsAt + ":00",
+      ends_next_day: period.endsNextDay,
+    }))],
+    exceptions: (saved?.exceptions ?? []).filter(e => areaIds.includes(e.service_area_id))
+      .map(({ service_area_id, date, is_available, starts_at, ends_at, ends_next_day, reason }) =>
+        ({ service_area_id, date, is_available, starts_at, ends_at, ends_next_day, reason })),
+  };
 }

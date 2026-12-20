@@ -59,6 +59,9 @@ function props(overrides: Partial<OfferHeldScreenProps> = {}): OfferHeldScreenPr
     onPay: jest.fn(),
     onResumePending: jest.fn(),
     onBack: jest.fn(),
+    payBox: null,
+    payText: "Pay ₹800 & confirm",
+    payDisabled: false,
     ...overrides,
   };
 }
@@ -71,7 +74,7 @@ test("a live hold shows the offer and docks one Pay button", async () => {
   expect(screen.getByText("A supervisor accepted")).toBeTruthy();
   // The price in three lines: the whole booking, what is paid now, the crew each day.
   expect(screen.getByText("₹14,400")).toBeTruthy();
-  expect(screen.getByText("Pay now")).toBeTruthy();
+  expect(screen.getByText("Booking fee")).toBeTruthy();
   expect(screen.getByText("₹800")).toBeTruthy();
   expect(screen.getByText("To the crew, each day")).toBeTruthy();
   expect(screen.getByText("₹6,800")).toBeTruthy();
@@ -102,8 +105,10 @@ test("a charge in flight offers only to continue it", async () => {
   expect(onResumePending).toHaveBeenCalledTimes(1);
 });
 
-test("a failed attempt is retried with the fee named", async () => {
-  const screen = await render(<OfferHeldScreen {...props({ moment: "retry" })} />);
+test("Pay waits until the server has priced the fee", async () => {
+  const onPay = jest.fn();
+  const screen = await render(<OfferHeldScreen {...props({ onPay, payDisabled: true })} />);
 
-  expect(screen.getByText("Try again — Pay ₹800 & confirm")).toBeTruthy();
+  await fireEvent.press(screen.getByText("Pay ₹800 & confirm"));
+  expect(onPay).not.toHaveBeenCalled();
 });

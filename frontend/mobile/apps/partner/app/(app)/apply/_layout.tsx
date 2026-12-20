@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/application/view/apply-shell.tsx
-import { Text, useT } from "@vsolve/mobile-ui";
+import { Text, useT, ErrorScrollScope, useScrollToError } from "@vsolve/mobile-ui";
 import { ApiRequestError } from "@vsolve/api-client";
 import { useMobileLogout } from "@vsolve/mobile-core";
 import { Redirect, Slot, usePathname, useRouter } from "expo-router";
@@ -135,6 +135,8 @@ export default function ApplyLayout() {
   const keyboardTop = useRef<number | null>(null);
   const scrollOffset = useRef(0);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // The steps' own forms reach this through `useShowFirstError`.
+  const errorScroll = useScrollToError(scrollRef);
 
   const scrollFieldIntoView = useCallback(() => {
     // Runs twice: once as the keyboard opens, and again once the extra space under the page is in
@@ -364,7 +366,9 @@ export default function ApplyLayout() {
             ) : undefined
           }
         >
-          <Slot />
+          <ErrorScrollScope scroll={errorScroll}>
+            <Slot />
+          </ErrorScrollScope>
         </ScrollView>
 
         {/* Fixed Bottom Action Dock Matching Mockups */}

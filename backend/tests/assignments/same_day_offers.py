@@ -11,7 +11,7 @@ why this is a module rather than three lines in a test:
 * `is_same_day_unit` — the start must be inside `M1_TODAY_LEAD_TIME_MINUTES` of now;
 * `earliest_reachable` — and outside the commit window plus default travel;
 * `require_online` — a same-day candidate must hold an open `PartnerOnlineSession`;
-* the service area's and the Partner's published hours must both cover the start.
+* the area must be operating and a fresh GPS fix must be within range.
 
 Those constraints have no simultaneous solution at an arbitrary wall clock — the
 window is roughly 45 to 120 minutes wide and has to land inside business hours — so
@@ -33,6 +33,7 @@ from apps.locations.models import ServiceArea
 from apps.partners.models import (
     PartnerApplication,
     PartnerAvailabilityRule,
+    PartnerLocation,
     PartnerOnlineSession,
     PartnerProfile,
     PartnerService,
@@ -40,6 +41,7 @@ from apps.partners.models import (
 )
 from tests.assignments.test_group_dispatch import _checkout, _quote
 from tests.carts.test_fulfilment_planning import _add_item, _address_payload, _plan
+from tests.helpers import grant_scheduled_consent
 
 #: Monday 2026-08-10, 10:00 in Asia/Kolkata. A weekday inside every seeded rota.
 FROZEN_NOW = datetime(2026, 8, 10, 4, 30, tzinfo=UTC)
@@ -65,6 +67,16 @@ def online_partner(*, suffix: str, variant_slugs: tuple[str, ...]) -> PartnerPro
         weekday=SAME_DAY_START.astimezone(ZoneInfo(area.timezone)).weekday(),
         starts_at=time(8),
         ends_at=time(20),
+    )
+    grant_scheduled_consent(partner)
+    PartnerLocation.objects.create(
+        partner=partner,
+        service_area=area,
+        latitude="17.414",
+        longitude="78.354",
+        accuracy_m=10,
+        captured_at=FROZEN_NOW,
+        consent_version="1",
     )
     PartnerOnlineSession.objects.create(partner=partner, service_area=area, ended_at=None)
     return partner

@@ -20,6 +20,10 @@
 
 - Customer `features/session/view/site-header.tsx`: the header is marked `sticky top-0`, but at 360px on a service page it scrolls away with the page. The app keeps its header pinned.
 
+## Partner Stays (17 Dec 2026)
+
+- Partner `/stays/visits` in `features/stays/view/stay-visits-workspace.tsx` still offers booking and cancellation for every accepted visit. The booking endpoint leaves the visit accepted and sets `booked_at`. The Partner app shows Booked and links to Bookings once this happens.
+
 ## Found while matching the Stays page (10 Dec 2026)
 
 - Customer `app/(flow)/stays/[slug]/page.tsx`: the fixed Enquire / Visit bar is `z-30`, but the mobile bottom nav is `z-50`, so on a phone the nav covers it. Only each room type's own Enquire button reaches the sheet, and Visit is not reachable from the page. The app lays its tab bar out below the screen, so its Enquire / Visit bar sits above the tabs and works.

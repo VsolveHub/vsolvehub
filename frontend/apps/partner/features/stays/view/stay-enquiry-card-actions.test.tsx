@@ -24,6 +24,7 @@ vi.mock("@/features/stays/queries", async (importOriginal) => {
     unit: "unit-1",
     unit_name: "Normal room",
     check_in: "2026-10-13",
+    check_out: "2026-10-15",
     guest_count: 2,
   };
   return {
@@ -56,13 +57,18 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe("enquiry card actions", () => {
-  it("marks Booked from the card, with the enquired room pre-selected", async () => {
+  it("marks Booked from the card, with the enquired room and dates pre-filled", async () => {
     render(withI18n(<PartnerStayEnquiriesWorkspace />), { wrapper });
     fireEvent.click(await screen.findByRole("button", { name: /^Booked$/ }));
     expect(await screen.findByText("Booking confirmed?")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue("room-101"));
+    await waitFor(() => expect(screen.getAllByRole("combobox")[0]).toHaveValue("room-101"));
     fireEvent.click(screen.getByRole("button", { name: "Yes – Mark Room Booked" }));
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith("enq-1", "room-101"));
+    await waitFor(() =>
+      expect(confirm).toHaveBeenCalledWith(
+        "enq-1",
+        expect.objectContaining({ room_id: "room-101", check_in: "2026-10-13", check_out: "2026-10-15" }),
+      ),
+    );
   });
 
   it("marks Not available from the card with an optional note", async () => {

@@ -43,20 +43,25 @@ export function dayHeading(iso: string): string {
     .replace(",", "");
 }
 
-export function ShiftDayScreen({ engagementId, stageId }: { readonly engagementId: string; readonly stageId: string }) {
+export function ShiftDayScreen({ engagementId, stageId, crewOnly = false }: {
+  readonly engagementId: string;
+  readonly stageId: string;
+  readonly crewOnly?: boolean;
+}) {
   const t = useT();
   const router = useRouter();
   const day = useShiftDay(engagementId, stageId);
   const booking = usePartnerEngagement(engagementId);
   const grants = usePartnerWorkspaceGrants();
+  const dayHref = `/work/jobs/${engagementId}/days/${stageId}` as const;
   const [problemOpen, setProblemOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [forceCrew, setForceCrew] = useState(false);
 
   const back = (
-    <Pressable accessibilityRole="link" onPress={() => router.back()} className="min-h-11 flex-row items-center gap-2 self-start">
+    <Pressable accessibilityRole="link" onPress={() => crewOnly ? router.replace(dayHref) : router.back()} className="min-h-11 flex-row items-center gap-2 self-start">
       <Pictogram name="back" size="sm" className="text-action" />
-      <Text className="text-sm font-semibold text-action">{t("work.shiftDay.backToJob")}</Text>
+      <Text className="text-sm font-semibold text-action">{crewOnly ? t("common.back") : t("work.shiftDay.backToJob")}</Text>
     </Pressable>
   );
 
@@ -121,9 +126,35 @@ export function ShiftDayScreen({ engagementId, stageId }: { readonly engagementI
       canAssign={allows("crew.assign")}
       bookedFor={engagement?.crew_terms?.headcount ?? null}
       remainingDays={remainingDays}
-      onSaved={() => setForceCrew(false)}
+      onSaved={() => crewOnly ? router.replace(dayHref) : setForceCrew(false)}
     />
   );
+
+  if (crewOnly) {
+    return (
+      <ScrollView className="flex-1 bg-canvas" contentContainerClassName="gap-4 px-4 py-6" keyboardShouldPersistTaps="handled">
+        {back}
+        {!allows("crew.assign") ? (
+          <ErrorState
+            title={t(grants.isError ? "workspaces.recovery.unverified.headline" : "workspaces.recovery.reduced.headline")}
+            message={t(grants.isError ? "workspaces.recovery.unverified.detail" : "workspaces.recovery.reduced.detail")}
+            actionLabel={grants.isError ? t("common.tryAgain") : undefined}
+            onAction={grants.isError ? grants.refetch : undefined}
+          />
+        ) : (
+          <>
+            <View className="rounded-2xl border border-line bg-surface p-4 shadow-xs">
+              <Text accessibilityRole="header" className="text-xl font-semibold text-text">{t("work.shiftDay.changeCrew")}</Text>
+              <Text className="mt-1 text-sm text-text-secondary">
+                {shift.scheduled_on === null ? t("work.shiftDay.dayPosition", { position: shift.position }) : dayHeading(shift.scheduled_on)}
+              </Text>
+            </View>
+            <View className="rounded-2xl border border-line bg-surface p-4 shadow-xs">{crewPanel}</View>
+          </>
+        )}
+      </ScrollView>
+    );
+  }
 
   const showCrew = phase === "needs_crew" || forceCrew;
   const showEvening = !showCrew && (phase === "on_site" || closing);
@@ -179,7 +210,14 @@ export function ShiftDayScreen({ engagementId, stageId }: { readonly engagementI
         )}
 
         {!showCrew && !isShiftDayClosed(shift) && allows("crew.assign") && phase !== "settled" ? (
-          <ChangeCrew count={shift.crew.length}>{crewPanel}</ChangeCrew>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push(`${dayHref}/crew`)}
+            className="min-h-12 flex-row items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 shadow-xs"
+          >
+            <Text className="text-sm font-semibold text-text">{t("work.shiftDay.changeCrew")}</Text>
+            <Text className="text-xs font-medium text-text-muted">{t("work.shiftDay.namedCount", { count: shift.crew.length })}</Text>
+          </Pressable>
         ) : null}
 
         <Button variant="outline" onPress={() => setProblemOpen(true)}>
@@ -196,26 +234,5 @@ export function ShiftDayScreen({ engagementId, stageId }: { readonly engagementI
         onFewerPeople={phase === "on_site" ? () => setForceCrew(false) : undefined}
       />
     </>
-  );
-}
-
-/** "Change crew" behind a chevron, so the day's own phase stays the thing on screen. */
-function ChangeCrew({ count, children }: { readonly count: number; readonly children: React.ReactNode }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen((current) => !current)}
-        className="min-h-11 flex-row items-center gap-1.5 py-1"
-      >
-        <Text className="text-sm text-text-link">{open ? "▾" : "▸"}</Text>
-        <Text className="flex-1 text-sm font-medium text-text-link">{t("work.shiftDay.changeCrew")}</Text>
-        <Text className="text-xs font-medium text-text-muted">{t("work.shiftDay.namedCount", { count })}</Text>
-      </Pressable>
-      {open ? <View className="py-2">{children}</View> : null}
-    </View>
   );
 }

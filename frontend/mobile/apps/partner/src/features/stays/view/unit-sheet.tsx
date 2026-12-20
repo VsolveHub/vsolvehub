@@ -20,8 +20,8 @@ import {
   partnerStayRoomAction,
   updatePartnerStayRoom,
   updatePartnerStayUnit,
-  uploadPartnerStayPhoto,
 } from "../queries";
+import { uploadConfigurationPhoto } from "../room-management-queries";
 import { THEME_COLORS } from "../theme-colors";
 import { AddRoomSheet } from "./add-room-sheet";
 import { GuestPreview } from "./guest-preview";
@@ -183,11 +183,7 @@ function UnitSheetContent({
     setError(null);
     try {
       for (const asset of result.assets) {
-        if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) {
-          setError("Each photo must be 10 MB or smaller.");
-          continue;
-        }
-        const uploaded = await uploadPartnerStayPhoto(asset.uri, asset.fileName || "room.jpg");
+        const uploaded = await uploadConfigurationPhoto(asset);
         if (isEditing && editingUnit) {
           await addPartnerStayUnitMedia(editingUnit.id, uploaded.url);
           invalidate();

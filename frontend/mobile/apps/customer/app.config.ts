@@ -73,7 +73,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
   // receipt's Download PDF (expo-file-system + expo-sharing) add native modules. With the
   // `appVersion` runtime policy this keeps their JS off 1.0.0 binaries, which would crash on it.
   // 1.0.0 updates are published from the commit before this one.
-  version: "1.1.0",
+  version: "1.2.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
   // The window behind every screen. Without it Android paints its own dark-theme grey on a phone
@@ -134,7 +134,10 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     // RECORD_AUDIO is no longer blocked: voice search (expo-speech-recognition, below) needs the
     // microphone, and blocking it made every tap on the mic fail as "permission denied". It is
     // asked for only when the customer taps the mic. Background location stays blocked.
-    blockedPermissions: ["ACCESS_BACKGROUND_LOCATION"],
+    // FOREGROUND_SERVICE_MEDIA_PLAYBACK: the customer app plays no audio in the background, and
+    // Play rejects a build that carries a foreground-service type it has no declaration for
+    // (customer 1.2.0 versionCode 10, 20 December 2026). Same block as the partner app.
+    blockedPermissions: ["ACCESS_BACKGROUND_LOCATION", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"],
     ...(googleServicesFile ? { googleServicesFile } : {}),
     ...(googleMapsAndroidKey ? { config: { googleMaps: { apiKey: googleMapsAndroidKey } } } : {}),
   },
@@ -160,7 +163,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     "expo-font",
     "expo-secure-store",
     "expo-asset",
-    "expo-audio",
+    // No background-playback service: nothing in the customer app plays audio with the app closed.
+    ["expo-audio", { enableBackgroundPlayback: false }],
     "expo-image",
     "expo-web-browser",
     "expo-sharing",

@@ -35,13 +35,21 @@ disagreeing numbers on one screen is worse than either of them alone.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
+from uuid import UUID
 
 from apps.catalog.models import M2VariantConfiguration
-from apps.partners.models import CrewMember, PartnerCrewMembership, PartnerProfile
-from apps.requirements.models import CustomerRequirement
+from apps.partners.models import (
+    CrewAvailabilityException,
+    CrewMember,
+    PartnerCrewMembership,
+    PartnerProfile,
+)
+from apps.requirements.models import CustomerRequirement, StageCrewAssignment
 
 __all__ = [
     "MEN_SUFFIX",
@@ -51,6 +59,7 @@ __all__ = [
     "RoleFulfilment",
     "RosterMix",
     "assert_mix_consistent",
+    "available_rosters",
     "gendered_codes",
     "mix_lines",
     "requested_mix",
@@ -304,8 +313,57 @@ def roster_mix(partner: PartnerProfile) -> RosterMix:
         partner=partner, status=PartnerCrewMembership.Status.ACTIVE
     )
 
+    return _count_mix(rows.values_list("crew_member__gender", flat=True))
+
+
+def available_rosters(
+    partner_ids: Sequence[UUID], *, starts_on: date, ends_on: date
+) -> dict[UUID, list[RosterMix]]:
+    """Load a wave in three queries. A substitute may cover just one shift."""
+    members = PartnerCrewMembership.objects.filter(
+        partner_id__in=partner_ids, status=PartnerCrewMembership.Status.ACTIVE
+    )
+    people: dict[UUID, dict[UUID, str]] = defaultdict(dict)
+    agencies: dict[UUID, set[UUID]] = defaultdict(set)
+    for lead, worker, gender in members.values_list(
+        "partner_id", "crew_member_id", "crew_member__gender"
+    ):
+        people[lead][worker] = gender
+        agencies[worker].add(lead)
+    unavailable: dict[UUID, dict[date, set[UUID]]] = defaultdict(lambda: defaultdict(set))
+    leave = CrewAvailabilityException.objects.filter(
+        membership__in=members, date__range=(starts_on, ends_on), is_available=False
+    )
+    for lead, day, worker in leave.values_list(
+        "membership__partner_id", "date", "membership__crew_member_id"
+    ):
+        unavailable[lead][day].add(worker)
+    busy = StageCrewAssignment.objects.filter(
+        crew_member_id__in=agencies.keys(),
+        shift_date__range=(starts_on, ends_on),
+        status=StageCrewAssignment.Status.ASSIGNED,
+    )
+    for day, worker in busy.values_list("shift_date", "crew_member_id"):
+        for lead in agencies[worker]:
+            unavailable[lead][day].add(worker)
+    # Unexceptional days all have the full roster.
+    return {
+        lead: [
+            _count_mix(people[lead].values()),
+            *(
+                _count_mix(
+                    gender for worker, gender in people[lead].items() if worker not in absent
+                )
+                for absent in unavailable[lead].values()
+            ),
+        ]
+        for lead in partner_ids
+    }
+
+
+def _count_mix(genders: Iterable[str]) -> RosterMix:
     men = women = unknown = 0
-    for gender in rows.values_list("crew_member__gender", flat=True):
+    for gender in genders:
         if gender == CrewMember.Gender.MAN:
             men += 1
         elif gender == CrewMember.Gender.WOMAN:

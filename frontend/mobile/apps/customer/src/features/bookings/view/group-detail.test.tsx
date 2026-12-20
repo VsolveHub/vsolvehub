@@ -29,11 +29,12 @@ jest.mock("@/features/payment/use-booking-payment", () => ({
     isPaying: false,
     payError: null,
     state: mockPaymentState,
-    loyalty: { show: false },
+    box: { ready: true, preview: { to_pay_paise: 32800 } },
+    reference: { kind: "CHECKOUT", reference_id: "checkout-1" },
     profileDialog: null,
   }),
 }));
-jest.mock("@/features/payment/view/checkout-loyalty-options", () => ({ CheckoutLoyaltyOptions: () => null }));
+jest.mock("@/features/payment/view/pay-box", () => ({ PayBox: () => null }));
 
 let mockCartItems: { id: string }[] = [];
 jest.mock("@/features/checkout/queries", () => ({
@@ -214,7 +215,7 @@ test("booked: the real professional, when they arrive, paid and the receipt; no 
           status: "BOOKED",
           booking_id: "booking-1",
           booking_status: "CONFIRMED",
-          professional: { display_name: "Ravi Kumar", headline: "Carpenter", experience_years: 6 },
+          professional: { display_name: "Ravi Kumar", headline: "Carpenter", experience_band: "", experience_years: 6 },
         }),
       ],
     }),
@@ -326,7 +327,7 @@ describe("work reported done", () => {
           status: "BOOKED",
           booking_id: "booking-1",
           booking_status: bookingStatus,
-          professional: { display_name: "Ravi Kumar", headline: "Carpenter", experience_years: 6 },
+          professional: { display_name: "Ravi Kumar", headline: "Carpenter", experience_band: "", experience_years: 6 },
         }),
       ],
     });

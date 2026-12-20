@@ -217,7 +217,9 @@ def settle_partner_no_show(
         idempotency_key=f"no-show-case:{booking.id}",
     )
     notify_visit_no_show(
-        booking=booking, refund_paise=refund_paise, standing=standing_sentence(consequence)
+        booking=booking,
+        refund_paise=sum(refund.cash_paise for refund in refunds),
+        standing=standing_sentence(consequence),
     )
     return booking, refunds
 

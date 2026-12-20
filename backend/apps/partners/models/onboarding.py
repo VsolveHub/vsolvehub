@@ -22,6 +22,15 @@ from apps.locations.models import ServiceArea, indian_postal_code_validator
 
 
 class PartnerProfile(models.Model):
+    class ExperienceBand(models.TextChoices):
+        NEW = "NEW", "Under one year"
+        ONE_TWO = "ONE_TWO", "1-2 years"
+        THREE_FIVE = "THREE_FIVE", "3-5 years"
+        SIX_TEN = "SIX_TEN", "6-10 years"
+        ELEVEN_PLUS = "ELEVEN_PLUS", "11+ years"
+
+    TRAVEL_RADII_KM = (5, 10, 15, 20)
+
     class PhotoStatus(models.TextChoices):
         """Where a partner's photograph is in review.
 
@@ -49,7 +58,15 @@ class PartnerProfile(models.Model):
     )
     display_name = models.CharField(max_length=120)
     biography = models.TextField(blank=True)
-    experience_years = models.PositiveSmallIntegerField(default=0)
+    experience_years = models.PositiveSmallIntegerField(default=0, null=True)
+    experience_band = models.CharField(max_length=12, choices=ExperienceBand.choices, blank=True)
+    # Blank preserves the explicit area choices of partners who have not opted into radius coverage.
+    base_postal_code = models.CharField(max_length=6, blank=True, default="")
+    base_latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    base_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    travel_radius_km = models.PositiveSmallIntegerField(null=True, blank=True)
+    instant_only = models.BooleanField(default=False)
+    scheduled_paused = models.BooleanField(default=False)
     #: The object key in private storage, not a URL. A stored URL is a stored expiry, and the
     #: signed links this bucket issues are short-lived by design — the same reason
     #: `PartnerDocument` stores a key and signs on read.
@@ -87,6 +104,30 @@ class PartnerProfile(models.Model):
     class Meta:
         ordering = ("display_name", "id")
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(experience_band="", experience_years__isnull=False)
+                | models.Q(
+                    experience_band__in=["NEW", "ONE_TWO", "THREE_FIVE", "SIX_TEN", "ELEVEN_PLUS"],
+                    experience_years__isnull=True,
+                ),
+                name="partners_experience_one_format",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    base_latitude__isnull=True,
+                    base_longitude__isnull=True,
+                    travel_radius_km__isnull=True,
+                )
+                | models.Q(
+                    base_latitude__isnull=False,
+                    base_longitude__isnull=False,
+                    travel_radius_km__isnull=False,
+                    base_latitude__range=(-90, 90),
+                    base_longitude__range=(-180, 180),
+                    travel_radius_km__in=(5, 10, 15, 20),
+                ),
+                name="partners_travel_complete",
+            ),
             #: An approved or pending photograph must actually have an object behind it. Without
             #: this, clearing the key while leaving the status behind publishes a partner as
             #: photographed and then signs a URL for nothing.

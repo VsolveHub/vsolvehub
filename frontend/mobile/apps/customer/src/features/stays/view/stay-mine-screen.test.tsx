@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
+import { CONTACT_BALANCE_KEY, CONTACT_PACKAGES_KEY, MY_UNLOCKS_KEY } from "../contact-queries";
 import type { StayEnquiry, StayVisit } from "../model";
 import { StayMineScreen } from "./stay-mine-screen";
 
@@ -17,6 +18,16 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("@vsolve/mobile-core", () => ({
+  getApiClient: () => ({
+    GET: async (url: string) => ({
+      response: { ok: true, status: 200 },
+      data: url.endsWith("/stay-unlocks")
+        ? { results: [], next: null }
+        : url.includes("contact-packages")
+          ? []
+          : { free_remaining: 2 },
+    }),
+  }),
   useAuthStore: (selector: (state: { status: string }) => unknown) => selector({ status: mockStatus }),
 }));
 jest.mock("@/features/session/customer-login-sheet", () => ({ CustomerLoginSheet: () => null }));
@@ -84,7 +95,7 @@ async function renderScreen() {
 
 beforeEach(() => {
   mockPush.mockReset();
-  mockParams = {};
+  mockParams = {tab:"enquiries"};
   mockStatus = "signedIn";
   mockEnquiryPage.mockReset().mockResolvedValue(page([enquiry("e1")]));
   mockVisitPage.mockReset().mockResolvedValue(page([visit("v1")]));
@@ -94,14 +105,34 @@ beforeEach(() => {
 afterEach(() => client.clear());
 
 describe("StayMineScreen", () => {
-  it("has the website's header and only the Enquiries and Visits tabs", async () => {
+  it("opens Unlocked first and still offers Enquiries and Visits", async () => {
+    mockParams={};
     await renderScreen();
+    expect(screen.getByRole("tab",{name:"Unlocked",selected:true})).toBeTruthy();
+    expect(await screen.findByText("No unlocked owners yet")).toBeTruthy();
+    expect(screen.getByText("2 free contacts left")).toBeTruthy();
+    const visibleText = screen.getAllByText(/Your contact packages|2 free contacts left/);
+    expect(visibleText.map((node) => node.props.children)).toEqual(["Your contact packages", "2 free contacts left"]);
+    expect(mockEnquiryPage).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("tab",{name:"Enquiries"}));
     expect(screen.getByText("My stays")).toBeTruthy();
     expect(screen.getByText("Browse stays")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Enquiries" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Visits" })).toBeTruthy();
     expect(screen.queryByText(/Reservations/)).toBeNull();
     await screen.findByText("Stay e1");
+  });
+
+  it("refreshes the packages, balance and unlocked owners together", async () => {
+    mockParams = {};
+    await renderScreen();
+    await screen.findByText("No unlocked owners yet");
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    const [control] = screen.container.queryAll((node) => node.type === "RCTRefreshControl");
+    await fireEvent(control, "refresh");
+    for (const queryKey of [CONTACT_PACKAGES_KEY, CONTACT_BALANCE_KEY, MY_UNLOCKS_KEY]) {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey });
+    }
   });
 
   it("Browse stays opens the stays list", async () => {
@@ -132,7 +163,7 @@ describe("StayMineScreen", () => {
     mockStatus = "signedOut";
     await renderScreen();
     expect(screen.getByText("Sign in to see your stays")).toBeTruthy();
-    expect(screen.getByText("Your enquiries and visits appear here.")).toBeTruthy();
+    expect(screen.getByText("Your unlocked owners, enquiries and visits appear here.")).toBeTruthy();
     expect(mockEnquiryPage).not.toHaveBeenCalled();
     expect(mockVisitPage).not.toHaveBeenCalled();
   });

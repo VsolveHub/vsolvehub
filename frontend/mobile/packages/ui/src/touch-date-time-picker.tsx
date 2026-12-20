@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, View } from "react-native";
 
 import { Button } from "./button";
 import { Text } from "./text";
+import { useTranslator } from "./i18n";
 
 /** The row marked in a picker: the caller's value again each time it changes or the sheet opens. */
 function usePickerSelection(value: string | undefined, open: boolean, fallback: string) {
@@ -12,7 +13,7 @@ function usePickerSelection(value: string | undefined, open: boolean, fallback: 
   // Adjusted while rendering, not in an effect, so the old row is never painted first.
   if (seen.value !== value || seen.open !== open) {
     setSeen({ value, open });
-    if (value) setSelected(value);
+    if (value || (open && !seen.open)) setSelected(value || fallback);
   }
   return [selected, setSelected] as const;
 }
@@ -24,6 +25,7 @@ export interface TouchDatePickerProps {
   onChange: (value: string) => void;
   title?: string;
   minDate?: string;
+  daysAhead?: number;
   disabledDates?: (dateString: string) => boolean;
 }
 
@@ -34,13 +36,18 @@ export function TouchDatePicker({
   onChange,
   title = "Select Date",
   minDate,
+  daysAhead = 30,
   disabledDates,
 }: TouchDatePickerProps) {
-  // Generate dates for next 30 days
+  // Generate dates only while the picker is in use.
+  const { locale } = useTranslator();
+  const dateLabel = new Intl.DateTimeFormat(locale, {
+    weekday: "short", day: "numeric", month: "short", ...(daysAhead > 30 ? { year: "numeric" as const } : {}),
+  });
   const today = new Date();
   const dates: { dateString: string; label: string; sublabel: string; disabled: boolean }[] = [];
 
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < (open ? daysAhead : 0); i++) {
     const d = new Date(today);
     d.setDate(today.getDate() + i);
     const year = d.getFullYear();
@@ -49,14 +56,11 @@ export function TouchDatePicker({
     const dateString = `${year}-${month}-${dayNum}`;
     if (minDate && dateString < minDate) continue;
 
-    const weekday = d.toLocaleDateString("en-US", { weekday: "short" });
-    const day = d.getDate();
-    const monthName = d.toLocaleDateString("en-US", { month: "short" });
     const isDisabled = disabledDates ? disabledDates(dateString) : false;
 
     dates.push({
       dateString,
-      label: `${weekday}, ${monthName} ${day}`,
+      label: dateLabel.format(d),
       sublabel: isDisabled ? "Booked / Unavailable" : i === 0 ? "Today" : i === 1 ? "Tomorrow" : "",
       disabled: isDisabled,
     });
@@ -139,6 +143,7 @@ export function TouchDatePicker({
 }
 
 export interface TouchTimePickerProps {
+  fullDay?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   value?: string; // HH:MM
@@ -152,13 +157,14 @@ export function TouchTimePicker({
   value,
   onChange,
   title = "Select Time Slot",
+  fullDay = false,
 }: TouchTimePickerProps) {
-  // Preset 30-min time slots from 08:00 to 20:00
+  // Interviews retain the daytime range. Work schedules can span the full day.
   const slots: string[] = [];
-  for (let hour = 8; hour <= 20; hour++) {
+  for (let hour = fullDay ? 0 : 8; hour <= (fullDay ? 23 : 20); hour++) {
     const hh = String(hour).padStart(2, "0");
     slots.push(`${hh}:00`);
-    if (hour !== 20) slots.push(`${hh}:30`);
+    if (fullDay || hour !== 20) slots.push(`${hh}:30`);
   }
 
   const [selected, setSelected] = usePickerSelection(value, open, "10:00");

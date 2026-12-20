@@ -1,5 +1,6 @@
 "use client";
 
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import type { Schemas } from "@vsolve/api-client";
 
 /**
@@ -66,12 +67,11 @@ export function ProfessionalCard({
         {cleanedHeadline ? (
           <p className="text-xs sm:text-sm text-text-secondary mt-0.5">{cleanedHeadline}</p>
         ) : null}
-        {professional.experience_years > 0 ? (
+        {experienceLabel(professional) ? (
           <p className="text-xs text-text-secondary mt-0.5 flex items-center gap-1">
             <span>💼</span>
             <span>
-              {professional.experience_years}{" "}
-              {professional.experience_years === 1 ? "year" : "years"} of experience
+              {experienceLabel(professional)} of experience
             </span>
           </p>
         ) : null}

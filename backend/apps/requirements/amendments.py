@@ -51,11 +51,21 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.commerce.models import PaymentAttempt
-from apps.commerce.services import initiate_standalone_payment_attempt
+from apps.commerce.services import (
+    complete_if_nothing_to_pay,
+    ensure_same_funding,
+    initiate_standalone_payment_attempt,
+)
+from apps.commerce.services.customer_payments import (
+    NO_FUNDING,
+    FundingRequest,
+    ReferenceKind,
+)
 from apps.foundation.services import enqueue_outbox_event
 from apps.fulfilment.amendments import AmendmentExpiredError, guard_amendment_not_expired
 from apps.fulfilment.models import ScopeAmendment, ScopeAmendmentLine
 from apps.identity.models import User
+from apps.loyalty import exceptions as loyalty_exceptions
 from apps.requirements import pricing, stages
 from apps.requirements.exceptions import (
     AmendmentNotActionableError,
@@ -467,7 +477,11 @@ def _guard_not_expired(amendment: ScopeAmendment) -> None:
 
 @transaction.atomic
 def accept_engagement_amendment(
-    *, engagement_amendment_id: uuid.UUID, actor: User, idempotency_key: str
+    *,
+    engagement_amendment_id: uuid.UUID,
+    actor: User,
+    idempotency_key: str,
+    funding: FundingRequest = NO_FUNDING,
 ) -> tuple[EngagementAmendment, PaymentAttempt | None]:
     """The Customer agrees. `M2-BE-506`: money first, scope second.
 
@@ -497,6 +511,7 @@ def accept_engagement_amendment(
             raise AmendmentNotActionableError("This change request has no payment to resume.")
         # Resume rather than start a second charge, exactly as the M1 approval and the M2 unlock
         # checkout both do for a Customer who closed the tab mid-payment.
+        ensure_same_funding(link.payment_attempt, funding)
         return link, link.payment_attempt
     if amendment.status != ScopeAmendment.Status.PROPOSED:
         raise AmendmentNotActionableError()
@@ -524,6 +539,10 @@ def accept_engagement_amendment(
     )
 
     if not needs_payment:
+        if funding:
+            raise loyalty_exceptions.funding_refused(
+                "There is nothing to pay for this change, so no coupon or V Coins can be used."
+            )
         _apply(link=link, actor=actor)
         return link, None
 
@@ -531,9 +550,14 @@ def accept_engagement_amendment(
         purpose=PaymentAttempt.Purpose.M2_SCOPE_AMENDMENT,
         amount_paise=link.delta_paise,
         idempotency_key=idempotency_key,
+        customer=engagement.customer,
+        reference=(ReferenceKind.ENGAGEMENT_AMENDMENT, link.id),
+        funding_request=funding,
     )
     link.payment_attempt = attempt
     link.save(update_fields=("payment_attempt", "updated_at"))
+    if complete_if_nothing_to_pay(attempt=attempt):
+        link.refresh_from_db()
     return link, attempt
 
 

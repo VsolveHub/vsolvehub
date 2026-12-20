@@ -27,6 +27,7 @@ from typing import cast
 from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied
@@ -37,6 +38,8 @@ from rest_framework.views import APIView
 
 from apps.identity.hashing import keyed_hash
 from apps.identity.models import User, UserSession
+from apps.mobile.models import PushDevice
+from apps.mobile.services import active_devices_for, deliver_push_intent
 from apps.notifications import onesignal
 from apps.notifications.feed import (
     NotificationNotFoundError,
@@ -69,6 +72,7 @@ from apps.notifications.serializers import (
 from apps.notifications.services import (
     engage_kill_switch,
     release_kill_switch,
+    request_notification,
     sync_customer_push_subscription,
 )
 from apps.partners.permissions import IsOperationsUser
@@ -304,8 +308,16 @@ class DevOneSignalTestPushView(APIView):
 
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(
+        request=None,
+        responses={
+            200: OpenApiTypes.OBJECT,
+            400: OpenApiTypes.OBJECT,
+            404: OpenApiTypes.OBJECT,
+        },
+        description="Development only. Answers 404 unless the server runs with DEBUG on.",
+    )
     def post(self, request: Request) -> Response:
-
         if not settings.DEBUG:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -337,16 +349,8 @@ class DevMobileTestPushView(APIView):
     authentication_classes = ()
     permission_classes = ()
 
+    @extend_schema(exclude=True)
     def post(self, request: Request) -> Response:
-        import uuid
-
-        from django.conf import settings
-
-        from apps.identity.models import User
-        from apps.mobile.models import PushDevice
-        from apps.mobile.services import active_devices_for, deliver_push_intent
-        from apps.notifications.services import request_notification
-
         # DEBUG only, never an environment label: this route takes any user id unauthenticated.
         if not settings.DEBUG:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)

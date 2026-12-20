@@ -3,20 +3,21 @@
 # Request is part of the DRF signature even when a read does not use it.
 # ruff: noqa: ARG002
 
-from typing import cast
+from typing import Any, cast
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q, QuerySet, Sum
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.commerce.services.customer_payments import booking_references_for_attempts
 from apps.identity.models import User
 from apps.identity.phone import normalize_phone_number
 from apps.loyalty.models import (
@@ -24,6 +25,8 @@ from apps.loyalty.models import (
     CoinGrant,
     CoinGrantRule,
     CoinTransaction,
+    Coupon,
+    CouponUse,
     ReferralAttribution,
     ReferralCode,
     ReferralProgramVersion,
@@ -33,6 +36,11 @@ from apps.loyalty.serializers import (
     CoinBurnPolicyWriteSerializer,
     CoinGrantRuleSerializer,
     LoyaltySettingsSerializer,
+    OpsCouponBookingTypeSerializer,
+    OpsCouponDetailSerializer,
+    OpsCouponSerializer,
+    OpsCouponUseSerializer,
+    OpsCouponWriteSerializer,
     OpsCustomerLedgerRequestSerializer,
     OpsCustomerLedgerSerializer,
     OpsReferralAttributionSerializer,
@@ -47,6 +55,12 @@ from apps.loyalty.services.coins import (
     get_loyalty_settings,
     keep_one_booking_rule_on,
 )
+from apps.loyalty.services.coupon_admin import (
+    booking_type_options,
+    change_status,
+    create_coupon,
+    update_coupon,
+)
 from apps.loyalty.services.referral import (
     ReferralReviewError,
     publish_referral_program,
@@ -54,10 +68,16 @@ from apps.loyalty.services.referral import (
     reverse_referral,
 )
 from apps.loyalty.views import OpsReferralPagination
+from apps.ops_reports.customers import customer_search
 from apps.partners.permissions import HasRecentOperationsStepUp, IsOperationsUser
-from apps.wallet.models import WalletTransaction
 from apps.wallet.services import get_or_create_wallet
-from common.pagination import CURSOR_PARAMETER, page_serializer, paginated
+from common.errors.serializers import ApiErrorSerializer
+from common.pagination import (
+    CURSOR_PARAMETER,
+    OperationsNewestFirstPagination,
+    page_serializer,
+    paginated,
+)
 
 _IMMUTABLE_WHEN_USED = frozenset(
     {"earn_mode", "coins_amount", "completions_required", "grant_trigger", "tiers"}
@@ -176,7 +196,7 @@ class OpsReferralProgramListView(APIView):
 
 class OpsReferralAttributionListView(APIView):
     """Referral review queue. Filter with `?status=PENDING|QUALIFIED|REWARDED|INELIGIBLE|REVERSED`
-    and `?phone=` (referrer or referee)."""
+    and search either person with `?q=` (name or mobile number)."""
 
     permission_classes = (IsAuthenticated, IsOperationsUser)
 
@@ -184,7 +204,7 @@ class OpsReferralAttributionListView(APIView):
         tags=["operations"],
         parameters=[
             OpenApiParameter("status", str, required=False),
-            OpenApiParameter("phone", str, required=False),
+            OpenApiParameter("q", str, required=False, description="Name or mobile number."),
             CURSOR_PARAMETER,
         ],
         responses={
@@ -198,12 +218,10 @@ class OpsReferralAttributionListView(APIView):
         status_filter = request.query_params.get("status", "").strip().upper()
         if status_filter:
             rows = rows.filter(status=status_filter)
-        phone = request.query_params.get("phone", "").strip()
-        if phone:
-            rows = rows.filter(
-                Q(referrer__phone_number__icontains=phone)
-                | Q(referee__phone_number__icontains=phone)
-            )
+        query = request.query_params.get("q", "").strip()
+        if query:
+            people = User.objects.filter(customer_search(query))
+            rows = rows.filter(Q(referrer__in=people) | Q(referee__in=people))
         return paginated(
             request, self, rows, OpsReferralAttributionSerializer, pagination=OpsReferralPagination
         )
@@ -314,9 +332,6 @@ class OpsCustomerLedgerView(APIView):
             "referrals_made": list(
                 attributions.filter(referrer=customer).order_by("-attributed_at")[:100]
             ),
-            "wallet_transactions": list(
-                WalletTransaction.objects.filter(wallet=wallet).order_by("-created_at")[:100]
-            ),
             "coin_transactions": list(
                 CoinTransaction.objects.filter(customer=customer)
                 .select_related("grant__rule")
@@ -348,3 +363,144 @@ class OpsCoinAdjustmentView(APIView):
         except (InsufficientCoinsError, ValueError) as exc:
             raise ValidationError({"detail": str(exc)}) from exc
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+# --- Coupons -----------------------------------------------------------------------------------
+
+
+def _coupons_with_totals() -> QuerySet[Coupon]:
+    counted = Q(uses__status__in=CouponUse.COUNTED_STATUSES)
+    return Coupon.objects.annotate(
+        counted_uses=Count("uses", filter=counted),
+        counted_spent_paise=Sum("uses__discount_paise", filter=counted),
+    )
+
+
+def _coupon_detail(coupon_id: UUID) -> dict[str, object]:
+    coupon = get_object_or_404(_coupons_with_totals(), id=coupon_id)
+    return dict(OpsCouponDetailSerializer(coupon).data)
+
+
+class OpsCouponBookingTypesView(APIView):
+    permission_classes = (IsAuthenticated, IsOperationsUser)
+
+    @extend_schema(tags=["operations"], responses={200: OpsCouponBookingTypeSerializer(many=True)})
+    def get(self, request: Request) -> Response:
+        return Response(
+            OpsCouponBookingTypeSerializer(cast(Any, booking_type_options()), many=True).data
+        )
+
+
+class OpsCouponListView(APIView):
+    def get_permissions(self) -> list[BasePermission]:
+        permissions: list[BasePermission] = [IsAuthenticated(), IsOperationsUser()]
+        if self.request.method == "POST":
+            permissions.append(HasRecentOperationsStepUp())
+        return permissions
+
+    @extend_schema(
+        tags=["operations"],
+        parameters=[CURSOR_PARAMETER],
+        responses={200: page_serializer(OpsCouponSerializer, "OpsCouponPage")},
+    )
+    def get(self, request: Request) -> Response:
+        return paginated(
+            request,
+            self,
+            _coupons_with_totals(),
+            OpsCouponSerializer,
+            pagination=OperationsNewestFirstPagination,
+        )
+
+    @extend_schema(
+        tags=["operations"],
+        request=OpsCouponWriteSerializer,
+        responses={201: OpsCouponDetailSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        serializer = OpsCouponWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        coupon = create_coupon(actor=cast(User, request.user), data=serializer.validated_data)
+        return Response(_coupon_detail(coupon.id), status=status.HTTP_201_CREATED)
+
+
+class OpsCouponDetailView(APIView):
+    def get_permissions(self) -> list[BasePermission]:
+        permissions: list[BasePermission] = [IsAuthenticated(), IsOperationsUser()]
+        if self.request.method == "PATCH":
+            permissions.append(HasRecentOperationsStepUp())
+        return permissions
+
+    @extend_schema(tags=["operations"], responses={200: OpsCouponDetailSerializer})
+    def get(self, request: Request, coupon_id: UUID) -> Response:
+        return Response(_coupon_detail(coupon_id))
+
+    @extend_schema(
+        tags=["operations"],
+        request=OpsCouponWriteSerializer,
+        responses={200: OpsCouponDetailSerializer, 409: ApiErrorSerializer},
+    )
+    def patch(self, request: Request, coupon_id: UUID) -> Response:
+        coupon = get_object_or_404(Coupon, id=coupon_id)
+        serializer = OpsCouponWriteSerializer(coupon, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        update_coupon(
+            coupon_id=coupon_id,
+            actor=cast(User, request.user),
+            changes=serializer.validated_data,
+        )
+        return Response(_coupon_detail(coupon_id))
+
+
+class _OpsCouponStatusView(APIView):
+    """Stopping a coupon needs no step-up, so spending can be stopped at once."""
+
+    permission_classes: tuple[type[BasePermission], ...] = (IsAuthenticated, IsOperationsUser)
+    action = ""
+
+    @extend_schema(
+        tags=["operations"],
+        request=None,
+        responses={200: OpsCouponDetailSerializer, 409: ApiErrorSerializer},
+    )
+    def post(self, request: Request, coupon_id: UUID) -> Response:
+        get_object_or_404(Coupon, id=coupon_id)
+        change_status(coupon_id=coupon_id, actor=cast(User, request.user), action=self.action)
+        return Response(_coupon_detail(coupon_id))
+
+
+class OpsCouponActivateView(_OpsCouponStatusView):
+    permission_classes = (IsAuthenticated, IsOperationsUser, HasRecentOperationsStepUp)
+    action = "activate"
+
+
+class OpsCouponResumeView(_OpsCouponStatusView):
+    permission_classes = (IsAuthenticated, IsOperationsUser, HasRecentOperationsStepUp)
+    action = "resume"
+
+
+class OpsCouponPauseView(_OpsCouponStatusView):
+    action = "pause"
+
+
+class OpsCouponEndView(_OpsCouponStatusView):
+    action = "end"
+
+
+class OpsCouponUseListView(APIView):
+    permission_classes = (IsAuthenticated, IsOperationsUser)
+
+    @extend_schema(
+        tags=["operations"],
+        parameters=[CURSOR_PARAMETER],
+        responses={200: page_serializer(OpsCouponUseSerializer, "OpsCouponUsePage")},
+    )
+    def get(self, request: Request, coupon_id: UUID) -> Response:
+        get_object_or_404(Coupon, id=coupon_id)
+        paginator = OperationsNewestFirstPagination()
+        uses = CouponUse.objects.filter(coupon_id=coupon_id).select_related("customer")
+        page = list(paginator.paginate_queryset(uses, request, self) or [])
+        references = booking_references_for_attempts([use.payment_attempt_id for use in page])
+        return paginator.get_paginated_response(
+            OpsCouponUseSerializer(page, many=True, context={"references": references}).data
+        )

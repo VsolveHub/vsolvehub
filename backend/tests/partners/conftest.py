@@ -11,8 +11,14 @@ from rest_framework.test import APIClient
 from apps.catalog.models import Category, Service, ServiceVariant, Subcategory
 from apps.identity.models import Role, User, UserRole
 from apps.locations.models import ServiceArea, ServiceAreaService
-from apps.partners.models import PartnerConsentDocument, PartnerDocumentUpload, Skill
+from apps.partners.models import (
+    PartnerConsentDocument,
+    PartnerDocumentUpload,
+    PartnerProfile,
+    Skill,
+)
 from apps.partners.storage import SignedReview, SignedUpload, VerifiedObject
+from tests.helpers import grant_scheduled_consent
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,7 +153,9 @@ def operations_user() -> User:
     return user
 
 
-def application_payload(setup: PartnerSetup, *, expected_version: int | None = None) -> dict:
+def application_payload(
+    setup: PartnerSetup, *, expected_version: int | None = None
+) -> dict[str, Any]:
     payload: dict[str, object] = {
         "display_name": "Ravi K.",
         "biography": "Residential electrical specialist.",
@@ -200,7 +208,13 @@ def set_partner_schedule(
     weekday: int = 0,
     starts_at: str = "09:00:00",
     ends_at: str = "18:00:00",
+    consent: bool = True,
 ) -> Any:
+    """Save weekly hours the way the "Your hours" step does: hours plus, by default, the
+    partner's agreement to automatic scheduled jobs during them, without which a scheduled
+    application cannot be submitted or approved (`assert_schedule_ready`)."""
+    if consent:
+        grant_scheduled_consent(PartnerProfile.objects.get(user=setup.user))
     return setup.client.put(
         "/api/v1/partner/availability/",
         {

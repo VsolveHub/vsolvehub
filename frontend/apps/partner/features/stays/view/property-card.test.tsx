@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -24,10 +24,10 @@ const property = {
   visit_slots: [],
 } as unknown as StayProperty;
 
-function renderCard() {
+function renderCard(over: Partial<StayProperty> = {}) {
   render(withI18n(
     <QueryClientProvider client={new QueryClient()}>
-      <PropertyCard property={property} variant={undefined} />
+      <PropertyCard property={{ ...property, ...over }} variant={undefined} />
     </QueryClientProvider>,
   ));
 }
@@ -52,5 +52,13 @@ describe("a stay property's card", () => {
     expect(choices).toEqual(["Edit details", "Building photos", "Room types & rooms", "Visiting hours", "Archive"]);
     const separator = within(menu).getByRole("separator");
     expect(separator.nextElementSibling).toHaveTextContent("Archive");
+  });
+
+  it("asks to share the number only while an approved listing's owner has not agreed", () => {
+    renderCard({ moderation_status: "APPROVED", contact_consent_at: "2026-12-01T00:00:00Z" });
+    expect(screen.queryByRole("checkbox", { name: /Share my number/ })).toBeNull();
+    cleanup();
+    renderCard({ moderation_status: "APPROVED", contact_consent_at: null });
+    expect(screen.getByRole("checkbox", { name: /Share my number/ })).not.toBeChecked();
   });
 });

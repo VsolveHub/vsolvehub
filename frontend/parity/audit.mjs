@@ -471,7 +471,6 @@ async function extractWebStyles(page) {
 
     // FAQ
     const faqSec = document.querySelector('#faq');
-    const faqItems = Array.from(faqSec?.querySelectorAll('details, button, [role="button"]') || []);
     data['faq'] = {
       section: getElementData(faqSec),
       badge: getElementData(faqSec?.querySelector('span.rounded-full.bg-navy-50')),

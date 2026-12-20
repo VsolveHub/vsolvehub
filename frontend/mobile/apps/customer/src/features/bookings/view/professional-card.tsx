@@ -1,4 +1,5 @@
 // Ported from frontend/apps/customer/features/bookings/view/professional-card.tsx
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import type { Schemas } from "@vsolve/api-client";
 import { Text } from "@vsolve/mobile-ui";
 import { View } from "react-native";
@@ -34,10 +35,9 @@ export function ProfessionalCard({
             {professional.headline}
           </Text>
         ) : null}
-        {professional.experience_years > 0 ? (
+        {experienceLabel(professional) ? (
           <Text className="text-sm text-text-secondary">
-            {professional.experience_years}{" "}
-            {professional.experience_years === 1 ? "year" : "years"} of experience
+            {experienceLabel(professional)} of experience
           </Text>
         ) : null}
       </View>

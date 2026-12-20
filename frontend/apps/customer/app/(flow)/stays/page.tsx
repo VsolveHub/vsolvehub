@@ -18,7 +18,15 @@ import {
 } from "@/features/browse/taxonomy-tiles";
 import { useCategories } from "@/features/catalog/client-queries";
 import { useCustomerSession } from "@/features/session/queries";
-import type { PricePeriod, StayProperty, StayPropertySummary } from "@/features/stays/model";
+import {
+  EMPTY_EXTRA_FILTERS,
+  extraFilterCount,
+  extraFilterParams,
+  type PricePeriod,
+  type StayExtraFilters,
+  type StayProperty,
+  type StayPropertySummary,
+} from "@/features/stays/model";
 import { fetchStays, fetchStayTaxonomy } from "@/features/stays/queries";
 import {
   StayDetailDrawer,
@@ -52,6 +60,7 @@ function StaysBrowseContent() {
   const [tenantPreference, setTenantPreference] = useState<string | undefined>(undefined);
   const [minPrice, setMinPrice] = useState<number | undefined>(undefined);
   const [maxPrice, setMaxPrice] = useState<number | undefined>(undefined);
+  const [extras, setExtras] = useState<StayExtraFilters>(EMPTY_EXTRA_FILTERS);
   const [selectedProperty, setSelectedProperty] = useState<StayProperty | StayPropertySummary | null>(null);
 
   const categoriesQuery = useCategories();
@@ -119,6 +128,7 @@ function StaysBrowseContent() {
     setTenantPreference(undefined);
     setMinPrice(undefined);
     setMaxPrice(undefined);
+    setExtras(EMPTY_EXTRA_FILTERS);
     setPeriod("");
     setSelectedProperty(null);
     router.replace("/stays", { scroll: false });
@@ -148,6 +158,7 @@ function StaysBrowseContent() {
       activeServiceParam,
       sort,
       period,
+      extras,
     ],
     (offset, limit) =>
       fetchStays({
@@ -160,6 +171,7 @@ function StaysBrowseContent() {
         max_price: maxPrice,
         tenant_preference: tenantPreference,
         service: activeServiceParam,
+        ...extraFilterParams(extras),
         sort,
         limit,
         offset,
@@ -173,7 +185,8 @@ function StaysBrowseContent() {
     (food ? 1 : 0) +
     (tenantPreference ? 1 : 0) +
     (serviceSlug ? 1 : 0) +
-    (minPrice !== undefined || maxPrice !== undefined ? 1 : 0);
+    (minPrice !== undefined || maxPrice !== undefined ? 1 : 0) +
+    extraFilterCount(extras);
 
   const hasAnyFilter =
     activeFilterCount > 0 || activeTile.slug !== ALL_TILE_SLUG || sort !== "newest";
@@ -233,6 +246,8 @@ function StaysBrowseContent() {
             setMinPrice(min);
             setMaxPrice(max);
           }}
+          extras={extras}
+          onExtrasChange={setExtras}
           hasActiveFilters={hasAnyFilter}
           onClearFilters={clearFilters}
         />

@@ -40,12 +40,14 @@ export interface ViewerPhoto {
 
 /** A photo, whole: fitted inside its frame, with the same photo blurred behind it. */
 export function WholePhoto({
+  onError,
   src,
   alt,
   className,
 }: {
   src: string;
   alt: string;
+  onError?: () => void;
   /** Size, corners and border of the frame. */
   className?: string;
 }) {
@@ -67,6 +69,7 @@ export function WholePhoto({
       <Image
         source={{ uri: src }}
         accessibilityLabel={alt}
+        onError={onError}
         contentFit="contain"
         style={{ width: "100%", height: "100%" }}
       />

@@ -1,16 +1,17 @@
-"""Checkout funding from the customer wallet and V Coins ledgers.
+"""How a payment is funded: coupon first, then V Coins, then the wallet.
 
-Coin burn is a discount. Wallet is a closed-loop reservation. The payment provider
-is charged only the remainder. Burned coins are never restored.
+The payment provider is charged only the remainder. The coupon, the coins and the wallet amount
+are held, captured and released together. A refund gives the coin share back as coins.
 """
 
 from dataclasses import dataclass
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import F, Sum
 from django.db.models.functions import Coalesce
 
 from apps.commerce.models import PaymentAttempt, Refund
+from apps.commerce.services.customer_payments import CustomerPayment, coins_allowed
 from apps.identity.models import User
 from apps.loyalty.services.coins import (
     InsufficientCoinsError,
@@ -19,6 +20,15 @@ from apps.loyalty.services.coins import (
     get_customer_coin_balances,
     release_coins,
     reserve_coins,
+    return_coins,
+)
+from apps.loyalty.services.coupons import (
+    CouponQuote,
+    hold_coupon,
+    quote_coupon,
+    release_coupon,
+    return_coupon,
+    use_coupon,
 )
 from apps.wallet.models import WalletTransaction
 from apps.wallet.services import (
@@ -32,100 +42,242 @@ from apps.wallet.services import (
 
 
 @dataclass(frozen=True)
-class CheckoutFunding:
+class PaymentFunding:
+    payment: CustomerPayment
     wallet_paise: int
     coins: int
-    discount_paise: int
+    coin_discount_paise: int
+    coupon: CouponQuote | None
+
+    @property
+    def coupon_discount_paise(self) -> int:
+        return self.coupon.discount_paise if self.coupon is not None else 0
 
 
-def quote_checkout_funding(
+def quote_payment_funding(
     *,
     customer: User,
-    order_payable_paise: int,
-    wallet_amount_paise: int,
-    coin_burn_amount: int,
-) -> CheckoutFunding:
-    """Server-side cap. Client amounts above the cap or the balance are refused."""
+    payment: CustomerPayment,
+    coupon_code: str = "",
+    coin_burn_amount: int = 0,
+    wallet_amount_paise: int = 0,
+) -> PaymentFunding:
+    """Work out how `payment` would be funded. Writes nothing.
+
+    Client amounts above the cap or the balance are refused. A refused coupon raises
+    `CouponError`.
+    """
     if wallet_amount_paise < 0 or coin_burn_amount < 0:
         raise ValueError("Wallet and coin amounts must be zero or positive.")
-    if order_payable_paise <= 0:
+    if payment.amount_paise <= 0:
         raise ValueError("The order total must be positive.")
+    if coin_burn_amount and not coins_allowed(payment.purpose):
+        raise ValueError("V Coins cannot be used on this payment.")
+    if wallet_amount_paise and payment.purpose != PaymentAttempt.Purpose.BOOKING_GROUP:
+        raise ValueError("The wallet cannot be used on this payment.")
 
-    balances = get_customer_coin_balances(customer)
-    burn = calculate_coin_burn(
-        order_payable_paise=order_payable_paise,
-        requested_coins=coin_burn_amount,
-        spendable_coins=int(balances["spendable_coins"]),
+    coupon = (
+        quote_coupon(code=coupon_code, customer=customer, payment=payment) if coupon_code else None
     )
-    applied_coins = int(burn["applied_burn_coins"]) if coin_burn_amount else 0
-    discount_paise = int(burn["discount_paise"]) if coin_burn_amount else 0
+    coupon_paise = coupon.discount_paise if coupon is not None else 0
+
+    applied_coins = 0
+    coin_discount_paise = 0
+    if coin_burn_amount:
+        balances = get_customer_coin_balances(customer)
+        burn = calculate_coin_burn(
+            order_payable_paise=payment.coin_base_paise - coupon_paise,
+            requested_coins=coin_burn_amount,
+            spendable_coins=int(balances["spendable_coins"]),
+        )
+        applied_coins = int(burn["applied_burn_coins"])
+        coin_discount_paise = int(burn["discount_paise"])
     if coin_burn_amount > applied_coins:
         raise ValueError("The requested coin burn exceeds the server cap or spendable balance.")
 
-    remaining_paise = order_payable_paise - discount_paise
+    remaining_paise = payment.amount_paise - coupon_paise - coin_discount_paise
     if wallet_amount_paise > remaining_paise:
-        raise ValueError("The wallet amount exceeds the amount left after coin burn.")
+        raise ValueError("The wallet amount exceeds the amount left after the coupon and coins.")
     if wallet_amount_paise > 0:
         wallet = get_or_create_wallet(customer)
         if wallet.available_balance_paise < wallet_amount_paise:
             raise ValueError("The wallet amount exceeds the available balance.")
-    return CheckoutFunding(
+    return PaymentFunding(
+        payment=payment,
         wallet_paise=wallet_amount_paise,
         coins=applied_coins,
-        discount_paise=discount_paise,
+        coin_discount_paise=coin_discount_paise,
+        coupon=coupon,
     )
 
 
-def _prior_refund_sums(attempt: PaymentAttempt) -> tuple[int, int, int]:
-    """Return `(wallet_credit, gateway_refund, refund_amount)` from non-failed refunds."""
-    if attempt.pk is None:
-        return 0, 0, 0
-    agg = attempt.refunds.exclude(status=Refund.Status.FAILED).aggregate(
+@dataclass(frozen=True)
+class RefundSplit:
+    """Where one refund goes. The four parts always add up to the refund's `amount_paise`."""
+
+    wallet_paise: int
+    gateway_paise: int
+    coupon_paise: int
+    coin_paise: int
+
+    @property
+    def cash_paise(self) -> int:
+        return self.wallet_paise + self.gateway_paise
+
+    def refund_fields(self) -> dict[str, int]:
+        """The `Refund` columns, so no refund path can store some shares and forget others."""
+        return {
+            "wallet_credit_paise": self.wallet_paise,
+            "gateway_refund_paise": self.gateway_paise,
+            "coupon_share_paise": self.coupon_paise,
+            "coin_share_paise": self.coin_paise,
+        }
+
+
+def _left_to_refund(attempt: PaymentAttempt) -> RefundSplit:
+    """What each part of the payment still holds, after every refund that has not failed."""
+    # Refunds written before the split was stored have no provider share: the whole refund went
+    # to the provider.
+    sent = Coalesce(F("gateway_refund_paise"), F("amount_paise") - F("wallet_credit_paise"))
+    prior = attempt.refunds.exclude(status=Refund.Status.FAILED).aggregate(
         amount=Coalesce(Sum("amount_paise"), 0),
         wallet=Coalesce(Sum("wallet_credit_paise"), 0),
-        gateway=Coalesce(Sum("gateway_refund_paise"), 0),
+        gateway=Coalesce(Sum(sent), 0),
+        coupon=Coalesce(Sum("coupon_share_paise"), 0),
     )
-    return int(agg["wallet"]), int(agg["gateway"]), int(agg["amount"])
+    # Worked out from the rest, so it also covers old refunds whose coin share was not stored.
+    coin = prior["amount"] - prior["wallet"] - prior["gateway"] - prior["coupon"]
+    wallet_held, coins_held = funding_held(attempt)
+    return RefundSplit(
+        wallet_paise=attempt.wallet_reserved_paise - prior["wallet"] if wallet_held else 0,
+        gateway_paise=attempt.gateway_amount_paise - prior["gateway"],
+        coupon_paise=attempt.coupon_discount_paise - prior["coupon"],
+        coin_paise=attempt.coin_discount_paise - coin if coins_held else 0,
+    )
 
 
-def split_refund_amounts(*, attempt: PaymentAttempt, refund_paise: int) -> tuple[int, int]:
-    """Return `(wallet_credit_paise, gateway_refund_paise)`.
+def funding_held(attempt: PaymentAttempt) -> tuple[bool, bool]:
+    """Whether the payment still holds its wallet share and its coins (reserved or spent).
 
-    The coin discount share of the refund is dropped. It is not cash and it is not reminted.
-    Prior refunds cap wallet and gateway so integer rounding cannot over-refund the provider.
+    An attempt that expired or failed gave both back. If its payment lands later and nothing
+    took them again, a refund must not return them a second time. A part counts as given back
+    only when its released record exists and nothing holds it again.
+    """
+    from apps.loyalty.models import CoinTransaction  # noqa: PLC0415
+
+    if attempt._state.adding:
+        return True, True
+    wallet_rows = WalletTransaction.objects.filter(
+        payment_attempt=attempt, kind=WalletTransaction.Kind.CHECKOUT_DEBIT
+    )
+    wallet_held = not (
+        wallet_rows.filter(status=WalletTransaction.Status.RELEASED).exists()
+        and not wallet_rows.filter(
+            status__in=(WalletTransaction.Status.RESERVED, WalletTransaction.Status.CAPTURED)
+        ).exists()
+    )
+    coin_rows = CoinTransaction.objects.filter(
+        payment_attempt=attempt,
+        kind__in=(CoinTransaction.Kind.RESERVE, CoinTransaction.Kind.BURN),
+    )
+    coins_held = not (
+        coin_rows.filter(status=CoinTransaction.Status.RELEASED).exists()
+        and not coin_rows.filter(
+            status__in=(CoinTransaction.Status.RESERVED, CoinTransaction.Status.CAPTURED)
+        ).exists()
+    )
+    return wallet_held, coins_held
+
+
+def retake_released_funding(*, attempt: PaymentAttempt) -> bool:
+    """Hold again the wallet share and coins an expired or failed attempt gave back.
+
+    Called when that attempt's payment lands after all and its booking is still payable.
+    Returns False when the Customer no longer has them; then nothing is held, and the capture
+    must be refunded rather than booked as if paid in full.
+    """
+    wallet_held, coins_held = funding_held(attempt)
+    if wallet_held and coins_held:
+        return True
+    customer = attempt.checkout.customer if attempt.checkout_id else None
+    if customer is None:
+        return False
+    try:
+        with transaction.atomic():
+            if not wallet_held:
+                reserve_wallet(
+                    wallet=get_or_create_wallet(customer),
+                    amount_paise=attempt.wallet_reserved_paise,
+                    # Its own key: the first reservation's key names the released row.
+                    idempotency_key=f"checkout-retake:{attempt.id}",
+                    payment_attempt=attempt,
+                )
+            if not coins_held:
+                reserve_coins(
+                    customer=customer, coins_amount=attempt.coins_burned, payment_attempt=attempt
+                )
+    except (InsufficientWalletBalanceError, InsufficientCoinsError):
+        return False
+    return True
+
+
+def split_refund_amounts(
+    *, attempt: PaymentAttempt, refund_paise: int, deposit_only: bool = False
+) -> RefundSplit:
+    """Split a refund between the wallet, the provider, the coupon and the coins.
+
+    Brief: `docs/coupons-vcoins/README.md` section 2.8. The coupon and coin shares are in
+    proportion, rounded down to the paisa and to the whole coin. Cash takes the remainder, capped
+    at what the card and the wallet still hold. The refund that empties the payment takes exactly
+    what is left of each part, so rounding never strands a paisa.
+
+    `deposit_only` is a refund of a deposit and nothing else: all cash, because no coupon or
+    coins ever came off it.
     """
     total = attempt.amount_paise
     if refund_paise <= 0 or total <= 0:
         raise ValueError("Refund split needs a positive amount.")
-    prior_wallet, prior_gateway, prior_amount = _prior_refund_sums(attempt)
-    if prior_amount + refund_paise > total:
+    left = _left_to_refund(attempt)
+    left_total = left.cash_paise + left.coupon_paise + left.coin_paise
+    if refund_paise > left_total:
         raise ValueError("The refund exceeds the payment total.")
-    prior_coin = prior_amount - prior_wallet - prior_gateway
-    rem_wallet = attempt.wallet_reserved_paise - prior_wallet
-    rem_gateway = attempt.gateway_amount_paise - prior_gateway
-    rem_coin = attempt.coin_discount_paise - prior_coin
+    if refund_paise == left_total:
+        return left
 
-    wallet_credit = min(rem_wallet, attempt.wallet_reserved_paise * refund_paise // total)
-    remaining = refund_paise - wallet_credit
-    coin_drop = min(rem_coin, attempt.coin_discount_paise * refund_paise // total, remaining)
-    gateway = remaining - coin_drop
-    if gateway > rem_gateway:
-        coin_drop += gateway - rem_gateway
-        gateway = rem_gateway
-    if wallet_credit + coin_drop + gateway != refund_paise:
-        coin_drop = refund_paise - wallet_credit - gateway
-    if coin_drop < 0 or gateway < 0:
-        raise ValueError("Refund split produced a negative component.")
-    return wallet_credit, gateway
+    coupon = coin = 0
+    if not deposit_only:
+        coupon = min(left.coupon_paise, attempt.coupon_discount_paise * refund_paise // total)
+        if attempt.coins_burned:
+            coins = attempt.coins_burned * refund_paise // total
+            coin = min(left.coin_paise, coins * attempt.coin_discount_paise // attempt.coins_burned)
+    short = refund_paise - coupon - coin - left.cash_paise
+    if short > 0:
+        if deposit_only:
+            raise ValueError("The payment no longer holds enough cash to return the deposit.")
+        # Earlier rounding already paid out this cash, so the coupon and coins absorb it.
+        more_coupon = min(short, left.coupon_paise - coupon)
+        coupon += more_coupon
+        coin += short - more_coupon
+
+    cash = refund_paise - coupon - coin
+    wallet = min(left.wallet_paise, cash, attempt.wallet_reserved_paise * refund_paise // total)
+    wallet += max(0, cash - wallet - left.gateway_paise)
+    return RefundSplit(
+        wallet_paise=wallet, gateway_paise=cash - wallet, coupon_paise=coupon, coin_paise=coin
+    )
 
 
 @transaction.atomic
-def reserve_checkout_funding(
+def reserve_payment_funding(
     *,
     attempt: PaymentAttempt,
     customer: User,
-    funding: CheckoutFunding,
+    funding: PaymentFunding,
 ) -> None:
+    if funding.coupon is not None:
+        hold_coupon(
+            attempt=attempt, customer=customer, payment=funding.payment, quote=funding.coupon
+        )
     if funding.wallet_paise > 0:
         wallet = get_or_create_wallet(customer)
         try:
@@ -149,7 +301,7 @@ def reserve_checkout_funding(
 
 
 @transaction.atomic
-def capture_checkout_funding(*, attempt: PaymentAttempt) -> None:
+def capture_payment_funding(*, attempt: PaymentAttempt) -> None:
     reservation = (
         WalletTransaction.objects.select_for_update()
         .filter(
@@ -162,15 +314,18 @@ def capture_checkout_funding(*, attempt: PaymentAttempt) -> None:
     if reservation is not None:
         capture_wallet(wallet=reservation.wallet, reservation_transaction_id=reservation.id)
     capture_coins(payment_attempt_id=attempt.id)
+    use_coupon(payment_attempt_id=attempt.id)
 
 
 @transaction.atomic
-def release_checkout_funding(*, attempt: PaymentAttempt) -> None:
+def release_payment_funding(*, attempt: PaymentAttempt) -> None:
     reservation = (
         WalletTransaction.objects.select_for_update()
         .filter(
             payment_attempt=attempt,
-            kind=WalletTransaction.Kind.CHECKOUT_DEBIT,
+            # For a top-up this is the credit that never arrived; a payment that lands later
+            # still credits it (`complete_wallet_top_up_payment` accepts a released row).
+            kind__in=(WalletTransaction.Kind.CHECKOUT_DEBIT, WalletTransaction.Kind.TOP_UP),
             status=WalletTransaction.Status.RESERVED,
         )
         .first()
@@ -178,10 +333,11 @@ def release_checkout_funding(*, attempt: PaymentAttempt) -> None:
     if reservation is not None:
         release_wallet(wallet=reservation.wallet, reservation_transaction_id=reservation.id)
     release_coins(payment_attempt_id=attempt.id)
+    release_coupon(payment_attempt_id=attempt.id)
 
 
 def credit_refunded_wallet(*, refund: Refund) -> None:
-    """Restore the wallet share of a succeeded refund. Idempotent. Coins stay burned."""
+    """Restore the wallet share of a succeeded refund. Idempotent."""
     if refund.wallet_credit_paise <= 0 or refund.payment_attempt_id is None:
         return
     attempt = PaymentAttempt.objects.select_related("checkout__customer").get(
@@ -202,14 +358,41 @@ def credit_refunded_wallet(*, refund: Refund) -> None:
     )
 
 
-def apply_refund_to_loyalty(*, refund: Refund) -> None:
-    """Everything a succeeded refund changes on the loyalty side.
+def _return_coin_share(*, refund: Refund) -> None:
+    attempt = refund.payment_attempt
+    if attempt is None or refund.coin_share_paise <= 0 or attempt.coin_discount_paise <= 0:
+        return
+    before = (
+        attempt.refunds.filter(status=Refund.Status.SUCCEEDED)
+        .exclude(id=refund.id)
+        .aggregate(total=Coalesce(Sum("coin_share_paise"), 0))["total"]
+    )
 
-    The wallet share goes back to the wallet, and coins or referral rewards that the refunded
-    booking earned are cancelled if they are still in their waiting period.
+    def coins_in(share_paise: int) -> int:
+        return share_paise * attempt.coins_burned // attempt.coin_discount_paise
+
+    # From running totals, so parts of a coin spread over several refunds still add up.
+    coins = coins_in(before + refund.coin_share_paise) - coins_in(before)
+    refund.coins_returned = return_coins(payment_attempt_id=attempt.id, coins=coins)
+    refund.save(update_fields=("coins_returned",))
+
+
+def return_coupon_if_fully_refunded(*, attempt: PaymentAttempt) -> None:
+    """The whole payment went back and nothing was kept, so the code can be used again."""
+    if attempt.status == PaymentAttempt.Status.REFUNDED:
+        return_coupon(payment_attempt_id=attempt.id)
+
+
+def apply_refund_to_loyalty(*, refund: Refund) -> None:
+    """Everything a succeeded refund changes on the loyalty side. Call once, as it succeeds.
+
+    The wallet share goes back to the wallet and the coin share goes back as coins. Coins or
+    referral rewards that the refunded booking earned are cancelled if they are still in their
+    waiting period.
     """
     from apps.loyalty.services.holds import cancel_pending_rewards_for_order  # noqa: PLC0415
 
     credit_refunded_wallet(refund=refund)
+    _return_coin_share(refund=refund)
     if refund.order_id is not None:
         cancel_pending_rewards_for_order(order_id=refund.order_id)

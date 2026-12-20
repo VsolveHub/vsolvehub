@@ -33,6 +33,29 @@ export function matchingRooms(rooms: StayRoom[], status: string, floor: string):
   return rooms.filter((r) => (!status || r.status === status) && (!floor || (r.floor || "__none__") === floor));
 }
 
+/**
+ * Names of the configurations (and named photo sets) that have rooms but no photo. Guests search
+ * by room photo, so a set without one never gets a card, however many photos the building has.
+ */
+export function configurationsWithoutPhoto(units: StayUnit[]): string[] {
+  const names: string[] = [];
+  for (const unit of units) {
+    const rooms = unit.rooms ?? [];
+    if (!rooms.length) continue;
+    const base = unit.room_type ? `${unit.name} · ${configName(unit)}` : unit.name;
+    const looks = unit.looks ?? [];
+    if (!looks.length) {
+      if (!(unit.media ?? []).length) names.push(base);
+      continue;
+    }
+    for (const look of looks) {
+      if ((look.media ?? []).length || !rooms.some(room => room.look === look.id)) continue;
+      names.push(look.name ? `${base} · ${look.name}` : base);
+    }
+  }
+  return names;
+}
+
 export function roomTypeSuggestions(property: StayProperty, suggestions?: string[]): string[] {
   if (suggestions?.length) return suggestions;
   return property.room_style === "SHARED"
@@ -120,6 +143,18 @@ export function roomBatches(inventory: { room_numbers: string[]; room_floors: st
   return batches;
 }
 
+/**
+ * How many rooms the host typed: "101-110, 120" is eleven, as saving will make them. A typo that
+ * cannot be read falls back to counting the comma-separated entries; saving names the problem.
+ */
+export function roomNumberCount(input: string): number {
+  try {
+    return parseRoomNumbers(input).length;
+  } catch {
+    return input.split(",").filter((part) => part.trim()).length;
+  }
+}
+
 export function buildRoomInventory(groups: InitialRoomGroup[], existing: StayRoom[]) {
   const used = new Set(existing.map((r) => r.number.toLocaleLowerCase()));
   const room_numbers: string[] = [];
@@ -174,4 +209,53 @@ export function missingRoomBatches(
     });
     return numbers.length ? [{ ...batch, numbers }] : [];
   });
+}
+
+const collapseName = (value: string) => value.trim().replace(/\s+/g, " ");
+
+/**
+ * A configuration name no sibling in the room type uses yet. A taken name gets the next free
+ * number, counting from the name without its own trailing number ("Garden 2" -> "Garden 3").
+ */
+export function uniqueConfigName(base: string, units: StayUnit[], group: string): string {
+  const names = new Set(units.filter(u => (u.room_type || u.id) === group)
+    .map(u => collapseName(configName(u)).toLowerCase()));
+  const clean = collapseName(base).slice(0, 60).trimEnd();
+  if (clean && !names.has(clean.toLowerCase())) return clean;
+  const stem = clean.replace(/\s+\d+$/, "") || clean;
+  for (let n = 2; ; n++) {
+    const suffix = " " + n;
+    const candidate = stem.slice(0, 60 - suffix.length).trimEnd() + suffix;
+    if (!names.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
+/** A copy stays in the source's group but has its own unique guest-facing name. */
+export function copyName(source: StayUnit, units: StayUnit[]): string {
+  return uniqueConfigName(configName(source), units, source.room_type || source.id);
+}
+
+/** The extra facilities the server accepts; anything older is kept as the host's own words. */
+export const ROOM_FACILITIES = ["Work desk", "Wardrobe", "TV", "Geyser", "Kitchenette", "Mini fridge"];
+
+/** Older rooms stored "Attached bathroom"; configurations store "Attached" or "Shared". */
+export function configurationBathroom(value: unknown): "Attached" | "Shared" {
+  return typeof value === "string" && /^shared/i.test(value.trim()) ? "Shared" : "Attached";
+}
+
+/** Splits saved facilities into the known list and leftovers, so a copy never sends an unknown one. */
+export function seedFacilities(attributes: unknown, custom: string[]): { extras: string[]; custom: string[] } {
+  const saved = (attributes as { facilities?: unknown } | null)?.facilities;
+  const all = Array.isArray(saved) ? saved.filter((f): f is string => typeof f === "string") : [];
+  const extras = all.filter(f => ROOM_FACILITIES.includes(f));
+  const seen = new Set(custom.map(f => f.toLowerCase()));
+  const leftovers = all.filter(f => !ROOM_FACILITIES.includes(f) && !seen.has(f.toLowerCase()));
+  return { extras, custom: [...custom, ...leftovers].slice(0, 10) };
+}
+
+export function configurationPhotoSets(source?: StayUnit) {
+  if (!source) return [];
+  const looks = [...(source.looks ?? [])].sort((a, b) => a.display_order - b.display_order);
+  const groups = looks.length ? looks : [{ id: source.id, name: "", media: source.media ?? [] }];
+  return groups.map(({ id, name, media }) => ({ id, name, urls: media.map(m => m.url).filter(Boolean) }));
 }

@@ -299,9 +299,10 @@ export function StayQuotePanel({
           </View>
         </View>
 
-        <View className="gap-1.5">
+        <View className="relative z-20 gap-1.5">
           <Text className="text-xs font-bold text-text">Price period</Text>
           <Select
+            presentation="dropdown"
             value={period}
             placeholder="Price period"
             options={periodOptions}
@@ -324,6 +325,7 @@ export function StayQuotePanel({
               <Text className="text-[11px] text-text-secondary">Age 13+</Text>
             </View>
             <QuantityStepper
+              roundedButtons
               hideLabel
               label="Adults"
               value={adultCount}
@@ -340,6 +342,7 @@ export function StayQuotePanel({
               <Text className="text-[11px] text-text-secondary">Under 13</Text>
             </View>
             <QuantityStepper
+              roundedButtons
               hideLabel
               label="Children"
               value={childCount}

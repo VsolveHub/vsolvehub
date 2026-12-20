@@ -8,13 +8,17 @@ validation and the snapshot the audit stores live here too.
 
 import uuid
 from collections.abc import Sequence
-from datetime import time
+from datetime import date, time, timedelta
 from itertools import pairwise
 
 from django.db import transaction
+from django.utils import timezone
 
+from apps.identity.hashing import keyed_hash
 from apps.identity.models import User
+from apps.partners.dispatch import SCHEDULED_CONSENT_PURPOSE, SCHEDULED_CONSENT_VERSION
 from apps.partners.exceptions import (
+    PartnerApplicationIncompleteError,
     PartnerApplicationNotFoundError,
     PartnerScheduleError,
     PartnerTransitionError,
@@ -35,6 +39,83 @@ from .base import (
     ScheduleRuleInput,
     _application_for_update,
 )
+
+_MAX_LEAVE_DAYS = 366
+
+
+def requires_hours(application: PartnerApplication) -> bool:
+    partner = application.partner
+    return (
+        application.track == PartnerApplication.Track.SERVICES
+        and not partner.instant_only
+        and partner.service_links.filter(is_active=True).exists()
+        and partner.service_area_links.filter(is_active=True).exists()
+    )
+
+
+def scheduled_consent(partner: PartnerProfile) -> PartnerConsent | None:
+    """The active receipt for the current scheduled-assignment agreement, if any."""
+    return PartnerConsent.objects.filter(
+        partner=partner,
+        purpose=SCHEDULED_CONSENT_PURPOSE,
+        document_version=SCHEDULED_CONSENT_VERSION,
+        withdrawn_at__isnull=True,
+    ).first()
+
+
+def record_scheduled_consent(
+    *, partner: PartnerProfile, request_ip: str, device_identifier: str
+) -> PartnerConsent:
+    """Store the partner's own opt-in to scheduled auto-assignment, once per agreement version.
+
+    Provenance is hashed when it exists and left blank when it does not (seeded fixtures),
+    never invented. Idempotent: a retried request keeps the first receipt and its time.
+    Choosing instant jobs only later does not withdraw it; it turns scheduled work off, and the
+    receipt still records what the partner agreed to and when.
+    """
+    receipt, created = PartnerConsent.objects.get_or_create(
+        partner=partner,
+        purpose=SCHEDULED_CONSENT_PURPOSE,
+        document_version=SCHEDULED_CONSENT_VERSION,
+        defaults={
+            "request_ip_hash": keyed_hash(request_ip) if request_ip else "",
+            "device_hash": keyed_hash(device_identifier) if device_identifier else "",
+        },
+    )
+    if not created and receipt.withdrawn_at is not None:
+        receipt.withdrawn_at = None
+        receipt.accepted_at = timezone.now()
+        receipt.request_ip_hash = keyed_hash(request_ip) if request_ip else ""
+        receipt.device_hash = keyed_hash(device_identifier) if device_identifier else ""
+        receipt.save(
+            update_fields=("withdrawn_at", "accepted_at", "request_ip_hash", "device_hash")
+        )
+    return receipt
+
+
+def assert_schedule_ready(application: PartnerApplication) -> None:
+    """Scheduled work needs weekly hours in every active area and the partner's own opt-in.
+
+    The same rule for submission, approval and switching scheduled jobs back on, so none of them
+    can enable automatic assignment the others would refuse. Instant-only partners and partners
+    with no fixed-price services need neither.
+    """
+    partner = application.partner
+    if not requires_hours(application):
+        return
+    covered = partner.availability_rules.filter(is_active=True).values("service_area_id")
+    if (
+        partner.service_area_links.filter(is_active=True)
+        .exclude(service_area_id__in=covered)
+        .exists()
+    ):
+        raise PartnerApplicationIncompleteError(
+            "Set your weekly working hours for each service area or choose instant jobs only."
+        )
+    if scheduled_consent(partner) is None:
+        raise PartnerApplicationIncompleteError(
+            "Agree to automatic scheduled jobs during your hours, or choose instant jobs only."
+        )
 
 
 def _minutes(value: time) -> int:
@@ -91,6 +172,45 @@ def replace_partner_schedule(
     )
 
 
+@transaction.atomic
+def set_partner_leave(*, user: User, starts_on: date, ends_on: date, on_leave: bool) -> None:
+    """Change only explicit days off. Bookings, weekly rules and custom hours survive."""
+    application = _application_for_update(user)
+    if (
+        application.track != PartnerApplication.Track.SERVICES
+        or application.status != PartnerApplication.Status.APPROVED
+    ):
+        raise PartnerTransitionError("Only approved service partners can update leave.")
+    days = (ends_on - starts_on).days + 1
+    if days < 1 or days > _MAX_LEAVE_DAYS:
+        raise PartnerScheduleError("Choose a date range of up to 366 days.")
+    partner = application.partner
+    area_ids = list(
+        partner.service_area_links.filter(is_active=True).values_list("service_area_id", flat=True)
+    )
+    if not area_ids:
+        raise PartnerScheduleError("You have no active working areas.")
+    rows = partner.availability_exceptions.filter(
+        service_area_id__in=area_ids, date__range=(starts_on, ends_on)
+    )
+    if not on_leave:
+        rows.filter(is_available=False).delete()
+        return
+    if rows.filter(is_available=True).exists():
+        raise PartnerScheduleError("Change the special hours on these dates before taking leave.")
+    existing = set(rows.values_list("service_area_id", "date"))
+    PartnerAvailabilityException.objects.bulk_create(
+        [
+            PartnerAvailabilityException(
+                partner=partner, service_area_id=area_id, date=day, is_available=False
+            )
+            for area_id in area_ids
+            for offset in range(days)
+            if (area_id, (day := starts_on + timedelta(days=offset))) not in existing
+        ]
+    )
+
+
 def _replace_schedule_for_application(
     *,
     application: PartnerApplication,
@@ -124,6 +244,35 @@ def _replace_schedule_for_application(
     requested_area_ids = {item["service_area_id"] for item in (*rules, *exceptions)}
     if not requested_area_ids.issubset(allowed_area_ids):
         raise PartnerScheduleError("Availability can use only approved application service areas.")
+
+    if application.partner.base_postal_code and len(allowed_area_ids) > 1:
+        # A newly opened area can inherit only a single, unambiguous calendar.
+        per_area: dict[uuid.UUID, set[tuple[object, ...]]] = {
+            key: set() for key in allowed_area_ids
+        }
+        for rule in rules:
+            per_area[rule["service_area_id"]].add(
+                (
+                    rule["weekday"],
+                    rule["starts_at"],
+                    rule["ends_at"],
+                    rule.get("ends_next_day", False),
+                )
+            )
+        for exception in exceptions:
+            per_area[exception["service_area_id"]].add(
+                (
+                    exception["date"],
+                    exception["is_available"],
+                    exception.get("starts_at"),
+                    exception.get("ends_at"),
+                    exception.get("ends_next_day", False),
+                    exception.get("reason", ""),
+                )
+            )
+        common = next(iter(per_area.values()))
+        if any(entries != common for entries in per_area.values()):
+            raise PartnerScheduleError("Use the same hours and days off across your travel radius.")
 
     PartnerAvailabilityRule.objects.filter(partner=application.partner).delete()
     PartnerAvailabilityException.objects.filter(partner=application.partner).delete()

@@ -36,6 +36,8 @@ it("opens the dedicated room editor from the empty rooms page", async () => {
   await mount({ id: "property", title: "Lakeview", location_text: "Hyderabad", units: [], managed_floors: [] } as unknown as StayProperty);
   expect(screen.getByRole("header", { name: "Rooms & availability" })).toBeTruthy();
   expect(screen.getByText("Add your first room type.")).toBeTruthy();
-  await fireEvent.press(screen.getAllByText("+ Add room type")[0]!);
+  expect(screen.getByText("Your property is ready")).toBeTruthy();
+  const adders = screen.getAllByText("Add room type");
+  await fireEvent.press(adders[adders.length - 1]!);
   expect(mockPush).toHaveBeenCalledWith("/stays/properties/property/rooms/new");
 });

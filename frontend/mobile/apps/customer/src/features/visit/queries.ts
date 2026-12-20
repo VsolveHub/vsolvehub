@@ -1,7 +1,13 @@
 // Ported from frontend/apps/customer/features/visit/queries.ts
 import { ApiRequestError, getStableIdempotencyKey, request, type Schemas } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import { EXPIRING_STATE, VOLATILE_STATE, boundedPoll, queryKeys } from "@vsolve/query/native";
+import {
+  EXPIRING_STATE,
+  VOLATILE_STATE,
+  boundedPoll,
+  queryKeys,
+  type PaymentFunding,
+} from "@vsolve/query/native";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { toWindowsView, type WindowsView } from "@/features/booking/adapters";
@@ -303,17 +309,21 @@ export function useApproveAmendment() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: { amendmentId: string; bookingId: string }) =>
+    mutationFn: (input: { amendmentId: string; bookingId: string; funding?: PaymentFunding }) =>
       request(() =>
         getApiClient().POST("/api/v1/scope-amendments/{amendment_id}/approve/", {
           params: {
             path: { amendment_id: input.amendmentId },
             header: {
+              // A different coupon, coins or total is a different command, so it gets its own key.
               "Idempotency-Key": getStableIdempotencyKey(
-                `amendment-approve:${input.amendmentId}`,
+                input.funding
+                  ? `amendment-approve:${input.amendmentId}:${input.funding.coupon_code}:${input.funding.coin_burn_amount}:${input.funding.expected_to_pay_paise}`
+                  : `amendment-approve:${input.amendmentId}`,
               ),
             },
           },
+          ...(input.funding ? { body: input.funding } : {}),
         }),
       ),
     onSuccess: (_result, input) => {

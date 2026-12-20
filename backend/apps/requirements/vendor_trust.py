@@ -29,7 +29,8 @@ class VendorTrust:
     rating_average: float | None
     rating_count: int
     jobs_completed: int
-    experience_years: int
+    experience_years: int | None
+    experience_band: str
     active_since: date
 
 
@@ -45,6 +46,7 @@ def trust_for(partner: PartnerProfile) -> VendorTrust:
         jobs_completed=Engagement.objects.filter(
             partner=partner, status__in=COMPLETED_ENGAGEMENT_STATUSES
         ).count(),
-        experience_years=int(partner.experience_years),
+        experience_years=partner.experience_years,
+        experience_band=partner.experience_band,
         active_since=partner.created_at.date(),
     )

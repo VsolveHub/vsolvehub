@@ -42,6 +42,7 @@ function order(overrides: Partial<Schemas["Order"]> = {}): Schemas["Order"] {
     status: "CONFIRMED",
     version: 1,
     total: money(32800),
+    payment_split: null,
     bookings: [],
     tax_documents: [taxDocument()],
     created_at: "2026-11-29T15:24:00Z",
@@ -60,7 +61,7 @@ const paidGroup = group({
       id: "unit-1",
       status: "BOOKED",
       starts_at: "2026-11-30T04:30:00Z",
-      professional: { display_name: "Ravi K.", headline: "Carpenter", experience_years: 6 },
+      professional: { display_name: "Ravi K.", headline: "Carpenter", experience_band: "", experience_years: 6 },
       lines: [
         unitLine({ id: "service", label: "Cupboard / Hinge Repair x 1", amount: money(29900) }),
         unitLine({ id: "top-up", kind: "MINIMUM_VISIT_ADJUSTMENT", label: "Minimum visit charge top-up", amount: money(0) }),
@@ -124,6 +125,68 @@ describe("Receipt", () => {
     expect(screen.getAllByText("₹328").length).toBeGreaterThan(0);
   });
 
+  it("shows the wallet money and the online payment behind the total", async () => {
+    serve(
+      paidGroup,
+      order({
+        payment_split: {
+          coins_used: 0,
+          coin_discount: money(0),
+          wallet: money(10000),
+          online: money(22800),
+          paid: money(32800),
+        },
+      }),
+    );
+    renderReceipt();
+
+    expect(await screen.findByRole("heading", { name: "How you paid" })).toBeInTheDocument();
+    expect(screen.getByText("From your wallet").nextElementSibling).toHaveTextContent("₹100");
+    expect(screen.getByText("Paid online").nextElementSibling).toHaveTextContent("₹228");
+    expect(screen.getByText("Total paid").nextElementSibling).toHaveTextContent("₹328");
+    expect(screen.queryByText(/V Coins/)).not.toBeInTheDocument();
+  });
+
+  it("counts V Coins as a discount, never as money paid", async () => {
+    serve(
+      paidGroup,
+      order({
+        payment_split: {
+          coins_used: 100,
+          coin_discount: money(1000),
+          wallet: money(31800),
+          online: money(0),
+          paid: money(31800),
+        },
+      }),
+    );
+    renderReceipt();
+
+    expect((await screen.findByText("Total paid")).nextElementSibling).toHaveTextContent("₹328");
+    expect(screen.getByText("V Coins (100 coins)").nextElementSibling).toHaveTextContent("₹10");
+    expect(screen.queryByText("Bill total")).not.toBeInTheDocument();
+    expect(screen.queryByText("Paid online")).not.toBeInTheDocument();
+  });
+
+  it("adds no split to a plain online payment", async () => {
+    serve(
+      paidGroup,
+      order({
+        payment_split: {
+          coins_used: 0,
+          coin_discount: money(0),
+          wallet: money(0),
+          online: money(32800),
+          paid: money(32800),
+        },
+      }),
+    );
+    renderReceipt();
+
+    expect(await screen.findByText("Total paid")).toBeInTheDocument();
+    expect(screen.queryByText("How you paid")).not.toBeInTheDocument();
+  });
+
   it("claims nothing the issuer cannot: no legal entity, address, GST or tax invoice", async () => {
     serve(paidGroup, order());
     renderReceipt();
@@ -184,7 +247,7 @@ describe("Receipt", () => {
     const share = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
-    const fetchPdf = vi.fn().mockResolvedValue(new Response(new Blob(["%PDF-1.4"]), { status: 200 }));
+    const fetchPdf = vi.fn().mockResolvedValue(new Response("%PDF-1.4", { status: 200 }));
     vi.stubGlobal("fetch", fetchPdf);
     serve(paidGroup, order());
     renderReceipt();
@@ -206,7 +269,7 @@ describe("Receipt", () => {
     const share = vi.fn().mockRejectedValueOnce(refused).mockResolvedValueOnce(undefined);
     Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
-    const fetchPdf = vi.fn().mockResolvedValue(new Response(new Blob(["%PDF-1.4"]), { status: 200 }));
+    const fetchPdf = vi.fn().mockResolvedValue(new Response("%PDF-1.4", { status: 200 }));
     vi.stubGlobal("fetch", fetchPdf);
     serve(paidGroup, order());
     renderReceipt();

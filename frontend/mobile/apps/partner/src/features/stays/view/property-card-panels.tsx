@@ -2,7 +2,7 @@
 // website (frontend/apps/partner/features/stays/view/property-card.tsx): the same fields, words,
 // checks and saved fields.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Field, Text, Textarea, useT } from "@vsolve/mobile-ui";
+import { Field, Text, Textarea, useT, ErrorAnchor, useShowFirstError } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -18,6 +18,7 @@ import { Button, Input } from "./stays-controls";
 type DetailsDraft = {
   title: string;
   location: string;
+  address: string;
   description: string;
   houseRules: string;
   minStay: string;
@@ -30,6 +31,7 @@ function detailsFrom(property: StayProperty, variant: StayTaxonomyVariant | unde
   return {
     title: property.title,
     location: property.location_text ?? "",
+    address: property.address ?? "",
     description: property.description ?? "",
     houseRules: property.house_rules ?? "",
     minStay: String(property.min_stay_nights ?? 1),
@@ -64,15 +66,22 @@ export function PropertyDetailsPanel({
     onError: (reason) => setError(roomError(reason)),
   });
 
+  const showFirstError = useShowFirstError();
+
   function onSave() {
-    if (!details.title.trim()) return setError(t("stays.card.nameMissing"));
-    if (!details.location.trim()) return setError(t("stays.card.locationMissing"));
     const minStay = wholeNumber(details.minStay);
+    // The message sits beside Save; the field it is about may be far above.
+    const refuse = (message: string) => {
+      showFirstError();
+      setError(message);
+    };
+    if (!details.title.trim()) return refuse(t("stays.card.nameMissing"));
+    if (!details.location.trim()) return refuse(t("stays.card.locationMissing"));
     if (minStay === null) {
-      return setError(perNight ? t("stays.card.minStayInvalidNight") : t("stays.card.minStayInvalidMonth"));
+      return refuse(perNight ? t("stays.card.minStayInvalidNight") : t("stays.card.minStayInvalidMonth"));
     }
     const collected = collectSchemaAnswers(variant?.property_schema, details.answers, t);
-    if ("missing" in collected) return setError(t("stays.property.chooseMissing", { field: collected.missing }));
+    if ("missing" in collected) return refuse(t("stays.property.chooseMissing", { field: collected.missing }));
     setError(null);
     // The server replaces these answers whole, and this panel does not ask "Who can stay here?",
     // so the saved answer is carried over rather than wiped.
@@ -81,6 +90,7 @@ export function PropertyDetailsPanel({
     save.mutate({
       title: details.title.trim(),
       location_text: details.location.trim(),
+      address: details.address.trim(),
       description: details.description.trim(),
       house_rules: details.houseRules.trim(),
       min_stay_nights: minStay,
@@ -90,12 +100,24 @@ export function PropertyDetailsPanel({
   }
 
   return (
-    <View className="gap-4 border-t border-line pt-4">
-      <Field label={t("stays.property.nameLabel")} required>
-        <Input accessibilityLabel={t("stays.property.nameLabel")} value={details.title} maxLength={180} onChangeText={(title) => patch({ title })} />
-      </Field>
-      <Field label={t("stays.property.locationLabel")} required>
-        <Input accessibilityLabel={t("stays.property.locationLabel")} value={details.location} maxLength={180} onChangeText={(location) => patch({ location })} />
+    <View className="gap-4 border-t border-line p-4">
+      <ErrorAnchor active={!details.title.trim()}>
+        <Field label={t("stays.property.nameLabel")} required>
+          <Input accessibilityLabel={t("stays.property.nameLabel")} value={details.title} maxLength={180} onChangeText={(title) => patch({ title })} />
+        </Field>
+      </ErrorAnchor>
+      <ErrorAnchor active={!details.location.trim()}>
+        <Field label={t("stays.property.locationLabel")} required>
+          <Input accessibilityLabel={t("stays.property.locationLabel")} value={details.location} maxLength={180} onChangeText={(location) => patch({ location })} />
+        </Field>
+      </ErrorAnchor>
+      <Field label={t("stays.plans.addressLabel")} description={t("stays.plans.addressHelp")} showOptional>
+        <Input
+          accessibilityLabel={t("stays.plans.addressLabel")}
+          value={details.address}
+          maxLength={300}
+          onChangeText={(address) => patch({ address })}
+        />
       </Field>
       <SchemaQuestions
         idPrefix={`details-${property.id}`}
@@ -116,15 +138,17 @@ export function PropertyDetailsPanel({
       <Field label={t("stays.card.houseRules")} showOptional>
         <Textarea accessibilityLabel={t("stays.card.houseRules")} rows={3} value={details.houseRules} placeholder={t("stays.card.houseRulesPlaceholder")} onChangeText={(houseRules) => patch({ houseRules })} />
       </Field>
-      <Field label={perNight ? t("stays.card.minStayNights") : t("stays.card.minStayMonths")} required>
-        <Input
-          accessibilityLabel={perNight ? t("stays.card.minStayNights") : t("stays.card.minStayMonths")}
-          keyboardType="number-pad"
-          value={details.minStay}
-          onChangeText={(minStay) => patch({ minStay })}
-          className="max-w-40"
-        />
-      </Field>
+      <ErrorAnchor active={wholeNumber(details.minStay) === null}>
+        <Field label={perNight ? t("stays.card.minStayNights") : t("stays.card.minStayMonths")} required>
+          <Input
+            accessibilityLabel={perNight ? t("stays.card.minStayNights") : t("stays.card.minStayMonths")}
+            keyboardType="number-pad"
+            value={details.minStay}
+            onChangeText={(minStay) => patch({ minStay })}
+            className="max-w-40"
+          />
+        </Field>
+      </ErrorAnchor>
       <Text className="text-xs text-text-secondary">{t("stays.card.cancellationPolicy")}</Text>
       {error ? <Text accessibilityRole="alert" className="text-sm text-danger-text">{error}</Text> : null}
       <View className="flex-row flex-wrap gap-2">
@@ -142,7 +166,7 @@ export function PropertyDetailsPanel({
 export function PropertyPhotosPanel({ property }: { property: StayProperty }) {
   const photos = useSavedPhotos(property);
   return (
-    <View className="gap-3 border-t border-line pt-4">
+    <View className="gap-3 border-t border-line p-4">
       <PhotoGrid photos={photos.photos} onAdd={(picked) => void photos.add(picked)} onRemove={photos.remove} hint="card" />
       {photos.error ? <Text accessibilityRole="alert" className="text-sm text-danger-text">{photos.error}</Text> : null}
     </View>

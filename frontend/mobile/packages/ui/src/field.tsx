@@ -3,6 +3,7 @@ import { createContext, useContext, useId, type ReactNode } from "react";
 import { View } from "react-native";
 
 import { cn } from "./cn";
+import { useErrorAnchor } from "./scroll-to-error";
 import { Text } from "./text";
 
 interface FieldContextValue {
@@ -42,12 +43,14 @@ export function Field({
   const controlId = `${id}-control`;
   const descriptionId = description ? `${id}-description` : undefined;
   const errorId = error ? `${id}-error` : undefined;
+  const anchor = useErrorAnchor(Boolean(error));
 
   return (
     <FieldContext.Provider
       value={{ controlId, descriptionId, errorId, invalid: Boolean(error), required }}
     >
-      <View className={cn("gap-1.5", className)}>
+      {/* Kept in the native tree on Android, so it can be measured when Submit fails. */}
+      <View ref={anchor} collapsable={false} className={cn("gap-1.5", className)}>
         <Text className="text-sm font-semibold text-text" nativeID={controlId + "-label"}>
           {label}
           {required ? <Text className="text-danger-text"> *</Text> : null}

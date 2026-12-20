@@ -26,7 +26,8 @@ from apps.partners.models import (
 )
 from apps.partners.serializers import PartnerApplicationSerializer
 from apps.partners.services import submit_partner_application, update_partner_application
-from apps.stay.services import create_property, public_properties, submit_property
+from apps.stay.services import create_property, public_properties
+from tests.stay.live import publish_live
 
 
 def _consent_documents() -> list[dict[str, str]]:
@@ -212,7 +213,7 @@ def test_approved_stay_host_can_list_without_a_capability_request(host_user):
         nightly_rate_paise=800000,
         image_urls=["https://cdn.example.com/cover.jpg"],
     )
-    submit_property(prop=prop, host=partner)
+    publish_live(prop=prop, host=partner)
     assert prop.id in {row.id for row in public_properties()}
 
 

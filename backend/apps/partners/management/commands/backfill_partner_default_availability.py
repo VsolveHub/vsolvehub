@@ -18,6 +18,7 @@ from django.db import transaction
 
 from apps.partners.models import PartnerApplication, PartnerProfile
 from apps.partners.services.review import _seed_default_availability_if_missing
+from apps.partners.services.schedule import requires_hours
 
 
 class Command(BaseCommand):
@@ -73,6 +74,8 @@ class Command(BaseCommand):
                 )
                 continue
 
+            if not requires_hours(partner.application):
+                continue
             areas_needing_backfill = []
             for link in active_links:
                 area = link.service_area

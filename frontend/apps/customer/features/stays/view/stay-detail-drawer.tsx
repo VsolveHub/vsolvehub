@@ -51,7 +51,7 @@ export function StayDetailDrawer({
             {property.title}
           </h2>
           <p className="mt-0.5 text-[12px] text-text-secondary">
-            Hosted by <strong className="text-navy-900">{property.host_name}</strong>
+            Listed by a <strong className="text-navy-900">verified owner</strong>
           </p>
         </div>
 

@@ -1,3 +1,5 @@
+import { catalogsByLocale as plans } from "./stays-plans";
+import { catalogsByLocale as bookings } from "./stays-bookings";
 import type { Catalog, Locale } from "@vsolve/mobile-ui";
 
 import { catalogsByLocale as common } from "./common";
@@ -47,7 +49,7 @@ const MODULES: readonly Record<Locale, Catalog>[] = [
   proposalRatecard,
   proposalScreens,
   visit,
-  stays,
+  stays, plans, bookings,
   staysRooms,
   staysSetup,
   rentals,

@@ -23,6 +23,7 @@ from apps.partners.models import (
     PartnerServiceArea,
 )
 from tests.carts.test_checkout import _customer_quote
+from tests.helpers import grant_scheduled_consent
 
 pytestmark = pytest.mark.django_db
 
@@ -41,6 +42,7 @@ def _eligible_partner(*, checkout: CheckoutSession) -> PartnerProfile:
         starts_at=(local_start - timedelta(hours=1)).time(),
         ends_at=(local_start + timedelta(hours=2)).time(),
     )
+    grant_scheduled_consent(partner)
     return partner
 
 

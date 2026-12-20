@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 
 import { reconcileDuty } from "./duty";
-import { saveClockOffset } from "./model/clock";
+import { saveClockOffset } from "@/features/location/clock";
 import { captainStatusKey } from "./queries";
 
 /**

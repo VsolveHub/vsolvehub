@@ -153,6 +153,8 @@ CHECKOUT_FREE_PURPOSES = (
     "A7_RENTAL_BOOKING",
     "A9_STAY_SUBSCRIPTION",
     "RIDE_CAPTAIN_PASS",
+    "A9_STAY_CONTACT_PLAN",
+    "A9_STAY_FEATURED_SLOT",
 )
 
 
@@ -206,6 +208,10 @@ class PaymentAttempt(models.Model):
         A9_STAY_SUBSCRIPTION = "A9_STAY_SUBSCRIPTION", "A9 stay subscription"
         #: A ride captain's daily pass (VSolve Rides).
         RIDE_CAPTAIN_PASS = "RIDE_CAPTAIN_PASS", "Ride captain pass"
+        #: A9: a customer's contact plan. Capture activates the pass and unlocks one property.
+        A9_STAY_CONTACT_PLAN = "A9_STAY_CONTACT_PLAN", "A9 stay contact plan"
+        #: A9: one paid featured slot for a host, valid on its own end date.
+        A9_STAY_FEATURED_SLOT = "A9_STAY_FEATURED_SLOT", "A9 stay featured slot"
 
     #: Purposes that are charged outside a cart and therefore carry no `CheckoutSession`. Bound
     #: from the module-level tuple, which the check constraint below reads from the same name, so
@@ -267,6 +273,9 @@ class PaymentAttempt(models.Model):
     #: Coins reserved at attempt creation and burned on capture. Never restored on refund.
     coins_burned = models.PositiveIntegerField(default=0)
     coin_discount_paise = models.PositiveBigIntegerField(default=0)
+    #: Paid by VSolveHub for the customer. A way to pay, not a price cut: `amount_paise` and the
+    #: tax on it stay at the full price.
+    coupon_discount_paise = models.PositiveBigIntegerField(default=0)
     currency = models.CharField(max_length=3, default="INR")
     status = models.CharField(
         max_length=24,
@@ -279,6 +288,8 @@ class PaymentAttempt(models.Model):
         default=ReconciliationState.PENDING,
     )
     failure_code = models.SlugField(max_length=80, blank=True)
+    #: Why the provider declined the latest try, in its own words. Shown to Operations.
+    failure_reason = models.CharField(max_length=240, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -294,9 +305,12 @@ class PaymentAttempt(models.Model):
             models.CheckConstraint(
                 condition=models.Q(wallet_reserved_paise__gte=0)
                 & models.Q(coin_discount_paise__gte=0)
+                & models.Q(coupon_discount_paise__gte=0)
                 & models.Q(
                     wallet_reserved_paise__lte=(
-                        models.F("amount_paise") - models.F("coin_discount_paise")
+                        models.F("amount_paise")
+                        - models.F("coin_discount_paise")
+                        - models.F("coupon_discount_paise")
                     )
                 ),
                 name="commerce_payment_attempt_funding_within_total",
@@ -333,8 +347,13 @@ class PaymentAttempt(models.Model):
 
     @property
     def gateway_amount_paise(self) -> int:
-        """What the payment provider must collect after wallet and coin discount."""
-        return self.amount_paise - self.wallet_reserved_paise - self.coin_discount_paise
+        """What the payment provider must collect after the coupon, coins and wallet."""
+        return (
+            self.amount_paise
+            - self.wallet_reserved_paise
+            - self.coin_discount_paise
+            - self.coupon_discount_paise
+        )
 
 
 class PaymentAllocation(models.Model):
@@ -439,10 +458,16 @@ class Refund(models.Model):
         related_name="requested_refunds",
     )
     amount_paise = models.PositiveBigIntegerField()
-    #: Share of this refund that returns to the customer wallet. Coins are not a share.
+    #: Share of this refund that returns to the customer wallet.
     wallet_credit_paise = models.PositiveBigIntegerField(default=0)
     #: Share sent to the provider. Null means the whole `amount_paise` (attempts with no split).
     gateway_refund_paise = models.PositiveBigIntegerField(null=True, blank=True)
+    #: Share that was paid by a coupon. Never paid out.
+    coupon_share_paise = models.PositiveBigIntegerField(default=0)
+    #: Share that was paid with V Coins. Never paid out as cash.
+    coin_share_paise = models.PositiveBigIntegerField(default=0)
+    #: Coins actually given back. Less than the coin share is worth if a grant has expired.
+    coins_returned = models.PositiveIntegerField(default=0)
     currency = models.CharField(max_length=3, default="INR")
     reason_code = models.SlugField(max_length=80)
     idempotency_key = models.CharField(max_length=128, blank=True)
@@ -464,6 +489,30 @@ class Refund(models.Model):
                 condition=models.Q(amount_paise__gt=0),
                 name="commerce_refund_positive_amount",
             ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        gateway_refund_paise__isnull=True,
+                        coupon_share_paise=0,
+                        coin_share_paise=0,
+                        wallet_credit_paise__lte=models.F("amount_paise"),
+                    )
+                    | models.Q(
+                        gateway_refund_paise__isnull=False,
+                        gateway_refund_paise__lte=(
+                            models.F("amount_paise")
+                            - models.F("wallet_credit_paise")
+                            - models.F("coupon_share_paise")
+                            - models.F("coin_share_paise")
+                        ),
+                    )
+                ),
+                name="commerce_refund_shares_within_amount",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(coins_returned=0) | models.Q(coin_share_paise__gt=0),
+                name="commerce_refund_coins_need_coin_share",
+            ),
             models.UniqueConstraint(
                 fields=("payment_attempt", "idempotency_key"),
                 condition=(models.Q(payment_attempt__isnull=False) & ~models.Q(idempotency_key="")),
@@ -478,6 +527,13 @@ class Refund(models.Model):
 
     def __str__(self) -> str:
         return str(self.id)
+
+    @property
+    def cash_paise(self) -> int:
+        """The money that goes back to the customer, without the coupon and coin shares."""
+        if self.gateway_refund_paise is None:
+            return self.amount_paise
+        return self.wallet_credit_paise + self.gateway_refund_paise
 
 
 class RefundAllocation(models.Model):
@@ -644,6 +700,14 @@ class FinancialException(models.Model):
     context = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="resolved_financial_exceptions",
+    )
+    resolution_note = models.TextField(blank=True)
 
     class Meta:
         indexes = [models.Index(fields=("status", "kind", "created_at"))]

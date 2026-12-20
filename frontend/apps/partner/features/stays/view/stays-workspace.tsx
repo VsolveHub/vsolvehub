@@ -2,9 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Badge, EmptyState, buttonStyles, useT } from "@vsolve/ui";
+import { EmptyState, buttonStyles, useT } from "@vsolve/ui";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -16,6 +16,8 @@ import {
 import { useStaySections } from "@/features/stays/view/stay-sections";
 import { SectionNav } from "@/features/workspace/view/section-nav";
 
+import { PlanPanel, PlanStrip } from "./plan-panel";
+import { PlanPayments } from "./plan-payments";
 import { PropertyCard } from "./property-card";
 import { StaySummaryCards } from "./stay-summary-cards";
 
@@ -28,9 +30,23 @@ import { StaySummaryCards } from "./stay-summary-cards";
  * once. Pausing hides a property without losing anything, and archiving tucks it away — nothing
  * here deletes data.
  */
+const TABS = ["properties", "plan", "payments"] as const;
+type Tab = (typeof TABS)[number];
+const TAB_LABEL: Record<Tab, string> = {
+  properties: "stays.workspace.tabProperties",
+  plan: "stays.workspace.tabPlan",
+  payments: "stays.workspace.tabPayments",
+};
+
 export function PartnerStaysWorkspace() {
   const t = useT();
   const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const requested = search?.get("tab");
+  const tab: Tab = TABS.includes(requested as Tab) ? (requested as Tab) : "properties";
+  const openTab = (next: Tab) =>
+    router.replace(next === "properties" ? pathname : `${pathname}?tab=${next}`, { scroll: false });
   const sections = useStaySections();
   const [showArchived, setShowArchived] = useState(false);
 
@@ -64,8 +80,6 @@ export function PartnerStaysWorkspace() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-extrabold text-navy-900">{t("stays.workspace.heading")}</h1>
-          {/* No plans are sold at launch (owner, 8 December 2026): every host is on the free plan. */}
-          <Badge tone="success">{t("stays.plan.free")}</Badge>
         </div>
         <Link href="/stays/new" className={buttonStyles({})}>
           {t("stays.workspace.addProperty")}
@@ -78,7 +92,34 @@ export function PartnerStaysWorkspace() {
 
       <SectionNav label={t("stays.sections.ariaLabel")} items={sections} />
 
+      {properties.isSuccess && all.length > 0 ? (
+        <div role="tablist" aria-label={t("stays.workspace.tabsLabel")} className="flex gap-1 border-b border-line">
+          {TABS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => openTab(key)}
+              className={`-mb-px min-h-11 border-b-2 px-4 text-sm font-semibold ${
+                tab === key
+                  ? "border-action text-navy-900"
+                  : "border-transparent text-text-secondary hover:text-navy-900"
+              }`}
+            >
+              {t(TAB_LABEL[key])}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === "plan" && properties.isSuccess && all.length > 0 ? <PlanPanel properties={current} /> : null}
+      {tab === "payments" && properties.isSuccess && all.length > 0 ? <PlanPayments /> : null}
+
+      {tab === "properties" ? (
+      <>
       {properties.isSuccess && all.length > 0 ? <StaySummaryCards /> : null}
+      {properties.isSuccess && all.length > 0 ? <PlanStrip /> : null}
 
       {properties.isLoading ? <p className="text-sm text-text-secondary">{t("common.loading")}</p> : null}
       {properties.error ? (
@@ -126,6 +167,8 @@ export function PartnerStaysWorkspace() {
             </ul>
           ) : null}
         </section>
+      ) : null}
+      </>
       ) : null}
     </div>
   );

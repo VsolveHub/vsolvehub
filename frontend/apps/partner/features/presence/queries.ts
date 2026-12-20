@@ -2,7 +2,7 @@
 
 import { request, type Schemas } from "@vsolve/api-client";
 import { queryKeys } from "@vsolve/query";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getApiClient } from "@/lib/api/browser";
 
@@ -30,13 +30,19 @@ export type PartnerPresence = Schemas["PartnerPresence"];
 export type GoOnlineInput = Schemas["PartnerGoOnlineRequest"];
 export type HeartbeatInput = Schemas["PartnerPresenceHeartbeatRequest"];
 
+// The online and heartbeat responses are the only sources for this session.
+export function usePresenceSnapshot(id: string | null) {
+  return useQuery<PartnerPresence>({ queryKey: queryKeys.partner.presence(id), queryFn: skipToken }).data;
+}
+
 export function useGoOnline() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (input: GoOnlineInput) =>
       request(() => getApiClient().POST("/api/v1/partner/presence/online/", { body: input })),
-    onSuccess: () => {
+    onSuccess: session => {
+      queryClient.setQueryData(queryKeys.partner.presence(session.id), session);
       // Eligibility is part of the Partner's own record and the server may have
       // just changed its mind about it; nothing else is touched.
       void queryClient.invalidateQueries({ queryKey: queryKeys.partner.me() });
@@ -46,11 +52,16 @@ export function useGoOnline() {
 }
 
 export function useHeartbeat() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: HeartbeatInput) =>
       request(() =>
         getApiClient().POST("/api/v1/partner/presence/heartbeat/", { body: input }),
       ),
+    onSuccess: session => {
+      queryClient.setQueryData<PartnerPresence>(queryKeys.partner.presence(session.id), previous =>
+        previous && Date.parse(previous.server_now) > Date.parse(session.server_now) ? previous : session);
+    },
     retry: false,
   });
 }

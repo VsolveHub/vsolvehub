@@ -3,7 +3,17 @@
 // Steps 1–5 of listing a property, one topic per page. The answers live on this screen and are
 // sent together when the host taps "Save & continue" on the photos page.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChoiceChips, Field, Spinner, Text, Textarea, useT } from "@vsolve/mobile-ui";
+import {
+  ChoiceChips,
+  Field,
+  Spinner,
+  Text,
+  Textarea,
+  useT,
+  ErrorAnchor,
+  ErrorScrollScope,
+  useScrollToError,
+} from "@vsolve/mobile-ui";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
 import { BackHandler, Pressable, View, type ScrollView } from "react-native";
@@ -118,12 +128,16 @@ function NamePage({ draft, location, patch }: { draft: PropertyDraft; location: 
   const t = useT();
   return (
     <View className="gap-5">
-      <Field label={t("stays.property.nameLabel")} required>
-        <Input accessibilityLabel={t("stays.property.nameLabel")} value={draft.title} maxLength={180} onChangeText={(title) => patch({ title })} placeholder={t("stays.property.namePlaceholder")} />
-      </Field>
-      <Field label={t("stays.property.locationLabel")} required>
-        <Input accessibilityLabel={t("stays.property.locationLabel")} value={location} maxLength={180} onChangeText={(next) => patch({ location: next })} placeholder={t("stays.property.locationPlaceholder")} />
-      </Field>
+      <ErrorAnchor active={!draft.title.trim()}>
+        <Field label={t("stays.property.nameLabel")} required>
+          <Input accessibilityLabel={t("stays.property.nameLabel")} value={draft.title} maxLength={180} onChangeText={(title) => patch({ title })} placeholder={t("stays.property.namePlaceholder")} />
+        </Field>
+      </ErrorAnchor>
+      <ErrorAnchor active={!location.trim()}>
+        <Field label={t("stays.property.locationLabel")} required>
+          <Input accessibilityLabel={t("stays.property.locationLabel")} value={location} maxLength={180} onChangeText={(next) => patch({ location: next })} placeholder={t("stays.property.locationPlaceholder")} />
+        </Field>
+      </ErrorAnchor>
       <View className="gap-2">
         <FindOnMap
           pinned={draft.pin !== null}
@@ -149,6 +163,7 @@ function AboutPage({ draft, patch, variant }: { draft: PropertyDraft; patch: Pat
         <Field label={t("stays.property.tenantLabel")} showOptional>
           <ChoiceChips
             name="stay-tenant"
+            appearance="pill"
             label={t("stays.property.tenantLabel")}
             options={TENANT_OPTIONS.map(([value, key]) => ({ value, label: t(key) }))}
             value={draft.tenantPreference}
@@ -174,6 +189,7 @@ function PropertyCreateFlow() {
   const [draft, setDraft] = useState<PropertyDraft>(EMPTY_DRAFT);
   const [photos, setPhotos] = useState<PhotoDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const errorScroll = useScrollToError(scrollRef);
 
   const propertyTypes = stayPropertyTypes(taxonomy.data ?? []);
   const variant = propertyTypes.find((type) => type.variant.id === draft.variantId)?.variant;
@@ -242,12 +258,18 @@ function PropertyCreateFlow() {
 
   function onContinue() {
     const problem = stepProblem(step, draft, location, variant, t);
-    if (problem) return setError(problem);
+    if (problem) {
+      errorScroll.showFirstError();
+      return setError(problem);
+    }
     if (step !== "photos") return goTo(DETAIL_STEPS[DETAIL_STEPS.indexOf(step) + 1]!);
     if (photos.some((photo) => photo.uploading)) return setError(t("stays.property.waitForUpload"));
     if (photos.some((photo) => photo.failed)) return setError(t("stays.property.removeFailed"));
     const collected = collectSchemaAnswers(variant?.property_schema, draft.answers, t);
-    if ("missing" in collected) return setError(t("stays.property.chooseMissing", { field: collected.missing }));
+    if ("missing" in collected) {
+      errorScroll.showFirstError();
+      return setError(t("stays.property.chooseMissing", { field: collected.missing }));
+    }
     const tenant = !asksGender(variant) && draft.tenantPreference !== "ANY" ? { tenant_preference: draft.tenantPreference } : {};
     setError(null);
     create.mutate({
@@ -290,6 +312,7 @@ function PropertyCreateFlow() {
         />
       }
     >
+      <ErrorScrollScope scroll={errorScroll}>
       <StayStepPage title={t(STEP_TITLE[step])}>
         {step === "type" ? (
           taxonomy.isPending ? (
@@ -324,6 +347,7 @@ function PropertyCreateFlow() {
           </>
         ) : null}
       </StayStepPage>
+      </ErrorScrollScope>
     </StaySetupChrome>
   );
 }
@@ -368,6 +392,7 @@ export function PropertyDetailsEditor({
   const qc = useQueryClient();
   const [draft, setDraft] = useState<PropertyDraft>(() => draftFrom(property, variant));
   const [error, setError] = useState<string | null>(null);
+  const errorScroll = useScrollToError();
   const saved = useSavedPhotos(property);
   const location = draft.location ?? "";
   const patch: Patch = (next) => {
@@ -385,14 +410,20 @@ export function PropertyDetailsEditor({
 
   function onContinue() {
     const problem = stepProblem(step, draft, location, variant, t);
-    if (problem) return setError(problem);
+    if (problem) {
+      errorScroll.showFirstError();
+      return setError(problem);
+    }
     if (step === "name") {
       return save.mutate({ title: draft.title.trim(), location_text: location.trim(), ...(draft.pin ?? {}) });
     }
     if (step === "photos") return save.mutate({ description: draft.description.trim() });
     // The server replaces `structured_fields` whole, so both pages send all of it.
     const collected = collectSchemaAnswers(variant?.property_schema, draft.answers, t);
-    if ("missing" in collected) return setError(t("stays.property.chooseMissing", { field: collected.missing }));
+    if ("missing" in collected) {
+      errorScroll.showFirstError();
+      return setError(t("stays.property.chooseMissing", { field: collected.missing }));
+    }
     const tenant = !asksGender(variant) && draft.tenantPreference !== "ANY" ? { tenant_preference: draft.tenantPreference } : {};
     save.mutate({
       structured_fields: { ...collected.values, ...draft.amenities, ...tenant },
@@ -405,6 +436,7 @@ export function PropertyDetailsEditor({
       step={step}
       onBack={onBack}
       access={access}
+      scrollRef={errorScroll.scrollRef}
       dock={
         <StayStepDock
           onBack={onBack}
@@ -417,6 +449,7 @@ export function PropertyDetailsEditor({
       }
     >
       <Text numberOfLines={1} className="mb-3 px-1 text-sm font-semibold text-text-secondary">{property.title}</Text>
+      <ErrorScrollScope scroll={errorScroll}>
       <StayStepPage title={t(STEP_TITLE[step])}>
         {step === "name" ? <NamePage draft={draft} location={location} patch={patch} /> : null}
         {step === "about" ? <AboutPage draft={draft} patch={patch} variant={variant} /> : null}
@@ -438,6 +471,7 @@ export function PropertyDetailsEditor({
           </>
         ) : null}
       </StayStepPage>
+      </ErrorScrollScope>
     </StaySetupChrome>
   );
 }

@@ -1,6 +1,6 @@
 import calendar
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
@@ -8,6 +8,7 @@ from uuid import UUID
 import jsonschema
 from django.conf import settings
 from django.db import models, transaction
+from django.db.models import ProtectedError
 from django.utils import timezone
 from jsonschema.exceptions import ValidationError as JsonSchemaValidationError
 
@@ -25,12 +26,15 @@ from apps.notifications.models import NotificationIntent
 from apps.notifications.services import request_notification
 from apps.partners.capabilities import has_approved_application, is_approved_stay_host
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
+from apps.stay import inventory
+from apps.stay.exceptions import StayStateError as StayStateError  # noqa: PLC0414 (re-export)
 from apps.stay.models import (
     Property,
     PropertyMedia,
     Room,
     RoomLook,
     StayEnquiry,
+    StayFeaturedSlot,
     StayModerationEvent,
     StayPhotoUpload,
     StayReservation,
@@ -44,29 +48,47 @@ from apps.stay.models import (
     UnitMedia,
     UnitReservation,
 )
+from apps.stay.monetisation import (
+    assert_no_contact_details,
+    assert_property_capacity,
+    assert_room_capacity,
+    gst_breakup,
+    names_for_guest,
+    require_unlocked,
+    with_featured,
+)
 from apps.stay.payment_policy import stay_payments_enabled
-from apps.stay.room_management import clean_features, clean_prices, sync_spaces, with_starting_price
+from apps.stay.room_management import (
+    clean_features,
+    clean_prices,
+    sync_spaces,
+    with_starting_price,
+    with_unit_starting_price,
+)
 
 logger = logging.getLogger(__name__)
 
 _MAX_STAY_REVIEW_RATING = 5
 _AC_YES = ("AC", True)
 _FOOD_YES = ("Food included", True)
+#: The words hosts use for furnishing, by the filter a guest picks.
+_FURNISHING_VALUES: dict[str, tuple[str, ...]] = {
+    "furnished": ("Furnished", "Fully furnished"),
+    "semi": ("Semi furnished", "Semi-furnished"),
+    "unfurnished": ("Unfurnished",),
+}
 
 
-class StayStateError(ValueError):
-    """Domain refusal. ``code`` is a stable machine token for the API envelope."""
-
-    def __init__(
-        self,
-        message: str,
-        *,
-        code: str = "stay_state_invalid",
-        details: dict[str, Any] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.api_details = details
+def with_priority(qs: models.QuerySet[Property]) -> models.QuerySet[Property]:
+    """Annotate ``is_priority``: the owner's running plan includes priority listing."""
+    now = timezone.now()
+    running = StaySubscription.objects.filter(
+        host=models.OuterRef("host"),
+        status__in=(StaySubscription.Status.ACTIVE, StaySubscription.Status.GRACE),
+        starts_at__lte=now,
+        plan__capabilities__contains=["priority_listing"],
+    ).filter(models.Q(ends_at__gt=now) | models.Q(grace_ends_at__gt=now))
+    return qs.annotate(is_priority=models.Exists(running))
 
 
 class StayPlanCapError(StayStateError):
@@ -108,16 +130,11 @@ def _unit_bookings_query(
     return holds, enquiries
 
 
-def _peak_nightly_occupancy(
-    intervals: list[tuple[date, date]], *, check_in: date, check_out: date
-) -> int:
-    peak = 0
-    night = check_in
-    while night < check_out:
-        booked = sum(1 for start, end in intervals if start <= night < end)
-        peak = max(peak, booked)
-        night += timedelta(days=1)
-    return peak
+def _refuse_own_property(customer: Any, prop: Property) -> None:
+    """Hosts never enquire, visit, reserve or review on their own listing. Their offline guests
+    go through a manual booking instead."""
+    if prop.host.user_id == getattr(customer, "id", None):
+        raise StayStateError("This is your own property.", code="own_property")
 
 
 def _verify_unit_availability(
@@ -139,12 +156,16 @@ def _verify_unit_availability(
         holds = holds.exclude(id=exclude_reservation_id)
     if exclude_enquiry_id:
         enquiries = enquiries.exclude(id=exclude_enquiry_id)
+    # Offline bookings (enquiry, visit, manual) hold numbered rooms with dates; confirmed
+    # enquiries from before dated holds still count by their own dates.
     intervals = [
         *holds.values_list("check_in", "check_out"),
-        *enquiries.values_list("check_in", "check_out"),
+        *enquiries.exclude(holds__isnull=False).values_list("check_in", "check_out"),
+        *inventory.unit_intervals(unit, check_in=check_in, check_out=check_out),
     ]
-    quantity = max(int(getattr(unit, "quantity", 1) or 1), 1)
-    if _peak_nightly_occupancy(intervals, check_in=check_in, check_out=check_out) >= quantity:
+    rooms_on = Room.objects.filter(unit_id=unit.id, status=Room.Status.AVAILABLE).count()
+    quantity = max(rooms_on or int(getattr(unit, "quantity", 1) or 1), 1)
+    if inventory.peak_nightly(intervals, check_in=check_in, check_out=check_out) >= quantity:
         raise StayStateError(
             "These dates are already booked or held.",
             code="dates_unavailable",
@@ -440,25 +461,10 @@ def property_highlights(prop: Property, property_schema: dict[str, Any]) -> list
 
 
 def customer_can_review(*, customer: Any, prop: Property) -> bool:
-    """A signed-in guest with a confirmed stay here who has not reviewed it yet."""
-    if customer is None or not getattr(customer, "is_authenticated", False):
-        return False
-    if StayReview.objects.filter(customer=customer, property=prop).exists():
-        return False
-    confirmed_enquiry = StayEnquiry.objects.filter(
-        customer=customer, property=prop, status=StayEnquiry.Status.CONFIRMED
-    ).exists()
-    return (
-        confirmed_enquiry
-        or StayVisit.objects.filter(
-            customer=customer, property=prop, booked_at__isnull=False
-        ).exists()
-        or StayReservation.objects.filter(
-            customer=customer,
-            property=prop,
-            status__in=[StayReservation.Status.CHECKED_OUT, StayReservation.Status.CONFIRMED],
-        ).exists()
-    )
+    """A signed-in guest who stayed here (``apps.stay.reviews``) and has not reviewed it yet."""
+    from apps.stay.reviews import review_state  # noqa: PLC0415
+
+    return review_state(customer=customer, prop=prop)[0]
 
 
 ROOM_STYLE_SHARED = "SHARED"
@@ -538,6 +544,17 @@ def split_stay_schema(
 def _validate_against(schema: dict[str, Any], instance: dict[str, Any], *, label: str) -> None:
     if not schema or not instance:
         return
+    # Older category schemas spell out "Attached bathroom"; room configurations
+    # use the shorter "Attached". Validate the equivalent category value while
+    # retaining the canonical configuration value in storage.
+    if label == "room details":
+        instance = dict(instance)
+        bathroom = instance.get("bathroom")
+        choices = schema.get("properties", {}).get("bathroom", {}).get("enum", [])
+        if bathroom in ("Attached", "Shared") and bathroom not in choices:
+            category_value = f"{bathroom} bathroom"
+            if category_value in choices:
+                instance["bathroom"] = category_value
     try:
         jsonschema.validate(instance=instance, schema=schema)
     except JsonSchemaValidationError as e:
@@ -619,6 +636,7 @@ def create_property(
     structured_fields: dict[str, Any] | None = None,
     cancellation_policy_text: str = "",
     house_rules: str = "",
+    address: str = "",
     min_stay_nights: int = 1,
     media: list[dict[str, Any]] | None = None,
     image_urls: list[str] | None = None,
@@ -628,6 +646,11 @@ def create_property(
 ) -> Property:
     """Create a property. Units are optional — pass ``nightly_rate_paise`` to seed one."""
     _require_stay_capability(host)
+    assert_no_contact_details(
+        description=description,
+        house_rules=house_rules,
+        cancellation_policy_text=cancellation_policy_text,
+    )
     config = _require_active_a9(variant_id)
     if min_stay_nights < 1:
         raise StayStateError("Minimum stay must be at least 1 night.")
@@ -651,11 +674,14 @@ def create_property(
         host=host,
         variant_id=_as_uuid(variant_id),
         title=title.strip(),
+        address=address.strip(),
         description=description,
         location_text=resolved_location,
         latitude=pin[0] if pin else None,
         longitude=pin[1] if pin else None,
         moderation_status=Property.ModerationStatus.DRAFT,
+        # Asked once, when the owner first publishes; later properties carry the same answer.
+        contact_consent_at=host_contact_consent(host),
         structured_fields=fields,
         managed_floors=["Ground floor", *[f"Floor {index}" for index in range(1, total_floors)]]
         if total_floors
@@ -777,6 +803,12 @@ def create_unit(  # noqa: PLR0912
         sharing_count=sharing_count,
         max_guests=resolved_max_guests,
     )
+    _assert_price_basis_fits(
+        prop=prop,
+        price_basis=price_basis,
+        sharing_count=sharing_count,
+        max_guests=resolved_max_guests,
+    )
     _property_schema, room_schema, _names = split_stay_schema(config.property_schema)
     _validate_against(room_schema, attributes or {}, label="room details")
     if configuration_name:
@@ -816,6 +848,24 @@ def create_unit(  # noqa: PLR0912
     return sync_unit_rooms(unit)
 
 
+def _assert_price_basis_fits(
+    *, prop: Property, price_basis: str, sharing_count: int, max_guests: int
+) -> None:
+    """Per-bed pricing needs a bed for every guest the room takes, and a room that has beds."""
+    if price_basis != "PER_BED":
+        return
+    if room_style_for_property(prop) == ROOM_STYLE_PRIVATE:
+        raise StayStateError(
+            "Private rooms are priced per room, not per bed.", code="price_basis_invalid"
+        )
+    if max_guests > sharing_count:
+        raise StayStateError(
+            "Per-bed pricing needs a bed for every guest. Raise the number of people sharing "
+            "or price per room.",
+            code="price_basis_invalid",
+        )
+
+
 def _validate_room_numbers(
     *, sharing_count: int | None, quantity: int | None, max_guests: int | None
 ) -> None:
@@ -825,6 +875,45 @@ def _validate_room_numbers(
         raise StayStateError("Number of rooms must be at least 1.", code="quantity_invalid")
     if max_guests is not None and max_guests < 1:
         raise StayStateError("A room must fit at least 1 guest.", code="max_guests_invalid")
+
+
+def _assert_capacity_change_allowed(*, unit: Unit, new_sharing: int, new_max: int) -> None:
+    """Shrinking a room type must not strand rooms already booked or guests already asking."""
+    new_sharing, new_max = _normalize_room_numbers(
+        style=room_style_for_property(unit.property), sharing_count=new_sharing, max_guests=new_max
+    )
+    shrinking = new_sharing < unit.sharing_count or new_max < unit.max_guests
+    if not shrinking:
+        return
+    family = Unit.objects.filter(models.Q(id=unit.id) | models.Q(room_type_id=unit.id))
+    # A room is booked by its status (older records) or by an active booking hold.
+    held = inventory.active_holds(room__unit__in=family).values("room_id")
+    booked = list(
+        Room.objects.filter(
+            models.Q(status=Room.Status.BOOKED) | models.Q(id__in=held), unit__in=family
+        )
+        .order_by("number")
+        .values_list("number", flat=True)[:3]
+    )
+    if booked:
+        raise StayStateError(
+            f"{', '.join(booked)} {'is' if len(booked) == 1 else 'are'} booked. "
+            "Release booked rooms before lowering the guest capacity.",
+            code="capacity_has_bookings",
+        )
+    if (
+        new_max < unit.max_guests
+        and StayEnquiry.objects.filter(
+            unit__in=family,
+            status__in=(StayEnquiry.Status.SUBMITTED, StayEnquiry.Status.RESPONDED),
+            guest_count__gt=new_max,
+        ).exists()
+    ):
+        raise StayStateError(
+            "Open enquiries ask for more guests than this. Answer them before lowering the "
+            "guest capacity.",
+            code="capacity_has_enquiries",
+        )
 
 
 @transaction.atomic
@@ -855,6 +944,7 @@ def update_unit(  # noqa: PLR0912, PLR0915
     if unit.property.host_id != host.id:
         raise PermissionError("Not your property.")
     Property.objects.select_for_update().get(id=unit.property_id)
+    was_basis, was_beds, was_guests = unit.price_basis, unit.sharing_count, unit.max_guests
     if unit.room_type_id:
         root = Unit.objects.get(id=unit.room_type_id)
         if (
@@ -864,6 +954,12 @@ def update_unit(  # noqa: PLR0912, PLR0915
         ):
             raise StayStateError("Edit the shared room type to change its name or guest capacity.")
     _validate_room_numbers(sharing_count=sharing_count, quantity=quantity, max_guests=max_guests)
+    if unit.room_type_id is None and (sharing_count is not None or max_guests is not None):
+        _assert_capacity_change_allowed(
+            unit=unit,
+            new_sharing=sharing_count if sharing_count is not None else unit.sharing_count,
+            new_max=max_guests if max_guests is not None else unit.max_guests,
+        )
     updates: list[str] = []
     if prices is not None:
         unit.prices = clean_prices(prices)
@@ -941,9 +1037,27 @@ def update_unit(  # noqa: PLR0912, PLR0915
                 if key in updates
             }
             if shared:
-                unit.configurations.update(**shared)
+                unit.configurations.update(**shared, updated_at=timezone.now())
                 for configuration in unit.configurations.all():
+                    if (unit.sharing_count, unit.max_guests) != (was_beds, was_guests):
+                        _assert_price_basis_fits(
+                            prop=unit.property,
+                            price_basis=configuration.price_basis,
+                            sharing_count=configuration.sharing_count,
+                            max_guests=configuration.max_guests,
+                        )
                     sync_spaces(configuration)
+    # Only a change to the basis or the capacity is held to the rule: a room saved before it
+    # existed can still have its price or facilities edited as it is.
+    if (price_basis is not None and price_basis != was_basis) or (
+        (unit.sharing_count, unit.max_guests) != (was_beds, was_guests)
+    ):
+        _assert_price_basis_fits(
+            prop=unit.property,
+            price_basis=unit.price_basis,
+            sharing_count=unit.sharing_count,
+            max_guests=unit.max_guests,
+        )
     # Counts and the on/off switch live on the numbered rooms; the type follows them.
     if quantity is not None:
         _resize_unit_rooms(unit=unit, quantity=quantity)
@@ -969,9 +1083,15 @@ def update_property_ad(  # noqa: PLR0912
     min_stay_nights: int | None = None,
     pin: Pin = KeepPin.KEEP,
     custom_amenities: list[str] | None = None,
+    address: str | None = None,
 ) -> Property:
     """Partner updates the published/draft Ad in place (no live event sync)."""
     _require_stay_capability(host)
+    assert_no_contact_details(
+        description=description or "",
+        house_rules=house_rules or "",
+        cancellation_policy_text=cancellation_policy_text or "",
+    )
     if prop.host_id != host.id:
         raise PermissionError("Not your property.")
     config = _require_active_a9(prop.variant_id)
@@ -987,6 +1107,9 @@ def update_property_ad(  # noqa: PLR0912
     if description is not None:
         prop.description = description
         updates.append("description")
+    if address is not None:
+        prop.address = address.strip()
+        updates.append("address")
     if location_text is not None:
         if not location_text.strip():
             raise StayStateError("Property location is required.", code="location_required")
@@ -1041,10 +1164,41 @@ def upcoming_booking_count(*, unit: Unit | None = None, prop: Property | None = 
     reservations = StayReservation.objects.filter(
         **scope, status__in=_UPCOMING_RESERVATION_STATUSES, check_out__gt=today
     ).count()
-    enquiries = StayEnquiry.objects.filter(
-        **scope, status=StayEnquiry.Status.CONFIRMED, check_out__gt=today
-    ).count()
-    return reservations + enquiries
+    offline = inventory.overlapping(inventory.active_holds(**scope), today, None).count()
+    legacy = (
+        StayEnquiry.objects.filter(
+            **scope, status=StayEnquiry.Status.CONFIRMED, check_out__gt=today
+        )
+        .exclude(holds__isnull=False)
+        .count()
+    )
+    return int(reservations + offline + legacy)
+
+
+def host_contact_consent(host: Any) -> datetime | None:
+    """When this owner agreed to share their number with customers who unlock, or ``None``.
+
+    The owner is asked once. Every property of theirs, now and later, carries that answer.
+    """
+    return (
+        Property.objects.filter(host=host, contact_consent_at__isnull=False)
+        .order_by("contact_consent_at")
+        .values_list("contact_consent_at", flat=True)
+        .first()
+    )
+
+
+@transaction.atomic
+def share_host_contact(*, host: Any) -> None:
+    """The owner agrees, once and for all their properties, to share their number on unlock.
+
+    There is no way back from here for the owner: a listing only works when guests can call.
+    """
+    _require_stay_capability(host)
+    agreed_at = host_contact_consent(host) or timezone.now()
+    Property.objects.filter(host=host, contact_consent_at__isnull=True).update(
+        contact_consent_at=agreed_at
+    )
 
 
 @transaction.atomic
@@ -1088,19 +1242,66 @@ def set_property_listing(*, prop: Property, host: Any, action: str) -> Property:
         prop.listing_status = status.PAUSED if approved else status.LIVE
     else:
         raise StayStateError("Unknown action.")
+    if prop.listing_status != status.LIVE:
+        prop.featured_slots.filter(status="ACTIVE").update(property=None)
     prop.save(update_fields=("listing_status", "updated_at"))
     return prop
 
 
+def assert_rooms_have_photos(prop: Property) -> None:
+    """Guests search by room photo: every look that has rooms needs one before it goes live."""
+    looks = list(
+        RoomLook.objects.filter(unit__property=prop, rooms__isnull=False, media__isnull=True)
+        .select_related("unit")
+        .distinct()
+    )
+    if looks:
+        names = sorted({look_display_name(unit=look.unit, look=look) for look in looks})
+        raise StayStateError(
+            f"Add a room photo to {', '.join(names[:3])} before publishing.",
+            code="room_photo_required",
+        )
+
+
+def _requote_enquiry(*, enquiry: StayEnquiry, unit: Unit) -> None:
+    """Price the enquiry again for the room type the host booked it into.
+
+    The guest's length and billing period stay as asked; the rate and the per-bed multiplier come
+    from the new room type. An enquiry from before lengths were recorded keeps its estimate.
+    """
+    if not enquiry.price_period or not enquiry.stay_length:
+        return
+    offered = next(
+        (p for p in clean_prices(unit.prices) if p["period"] == enquiry.price_period), None
+    )
+    if offered is None:
+        raise StayStateError(
+            "That room does not offer the billing period the guest asked for. "
+            "Choose a room that does.",
+            code="price_period_not_offered",
+        )
+    guests = enquiry.guest_count if unit.price_basis == "PER_BED" else 1
+    enquiry.total_quote_paise = int(offered["amount_paise"]) * enquiry.stay_length * guests
+
+
 @transaction.atomic
 def confirm_enquiry(  # noqa: PLR0912, PLR0915
-    *, enquiry: StayEnquiry, host: Any, room_id: UUID | str | None = None
+    *,
+    enquiry: StayEnquiry,
+    host: Any,
+    room_id: UUID | str | None = None,
+    bed: int | None = None,
+    check_in: date | None = None,
+    check_out: date | None = None,
+    open_ended: bool = False,
 ) -> StayEnquiry:
     """Host marks an enquiry as booked after speaking to the guest.
 
-    With ``room_id`` the chosen numbered room is marked Booked as well, which takes it out of
-    its type's available count. The room may be of another type in the same property (the guest
-    settled on a different room on the call); the enquiry then follows that room.
+    Where the property has numbered rooms the host names the room (and in a shared room the bed,
+    or none for the whole room). The room is held for the move-in to move-out dates, which
+    default to the enquiry's; a monthly stay may be open-ended. The room may be of another type
+    in the same property (the guest settled on a different room on the call); the enquiry then
+    follows that room.
     """
     _require_stay_capability(host)
     if enquiry.property.host_id != host.id:
@@ -1124,22 +1325,32 @@ def confirm_enquiry(  # noqa: PLR0912, PLR0915
     ):
         raise StayStateError("Enquiry cannot be confirmed from this state.")
 
-    room: Room | None = None
-    if room_id is not None:
-        room = (
-            Room.objects.select_for_update()
-            .filter(id=_as_uuid(room_id), property_id=enquiry.property_id)
-            .first()
-        )
-        if room is None:
-            raise StayStateError("Choose a room in this property.", code="room_not_found")
-        if room.status == Room.Status.BOOKED:
-            raise StayStateError(f"{room.number} is already booked.", code="room_already_booked")
-        enquiry.unit_id = room.unit_id
+    # The host may book a room of another type than the guest asked about.
+    previous_unit_id = enquiry.unit_id
+    from apps.stay.bookings import hold_for_enquiry  # noqa: PLC0415
+
+    hold = hold_for_enquiry(
+        enquiry=enquiry,
+        room_id=room_id,
+        bed=bed,
+        check_in=check_in,
+        check_out=check_out,
+        open_ended=open_ended,
+    )
+    room = hold.room if hold is not None else None
 
     unit = None
     if enquiry.unit_id is not None:
         unit = Unit.objects.select_for_update().get(id=enquiry.unit_id)
+        if room is not None:
+            # Another room type than the guest asked about must fit their party, and the
+            # estimate they were shown follows the room they end up in. A room of the type they
+            # asked about was already checked when they enquired.
+            if previous_unit_id != unit.id:
+                _enforce_guest_count(unit=unit, guest_count=enquiry.guest_count)
+                if previous_unit_id is not None:
+                    _requote_enquiry(enquiry=enquiry, unit=unit)
+            enquiry.look = room.look
     else:
         unit = (
             Unit.objects.select_for_update()
@@ -1204,13 +1415,16 @@ def confirm_enquiry(  # noqa: PLR0912, PLR0915
         enquiry.unit_reservation = None
 
     enquiry.status = StayEnquiry.Status.CONFIRMED
-    enquiry.save(update_fields=("status", "unit", "unit_reservation", "updated_at"))
-    if room is not None:
-        _book_room(
-            room=room,
-            occupant_name=str(getattr(enquiry.customer, "full_name", "") or ""),
-            enquiry=enquiry,
+    enquiry.save(
+        update_fields=(
+            "status",
+            "unit",
+            "look",
+            "total_quote_paise",
+            "unit_reservation",
+            "updated_at",
         )
+    )
 
     _notify_enquiry(
         enquiry,
@@ -1230,15 +1444,24 @@ def cancel_enquiry(*, enquiry: StayEnquiry, actor: Any, as_host: bool = False) -
     elif enquiry.customer_id != getattr(actor, "id", None):
         raise PermissionError("Not your enquiry.")
     enquiry = StayEnquiry.objects.select_for_update(of=("self",)).get(id=enquiry.id)
-    if enquiry.status in (StayEnquiry.Status.CANCELLED, StayEnquiry.Status.EXPIRED):
+    if enquiry.status not in (
+        StayEnquiry.Status.SUBMITTED,
+        StayEnquiry.Status.RESPONDED,
+        StayEnquiry.Status.CONFIRMED,
+    ):
         raise StayStateError("Enquiry is already closed.")
+    from apps.stay.bookings import CANCELLED, active_hold_of, end_hold_for_record  # noqa: PLC0415
+
+    hold = active_hold_of(enquiry=enquiry)
+    if hold is not None and timezone.localdate() >= hold.check_in:
+        raise StayStateError(
+            "The stay has started. Complete the stay instead of cancelling it.",
+            code="booking_action_not_allowed",
+        )
     enquiry.status = StayEnquiry.Status.CANCELLED
     enquiry.save(update_fields=("status", "updated_at"))
     # A booking that falls through frees the room it had taken.
-    for booked in Room.objects.select_for_update().filter(
-        booked_enquiry=enquiry, status=Room.Status.BOOKED
-    ):
-        _free_room(booked)
+    end_hold_for_record(enquiry=enquiry, outcome=CANCELLED)
     if enquiry.unit_reservation_id is not None:
         unit_res = UnitReservation.objects.select_for_update().get(id=enquiry.unit_reservation_id)
         if unit_res.status != UnitReservation.Status.RELEASED:
@@ -1286,8 +1509,11 @@ def _notify_enquiry(
             ),
             template_code=template_code,
             context={
-                "property_title": prop.title,
-                "host_name": str(getattr(prop.host, "display_name", "") or "The host"),
+                **(
+                    {"property_title": prop.title}
+                    if to_host
+                    else names_for_guest(enquiry.customer, prop)
+                ),
                 "guest_name": guest_name,
                 "check_in": enquiry.check_in.strftime("%d %b %Y"),
                 **(context or {}),
@@ -1325,58 +1551,30 @@ def create_stay_review(
 ) -> Any:
     if rating < 1 or rating > _MAX_STAY_REVIEW_RATING:
         raise StayStateError("Rating must be between 1 and 5.")
+    assert_no_contact_details(body=body)
     photos = _checked_review_photos(customer=customer, image_urls=image_urls)
-    prop = Property.objects.get(id=_as_uuid(property_id))
+    prop = Property.objects.select_related("host").get(id=_as_uuid(property_id))
+    _refuse_own_property(customer, prop)
     enquiry = None
-
     if enquiry_id:
         enquiry = StayEnquiry.objects.get(id=_as_uuid(enquiry_id), customer=customer)
         if enquiry.property_id != prop.id:
             raise StayStateError("Enquiry does not match property.")
-        if enquiry.status != StayEnquiry.Status.CONFIRMED:
-            raise StayStateError("Reviews require a confirmed stay.")
     elif reservation_id:
         reservation = StayReservation.objects.get(id=_as_uuid(reservation_id), customer=customer)
         if reservation.property_id != prop.id:
             raise StayStateError("Reservation does not match property.")
-        if reservation.status not in (
-            StayReservation.Status.CHECKED_OUT,
-            StayReservation.Status.CONFIRMED,
-        ):
-            raise StayStateError("Reviews require a completed stay.")
-    else:
-        # Check if customer has either a confirmed enquiry or a completed/confirmed reservation
-        enquiry = (
-            StayEnquiry.objects.filter(
-                customer=customer,
-                property=prop,
-                status=StayEnquiry.Status.CONFIRMED,
-            )
-            .order_by("-created_at")
-            .first()
+    from apps.stay.reviews import review_opens_on  # noqa: PLC0415
+
+    opens = review_opens_on(customer=customer, prop=prop)
+    if opens != "now":
+        when = f" You can review from {opens:%d %b %Y}." if isinstance(opens, date) else ""
+        raise StayStateError(
+            f"Reviews open once your stay has started.{when}", code="stay_not_completed"
         )
-        has_reservation = StayReservation.objects.filter(
-            customer=customer,
-            property=prop,
-            status__in=[
-                StayReservation.Status.CHECKED_OUT,
-                StayReservation.Status.CONFIRMED,
-            ],
-        ).exists()
-        has_booked_visit = StayVisit.objects.filter(
-            customer=customer, property=prop, booked_at__isnull=False
-        ).exists()
-        if enquiry is None and not has_reservation and not has_booked_visit:
-            raise StayStateError(
-                "Reviews require a confirmed or completed stay.",
-                code="stay_not_completed",
-            )
 
     # Prevent duplicate reviews from the same customer on this property
-    existing_review = StayReview.objects.filter(customer=customer, property=prop)
-    if enquiry:
-        existing_review = existing_review.filter(enquiry=enquiry)
-    if existing_review.exists():
+    if StayReview.objects.filter(customer=customer, property=prop).exists():
         raise StayStateError(
             "You have already submitted a review for this stay.",
             code="duplicate_review",
@@ -1423,6 +1621,11 @@ def _assert_publishable(prop: Property) -> None:
         raise StayStateError("Add at least one room before publishing.", code="room_required")
     if not prop.rooms.exists() or prop.rooms.filter(spaces__isnull=True).exists():
         raise StayStateError("Add priced rooms before publishing.", code="room_required")
+    if prop.contact_consent_at is None:
+        raise StayStateError(
+            "Agree to share your contact with customers who unlock this listing before publishing.",
+            code="contact_consent_required",
+        )
 
 
 @transaction.atomic
@@ -1445,6 +1648,8 @@ def submit_property(*, prop: Property, host: Any) -> Property:
     if prop.listing_status == Property.ListingStatus.ARCHIVED:
         raise StayStateError("Restore this property before publishing it.")
     _assert_publishable(prop)
+    if prop.listing_status == Property.ListingStatus.LIVE:
+        assert_stay_subscription_capacity(prop)
     trusted_at = (
         PartnerProfile.objects.filter(id=host.id)
         .values_list("paid_stays_trusted_at", flat=True)
@@ -1489,6 +1694,8 @@ def moderate_property(*, prop: Property, actor: Any, action: str, reason: str) -
     prop.moderation_reason = reason
     prop.save(update_fields=("moderation_status", "moderation_reason", "updated_at"))
     StayModerationEvent.objects.create(property=prop, actor=actor, action=event, reason=reason)
+    if action in ("REJECT", "REMOVE"):
+        prop.featured_slots.filter(status="ACTIVE").update(property=None)
 
     if action == "APPROVE":
         # First paid property passed review: later paid properties from this host skip review.
@@ -1574,6 +1781,8 @@ def create_enquiry(
     _require_active_a9(prop.variant_id)
     if prop.public_state != "PUBLISHED" or not has_approved_application(prop.host):
         raise StayStateError("Property is not open for enquiries.")
+    _refuse_own_property(customer, prop)
+    require_unlocked(customer, prop)
     unit = _resolve_bookable_unit(prop=prop, unit_id=unit_id)
     price_period, length, check_out, amount = _enquiry_price(
         prop=prop,
@@ -1604,6 +1813,16 @@ def create_enquiry(
     unit = _resolve_bookable_unit(prop=prop, unit_id=unit_id)
     _enforce_guest_count(unit=unit, guest_count=guest_count)
     look = resolve_look(unit=unit, look_id=look_id)
+    # The same availability every booking uses: with numbered rooms, one must be free (a room,
+    # or a bed in a shared one) for the dates, across offline bookings and paid reservations.
+    if (
+        Room.objects.filter(unit_id=unit.id).exists()
+        and inventory.free_count(unit, check_in=check_in, check_out=check_out) <= 0
+    ):
+        raise StayStateError(
+            "Every room of this type is booked for these dates. Try other dates.",
+            code="dates_unavailable",
+        )
 
     enquiry = StayEnquiry.objects.create(
         property=prop,
@@ -1715,8 +1934,7 @@ def respond_enquiry(
                 channel=NotificationIntent.Channel.IN_APP,
                 template_code="stay_enquiry_responded",
                 context={
-                    "property_title": enquiry.property.title,
-                    "host_name": str(getattr(enquiry.property.host, "display_name", "Host")),
+                    **names_for_guest(enquiry.customer, enquiry.property),
                     "response_text": (enquiry.host_response or "")[:120],
                 },
                 idempotency_key=f"stay-enq-resp:{enquiry.id}:{resp_time}",
@@ -1727,7 +1945,7 @@ def respond_enquiry(
     return enquiry
 
 
-def public_properties(  # noqa: PLR0912
+def public_properties(  # noqa: PLR0912, PLR0915
     *,
     query: str = "",
     location: str = "",
@@ -1739,11 +1957,18 @@ def public_properties(  # noqa: PLR0912
     price_period: str = "",
     variant_code: str = "",
     tenant_preference: str = "",
+    layout: str = "",
+    furnishing: str = "",
+    attached_bathroom: bool = False,
+    amenities: tuple[str, ...] = (),
+    available_now: bool = False,
     sort: str = "newest",
     near: Point | None = None,
     limit: int | None = None,
     offset: int = 0,
     require_available: bool = True,
+    check_in: date | None = None,
+    check_out: date | None = None,
 ) -> models.QuerySet[Property]:
     """Properties a guest can see: approved, live, with a bookable room, host still approved.
 
@@ -1754,8 +1979,74 @@ def public_properties(  # noqa: PLR0912
     rooms = Unit.objects.filter(property=models.OuterRef("pk"), is_active=True)
     if sharing_count is not None:
         rooms = rooms.filter(sharing_count=sharing_count)
-    # No per-date "sold out" filter: stays are arranged by phone, and the host keeps a room
-    # type out of search by marking it full (inactive) or pausing the property.
+    if attached_bathroom:
+        rooms = rooms.filter(attributes__bathroom="Attached")
+    if available_now:
+        rooms = rooms.filter(rooms__status=Room.Status.AVAILABLE)
+    # Without dates nothing is filtered by bookings: a room booked today may be free next
+    # month. With a move-in (and optional move-out) only types with a room or bed free then.
+    if check_in is not None:
+        rooms = rooms.filter(inventory.free_units_filter(check_in, check_out))
+
+    # A property-level answer applies to every room that does not state its own: a room that
+    # says "Non AC" is not made AC by the building's answer. Otherwise a room must match the
+    # requested features itself, together with price, sharing and availability.
+    if has_ac is True:
+        rooms = rooms.filter(
+            models.Q(attributes__ac__in=_AC_YES)
+            | (
+                models.Q(property__structured_fields__ac__in=_AC_YES)
+                & ~models.Q(attributes__has_key="ac")
+            )
+        )
+    if food_included is True:
+        rooms = rooms.filter(
+            models.Q(attributes__food__in=_FOOD_YES)
+            | (
+                models.Q(property__structured_fields__food__in=_FOOD_YES)
+                & ~models.Q(attributes__has_key="food")
+            )
+        )
+    if layout:
+        rooms = rooms.filter(
+            models.Q(property__structured_fields__layout__iexact=layout.strip())
+            | models.Q(configuration_name__iexact=layout.strip())
+            | models.Q(name__icontains=layout.strip())
+        )
+    if furnishing:
+        wanted = _FURNISHING_VALUES.get(furnishing.strip().lower(), ())
+        rooms = rooms.filter(
+            models.Q(attributes__furnishing__in=wanted)
+            | (
+                models.Q(property__structured_fields__furnishing__in=wanted)
+                & ~models.Q(attributes__has_key="furnishing")
+            )
+        )
+
+    price_filters: dict[str, Any] = {}
+    if min_price_paise is not None:
+        price_filters["starting_amount__gte"] = min_price_paise
+    if max_price_paise is not None:
+        price_filters["starting_amount__lte"] = max_price_paise
+    if price_period:
+        price_filters["starting_period"] = price_period
+
+    match_rooms = any(
+        (
+            sharing_count is not None,
+            attached_bathroom,
+            available_now,
+            check_in is not None,
+            has_ac is True,
+            food_included is True,
+            layout,
+            furnishing,
+        )
+    )
+    if match_rooms and price_filters:
+        rooms = with_unit_starting_price(rooms).filter(
+            **{f"unit_{key}": value for key, value in price_filters.items()}
+        )
 
     host_capability = PartnerCapability.objects.filter(
         partner=models.OuterRef("host"),
@@ -1783,7 +2074,9 @@ def public_properties(  # noqa: PLR0912
             moderation_status=Property.ModerationStatus.APPROVED,
             listing_status=Property.ListingStatus.LIVE,
         )
-        .filter(models.Exists(rooms) if require_available else models.Q(), host_approved)
+        .filter(
+            models.Exists(rooms) if require_available or match_rooms else models.Q(), host_approved
+        )
         .prefetch_related(
             models.Prefetch(
                 "units",
@@ -1792,7 +2085,7 @@ def public_properties(  # noqa: PLR0912
                 ),
             ),
             "media",
-            "reviews",
+            models.Prefetch("reviews", queryset=StayReview.objects.filter(status="PUBLISHED")),
             "visit_slots",
             "variant__a9_configurations",
         )
@@ -1801,11 +2094,12 @@ def public_properties(  # noqa: PLR0912
 
     if query:
         q = query.strip()
+        # Never the real title or the owner's name: a guest could find a property by name
+        # and skip unlocking it.
         qs = qs.filter(
-            models.Q(title__icontains=q)
-            | models.Q(description__icontains=q)
+            models.Q(description__icontains=q)
             | models.Q(location_text__icontains=q)
-            | models.Q(host__display_name__icontains=q)
+            | models.Q(variant__service__name__icontains=q)
         )
     if near is not None:
         # A searched place: nearest first. `location` is then the place's name, used only to keep
@@ -1827,19 +2121,12 @@ def public_properties(  # noqa: PLR0912
             | models.Q(variant__service__slug__icontains=variant_code)
             | models.Q(variant__service__subcategory__slug__icontains=variant_code)
         )
-    # The category schemas store these as text ("AC", "Food included"); older rows and room
-    # attributes may hold booleans. Titles and descriptions are never searched for them: "ac"
-    # matches "Palace", and "Non AC" contains "AC".
-    if has_ac is True:
-        qs = qs.filter(
-            models.Q(structured_fields__ac__in=_AC_YES)
-            | models.Exists(rooms.filter(attributes__ac__in=_AC_YES))
-        )
-    if food_included is True:
-        qs = qs.filter(
-            models.Q(structured_fields__food__in=_FOOD_YES)
-            | models.Exists(rooms.filter(attributes__food__in=_FOOD_YES))
-        )
+    for amenity in amenities:
+        if amenity in _AMENITY_KEYS:
+            qs = qs.filter(**{f"structured_fields__{amenity}__in": (True, "Yes", "yes")})
+    if available_now:
+        today = timezone.localdate()
+        qs = qs.filter(models.Q(available_from__isnull=True) | models.Q(available_from__lte=today))
     if tenant_preference and tenant_preference.strip().upper() not in ("", "ANY", "ALL"):
         pref = tenant_preference.strip().upper()
         qs = qs.filter(
@@ -1850,15 +2137,9 @@ def public_properties(  # noqa: PLR0912
             | models.Q(structured_fields__tenant_preference__isnull=True)
             | ~models.Q(structured_fields__has_key="tenant_preference")
         )
-    qs = with_starting_price(qs)
-    price_filters: dict[str, Any] = {}
-    if min_price_paise is not None:
-        price_filters["starting_amount__gte"] = min_price_paise
-    if max_price_paise is not None:
-        price_filters["starting_amount__lte"] = max_price_paise
-    if price_period:
-        price_filters["starting_period"] = price_period
-    qs = qs.filter(**price_filters)
+    qs = with_priority(with_featured(with_starting_price(qs)))
+    if not match_rooms:
+        qs = qs.filter(**price_filters)
     if sort in ("price_asc", "price_desc"):
         price = models.F("starting_amount")
         qs = qs.order_by(
@@ -1869,7 +2150,7 @@ def public_properties(  # noqa: PLR0912
         )
     elif sort == "rating_desc":
         average = (
-            StayReview.objects.filter(property=models.OuterRef("pk"))
+            StayReview.objects.filter(property=models.OuterRef("pk"), status="PUBLISHED")
             .order_by()
             .values("property")
             .annotate(avg=models.Avg("rating"))
@@ -1879,8 +2160,23 @@ def public_properties(  # noqa: PLR0912
             models.F("sort_rating").desc(nulls_last=True), "-created_at", "-id"
         )
     elif near is None:
-        qs = qs.order_by("-created_at", "-id")
-    # With a searched place and no price or rating sort, `nearest_first` already ordered it.
+        # Default sort: featured first (rotating daily among themselves), then the owners whose
+        # plan gives priority listing, then newest.
+        qs = qs.order_by(
+            models.F("is_featured").desc(),
+            models.F("featured_rank").asc(nulls_last=True),
+            models.F("is_priority").desc(),
+            "-created_at",
+            "-id",
+        )
+    else:
+        # A searched place: featured first, then priority owners, each group nearest first.
+        qs = qs.order_by(
+            models.F("is_featured").desc(),
+            models.F("is_priority").desc(),
+            models.F("distance_km").asc(nulls_last=True),
+            "-id",
+        )
     # Every sort ends in `id`: browse pages by offset, and rows created in the same instant (a
     # bulk import) would otherwise swap places between requests and repeat or vanish.
 
@@ -1914,6 +2210,8 @@ def create_reservation(
         )
     if prop.public_state != "PUBLISHED" or not has_approved_application(prop.host):
         raise StayStateError("Property is not published.")
+    _refuse_own_property(customer, prop)
+    require_unlocked(customer, prop)
     nights = _enforce_stay_dates(prop=prop, check_in=check_in, check_out=check_out)
 
     unit = _resolve_bookable_unit(prop=prop, unit_id=unit_id)
@@ -2343,7 +2641,12 @@ def add_unit_media(*, unit: Unit, host: Any, url: str, look: RoomLook | None = N
     cleaned_url = url.strip()
     if not cleaned_url:
         raise StayStateError("Image URL is required.")
-    if not partner_owns_stay_photo(partner=host, url=cleaned_url):
+    # Existing property room photos can predate upload tracking (including imports).
+    # Reusing an exact attached URL on this owned property is valid for a copy.
+    existing_photo = UnitMedia.objects.filter(
+        unit__property_id=unit.property_id, url=cleaned_url
+    ).exists()
+    if not existing_photo and not partner_owns_stay_photo(partner=host, url=cleaned_url):
         raise StayStateError(
             "Upload photos from this form instead of pasting links.",
             code="photo_not_uploaded",
@@ -2621,6 +2924,7 @@ def _create_rooms(
     status: str = Room.Status.AVAILABLE,
     look: RoomLook | None = None,
 ) -> list[Room]:
+    assert_room_capacity(unit.property, adding=len(numbers))
     look = look or first_look(unit)
     rooms = Room.objects.bulk_create(
         [
@@ -2639,11 +2943,13 @@ def sync_unit_rooms(unit: Unit) -> Unit:
         available=models.Count("id", filter=models.Q(status=Room.Status.AVAILABLE)),
     )
     total = int(counts["total"] or 0)
-    available = int(counts["available"] or 0)
-    # A type always keeps at least one room (``delete_room`` refuses the last one).
+    switched_on = int(counts["available"] or 0)
+    # A type always keeps at least one room (``delete_room`` refuses the last one). It stays in
+    # search while any room is switched on: bookings take dates, not the whole type. The count
+    # guests see is rooms free today, refreshed hourly as stays start and end.
     unit.quantity = total
-    unit.available_count = available
-    unit.is_active = available > 0
+    unit.available_count = inventory.free_today(unit) if switched_on else 0
+    unit.is_active = switched_on > 0
     unit.save(update_fields=("quantity", "available_count", "is_active", "updated_at"))
     return unit
 
@@ -2661,10 +2967,11 @@ def _resize_unit_rooms(*, unit: Unit, quantity: int) -> None:
         )
         return
     surplus = len(rooms) - quantity
-    removable = [room for room in rooms if room.status != Room.Status.BOOKED][:surplus]
+    held = set(inventory.active_holds(unit=unit).values_list("room_id", flat=True))
+    removable = [room for room in rooms if room.id not in held][:surplus]
     if len(removable) < surplus:
         raise StayStateError(
-            "Some of these rooms are booked. Mark them available before removing them.",
+            "Some of these rooms have bookings. Complete or cancel them before removing them.",
             code="quantity_below_booked",
         )
     Room.objects.filter(id__in=[room.id for room in removable]).delete()
@@ -2691,57 +2998,6 @@ def _locked_room(room: Room) -> Room:
     # Lock the type first, then the room, so every change to a type's counts queues in one order.
     Unit.objects.select_for_update().filter(id=room.unit_id).first()
     return Room.objects.select_for_update().select_related("property", "unit").get(id=room.id)
-
-
-def _book_room(
-    *,
-    room: Room,
-    occupant_name: str = "",
-    enquiry: StayEnquiry | None = None,
-    visit: StayVisit | None = None,
-) -> Room:
-    if StayReservation.objects.filter(
-        space__room=room,
-        status__in=("AWAITING_APPROVAL", "HELD", "PAYMENT_PENDING", "CONFIRMED", "CHECKED_IN"),
-    ).exists():
-        raise StayStateError("This room has online bookings. Manage them from Bookings.")
-    room.status = Room.Status.BOOKED
-    room.occupant_name = occupant_name.strip()[:120]
-    room.booked_enquiry = enquiry
-    room.booked_visit = visit
-    room.booked_at = timezone.now()
-    room.save(
-        update_fields=(
-            "status",
-            "occupant_name",
-            "booked_enquiry",
-            "booked_visit",
-            "booked_at",
-            "updated_at",
-        )
-    )
-    sync_unit_rooms(room.unit)
-    return room
-
-
-def _free_room(room: Room) -> Room:
-    room.status = Room.Status.AVAILABLE
-    room.occupant_name = ""
-    room.booked_enquiry = None
-    room.booked_visit = None
-    room.booked_at = None
-    room.save(
-        update_fields=(
-            "status",
-            "occupant_name",
-            "booked_enquiry",
-            "booked_visit",
-            "booked_at",
-            "updated_at",
-        )
-    )
-    sync_unit_rooms(room.unit)
-    return room
 
 
 @transaction.atomic
@@ -2774,6 +3030,7 @@ def add_room(
         raise StayStateError("That is too many rooms for one type.", code="quantity_invalid")
     cleaned = _clean_room_number(number)
     _assert_room_number_free(prop=unit.property, number=cleaned)
+    assert_room_capacity(prop, adding=1)
     if new_look_name is not None:
         look = create_look(
             unit=unit, host=host, name=new_look_name, image_urls=new_look_image_urls or []
@@ -2939,14 +3196,10 @@ def rename_room(*, room: Room, host: Any, number: str) -> Room:
 
 @transaction.atomic
 def set_room_available(*, room: Room, host: Any, available: bool) -> Room:
-    """The ON / OFF switch. Off hides the room from guests; a booked room uses ``release_room``."""
+    """The ON / OFF switch for repairs or closures. Off stops new bookings; bookings the room
+    already has stay, and the host is shown them."""
     _own_room(room=room, host=host)
     room = _locked_room(room)
-    if room.status == Room.Status.BOOKED:
-        raise StayStateError(
-            f"{room.number} is booked. Mark it available when the guest moves out.",
-            code="room_booked",
-        )
     room.status = Room.Status.AVAILABLE if available else Room.Status.UNAVAILABLE
     room.save(update_fields=("status", "updated_at"))
     sync_unit_rooms(room.unit)
@@ -2958,56 +3211,92 @@ def mark_room_booked(
     *,
     room: Room,
     host: Any,
+    check_in: date,
+    check_out: date | None,
+    bed: int | None = None,
     occupant_name: str = "",
+    guest_phone: str = "",
     visit: StayVisit | None = None,
+    note: str = "",
 ) -> Room:
-    """The host confirms a booking agreed directly with a guest (a walk-in, or after a visit).
+    """The host books a room directly: after a visit, or for an offline guest (a manual booking).
 
-    Bookings that came through an enquiry go through ``confirm_enquiry(room_id=...)`` instead,
-    so the guest is told and the enquiry is closed as booked.
+    Bookings that came through an enquiry go through ``confirm_enquiry`` instead, so the guest is
+    told and the enquiry is closed as booked.
     """
+    from apps.stay.bookings import book_visit, create_manual_booking  # noqa: PLC0415
+
     _own_room(room=room, host=host)
-    room = _locked_room(room)
-    if room.status == Room.Status.BOOKED:
-        raise StayStateError(f"{room.number} is already booked.", code="room_already_booked")
     if visit is not None:
         if visit.property_id != room.property_id:
             raise StayStateError("This visit is for another property.", code="visit_mismatch")
-        if not occupant_name:
-            occupant_name = str(getattr(visit.customer, "full_name", "") or "")
-    room = _book_room(room=room, occupant_name=occupant_name, visit=visit)
-    if visit is not None and visit.booked_at is None:
-        visit.booked_at = room.booked_at
-        visit.save(update_fields=("booked_at", "updated_at"))
-    return room
+        book_visit(
+            visit=visit, host=host, room_id=room.id, bed=bed, check_in=check_in, check_out=check_out
+        )
+    else:
+        create_manual_booking(
+            prop=room.property,
+            host=host,
+            guest_name=occupant_name,
+            guest_phone=guest_phone,
+            room_id=room.id,
+            bed=bed,
+            check_in=check_in,
+            check_out=check_out,
+            note=note,
+        )
+    sync_unit_rooms(room.unit)
+    return Room.objects.get(id=room.id)
 
 
 @transaction.atomic
 def release_room(*, room: Room, host: Any) -> Room:
-    """The guest moved out (or the booking fell through): the room is available again."""
+    """The guest moved out: complete the room's current stay, so it is free from today."""
+    from apps.stay.bookings import complete  # noqa: PLC0415
+
     _own_room(room=room, host=host)
-    room = _locked_room(room)
-    if room.status != Room.Status.BOOKED:
-        raise StayStateError(f"{room.number} is not booked.", code="room_not_booked")
-    return _free_room(room)
+    today = timezone.localdate()
+    current = inventory.overlapping(
+        inventory.active_holds(room=room), today, today + timedelta(days=1)
+    )
+    holds = list(current.filter(check_in__lte=today))
+    if not holds:
+        raise StayStateError(f"{room.number} has no guest staying today.", code="room_not_booked")
+    for hold in holds:
+        complete(hold=hold)
+    sync_unit_rooms(room.unit)
+    return Room.objects.get(id=room.id)
 
 
 @transaction.atomic
 def delete_room(*, room: Room, host: Any) -> None:
     _own_room(room=room, host=host)
     room = _locked_room(room)
-    if room.status == Room.Status.BOOKED:
+    if inventory.active_holds(room=room).exists():
         raise StayStateError(
-            f"{room.number} is booked. Mark it available before removing it.",
-            code="room_booked",
+            f"{room.number} has bookings. Complete or cancel them before removing it.",
+            code="room_has_bookings",
         )
     if Room.objects.filter(unit_id=room.unit_id).count() <= 1:
         raise StayStateError(
             "A room type needs at least one room. Switch it off instead.",
             code="last_room_of_type",
         )
+    spaces = StaySpace.objects.filter(room=room)
+    if StayReservation.objects.filter(space__in=spaces).exists():
+        raise StayStateError(
+            f"{room.number} has booking history. Switch it off instead of removing it.",
+            code="room_has_bookings",
+        )
     unit = room.unit
-    room.delete()
+    try:
+        spaces.delete()
+        room.delete()
+    except ProtectedError as error:
+        raise StayStateError(
+            f"{room.number} has booking history. Switch it off instead of removing it.",
+            code="room_has_bookings",
+        ) from error
     sync_unit_rooms(unit)
 
 
@@ -3019,13 +3308,26 @@ def host_stay_summary(*, host: Any) -> dict[str, Any]:
     )
     rooms = Room.objects.filter(property__in=properties).aggregate(
         total=models.Count("id"),
-        available=models.Count("id", filter=models.Q(status=Room.Status.AVAILABLE)),
-        booked=models.Count("id", filter=models.Q(status=Room.Status.BOOKED)),
+        on=models.Count("id", filter=models.Q(status=Room.Status.AVAILABLE)),
         unavailable=models.Count("id", filter=models.Q(status=Room.Status.UNAVAILABLE)),
     )
-    reviews = StayReview.objects.filter(property__in=properties).aggregate(
-        count=models.Count("id"), average=models.Avg("rating")
+    # Booked today: a room switched on with a stay covering today.
+    booked_today = (
+        inventory.overlapping(
+            inventory.active_holds(property__in=properties, room__status=Room.Status.AVAILABLE),
+            today,
+            today + timedelta(days=1),
+        )
+        .filter(check_in__lte=today)
+        .values("room")
+        .distinct()
+        .count()
     )
+    rooms["booked"] = booked_today
+    rooms["available"] = max(int(rooms["on"] or 0) - booked_today, 0)
+    reviews = StayReview.objects.filter(
+        property__in=properties, status=StayReview.Status.PUBLISHED
+    ).aggregate(count=models.Count("id"), average=models.Avg("rating"))
     average = reviews["average"]
     return {
         "total_properties": properties.count(),
@@ -3074,48 +3376,93 @@ _active_stay_subscription = active_stay_subscription
 
 
 def assert_stay_subscription_capacity(prop: Property) -> None:
-    """Enforce plan limits on live properties if subscription plans are defined."""
-    if settings.STAY_ENQUIRY_ONLY_LAUNCH:
-        return
-    if not StaySubscriptionPlan.objects.filter(is_active=True).exists():
-        return
-    sub = _active_stay_subscription(prop.host)
-    if sub is None:
-        raise StayPlanCapError(
-            "An active subscription plan is required to publish a property.",
-            code="subscription_required",
-        )
-    max_props = sub.plan.max_properties
-    if max_props > 0:
-        live_count = (
-            Property.objects.filter(
-                host=prop.host,
-                moderation_status=Property.ModerationStatus.APPROVED,
-                listing_status=Property.ListingStatus.LIVE,
-            )
-            .exclude(id=prop.id)
-            .count()
-        )
-        if live_count >= max_props:
-            raise StayPlanCapError(
-                f"Your {sub.plan.name} allows at most {max_props} live properties. "
-                "Upgrade your plan to publish more.",
-                code="plan_property_limit_reached",
-            )
+    """Free hosts may have a few active properties; paid plans raise the limit."""
+    assert_property_capacity(prop)
+
+
+def plan_period_price(plan: StaySubscriptionPlan, period: str) -> tuple[int, int] | None:
+    """(price before GST, days) of a plan for a period, or ``None`` when it is not sold so."""
+    periods: dict[str, tuple[int | None, int]] = {
+        StaySubscription.Period.MONTHLY: (plan.price_paise, int(plan.duration_days or 30)),
+        StaySubscription.Period.QUARTERLY: (plan.quarterly_price_paise, 90),
+        StaySubscription.Period.ANNUAL: (plan.annual_price_paise, 365),
+    }
+    price, days = periods.get(str(period), (None, 0))
+    return None if price is None else (int(price), days)
+
+
+def _period_days(sub: StaySubscription) -> int:
+    if sub.period == StaySubscription.Period.TRIAL:
+        from apps.stay.monetisation import get_settings  # noqa: PLC0415
+
+        return int(get_settings().trial_days)
+    found = plan_period_price(sub.plan, sub.period)
+    return found[1] if found else int(sub.plan.duration_days or 30)
+
+
+def trial_available(host: PartnerProfile) -> bool:
+    """The free trial is offered once per owner account, and only while one is configured."""
+    from apps.stay.monetisation import get_settings  # noqa: PLC0415
+
+    row = get_settings()
+    if row.trial_plan_id is None or not row.trial_days:
+        return False
+    return not StaySubscription.objects.filter(
+        host=host, period=StaySubscription.Period.TRIAL
+    ).exists()
+
+
+@transaction.atomic
+def start_stay_trial(*, host: PartnerProfile) -> StaySubscription:
+    """Start the one free trial: the configured plan, at no charge, for the trial days.
+
+    A host already on a paid plan keeps it; the trial is for trying a paid plan first.
+    """
+    from apps.stay.monetisation import get_settings  # noqa: PLC0415
+
+    _require_stay_capability(host)
+    PartnerProfile.objects.select_for_update().filter(pk=host.pk).first()
+    row = get_settings()
+    if row.trial_plan is None or not row.trial_days:
+        raise StayStateError("There is no free trial right now.", code="trial_unavailable")
+    if not trial_available(host):
+        raise StayStateError("The free trial has already been used.", code="trial_used")
+    if active_stay_subscription(host) is not None:
+        raise StayStateError("You already have a plan running.", code="plan_already_active")
+    now = timezone.now()
+    sub = StaySubscription.objects.create(
+        host=host,
+        plan=row.trial_plan,
+        period=StaySubscription.Period.TRIAL,
+        status=StaySubscription.Status.ACTIVE,
+        starts_at=now,
+        ends_at=now + timedelta(days=int(row.trial_days)),
+        grace_ends_at=now + timedelta(days=int(row.trial_days)),
+    )
+    from apps.stay.monetisation import _issue_included_slots  # noqa: PLC0415
+
+    _issue_included_slots(sub)
+    return sub
 
 
 @transaction.atomic
 def start_stay_subscription_purchase(
-    *, host: PartnerProfile, plan: StaySubscriptionPlan, idempotency_key: str
+    *,
+    host: PartnerProfile,
+    plan: StaySubscriptionPlan,
+    idempotency_key: str,
+    period: str = StaySubscription.Period.MONTHLY,
 ) -> StaySubscription:
     _require_stay_capability(host)
-    if settings.STAY_ENQUIRY_ONLY_LAUNCH:
-        raise StayStateError(
-            "Host plans are closed for this launch.", code="stay_subscriptions_closed"
-        )
+    if not plan.is_active:
+        raise StayStateError("This plan is no longer available.", code="plan_unavailable")
+    found = plan_period_price(plan, period)
+    if found is None:
+        raise StayStateError("This plan is not sold for that period.", code="period_unavailable")
     existing = StaySubscription.objects.filter(
         host=host,
         plan=plan,
+        period=period,
         status=StaySubscription.Status.PENDING_ACTIVATION,
         payment_attempt__status__in=(
             PaymentAttempt.Status.PROVIDER_PENDING,
@@ -3125,16 +3472,35 @@ def start_stay_subscription_purchase(
     ).first()
     if existing is not None:
         return existing
+    price = gst_breakup(found[0])
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.A9_STAY_SUBSCRIPTION,
-        amount_paise=plan.price_paise,
-        idempotency_key=idempotency_key,
+        amount_paise=price["total_paise"],
+        idempotency_key=f"stay-sub:{host.pk}:{idempotency_key}",
     )
-    return StaySubscription.objects.create(host=host, plan=plan, payment_attempt=attempt)
+    return StaySubscription.objects.create(
+        host=host,
+        plan=plan,
+        period=period,
+        payment_attempt=attempt,
+        base_paise=price["base_paise"],
+        gst_paise=price["gst_paise"],
+    )
 
 
 @transaction.atomic
 def complete_stay_subscription_payment(*, payment_attempt_id: UUID | str) -> None:
+    """Activate a paid plan. Paying again while a plan runs (or is in grace) extends it.
+
+    The days still left on the running plan carry over to the new one, so renewing early or in
+    grace loses nothing, and the host's featured slots and their properties stay as they were.
+    """
+    from apps.stay.monetisation import (  # noqa: PLC0415
+        _issue_included_slots,
+        get_settings,
+        move_included_slots,
+    )
+
     sub = (
         StaySubscription.objects.select_for_update()
         .select_related("plan")
@@ -3144,51 +3510,90 @@ def complete_stay_subscription_payment(*, payment_attempt_id: UUID | str) -> Non
     if sub is None or sub.status != StaySubscription.Status.PENDING_ACTIVATION:
         return
     now = timezone.now()
-    StaySubscription.objects.filter(
-        host_id=sub.host_id,
-        status__in=(StaySubscription.Status.ACTIVE, StaySubscription.Status.GRACE),
-    ).exclude(id=sub.id).update(
-        status=StaySubscription.Status.EXPIRED,
-        updated_at=now,
+    running = list(
+        StaySubscription.objects.select_for_update()
+        .filter(
+            host_id=sub.host_id,
+            status__in=(StaySubscription.Status.ACTIVE, StaySubscription.Status.GRACE),
+        )
+        .exclude(id=sub.id)
+    )
+    # Paid days still left carry over; a trial's free days do not stack onto a paid plan.
+    carried_from = max(
+        (
+            r.ends_at
+            for r in running
+            if r.ends_at and r.ends_at > now and r.period != StaySubscription.Period.TRIAL
+        ),
+        default=now,
     )
     sub.status = StaySubscription.Status.ACTIVE
     sub.starts_at = now
-    sub.ends_at = now + timedelta(days=sub.plan.duration_days)
-    sub.grace_ends_at = sub.ends_at + timedelta(days=3)
+    sub.ends_at = carried_from + timedelta(days=_period_days(sub))
+    sub.grace_ends_at = sub.ends_at + timedelta(days=get_settings().grace_days)
     sub.save(update_fields=("status", "starts_at", "ends_at", "grace_ends_at", "updated_at"))
+    for old in running:
+        move_included_slots(old=old, new=sub)
+        old.status = StaySubscription.Status.EXPIRED
+        old.save(update_fields=("status", "updated_at"))
+    _issue_included_slots(sub)
+    from apps.stay.documents import issue_stay_invoice  # noqa: PLC0415
+
+    issue_stay_invoice(sub)
+
+
+def _notify_subscription(sub: StaySubscription, *, template_code: str) -> None:
+    try:
+        request_notification(
+            recipient_id=sub.host.user_id,
+            purpose=f"stay.subscription.{template_code}",
+            channel=NotificationIntent.Channel.IN_APP,
+            audience=NotificationIntent.Audience.PARTNER,
+            template_code=template_code,
+            context={"plan_name": sub.plan.name},
+            idempotency_key=f"{template_code}:{sub.id}",
+        )
+    except Exception:
+        logger.exception("Failed to queue stay plan notice %s", template_code)
 
 
 @transaction.atomic
 def expire_stay_subscriptions() -> int:
+    """ACTIVE -> GRACE at the end date; GRACE -> EXPIRED when grace ends.
+
+    Expiry ends the plan's included featured slots and pauses the properties above the free
+    limit, keeping the oldest ones live. Nothing is deleted; upgrading again lets the host
+    resume them. Purchased slots keep their own end dates.
+    """
+    from apps.stay.monetisation import get_settings, pause_properties_over_limit  # noqa: PLC0415
+
     now = timezone.now()
-    # 1. ACTIVE -> GRACE when ends_at passes
+    grace_days = get_settings().grace_days
     grace_subs = list(
-        StaySubscription.objects.select_for_update().filter(
-            status=StaySubscription.Status.ACTIVE,
-            ends_at__lte=now,
-        )
+        StaySubscription.objects.select_for_update()
+        .select_related("host", "plan")
+        .filter(status=StaySubscription.Status.ACTIVE, ends_at__lte=now)
     )
     for sub in grace_subs:
         sub.status = StaySubscription.Status.GRACE
         if not sub.grace_ends_at:
-            sub.grace_ends_at = (sub.ends_at or now) + timedelta(days=3)
+            sub.grace_ends_at = (sub.ends_at or now) + timedelta(days=grace_days)
         sub.save(update_fields=("status", "grace_ends_at", "updated_at"))
+        if sub.grace_ends_at > now:
+            # With no grace period the plan ends at once below; one "back on free" notice.
+            _notify_subscription(sub, template_code="stay_subscription_grace")
 
-    # 2. GRACE -> EXPIRED when grace_ends_at passes
     expired_subs = list(
-        StaySubscription.objects.select_for_update().filter(
-            status=StaySubscription.Status.GRACE,
-            grace_ends_at__lte=now,
-        )
+        StaySubscription.objects.select_for_update()
+        .select_related("host", "plan")
+        .filter(status=StaySubscription.Status.GRACE, grace_ends_at__lte=now)
     )
     for sub in expired_subs:
         sub.status = StaySubscription.Status.EXPIRED
         sub.save(update_fields=("status", "updated_at"))
-        Property.objects.filter(
-            host_id=sub.host_id,
-            listing_status=Property.ListingStatus.LIVE,
-        ).update(
-            listing_status=Property.ListingStatus.PAUSED,
-            updated_at=now,
+        sub.featured_slots.filter(status=StayFeaturedSlot.Status.ACTIVE).update(
+            status=StayFeaturedSlot.Status.EXPIRED, property=None, updated_at=now
         )
+        pause_properties_over_limit(sub.host)
+        _notify_subscription(sub, template_code="stay_subscription_expired")
     return len(grace_subs) + len(expired_subs)

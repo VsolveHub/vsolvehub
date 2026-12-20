@@ -1,5 +1,6 @@
 // Ported from frontend/apps/partner/features/presence/view/presence-panel.tsx
 import { describeError } from "@vsolve/query/native";
+import { measuredAccuracy } from "@vsolve/query/partner-preferences";
 import {
   getCurrentPosition,
   hasLocationPermission,
@@ -7,30 +8,35 @@ import {
   SERVICES_DISABLED,
   TIMEOUT,
 } from "@vsolve/mobile-core";
-import { Badge, Button, COLOR_TOKENS, Card, Dialog, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
-import { ChevronRight, MapPin, Power } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { Button, COLOR_TOKENS, Card, Dialog, ErrorState, Text, useT } from "@vsolve/mobile-ui";
+import { onlineManager } from "@tanstack/react-query";
+import { ChevronRight, MapPin } from "lucide-react-native";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Linking, Pressable, View } from "react-native";
 
+import { locationSwitchOn, turnOnLocation } from "@/features/location/device";
 import { usePartnerProfile } from "@/features/profile/queries";
 import { openSupportWhatsApp } from "@/features/support/contact";
 
-import { announceHeartbeat, claimRecurringHeartbeat } from "../model/heartbeat-lease";
-import { HEARTBEAT_INTERVAL_MS, PRESENCE_COPY, type PresenceStatus } from "../model/presence";
-import { clearStoredSession, writeStoredSession } from "../model/stored-session";
+import { availabilityCopyKeys, availabilityState } from "../model/availability";
+import {
+  backgroundPresenceSupported,
+  endReasonOf,
+  startBackgroundPresence,
+  stopBackgroundPresence,
+} from "../model/background-location";
+import { announceHeartbeat, claimRecurringHeartbeat, onHeartbeat } from "../model/heartbeat-lease";
+import { capturedAtOf, locationRefresh, rememberLocationConsent } from "../model/location-refresh";
+import { HEARTBEAT_INTERVAL_MS, type PresenceStatus } from "../model/presence";
+import {
+  clearStoredSession,
+  readEndReason,
+  subscribeStoredSession,
+  writeStoredSession,
+} from "../model/stored-session";
 import { sessionIsGone } from "../model/use-partner-receiving-offers";
-import { useGoOffline, useGoOnline, useHeartbeat } from "../queries";
+import { useGoOffline, useGoOnline, useHeartbeat, usePresenceSnapshot } from "../queries";
 import { usePartnerPresence } from "./partner-presence-provider";
-
-const TONE: Record<PresenceStatus, "neutral" | "success" | "warning" | "danger"> = {
-  checking: "neutral",
-  offline: "neutral",
-  connecting: "neutral",
-  online: "success",
-  stale: "warning",
-  location_denied: "danger",
-  unknown: "warning",
-};
 
 function GoOnlineFailure({ error }: { error: unknown }) {
   const failure = describeError(error, "mutation");
@@ -91,24 +97,13 @@ function NoWorkingArea() {
   );
 }
 
-/** Django's `PARTNER_LOCATION_MAX_ACCURACY_METERS`: a coarser fix is refused. */
-const MAX_ACCURACY_M = 500;
-
 type LocationProblem = "denied" | "off" | "slow" | "unavailable";
 
-const LOCATION_PROBLEM_COPY: Record<Exclude<LocationProblem, "denied">, { title: string; message: string }> = {
-  off: {
-    title: "Location is turned off",
-    message: "Turn on location (GPS) in your phone\u2019s quick settings, then tap Go online again.",
-  },
-  slow: {
-    title: "We could not find your location",
-    message: "Your phone took too long to find you. Step near a window or outside and try again.",
-  },
-  unavailable: {
-    title: "We could not find your location",
-    message: "Check that location is on for V Solve Hub Partner, then try again.",
-  },
+const LOCATION_PROBLEM_KEYS: Record<LocationProblem, { title: string; message: string }> = {
+  denied: { title: "presence.state.permissionMissing.title", message: "presence.problem.denied.message" },
+  off: { title: "presence.problem.off.title", message: "presence.problem.off.message" },
+  slow: { title: "presence.problem.notFound.title", message: "presence.problem.slow.message" },
+  unavailable: { title: "presence.problem.notFound.title", message: "presence.problem.unavailable.message" },
 };
 
 function locationProblemOf(error: unknown): LocationProblem {
@@ -117,6 +112,56 @@ function locationProblemOf(error: unknown): LocationProblem {
   if (code === SERVICES_DISABLED) return "off";
   if (code === TIMEOUT) return "slow";
   return "unavailable";
+}
+
+/** Whether background presence could not start: still offline (undone), or online without it. */
+type StartFailure = "offline" | "online";
+
+/**
+ * While online: may the app read the location, and is the phone's location switch on? Checked when
+ * the panel shows, after each heartbeat the server acknowledged, and on every return to the app;
+ * never on a timer of its own. Null until checked.
+ */
+function useDeviceLocation(active: boolean): {
+  permission: boolean | null;
+  switchOn: boolean | null;
+  recheck: () => void;
+} {
+  const [state, setState] = useState<{ permission: boolean | null; switchOn: boolean | null }>({
+    permission: null,
+    switchOn: null,
+  });
+  const [checks, setChecks] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    const check = () => {
+      void Promise.all([hasLocationPermission(), locationSwitchOn()]).then(([permission, switchOn]) => {
+        if (!cancelled) setState({ permission, switchOn });
+      });
+    };
+    check();
+    const unsubscribe = onHeartbeat(check);
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") check();
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      subscription.remove();
+    };
+  }, [active, checks]);
+  const recheck = () => setChecks((count) => count + 1);
+  // Not online: nothing was checked for this session, so nothing is claimed.
+  return active ? { ...state, recheck } : { permission: null, switchOn: null, recheck };
+}
+
+function useNetworkOnline(): boolean {
+  return useSyncExternalStore(
+    (onChange) => onlineManager.subscribe(onChange),
+    () => onlineManager.isOnline(),
+    () => true,
+  );
 }
 
 export function PresencePanel({
@@ -137,21 +182,41 @@ export function PresencePanel({
   const [locating, setLocating] = useState(false);
   const [locationProblem, setLocationProblem] = useState<LocationProblem | null>(null);
   const [offlineFailed, setOfflineFailed] = useState<unknown>(null);
+  const [startFailed, setStartFailed] = useState<StartFailure | null>(null);
+  const endReason = useSyncExternalStore(subscribeStoredSession, readEndReason, () => null);
+  const networkOnline = useNetworkOnline();
 
   // The provider owns the session: the same answer on Home, on Me, and after a remount.
   const sessionId = presence.sessionId;
   const isRestoring = presence.status === "checking";
-  const status: PresenceStatus =
+  const presenceStatus: PresenceStatus =
     locationProblem === "denied"
       ? "location_denied"
       : locating || goOnline.isPending
         ? "connecting"
         : presence.status;
+  const snapshot = usePresenceSnapshot(sessionId);
+  const device = useDeviceLocation(sessionId !== null);
+  const state = availabilityState({
+    presence: presenceStatus,
+    hasSession: sessionId !== null,
+    endReason,
+    blockReason: snapshot?.instant_block_reason,
+    networkOnline,
+    locationPermission: device.permission,
+    locationSwitchOn: device.switchOn,
+  });
+  const copy = availabilityCopyKeys(state);
 
   const heartbeatRef = useRef(heartbeat);
   useEffect(() => {
     heartbeatRef.current = heartbeat;
   }, [heartbeat]);
+
+  // The app-wide keep-alive sends the same location consent when this panel is off screen.
+  useEffect(() => {
+    rememberLocationConsent(consentVersion);
+  }, [consentVersion]);
 
   // While this panel is on screen it refreshes the Partner's position with each heartbeat; the
   // provider's keep-alive stands down for as long as the lease is held.
@@ -161,27 +226,15 @@ export function PresencePanel({
     let beat: ReturnType<typeof setInterval> | null = null;
     const send = async () => {
       if (AppState.currentState !== "active") return;
-      // Never a prompt here: this runs on a timer, not on a tap.
-      const position = await getCurrentPosition({ prompt: false, maxAgeMs: 120_000 }).catch(() => null);
-      const accuracy = position?.coords.accuracy ?? null;
-      // Django takes a location refresh only whole — all four fields, consent included — and only
-      // inside its accuracy limit. This used to send three of the four, so every heartbeat from
-      // this panel was refused and presence lapsed 90 seconds after going online. A fix that
-      // cannot be sent whole is left out; the beat still keeps the session alive.
-      const refresh =
-        position !== null && consentVersion !== null && accuracy !== null && accuracy <= MAX_ACCURACY_M
-          ? {
-              latitude: position.coords.latitude.toFixed(6),
-              longitude: position.coords.longitude.toFixed(6),
-              accuracy_m: Math.max(1, Math.round(accuracy)),
-              consent_version: consentVersion,
-            }
-          : {};
+      // Never a prompt here: this runs on a timer, not on a tap. Django takes a location refresh
+      // only whole — all four fields, consent included — and only inside its accuracy limit; a
+      // fix that cannot be sent whole is left out and the beat still keeps the session alive.
+      const refresh = await locationRefresh(consentVersion);
       try {
         await heartbeatRef.current.mutateAsync({ session_id: sessionId, ...refresh });
         announceHeartbeat();
       } catch (error) {
-        if (sessionIsGone(error)) clearStoredSession();
+        if (sessionIsGone(error)) clearStoredSession({ endReason: endReasonOf(error) ?? "ENDED" });
       }
     };
     const start = () => {
@@ -205,11 +258,27 @@ export function PresencePanel({
     };
   }, [sessionId, consentVersion]);
 
+  /**
+   * Go Online, in order: the phone's location switch, a current location (permission was settled
+   * before this runs), the server's session, then the background location service. If Android will
+   * not start the service, the session is undone, so the server never offers work to a phone that
+   * stops reporting the moment its screen goes off.
+   */
   async function placeOnline() {
     setLocationProblem(null);
+    setStartFailed(null);
+    if (!consentVersion) return;
     setLocating(true);
     let position;
     try {
+      if (!(await locationSwitchOn())) {
+        // Android's own one-tap "Turn on device location?" pop-up, as Rides uses.
+        await turnOnLocation();
+        if (!(await locationSwitchOn())) {
+          setLocationProblem("off");
+          return;
+        }
+      }
       position = await getCurrentPosition();
     } catch (error) {
       setLocationProblem(locationProblemOf(error));
@@ -217,24 +286,48 @@ export function PresencePanel({
     } finally {
       setLocating(false);
     }
-    if (!consentVersion) return;
+    const accuracy = position.coords.accuracy;
+    if (!measuredAccuracy(accuracy)) {
+      setLocationProblem("unavailable");
+      return;
+    }
+    const capturedAt = await capturedAtOf(position.timestamp);
     // No area: the server records the session in one of the Partner's own (`presence.go_online`).
     const session = await goOnline
       .mutateAsync({
         latitude: position.coords.latitude.toFixed(6),
         longitude: position.coords.longitude.toFixed(6),
-        accuracy_m: Math.max(1, Math.round(position.coords.accuracy ?? 1)),
+        accuracy_m: Math.ceil(accuracy),
         consent_version: consentVersion,
+        ...(capturedAt === null ? {} : { captured_at: capturedAt }),
       })
       .catch((err) => {
         console.warn("[presence] goOnline mutation failed:", err);
         return null;
       });
-    if (session) {
-      // Written to the shared store, already confirmed: every screen shows Online at once.
-      writeStoredSession(session.id, { confirmed: true });
-      announceHeartbeat();
+    if (!session) return;
+    if (session.background_reachable && backgroundPresenceSupported()) {
+      try {
+        await startBackgroundPresence({
+          consentVersion,
+          sent: { latitude: position.coords.latitude, longitude: position.coords.longitude },
+        });
+      } catch {
+        const undone = await goOffline.mutateAsync({ session_id: session.id }).then(
+          () => true,
+          (error: unknown) => sessionIsGone(error),
+        );
+        if (undone) {
+          setStartFailed("offline");
+          return;
+        }
+        // Still online on the server: say so, rather than show an offline that is not true.
+        setStartFailed("online");
+      }
     }
+    // Written to the shared store, already confirmed: every screen shows Online at once.
+    writeStoredSession(session.id, { confirmed: true });
+    announceHeartbeat();
   }
 
   async function handleGoOnline() {
@@ -250,6 +343,9 @@ export function PresencePanel({
   async function handleGoOffline() {
     if (sessionId === null) return;
     setOfflineFailed(null);
+    setStartFailed(null);
+    // The phone stops reporting first, so no report still on its way can outlive Go Offline.
+    await stopBackgroundPresence();
     try {
       await goOffline.mutateAsync({ session_id: sessionId });
     } catch (error) {
@@ -264,13 +360,13 @@ export function PresencePanel({
     clearStoredSession();
   }
 
-  const copy = PRESENCE_COPY[status];
   // `service_areas` is the Partner's own active areas, exactly the ones going online counts.
   const areas = profile.data?.service_areas ?? [];
   const noWorkingArea = profile.data !== undefined && areas.length === 0;
   const canGoOnline = areas.length > 0 && consentVersion !== null && !goOnline.isPending && !locating;
-  const isOnline = sessionId !== null;
-  const busy = locating || goOnline.isPending || goOffline.isPending;
+  const goingOnline = locating || goOnline.isPending;
+  // Online, but no push reaches this phone: the session lasts only while the app is open.
+  const foregroundOnly = state === "online" && snapshot?.background_reachable === false;
 
   const areasBlock = profile.isError ? (
     <ErrorState
@@ -286,130 +382,104 @@ export function PresencePanel({
   const workingIn = areas.length > 0 ? <WorkingIn areas={areas} onPress={() => setShowAreas(true)} /> : null;
 
   const locationBlock =
-    locationProblem === "denied" ? (
+    locationProblem !== null ? (
       <ErrorState
         inline
-        title={PRESENCE_COPY.location_denied.label}
-        message={PRESENCE_COPY.location_denied.detail}
-        actionLabel={t("screens.openSettings")}
-        onAction={() => void Linking.openSettings()}
+        title={t(LOCATION_PROBLEM_KEYS[locationProblem].title)}
+        message={t(LOCATION_PROBLEM_KEYS[locationProblem].message)}
+        actionLabel={locationProblem === "denied" ? t("screens.openSettings") : t("common.tryAgain")}
+        onAction={() => void (locationProblem === "denied" ? Linking.openSettings() : placeOnline())}
       />
-    ) : locationProblem !== null ? (
+    ) : startFailed !== null ? (
       <ErrorState
         inline
-        title={LOCATION_PROBLEM_COPY[locationProblem].title}
-        message={LOCATION_PROBLEM_COPY[locationProblem].message}
-        actionLabel={t("common.tryAgain")}
-        onAction={() => void placeOnline()}
+        severity="warning"
+        title={t("presence.panel.startFailed.title")}
+        message={t(startFailed === "offline" ? "presence.panel.startFailed.message" : "presence.panel.startFailedOnline.message")}
       />
     ) : offlineFailed !== null ? (
       <GoOnlineFailure error={offlineFailed} />
     ) : null;
 
-  const controls =
-    isRestoring ? (
-      <Text className="py-4 text-sm text-text-secondary">{t("presence.panel.restoring")}</Text>
-    ) : sessionId === null ? (
-      <View className="gap-3">
-        {workingIn}
-        <Button
-          disabled={!canGoOnline}
-          loading={locating || goOnline.isPending}
-          loadingLabel={locating ? "Finding your location" : "Going online"}
-          onPress={() => void handleGoOnline()}
-        >
-          {t("presence.panel.goOnline")}
-        </Button>
-      </View>
+  // While online, the one thing the Partner can do about what is in the way.
+  const fixAction =
+    sessionId === null ? null : state === "permission_missing" ? (
+      <Button variant="outline" block onPress={() => void Linking.openSettings()}>
+        {t("screens.openSettings")}
+      </Button>
+    ) : state === "gps_disabled" ? (
+      <Button variant="outline" block onPress={() => void turnOnLocation().then(device.recheck)}>
+        {t("presence.action.turnOnLocation")}
+      </Button>
+    ) : null;
+
+  const action =
+    sessionId === null ? (
+      <Button
+        size="xl"
+        block
+        {...(goingOnline ? {} : { accessibilityLabel: t("presence.panel.goOnline") })}
+        disabled={!canGoOnline}
+        loading={goingOnline}
+        loadingLabel={locating ? t("presence.panel.locating") : t("presence.panel.goingOnline")}
+        onPress={() => void handleGoOnline()}
+      >
+        {t("presence.panel.goOnline")}
+      </Button>
     ) : (
-      <Button variant="outline" block loading={goOffline.isPending} loadingLabel={t("presence.panel.goingOffline")} onPress={() => void handleGoOffline()}>
+      <Button
+        variant="outline"
+        size="lg"
+        block
+        {...(goOffline.isPending ? {} : { accessibilityLabel: t("presence.panel.goOffline") })}
+        loading={goOffline.isPending}
+        loadingLabel={t("presence.panel.goingOffline")}
+        onPress={() => void handleGoOffline()}
+      >
         {t("presence.panel.goOffline")}
       </Button>
     );
 
+  const body = (
+    <View className="gap-3">
+      <View className="gap-1">
+        <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+          {t("presence.driver.availabilityLabel")}
+        </Text>
+        <Text accessibilityRole="header" className="text-lg font-bold text-text">
+          {t(copy.title)}
+        </Text>
+        <Text className="text-sm leading-6 text-text-secondary">{t(copy.detail)}</Text>
+        {foregroundOnly ? <Text className="text-sm leading-6 text-text-secondary">{t("prefs.foreground")}</Text> : null}
+      </View>
+      {consentVersion === null ? (
+        <Text className="rounded-card border border-line bg-surface-sunken p-3 text-sm text-text-secondary">
+          {t(variant === "driver" ? "presence.driver.consentNotice" : "presence.panel.consentNotice")}
+        </Text>
+      ) : null}
+      {areasBlock}
+      {goOnline.isError ? <GoOnlineFailure error={goOnline.error} /> : null}
+      {locationBlock}
+      {isRestoring ? (
+        <Text className="py-4 text-center text-sm text-text-secondary">{t("presence.panel.restoring")}</Text>
+      ) : (
+        <View className="gap-3">
+          {sessionId === null ? workingIn : null}
+          {fixAction}
+          {action}
+        </View>
+      )}
+    </View>
+  );
+
   return (
     <View>
       {variant === "driver" ? (
-        <View className="gap-4">
-          <View className="flex-row items-start justify-between gap-3">
-            <View className="min-w-0 flex-1">
-              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">{t("presence.driver.availabilityLabel")}</Text>
-              <Text className="mt-0.5 text-sm font-medium text-text">{copy.detail}</Text>
-            </View>
-            <Badge tone={TONE[status]} dot>
-              {copy.label}
-            </Badge>
-          </View>
-          {consentVersion === null ? (
-            <Text className="rounded-card border border-line bg-surface-sunken px-3 py-2 text-sm text-text-secondary">
-              {t("presence.driver.consentNotice")}
-            </Text>
-          ) : null}
-          {areasBlock}
-          {goOnline.isError ? <GoOnlineFailure error={goOnline.error} /> : null}
-          {locationBlock}
-          {isRestoring ? (
-            <Text className="py-6 text-center text-sm text-text-secondary">{t("presence.panel.restoring")}</Text>
-          ) : (
-            <View className="items-center gap-4">
-              {workingIn}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={isOnline ? "Go offline" : "Go online"}
-                disabled={isRestoring || (sessionId === null && !canGoOnline) || busy}
-                onPress={() => void (sessionId === null ? handleGoOnline() : handleGoOffline())}
-                className={cn(
-                  "size-[5.5rem] items-center justify-center rounded-full active:scale-95",
-                  isOnline ? "bg-[#DC2626]" : "bg-[#16A34A]",
-                  (isRestoring || (sessionId === null && !canGoOnline) || busy) ? "opacity-50" : ""
-                )}
-                style={{
-                  elevation: 8,
-                  shadowColor: isOnline ? "#DC2626" : "#16A34A",
-                  shadowOffset: { width: 0, height: 6 },
-                  shadowOpacity: 0.45,
-                  shadowRadius: 14,
-                }}
-              >
-                {busy ? (
-                  <Spinner size="md" />
-                ) : (
-                  <Power size={36} color="#FFFFFF" strokeWidth={2.5} />
-                )}
-              </Pressable>
-              <Text className="text-center text-xs font-semibold text-text-muted">
-                {locating
-                  ? "Finding your location\u2026"
-                  : goOnline.isPending
-                    ? "Going online\u2026"
-                    : isOnline
-                      ? "Tap to go offline"
-                      : "Tap to go online"}
-              </Text>
-            </View>
-          )}
-        </View>
+        body
       ) : (
         <Card className="p-5">
-          <View className="flex-row items-center justify-between gap-3">
-            <Text className="text-base font-bold text-text">{t("presence.panel.heading")}</Text>
-            <Badge tone={TONE[status]} dot>
-              {copy.label}
-            </Badge>
-          </View>
-          <Text className="mt-2 text-sm leading-6 text-text-secondary">{copy.detail}</Text>
-          {consentVersion === null ? (
-            <Text className="mt-4 rounded-card border border-line bg-surface-sunken p-3 text-sm text-text-secondary">
-              {t("presence.panel.consentNotice")}
-            </Text>
-          ) : null}
-          {areasBlock}
-          {goOnline.isError ? <GoOnlineFailure error={goOnline.error} /> : null}
-          {locationBlock}
-          <View className="mt-4">{controls}</View>
-          <Text className="mt-3 text-xs leading-5 text-text-muted">
-            {t("presence.panel.locationNote")}
-          </Text>
+          {body}
+          <Text className="mt-3 text-xs leading-5 text-text-muted">{t("presence.panel.locationNote")}</Text>
         </Card>
       )}
 

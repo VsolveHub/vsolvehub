@@ -2,6 +2,8 @@ import { Badge,
   Button,
   Dialog,
   Field,
+  Input,
+  formatMoney,
   Text,
   Textarea,
   Timeline,
@@ -13,7 +15,7 @@ import { useState } from "react";
 
 import {
   type StayReservation,
-  formatPaise,
+  rupeesToPaise,
   stayReservationStatusLabel,
   stayReservationTone,
 } from "../model";
@@ -44,7 +46,7 @@ export function StayReservationDetailSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCheckIn: (id: string) => void;
-  onCheckOut: (id: string) => void;
+  onCheckOut: (id: string, depositReturnPaise?: number, depositReason?: string) => void;
   onNoShow: (id: string) => void;
   onCancel: (id: string, reason: string) => void;
   isPending: boolean;
@@ -56,14 +58,24 @@ export function StayReservationDetailSheet({
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [noShowConfirmOpen, setNoShowConfirmOpen] = useState(false);
 
+  const deposit = reservation?.deposit_paise ?? 0;
+  const [returnAmount, setReturnAmount] = useState(() => String(deposit / 100));
+  const [deduction, setDeduction] = useState("");
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   if (!reservation) return null;
 
+  const refund = /^0+(\.0{1,2})?$/.test(returnAmount.trim()) ? 0 : rupeesToPaise(returnAmount);
+  const dueOnline = reservation.due_now_paise ?? 0;
+  const rent = Math.max((reservation.total_paise ?? 0) - (dueOnline - deposit), 0);
+  const paid = ["CONFIRMED", "CHECKED_IN", "CHECKED_OUT"].includes(reservation.status ?? "");
+
   const stayHasStarted = localIsoDate() >= reservation.check_in;
-  const canCancel = CANCELLABLE_RESERVATION_STATUSES.has(reservation.status);
+  const canCancel = CANCELLABLE_RESERVATION_STATUSES.has(reservation.status ?? "");
   const nights = reservation.nights ?? 0;
   const total = reservation.total_paise;
   const perNight =
-    nights > 0 && typeof total === "number" ? Math.round(total / nights) : null;
+    !reservation.space && nights > 0 && typeof total === "number" ? Math.round(total / nights) : null;
 
   const badgeTone = stayReservationTone(reservation.status);
   const badgeLabel = stayReservationStatusLabel(reservation.status, t);
@@ -111,7 +123,7 @@ export function StayReservationDetailSheet({
         title={`${reservation.property_title ?? "Stay"} · ${reservation.unit_name ?? "Room"}`}
         description={`${badgeLabel} · Check-in ${reservation.check_in}`}
       >
-        <ScrollView className="max-h-[75vh]" showsVerticalScrollIndicator={false}>
+        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View className="flex-col gap-4 py-2">
             {/* Action error banner */}
             {actionError ? (
@@ -181,13 +193,13 @@ export function StayReservationDetailSheet({
                 <Badge tone={badgeTone}>{badgeLabel}</Badge>
               </View>
 
-              {reservation.customer_name || reservation.customer_phone ? (
+              {reservation.guest_name || reservation.customer_name || reservation.customer_phone ? (
                 <View className="flex-row items-center justify-between">
                   <View className="flex-col gap-0.5">
                     <View className="flex-row items-center gap-1.5">
                       <User size={14} color={THEME_COLORS.muted} />
                       <Text className="text-sm font-bold text-text">
-                        {reservation.customer_name || "—"}
+                        {reservation.guest_name || reservation.customer_name || "—"}
                       </Text>
                     </View>
                     {reservation.customer_phone ? (
@@ -260,7 +272,7 @@ export function StayReservationDetailSheet({
               <View className="flex-row items-baseline justify-between pt-1">
                 <Text className="text-xs text-text-muted">{t("stays.reservation.total")}</Text>
                 <Text className="text-base font-bold text-navy-900">
-                  {typeof total === "number" ? formatPaise(total) : "—"}
+                  {typeof total === "number" ? formatMoney(total) : "—"}
                 </Text>
               </View>
               {nights > 0 ? (
@@ -271,19 +283,18 @@ export function StayReservationDetailSheet({
               {perNight !== null ? (
                 <View className="flex-row items-center justify-between border-t border-line/50 pt-2">
                   <Text className="text-xs text-text-muted">{t("stays.reservation.perNight")}</Text>
-                  <Text className="text-xs font-semibold text-text">{formatPaise(perNight)}</Text>
+                  <Text className="text-xs font-semibold text-text">{formatMoney(perNight)}</Text>
                 </View>
               ) : null}
 
-              {/* Invoice Notice */}
-              <View className="mt-1 rounded-lg border border-dashed border-line bg-surface-muted p-2.5">
+              {!reservation.space && <View className="mt-1 rounded-lg border border-dashed border-line bg-surface-muted p-2.5">
                 <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
                   {t("workspaces.invoice.title")}
                 </Text>
                 <Text className="mt-0.5 text-xs text-text-secondary">
                   {t("workspaces.invoice.notShared")}
                 </Text>
-              </View>
+              </View>}
             </View>
 
             {/* Timeline History Section */}
@@ -305,6 +316,20 @@ export function StayReservationDetailSheet({
               </View>
             ) : null}
 
+            {reservation.space ? (
+              <View className="gap-2">
+                <Text>{t(paid ? "stays.reservation.paidOnline" : "stays.reservation.dueOnline")} {formatMoney(dueOnline)}</Text>
+                <Text>{t("stays.reservation.securityDeposit")} {formatMoney(deposit)}</Text>
+                <Text>{t("stays.reservation.collectRent")} {formatMoney(rent)}</Text>
+                {reservation.status === "CHECKED_OUT" && (
+                  <Text>{t("stays.reservation.depositReturnTitle")} {formatMoney(Math.max(0, deposit - (reservation.deposit_deduction_paise ?? 0)))}</Text>
+                )}
+                {reservation.deposit_deduction_paise ? (
+                  <Text>{t("stays.reservation.depositDeductionReason")} {formatMoney(reservation.deposit_deduction_paise)} {reservation.deposit_deduction_reason}</Text>
+                ) : null}
+              </View>
+            ) : null}
+
             {/* Actions Footer */}
             <View className="flex-col gap-2 pt-2 border-t border-line/60">
               {reservation.status === "CONFIRMED" ? (
@@ -321,19 +346,34 @@ export function StayReservationDetailSheet({
                 </Button>
               ) : null}
 
-              {reservation.status === "CHECKED_IN" ? (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  disabled={isPending}
-                  onPress={() => onCheckOut(reservation.id)}
-                  className="w-full"
-                >
-                  <Text className="text-sm font-semibold text-navy-900">
-                    {isPending ? "Updating…" : "Check out"}
-                  </Text>
+              {reservation.status === "CHECKED_IN" && !checkingOut && (
+                <Button variant="secondary" disabled={isPending}
+                  onPress={() => deposit > 0 && reservation.space ? setCheckingOut(true) : onCheckOut(reservation.id)}>
+                  {t("stays.reservation.checkOut")}
                 </Button>
-              ) : null}
+              )}
+              {checkingOut && (
+                <View className="gap-3">
+                  <Text className="font-semibold">{t("stays.reservation.depositReturnTitle")}</Text>
+                  <Text>{t("stays.reservation.depositReturnIntro")}</Text>
+                  <Field label={t("stays.reservation.depositRefundAmount")} required error={checkoutError ?? undefined}>
+                    <Input accessibilityLabel={t("stays.reservation.depositRefundAmount")} keyboardType="decimal-pad"
+                      value={returnAmount} onChangeText={value => { setReturnAmount(value); setCheckoutError(null); }} />
+                  </Field>
+                  {refund !== null && refund < deposit && (
+                    <Field label={t("stays.reservation.depositDeductionReason")} required>
+                      <Textarea accessibilityLabel={t("stays.reservation.depositDeductionReason")} rows={2} maxLength={240}
+                        placeholder={t("stays.reservation.depositDeductionPlaceholder")} value={deduction}
+                        onChangeText={value => { setDeduction(value); setCheckoutError(null); }} />
+                    </Field>
+                  )}
+                  <Button loading={isPending} onPress={() => {
+                    if (refund === null || refund > deposit) return setCheckoutError(t("stays.reservation.depositAmountError"));
+                    if (refund < deposit && !deduction.trim()) return setCheckoutError(t("stays.reservation.depositReasonError"));
+                    onCheckOut(reservation.id, refund, refund < deposit ? deduction.trim() : "");
+                  }}>{t("stays.reservation.confirmCheckout")}</Button>
+                </View>
+              )}
 
               {reservation.status === "CONFIRMED" && stayHasStarted ? (
                 <Button

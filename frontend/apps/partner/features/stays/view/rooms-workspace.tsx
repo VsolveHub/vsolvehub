@@ -57,7 +57,7 @@ function RoomsDashboard({ property }: { property: StayProperty }) {
   const [floor, setFloor] = useState("");
   const [groupBy, setGroupBy] = useState("configuration");
   const [floorsOpen, setFloorsOpen] = useState(false);
-  const [addTo, setAddTo] = useState<string | null>(search.get("addTo"));
+  const [addTo, setAddTo] = useState<{ rootId: string; unitId?: string } | null>(() => { const root = search.get("addTo"); return root ? { rootId: root } : null; });
   const [preview, setPreview] = useState(false);
   const [previewId, setPreviewId] = useState(property.units?.[0]?.id ?? "");
   const units = property.units ?? [];
@@ -111,7 +111,7 @@ function RoomsDashboard({ property }: { property: StayProperty }) {
               <div className="flex items-center justify-between gap-3 border-t border-line pt-2"><p className="text-[11px] text-text-muted">{(property.managed_floors ?? []).length} managed {(property.managed_floors ?? []).length === 1 ? "floor" : "floors"}</p><Button size="sm" variant="ghost" onClick={() => setFloorsOpen(true)}>{t("stays.rooms.manageFloors53")}<ArrowRight className="size-3.5" /></Button></div>
             </div>
             {spaces.isError ? <p role="alert" className="text-sm text-danger-text">{friendlyErrorMessage(spaces.error)}</p> : null}
-            <RoomsInventory property={property} spaces={spaces.data ?? []} query={query} status={filter} floor={floor} groupBy={groupBy} onAdd={setAddTo} />
+            <RoomsInventory property={property} spaces={spaces.data ?? []} query={query} status={filter} floor={floor} groupBy={groupBy} onAdd={(rootId, unitId) => setAddTo({ rootId, unitId })} />
           </> : <Card className="text-center"><BedDouble className="mx-auto mb-5 size-8 text-navy-700" /><p className="text-[11px] font-semibold uppercase tracking-widest text-text-muted">Your property is ready</p><h2 className="mt-3 text-xl font-semibold text-navy-900">{t("stays.rooms.addYourFirstRoomType99")}</h2><p className="mx-auto mb-6 mt-3 max-w-md text-sm leading-relaxed text-text-secondary">{t("stays.rooms.chooseATypeSetTheFacilitiesAndPriceThenAddRoomsByFloor100")}</p><Link href={`${roomsPath(property.id)}/new`} className={buttonStyles({})}><Plus className="size-4" />Add room type</Link><div className="mt-3"><Button variant="ghost" onClick={() => setFloorsOpen(true)}>{t("stays.rooms.setUpFloors101")}</Button></div></Card>}
 
           <p className="flex items-start gap-1.5 px-1 text-xs leading-relaxed text-text-muted"><LockKeyhole className="mt-0.5 size-3.5 shrink-0" />{t("stays.rooms.roomNumbersAndInventoryControlsAreVisibleOnlyToYou102")}</p>
@@ -125,7 +125,7 @@ function RoomsDashboard({ property }: { property: StayProperty }) {
       </div>
 
       <FloorManager property={property} open={floorsOpen} onOpenChange={setFloorsOpen} />
-      {addTo && <RoomEditor property={property} rootId={addTo} onClose={() => { setAddTo(null); if (search.has("addTo")) router.replace(roomsPath(property.id)); }} />}
+      {addTo && <RoomEditor property={property} rootId={addTo.rootId} initialUnitId={addTo.unitId} onClose={() => { setAddTo(null); if (search.has("addTo")) router.replace(roomsPath(property.id)); }} />}
       <Dialog open={preview} onOpenChange={setPreview} title={t("stays.rooms.guestListingPreview47")} description={`${property.title} · ${status.label}`} className="max-w-lg">{shown ? <div className="space-y-5"><Select aria-label={t("stays.rooms.previewRoomConfiguration108")} value={shown.id} onChange={(event) => setPreviewId(event.target.value)}>{units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}{unit.configuration_name ? ` · ${unit.configuration_name}` : ""}</option>)}</Select><GuestPreview property={property} unit={shown} /></div> : <p className="text-sm text-text-secondary">{t("stays.rooms.addARoomTypeToPreviewItsListing109")}</p>}</Dialog>
     </>
   );

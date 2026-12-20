@@ -6,6 +6,21 @@
  */
 export { queryKeys } from "./keys";
 
+// The pay box: coupon, V Coins and To pay, the same on the website and in the app.
+export {
+  isPaymentPreviewChanged,
+  paymentFunding,
+  usePaymentBox,
+  usePaymentOffers,
+} from "./payment-box";
+export type {
+  CouponOffer,
+  PaymentBox,
+  PaymentFunding,
+  PaymentPreview,
+  PaymentReference,
+} from "./payment-box";
+
 // Crew-day wording shared by the Customer and Partner apps, web and native.
 export {
   toDayState,
@@ -59,7 +74,7 @@ export type { Countdown } from "./countdown";
 
 export { shouldRetryQuery, shouldRetryMutation, queryRetryDelay } from "./retry";
 
-export { describeError, isFieldError, categorizeError, isPendingCategory } from "./error-presentation";
+export { describeError, friendlyErrorMessage, isFieldError, categorizeError, isPendingCategory } from "./error-presentation";
 export type {
   ErrorCategory,
   ErrorPresentation,
@@ -627,7 +642,7 @@ export type {
 } from "./m2-ops";
 
 
-export { usePagedList, flattenPages } from "./paged-list";
+export { usePagedList, useRestOfList, flattenPages } from "./paged-list";
 export type { Page } from "./paged-list";
 
 export {
@@ -701,3 +716,6 @@ export type {
 // The job board rules the website and the app share.
 export * from "./job-board";
 export { BROWSE_PAGE_SIZE } from "./paged-list";
+
+export { walletTransactionStatus } from "./wallet-status";
+export type { WalletTransactionStatus } from "./wallet-status";

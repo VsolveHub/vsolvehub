@@ -76,6 +76,7 @@ def _payment_from_event(webhook: PaymentWebhook) -> ProviderPayment:
         amount_paise=int(data["amount_paise"]),
         currency=str(data["currency"]),
         status=str(data["status"]),
+        failure_reason=str(data.get("failure_reason") or ""),
     )
 
 

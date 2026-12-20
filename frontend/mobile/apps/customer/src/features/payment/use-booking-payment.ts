@@ -1,6 +1,12 @@
 // Ported from frontend/apps/customer/features/payment/use-booking-payment.ts
-import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { describeError, queryKeys } from "@vsolve/query/native";
+import { getApiClient, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import {
+  describeError,
+  isPaymentPreviewChanged,
+  queryKeys,
+  usePaymentBox,
+  type PaymentReference,
+} from "@vsolve/query/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 
@@ -10,7 +16,6 @@ import type { BookingGroup } from "@/features/bookings/queries";
 
 import { paymentPhase, type PaymentAttempt } from "./model/outcome";
 import { serverNow, useCheckoutPayment, useStartPayment } from "./queries";
-import { useCheckoutLoyalty } from "./view/checkout-loyalty-options";
 
 /** How often the booking is re-read while a payment is being confirmed. */
 const CONFIRM_POLL_MS = 2_000;
@@ -46,8 +51,11 @@ export function useBookingPayment(group: BookingGroup) {
   const [justPaid, setJustPaid] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
 
-  const payablePaise = group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0);
-  const loyalty = useCheckoutLoyalty(payablePaise);
+  const reference: PaymentReference | null = checkoutId
+    ? { kind: "CHECKOUT", reference_id: checkoutId }
+    : null;
+  const box = usePaymentBox(getApiClient(), reference);
+  const refreshBox = box.refresh;
 
   const attempt: PaymentAttempt | null = attemptQuery.data ?? startPayment.data ?? null;
   const phase = attempt === null ? null : paymentPhase(attempt, serverNow());
@@ -57,7 +65,8 @@ export function useBookingPayment(group: BookingGroup) {
     if (checkoutId) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.payment.forCheckout(checkoutId) });
     }
-  }, [queryClient, group.id, checkoutId]);
+    void refreshBox();
+  }, [queryClient, group.id, checkoutId, refreshBox]);
 
   // Paid here just now, or a payment the server already has (reopening the page after paying).
   const confirming = justPaid || phase === "paid";
@@ -87,12 +96,18 @@ export function useBookingPayment(group: BookingGroup) {
         return;
       }
       if (active === null || current === "not-charged" || current === "expired") {
+        if (box.preview === null || box.funding === null) {
+          setPayError("We are still working out the amount. Please try again in a moment.");
+          return;
+        }
         active = await startPayment.mutateAsync({
           checkoutId,
           expectedCheckoutVersion: group.checkout_version,
           groupId: group.id,
-          walletAmountPaise: loyalty.walletAmountPaise,
-          coinBurnAmount: loyalty.coinBurnAmount,
+          walletAmountPaise: box.preview.wallet.applied_paise,
+          coinBurnAmount: box.funding.coin_burn_amount,
+          couponCode: box.funding.coupon_code,
+          expectedToPayPaise: box.funding.expected_to_pay_paise,
         });
       }
       setIsHandingOff(true);
@@ -105,6 +120,10 @@ export function useBookingPayment(group: BookingGroup) {
         setPayError("Your payment is still being set up. Please try again in a moment.");
       }
     } catch (error) {
+      if (isPaymentPreviewChanged(error)) {
+        setPayError("The amount changed. Check the new total, then pay. You have not been charged.");
+        return;
+      }
       setPayError(describeError(error, "mutation").message);
     } finally {
       setIsHandingOff(false);
@@ -131,7 +150,8 @@ export function useBookingPayment(group: BookingGroup) {
     isPaying: startPayment.isPending || isHandingOff,
     payError,
     state,
-    loyalty,
+    box,
+    reference,
     profileDialog: profileGate.dialog,
   };
 }

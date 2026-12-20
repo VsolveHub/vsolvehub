@@ -123,7 +123,7 @@ def test_live_rules_are_filled_from_settings() -> None:
         summary = " ".join(all_documents()["cancellation-refund-policy"].summary)
     assert "within 48 hours of completion" in summary
     assert "up to 6 hours before" in summary
-    assert tokens()["effective_date"] == "1 December 2026"
+    assert tokens()["effective_date"] == "17 December 2026"
 
 
 def test_an_unknown_token_breaks_loading_instead_of_publishing_braces() -> None:
@@ -171,8 +171,8 @@ def test_list_endpoint_names_company_and_documents() -> None:
 
     assert response.status_code == HTTPStatus.OK
     body = response.json()
-    assert body["effective_date"] == "2026-12-01"
-    assert body["version"] == "2026-12-01"
+    assert body["effective_date"] == "2026-12-17"
+    assert body["version"] == "2026-12-17"
     assert body["company"]["company_name"] == "V SOLVE HUB PRIVATE LIMITED"
     assert body["company"]["grievance_officer"] == "Hanumakonda Ramya"
     assert body["company"]["support_phone_e164"] == "+918790564634"
@@ -250,8 +250,8 @@ def test_acceptance_records_one_receipt_per_document_and_repeats_are_no_ops() ->
     assert [row["slug"] for row in first.json()["accepted"]] == ["terms", "privacy-policy"]
     receipts = ConsentReceipt.objects.filter(user=user).order_by("purpose")
     assert [(r.purpose, r.policy_version, r.source) for r in receipts] == [
-        ("legal-privacy-policy", "2026-12-01", "sign_in"),
-        ("legal-terms", "2026-12-01", "sign_in"),
+        ("legal-privacy-policy", "2026-12-17", "sign_in"),
+        ("legal-terms", "2026-12-17", "sign_in"),
     ]
 
 

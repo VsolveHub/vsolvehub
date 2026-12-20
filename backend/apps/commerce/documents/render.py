@@ -142,6 +142,9 @@ class DocumentSpec:
     #: reader wondering where the rest went.
     context_lines: tuple[DocumentLine, ...] = ()
     context_heading: str = ""
+    #: How the total was paid, or where a refund went. Drawn directly under the total.
+    payment_lines: tuple[DocumentLine, ...] = ()
+    payment_heading: str = ""
     #: What this document legally is. Never optional — it is the line that stops a receipt being
     #: mistaken for a tax invoice.
     footnote: str = ""
@@ -375,6 +378,20 @@ def render_pdf(spec: DocumentSpec) -> bytes:
         )
     )
     story.append(total)
+
+    if spec.payment_lines:
+        story.extend(
+            [
+                Spacer(1, 10 * mm),
+                KeepTogether(
+                    [
+                        Paragraph(spec.payment_heading, styles["body"]),
+                        Spacer(1, 2 * mm),
+                        _rows(spec.payment_lines, styles),
+                    ]
+                ),
+            ]
+        )
 
     if spec.context_lines:
         story.extend(

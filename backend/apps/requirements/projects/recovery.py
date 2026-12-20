@@ -168,6 +168,7 @@ def propose_project_transfer(
     # be authorized work nobody approved.
     assert_capability_active(
         partner=replacement,
+        destination=requirement.address,
         variant=requirement.variant,
         service_area=requirement.service_area,
         on_day=(

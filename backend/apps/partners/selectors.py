@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.identity.models import User
 from apps.locations.models import ServiceArea
+from apps.partners.coverage import calendar_filter
 from apps.partners.gstin import PAN_HOLDER_STRUCTURE, GstinInvalidError, validate_gstin
 from apps.partners.models import (
     EmployerProfile,
@@ -692,6 +693,10 @@ def partner_schedule(
     exceptions = PartnerAvailabilityException.objects.filter(partner=partner).select_related(
         "service_area",
     )
+    if partner.base_postal_code:
+        active_ids = partner.service_area_links.filter(is_active=True).values("service_area_id")
+        rules = rules.filter(service_area_id__in=active_ids, is_active=True)
+        exceptions = exceptions.filter(service_area_id__in=active_ids)
     return rules, exceptions
 
 
@@ -710,15 +715,15 @@ def partner_available_during(
         area=service_area,
         rules=list(
             PartnerAvailabilityRule.objects.filter(
+                calendar_filter(service_area),
                 partner=partner,
-                service_area=service_area,
                 is_active=True,
             )
         ),
         exceptions=list(
             PartnerAvailabilityException.objects.filter(
+                calendar_filter(service_area),
                 partner=partner,
-                service_area=service_area,
             )
         ),
         starts_at=starts_at,

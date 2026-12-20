@@ -11,18 +11,20 @@ import {
   Field,
   LoadMore,
   Textarea,
+  buttonStyles,
   formatDate,
   useT,
 } from "@vsolve/ui";
-import { Check, ChevronRight, Phone, X } from "lucide-react";
+import { Check, ChevronRight, Phone } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   cancelPartnerStayEnquiry,
   confirmPartnerStayEnquiry,
   fetchPartnerStayEnquiriesPage,
   respondPartnerStayEnquiry,
+  type BookingBody,
   type StayEnquiry,
   stayLengthLabel,
 } from "@/features/stays/queries";
@@ -32,18 +34,27 @@ import {
   adultsAndChildren,
   stayEnquiryStatusLabel,
   stayEnquiryTone,
-  RoomChoice,
   useBookableRooms,
 } from "@/features/stays/view/stay-record-sheets";
+import {
+  BookingFields,
+  draftBody,
+  emptyBookingDraft,
+  usePropertyIsMonthly,
+  withDefaultRoom,
+  type BookingDraft,
+} from "@/features/stays/view/booking-fields";
+import { StayBookingsList } from "@/features/stays/view/stay-bookings-list";
 import { SectionNav } from "@/features/workspace/view/section-nav";
 
-const ENQUIRY_FILTERS = ["OPEN", "CONFIRMED", "CLOSED", "ALL"] as const;
+const ENQUIRY_FILTERS = ["OPEN", "CONFIRMED", "PAST", "CLOSED", "ALL"] as const;
 type EnquiryFilter = (typeof ENQUIRY_FILTERS)[number];
 
 /** Catalogue keys, resolved with `t` at render time. */
 const FILTER_LABELS: Record<EnquiryFilter, string> = {
   OPEN: "stays.enquiries.filter.open",
   CONFIRMED: "stays.enquiries.filter.confirmed",
+  PAST: "stays.enquiries.filter.past",
   CLOSED: "stays.enquiries.filter.closed",
   ALL: "stays.enquiries.filter.all",
 };
@@ -55,7 +66,8 @@ const OPEN = new Set(["SUBMITTED", "RESPONDED"]);
 export const ENQUIRY_FILTER_STATUSES: Record<EnquiryFilter, string> = {
   OPEN: "SUBMITTED,RESPONDED",
   CONFIRMED: "CONFIRMED",
-  CLOSED: "DECLINED,WITHDRAWN,EXPIRED,CANCELLED",
+  PAST: "COMPLETED,NO_SHOW",
+  CLOSED: "DECLINED,WITHDRAWN,EXPIRED,CANCELLED,COMPLETED,NO_SHOW",
   ALL: "",
 };
 
@@ -104,18 +116,17 @@ export function PartnerStayEnquiriesWorkspace() {
   // outcome without opening Details. Both still confirm, because both message the guest.
   const [booking, setBooking] = useState<StayEnquiry | null>(null);
   const [declining, setDeclining] = useState<StayEnquiry | null>(null);
-  const [roomId, setRoomId] = useState("");
+  const [draft, setDraft] = useState<BookingDraft>(emptyBookingDraft());
   const [note, setNote] = useState("");
+  // The room the guest asked about comes first, so the first free one is the likely answer.
   const rooms = useBookableRooms(booking?.property, booking?.unit);
-  useEffect(() => {
-    // The room the guest asked about comes first, so the first free one is the likely answer.
-    if (booking && !rooms.some((room) => room.id === roomId)) setRoomId(rooms[0]?.id ?? "");
-  }, [booking, rooms, roomId]);
+  const monthly = usePropertyIsMonthly(booking?.property) || booking?.price_period === "MONTH";
+  const bookingDraft = withDefaultRoom(draft, rooms);
   const closeQuick = () => {
     setBooking(null);
     setDeclining(null);
     setNote("");
-    setRoomId("");
+    setDraft(emptyBookingDraft());
   };
 
   const act = useMutation({
@@ -123,14 +134,18 @@ export function PartnerStayEnquiriesWorkspace() {
       id,
       action,
       note,
-      roomId,
+      booking,
     }: {
       id: string;
       action: "booked" | "not_available" | "cancel";
       note?: string;
-      roomId?: string | null;
+      booking?: BookingBody;
     }) => {
-      if (action === "booked") return confirmPartnerStayEnquiry(id, roomId);
+      if (action === "booked")
+        return confirmPartnerStayEnquiry(
+          id,
+          booking ?? { room_id: null, bed: null, check_in: null, check_out: null },
+        );
       if (action === "not_available") return respondPartnerStayEnquiry(id, note ?? "", true);
       return cancelPartnerStayEnquiry(id);
     },
@@ -150,12 +165,12 @@ export function PartnerStayEnquiriesWorkspace() {
     : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6">
-      <h1 className="text-2xl font-extrabold text-navy-900">{t("stays.enquiries.heading")}</h1>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4">
+      <h1 className="text-xl font-extrabold text-navy-900">{t("stays.enquiries.heading")}</h1>
 
       <SectionNav label={t("stays.sections.ariaLabel")} items={sections} />
 
-      <Card>
+      <section className="flex min-w-0 flex-col gap-3" aria-label={t("stays.enquiries.heading")}>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("stays.enquiries.filterAria")}>
           {ENQUIRY_FILTERS.map((option) => (
             <button
@@ -176,14 +191,13 @@ export function PartnerStayEnquiriesWorkspace() {
           ))}
         </div>
 
-        {enquiries.isLoading ? <p className="mt-3 text-sm text-text-secondary">{t("common.loading")}</p> : null}
+        {enquiries.isLoading ? <p className="text-sm text-text-secondary">{t("common.loading")}</p> : null}
         {enquiries.error ? (
-          <p className="mt-3 text-sm text-danger-text">{friendlyErrorMessage(enquiries.error)}</p>
+          <p role="alert" className="text-sm text-danger-text">{friendlyErrorMessage(enquiries.error)}</p>
         ) : null}
-        {!enquiries.isLoading && !enquiries.error && rows.length === 0 ? (
+        {filter !== "CONFIRMED" && filter !== "PAST" && !enquiries.isLoading && !enquiries.error && rows.length === 0 ? (
           <EmptyState
             compact
-            className="mt-3"
             title={
               filter === "OPEN" ? t("stays.enquiries.emptyOpen") : t("stays.enquiries.emptyOther")
             }
@@ -191,87 +205,100 @@ export function PartnerStayEnquiriesWorkspace() {
           />
         ) : null}
 
-        <ul className="mt-3 flex flex-col gap-3">
-          {rows.map((enquiry) => (
-            <li key={enquiry.id}>
-              <div className="flex flex-col gap-2 rounded-card border border-line p-3 sm:flex-row sm:items-center sm:justify-between">
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(enquiry.id)}
-                  className="flex-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-                >
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-navy-900">
-                      {enquiry.customer_name || t("stays.sheet.guest")}
+        {filter === "CONFIRMED" ? (
+          <StayBookingsList key="current" tab="current" />
+        ) : null}
+        {filter === "PAST" ? (
+          <StayBookingsList key="past" tab="past" />
+        ) : null}
+
+        {filter !== "CONFIRMED" && filter !== "PAST" && rows.length > 0 ? (
+          <ul className="flex min-w-0 flex-col gap-3">
+            {rows.map((enquiry) => (
+              <li key={enquiry.id}>
+                <Card padding="none" className="flex min-w-0 flex-col gap-3 p-3">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(enquiry.id)}
+                    aria-label={`${t("common.details")} · ${enquiry.customer_name || t("stays.sheet.guest")}`}
+                    className="flex w-full min-w-0 items-center gap-2 rounded-control text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="min-w-0 break-words font-semibold text-navy-900">
+                          {enquiry.customer_name || t("stays.sheet.guest")}
+                        </span>
+                        <Badge tone={stayEnquiryTone(enquiry.status)}>
+                          {stayEnquiryStatusLabel(enquiry.status, t)}
+                        </Badge>
+                      </span>
+                      <span className="truncate text-sm text-text-secondary">
+                        {enquiry.property_title} · {enquiry.unit_name ?? t("stays.bookings.fallbackRoom")}
+                      </span>
+                      <span className="block text-sm text-text-secondary">
+                        {t("stays.enquiries.from", { date: formatDate(`${enquiry.check_in}T12:00:00`) })}
+                        {enquiry.stay_length
+                          ? ` · ${stayLengthLabel(enquiry.stay_length, enquiry.price_period, t)}`
+                          : ""}
+                        {` · ${
+                          (enquiry as { adult_count?: number }).adult_count !== undefined
+                            ? adultsAndChildren(
+                                (enquiry as { adult_count?: number }).adult_count!,
+                                (enquiry as { child_count?: number }).child_count,
+                                t,
+                              )
+                            : t("stays.guests.count", { count: enquiry.guest_count ?? 1 })
+                        }`}
+                      </span>
                     </span>
-                    <Badge tone={stayEnquiryTone(enquiry.status)}>
-                      {stayEnquiryStatusLabel(enquiry.status, t)}
-                    </Badge>
-                  </span>
-                  <span className="block text-sm text-text-secondary">
-                    {enquiry.property_title} · {enquiry.unit_name ?? t("stays.bookings.fallbackRoom")}
-                  </span>
-                  <span className="block text-sm text-text-secondary">
-                    {t("stays.enquiries.from", { date: formatDate(`${enquiry.check_in}T12:00:00`) })}
-                    {enquiry.stay_length
-                      ? ` · ${stayLengthLabel(enquiry.stay_length, enquiry.price_period, t)}`
-                      : ""}
-                    {` · ${
-                      (enquiry as { adult_count?: number }).adult_count !== undefined
-                        ? adultsAndChildren(
-                            (enquiry as { adult_count?: number }).adult_count!,
-                            (enquiry as { child_count?: number }).child_count,
-                            t,
-                          )
-                        : t("stays.guests.count", { count: enquiry.guest_count ?? 1 })
-                    }`}
-                  </span>
-                  <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-text-link">
-                    {t("common.details")}
-                    <ChevronRight className="size-3.5" aria-hidden />
-                  </span>
-                </button>
-                {OPEN.has(enquiry.status ?? "") ? (
-                  <div className="flex flex-wrap gap-2 sm:flex-col sm:items-stretch lg:flex-row">
-                    {enquiry.customer_phone ? (
-                      <a
-                        href={`tel:${enquiry.customer_phone}`}
-                        className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control bg-action px-4 py-2 text-sm font-bold text-action-text shadow-sm hover:bg-action-hover sm:flex-none"
+                    <ChevronRight className="size-[18px] shrink-0 text-text-muted" aria-hidden />
+                  </button>
+                  {OPEN.has(enquiry.status ?? "") ? (
+                    <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                      {enquiry.customer_phone ? (
+                        <a
+                          href={`tel:${enquiry.customer_phone}`}
+                          className={buttonStyles({ size: "sm", className: "gap-2" })}
+                        >
+                          <Phone className="size-3.5 shrink-0" aria-hidden />
+                          {t("stays.enquiries.call")}
+                        </a>
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          act.reset();
+                          setDraft(emptyBookingDraft(enquiry.check_in, enquiry.check_out));
+                          setBooking(enquiry);
+                        }}
                       >
-                        <Phone className="size-4" aria-hidden />
-                        {t("stays.enquiries.call")}
-                      </a>
-                    ) : null}
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        act.reset();
-                        setRoomId("");
-                        setBooking(enquiry);
-                      }}
-                    >
-                      <Check className="size-4" aria-hidden />
-                      {t("stays.enquiryStatus.confirmed")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        act.reset();
-                        setNote("");
-                        setDeclining(enquiry);
-                      }}
-                    >
-                      <X className="size-4" aria-hidden />
-                      {t("stays.enquiryStatus.declined")}
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-        <LoadMore hasMore={enquiries.hasMore} loading={enquiries.loadingMore} onLoadMore={enquiries.loadMore} />
-      </Card>
+                        <Check className="size-3.5 shrink-0" aria-hidden />
+                        {t("stays.enquiryStatus.confirmed")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="ml-auto"
+                        onClick={() => {
+                          act.reset();
+                          setNote("");
+                          setDeclining(enquiry);
+                        }}
+                      >
+                        {t("stays.enquiryStatus.declined")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </Card>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {filter === "CONFIRMED" || filter === "PAST" ? null : (
+          <LoadMore hasMore={enquiries.hasMore} loading={enquiries.loadingMore} onLoadMore={enquiries.loadMore} />
+        )}
+      </section>
 
       <StayEnquiryDetailSheet
         enquiry={selected}
@@ -281,7 +308,15 @@ export function PartnerStayEnquiriesWorkspace() {
             act.reset();
           }
         }}
-        onBooked={(id, roomId) => act.mutate({ id, action: "booked", roomId })}
+        onBooked={(id, roomId) => {
+          // The sheet offers a room only: book it for the enquiry's own dates.
+          const enquiry = enquiries.items.find((row) => row.id === id);
+          if (!enquiry) return;
+          act.reset();
+          setDraft({ ...emptyBookingDraft(enquiry.check_in, enquiry.check_out), roomId: roomId ?? "" });
+          setSelectedId(null);
+          setBooking(enquiry);
+        }}
         onNotAvailable={(id, note) => act.mutate({ id, action: "not_available", note })}
         onCancelBooking={(id) => act.mutate({ id, action: "cancel" })}
         isPending={act.isPending}
@@ -308,14 +343,17 @@ export function PartnerStayEnquiriesWorkspace() {
             <Button
               loading={act.isPending}
               loadingLabel={t("stays.visitingHours.saving")}
-              onClick={() => booking && act.mutate({ id: booking.id, action: "booked", roomId: roomId || null })}
+              disabled={!bookingDraft.checkIn || (rooms.length > 0 && !bookingDraft.roomId)}
+              onClick={() =>
+                booking && act.mutate({ id: booking.id, action: "booked", booking: draftBody(bookingDraft) })
+              }
             >
               {t("stays.enquiry.confirmBooked")}
             </Button>
           </>
         }
       >
-        <RoomChoice rooms={rooms} value={roomId} onChange={setRoomId} />
+        <BookingFields rooms={rooms} draft={bookingDraft} onChange={setDraft} monthly={monthly} />
         {act.error ? (
           <p role="alert" className="mt-2 text-sm text-danger-text">
             {friendlyErrorMessage(act.error)}

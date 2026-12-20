@@ -71,7 +71,11 @@ class AccessCheckoutSerializer(serializers.Serializer[dict[str, Any]]):
     """
 
     payment_attempt_id = serializers.UUIDField(read_only=True)
+    #: The full price of the charge. `razorpay_amount_paise` is what the provider collects.
     amount_paise = serializers.IntegerField(read_only=True)
+    coupon_discount_paise = serializers.IntegerField(read_only=True)
+    coin_discount_paise = serializers.IntegerField(read_only=True)
+    razorpay_amount_paise = serializers.IntegerField(read_only=True)
     currency = serializers.CharField(read_only=True)
     provider = serializers.CharField(read_only=True)
     provider_order_id = serializers.CharField(read_only=True, allow_blank=True)
@@ -355,6 +359,7 @@ class CustomerProposalSerializer(serializers.ModelSerializer[Proposal]):
             "rating_count": trust.rating_count,
             "jobs_completed": trust.jobs_completed,
             "experience_years": trust.experience_years,
+            "experience_band": trust.experience_band,
             "active_since": trust.active_since.isoformat(),
         }
 

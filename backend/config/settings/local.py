@@ -2,6 +2,7 @@
 
 import socket
 from pathlib import Path
+from urllib.parse import urlparse
 
 import environ
 
@@ -73,24 +74,21 @@ CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=False)
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 
-def _local_dev_frontend_origins() -> list[str]:
-    """localhost, 127.0.0.1, and this machine's LAN IP on the three Next ports.
-
-    Next prints a Network URL (http://192.168.x.x:3002) and browsers often open
-    127.0.0.1 instead of localhost. Those are different origins than
-    http://localhost:3002, so credentialed API calls fail CORS/CSRF and the
-    console looks down.
-    """
-
-    ports = (3000, 3001, 3002, 8081, 8082)
+def _local_dev_hosts() -> list[str]:
+    """Expo Go uses the development machine's LAN address as the API host."""
     hosts = ["localhost", "127.0.0.1"]
     try:
-        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        probe.connect(("8.8.8.8", 80))
-        hosts.append(probe.getsockname()[0])
-        probe.close()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("8.8.8.8", 80))
+            hosts.append(probe.getsockname()[0])
     except OSError:
         pass
+    return hosts
+
+
+def _local_dev_frontend_origins(hosts: list[str]) -> list[str]:
+    """Allow the local Next and Expo web origins for credentialed requests."""
+    ports = (3000, 3001, 3002, 8081, 8082)
     origins = [f"http://{host}:{port}" for host in hosts for port in ports]
     origins.extend(
         [
@@ -103,17 +101,17 @@ def _local_dev_frontend_origins() -> list[str]:
     return origins
 
 
-CSRF_TRUSTED_ORIGINS = list(dict.fromkeys([*CSRF_TRUSTED_ORIGINS, *_local_dev_frontend_origins()]))
-CORS_ALLOWED_ORIGINS = list(dict.fromkeys([*CORS_ALLOWED_ORIGINS, *_local_dev_frontend_origins()]))
+_dev_hosts = _local_dev_hosts()
+_dev_origins = _local_dev_frontend_origins(_dev_hosts)
+ALLOWED_HOSTS = list(dict.fromkeys([*ALLOWED_HOSTS, *_dev_hosts]))
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys([*CSRF_TRUSTED_ORIGINS, *_dev_origins]))
+CORS_ALLOWED_ORIGINS = list(dict.fromkeys([*CORS_ALLOWED_ORIGINS, *_dev_origins]))
 
 MESSAGE_TRANSPORT = env("MESSAGE_TRANSPORT", default="fake")
 NOTIFICATIONS_ALLOW_FAKE_TRANSPORT = env.bool("NOTIFICATIONS_ALLOW_FAKE_TRANSPORT", default=True)
 
 
 def _redis_is_available() -> bool:
-    import socket
-    from urllib.parse import urlparse
-
     redis_url = env("REDIS_URL", default="redis://127.0.0.1:56379/0")
     try:
         parsed = urlparse(redis_url)

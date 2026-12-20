@@ -13,6 +13,7 @@ from apps.assignments.tasks import (
     send_dispatch_offer_push_task,
 )
 from apps.carts.models import BookingGroup
+from apps.partners.dispatch import active_sessions
 from apps.partners.models import (
     PartnerLocation,
     PartnerOnlineSession,
@@ -43,211 +44,71 @@ def _prepare_instant_unit(booked):
 # ============================================================================
 
 
-def test_eligibility_fresh_active_opted_in(settings):
-    settings.FEATURE_PUSH_GATED_INSTANT = True
+@pytest.mark.parametrize("flag", [True, False])
+def test_only_live_session_and_fresh_location_enable_instant(settings, flag):
+    settings.FEATURE_PUSH_GATED_INSTANT = flag
+    booked = create_booked_group(key_prefix="session")
+    partner, unit = _prepare_instant_unit(booked)
+    now = timezone.now()
+    PartnerShift.objects.create(
+        partner=partner,
+        service_area=unit.service_area,
+        started_at=now,
+        scheduled_end_at=now + timedelta(hours=1),
+    )
+    assert (
+        ExclusionReason.OFFLINE_FOR_SAME_DAY in rank_unit_candidates(unit).evaluations[0].exclusions
+    )
+    PartnerOnlineSession.objects.create(partner=partner, service_area=unit.service_area)
+    assert ExclusionReason.LOCATION_STALE in rank_unit_candidates(unit).evaluations[0].exclusions
+    PartnerLocation.objects.create(
+        partner=partner,
+        service_area=unit.service_area,
+        latitude="17.414",
+        longitude="78.354",
+        accuracy_m=10,
+        captured_at=now,
+    )
+    partner.availability_rules.all().delete()
+    assert rank_unit_candidates(unit).ordered == (partner,)
+
+
+@pytest.mark.parametrize(
+    ("opted_in", "permission", "age_days", "reachable"),
+    [
+        (True, "granted", 1, True),
+        (False, "granted", 1, False),
+        (True, "denied", 1, False),
+        (True, "granted", 35, False),
+    ],
+)
+def test_background_presence_needs_reachable_phone(
+    settings, opted_in, permission, age_days, reachable
+):
+
+    settings.MOBILE_PUSH_PROVIDER = "onesignal"
     settings.PUSH_SUBSCRIPTION_FRESHNESS_DAYS = 30
-    booked = create_booked_group(key_prefix="elig-1")
-    partner, unit = _prepare_instant_unit(booked)
+    booked = create_booked_group(key_prefix="background")
+    partner = booked.partner
     now = timezone.now()
-
-    # Active shift
-    PartnerShift.objects.create(
-        partner=partner,
-        service_area=unit.service_area,
-        started_at=now - timedelta(hours=1),
-        scheduled_end_at=now + timedelta(hours=3),
-    )
-    # Fresh location
-    PartnerLocation.objects.create(
-        partner=partner,
-        service_area=unit.service_area,
-        latitude=17.44,
-        longitude=78.38,
-        accuracy_m=10,
-        captured_at=now,
-    )
-    # Active, fresh, opted-in subscription
-    PartnerPushSubscription.objects.create(
-        partner=partner,
-        user=partner.user,
-        onesignal_subscription_id=str(uuid.uuid4()),
-        onesignal_external_id=str(partner.id),
-        platform=PartnerPushSubscription.Platform.WEB,
-        is_active=True,
-        opted_in=True,
-        permission_state="granted",
-        last_verified_at=now - timedelta(days=5),
-    )
-
-    ranking = rank_unit_candidates(unit=unit)
-    partner_eval = next((e for e in ranking.evaluations if e.partner.id == partner.id), None)
-    assert partner_eval is not None
-    assert ExclusionReason.NO_PUSH_SUBSCRIPTION not in partner_eval.exclusions
-    assert ExclusionReason.NO_ACTIVE_PUSH_SUBSCRIPTION not in partner_eval.exclusions
-    assert ExclusionReason.PUSH_SUBSCRIPTION_STALE not in partner_eval.exclusions
-
-
-def test_eligibility_excluded_no_subscription(settings):
-    settings.FEATURE_PUSH_GATED_INSTANT = True
-    booked = create_booked_group(key_prefix="elig-nosub")
-    partner, unit = _prepare_instant_unit(booked)
-    now = timezone.now()
-
-    PartnerShift.objects.create(
-        partner=partner,
-        service_area=unit.service_area,
-        started_at=now - timedelta(hours=1),
-        scheduled_end_at=now + timedelta(hours=3),
-    )
-    PartnerLocation.objects.create(
-        partner=partner,
-        service_area=unit.service_area,
-        latitude=17.44,
-        longitude=78.38,
-        accuracy_m=10,
-        captured_at=now,
-    )
-    # No subscription created
-
-    ranking = rank_unit_candidates(unit=unit)
-    partner_eval = next((e for e in ranking.evaluations if e.partner.id == partner.id), None)
-    assert partner_eval is not None
-    assert ExclusionReason.NO_ACTIVE_PUSH_SUBSCRIPTION in partner_eval.exclusions
-
-
-def test_eligibility_excluded_opted_out(settings):
-    settings.FEATURE_PUSH_GATED_INSTANT = True
-    booked = create_booked_group(key_prefix="elig-optout")
-    partner, unit = _prepare_instant_unit(booked)
-    now = timezone.now()
-
-    PartnerShift.objects.create(
-        partner=partner,
-        service_area=unit.service_area,
-        started_at=now - timedelta(hours=1),
-        scheduled_end_at=now + timedelta(hours=3),
-    )
-    PartnerLocation.objects.create(
-        partner=partner,
-        service_area=unit.service_area,
-        latitude=17.44,
-        longitude=78.38,
-        accuracy_m=10,
-        captured_at=now,
-    )
-    PartnerPushSubscription.objects.create(
-        partner=partner,
-        user=partner.user,
-        onesignal_subscription_id=str(uuid.uuid4()),
-        onesignal_external_id=str(partner.id),
-        platform=PartnerPushSubscription.Platform.WEB,
-        is_active=False,
-        opted_in=False,
-        permission_state="default",
-        last_verified_at=now,
-    )
-
-    ranking = rank_unit_candidates(unit=unit)
-    partner_eval = next((e for e in ranking.evaluations if e.partner.id == partner.id), None)
-    assert partner_eval is not None
-    assert ExclusionReason.PUSH_OPTED_OUT in partner_eval.exclusions
-
-
-def test_eligibility_excluded_permission_denied(settings):
-    settings.FEATURE_PUSH_GATED_INSTANT = True
-    booked = create_booked_group(key_prefix="elig-denied")
-    partner, unit = _prepare_instant_unit(booked)
-    now = timezone.now()
-
-    PartnerShift.objects.create(
-        partner=partner,
-        service_area=unit.service_area,
-        started_at=now - timedelta(hours=1),
-        scheduled_end_at=now + timedelta(hours=3),
-    )
-    PartnerLocation.objects.create(
-        partner=partner,
-        service_area=unit.service_area,
-        latitude=17.44,
-        longitude=78.38,
-        accuracy_m=10,
-        captured_at=now,
-    )
-    PartnerPushSubscription.objects.create(
-        partner=partner,
-        user=partner.user,
-        onesignal_subscription_id=str(uuid.uuid4()),
-        onesignal_external_id=str(partner.id),
-        platform=PartnerPushSubscription.Platform.WEB,
-        is_active=False,
-        opted_in=True,
-        permission_state="denied",
-        last_verified_at=now,
-    )
-
-    ranking = rank_unit_candidates(unit=unit)
-    partner_eval = next((e for e in ranking.evaluations if e.partner.id == partner.id), None)
-    assert partner_eval is not None
-    assert ExclusionReason.PUSH_PERMISSION_DENIED in partner_eval.exclusions
-
-
-def test_eligibility_excluded_stale_subscription(settings):
-    settings.FEATURE_PUSH_GATED_INSTANT = True
-    settings.PUSH_SUBSCRIPTION_FRESHNESS_DAYS = 30
-    booked = create_booked_group(key_prefix="elig-stale")
-    partner, unit = _prepare_instant_unit(booked)
-    now = timezone.now()
-
-    PartnerShift.objects.create(
-        partner=partner,
-        service_area=unit.service_area,
-        started_at=now - timedelta(hours=1),
-        scheduled_end_at=now + timedelta(hours=3),
-    )
-    PartnerLocation.objects.create(
-        partner=partner,
-        service_area=unit.service_area,
-        latitude=17.44,
-        longitude=78.38,
-        accuracy_m=10,
-        captured_at=now,
-    )
-    # Stale: verified 35 days ago
-    PartnerPushSubscription.objects.create(
-        partner=partner,
-        user=partner.user,
-        onesignal_subscription_id=str(uuid.uuid4()),
-        onesignal_external_id=str(partner.id),
-        platform=PartnerPushSubscription.Platform.WEB,
-        is_active=True,
-        opted_in=True,
-        permission_state="granted",
-        last_verified_at=now - timedelta(days=35),
-    )
-
-    ranking = rank_unit_candidates(unit=unit)
-    partner_eval = next((e for e in ranking.evaluations if e.partner.id == partner.id), None)
-    assert partner_eval is not None
-    assert ExclusionReason.PUSH_SUBSCRIPTION_STALE in partner_eval.exclusions
-
-
-def test_eligibility_feature_push_gated_false_preserves_presence_behavior(settings):
-    settings.FEATURE_PUSH_GATED_INSTANT = False
-    booked = create_booked_group(key_prefix="elig-off")
-    partner, unit = _prepare_instant_unit(booked)
-
-    # When flag is false, online presence is checked via PartnerOnlineSession
     PartnerOnlineSession.objects.create(
         partner=partner,
-        service_area=unit.service_area,
-        started_at=timezone.now(),
+        service_area=booked.unit.service_area,
+        last_persisted_heartbeat_at=now - timedelta(minutes=10),
     )
-
-    ranking = rank_unit_candidates(unit=unit)
-    partner_eval = next((e for e in ranking.evaluations if e.partner.id == partner.id), None)
-    assert partner_eval is not None
-    assert ExclusionReason.OFFLINE_FOR_SAME_DAY not in partner_eval.exclusions
-    assert ExclusionReason.NO_ACTIVE_SHIFT not in partner_eval.exclusions
+    assert partner.id not in active_sessions([partner.id], now)
+    PartnerPushSubscription.objects.create(
+        partner=partner,
+        user=partner.user,
+        onesignal_subscription_id=str(uuid.uuid4()),
+        onesignal_external_id=str(partner.id),
+        platform=PartnerPushSubscription.Platform.ANDROID,
+        is_active=True,
+        opted_in=opted_in,
+        permission_state=permission,
+        last_verified_at=now - timedelta(days=age_days),
+    )
+    assert (partner.id in active_sessions([partner.id], now)) is reachable
 
 
 # ============================================================================

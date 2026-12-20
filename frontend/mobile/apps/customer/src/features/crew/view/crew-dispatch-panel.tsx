@@ -47,6 +47,7 @@ import { NoCrewScreen } from "./no-crew-screen";
 import { OfferHeldScreen } from "./offer-held-screen";
 import { RateTermsLink } from "./rate-terms-sheet";
 import { useCrewBookingTerms } from "./use-crew-booking-terms";
+import { feeAmountChangedNotice, useFeePayBox } from "./use-fee-pay-box";
 
 /**
  * The A3 instant booking on `/requests/[id]`: the cascade holding state, the held offer (the
@@ -93,6 +94,12 @@ export function CrewDispatchPanel({
   const state = rateQuery.data ?? null;
   // With the other hooks, above the early returns: whether the held offer's clock has run out.
   const holdCountdown = useServerCountdown(state?.booking?.hold_expires_at ?? null);
+  const feeBox = useFeePayBox(
+    requirementId,
+    state !== null &&
+      bookingPhase(state) === "offer_held" &&
+      !(holdCountdown !== null && holdCountdown.isExpired),
+  );
 
   if (rateQuery.isPending) {
     return (
@@ -149,9 +156,14 @@ export function CrewDispatchPanel({
   };
 
   const startFeePayment = () => {
-    if (state.booking === null) return;
+    if (state.booking === null || feeBox.funding === null) return;
     feeCheckout.mutate(
-      { requirementId, bookingId: state.booking.id, isRetryAfterFailure: feePhase === "failed" },
+      {
+        requirementId,
+        bookingId: state.booking.id,
+        isRetryAfterFailure: feePhase === "failed",
+        funding: feeBox.funding,
+      },
       {
         onSuccess: (checkout) => {
           // Paying under the terms notice is the acceptance; record exactly what it named.
@@ -162,7 +174,10 @@ export function CrewDispatchPanel({
           void handOffFee(String(checkout.payment_attempt_id));
         },
         // A refusal usually means the hold moved on under the button; the re-read shows where to.
-        onError: () => void rateQuery.refetch(),
+        onError: () => {
+          void rateQuery.refetch();
+          void feeBox.refresh();
+        },
       },
     );
   };
@@ -221,6 +236,9 @@ export function CrewDispatchPanel({
           onCancel={canCancelBooking(state) ? () => setConfirming("cancel") : undefined}
           isCancelling={cancel.isPending}
           termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
+          payBox={feeBox.payBox}
+          payText={feeBox.label(moment, booking.bookingFeeLabel)}
+          payDisabled={feeBox.funding === null}
           notice={
             <PaymentRefusal error={feeCheckout.error ?? handoffError ?? cancel.error} supportAction={supportAction} />
           }
@@ -280,6 +298,9 @@ export function CrewDispatchPanel({
             if (feeAttemptId !== null) void handOffFee(feeAttemptId);
           }}
           termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
+          payBox={feeBox.payBox}
+          payText={feeBox.label(moment, booking.bookingFeeLabel)}
+          payDisabled={feeBox.funding === null}
         />
       ) : null}
 
@@ -680,6 +701,8 @@ function noCrewSupportMessage(serviceName: string, requirementId: string): strin
  */
 function PaymentRefusal({ error, supportAction }: { error: unknown; supportAction?: ReactNode }) {
   if (isBookingFeeNotChargeable(error)) return null;
+  const amountChanged = feeAmountChangedNotice(error);
+  if (amountChanged) return amountChanged;
   return <AccessRefusal error={error} attempting="confirm this payment" supportAction={supportAction} />;
 }
 

@@ -177,7 +177,7 @@ test("confirming waits for the customer to OK where booking updates go", async (
   const view = await render(<CheckoutScreen />);
 
   expect(view.getByText("Booking updates")).toBeTruthy();
-  expect(view.getByText("Tap OK under Booking updates to continue.")).toBeTruthy();
+  expect(view.getByText("Press Confirm under Booking updates first.")).toBeTruthy();
   expect(view.getByLabelText("Confirm booking").props.accessibilityState?.disabled).toBe(true);
 
   await fireEvent.press(view.getByText("Confirm"));
@@ -187,6 +187,6 @@ test("confirming waits for the customer to OK where booking updates go", async (
     { enabled: true, source: "checkout" },
     expect.objectContaining({ onSuccess: expect.any(Function) }),
   );
-  expect(view.queryByText("Tap OK under Booking updates to continue.")).toBeNull();
+  expect(view.queryByText("Press Confirm under Booking updates first.")).toBeNull();
   expect(view.getByText(/by SMS and WhatsApp/)).toBeTruthy();
 });

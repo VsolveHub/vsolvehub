@@ -54,6 +54,9 @@ import { FIT_OUT_SERVICE_OPTIONS } from "../model/fit-out-services";
  * is named in the one place that is allowed to name it.
  */
 export type RequirementService = Schemas["ServiceDetail"];
+/** The saved-address shapes the picker sends and receives, aliased here so the view never imports the client. */
+export type RequirementAddress = Schemas["Address"];
+export type RequirementAddressRequest = Schemas["AddressRequest"];
 /**
  * The A3/A5 variant the flow was opened with — **not** `ServiceVariantConfiguration`.
  *

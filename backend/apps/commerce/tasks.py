@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.commerce.models import PaymentAttempt, Refund
 from apps.commerce.services import reconcile_payment_attempt, reconcile_refund
-from apps.commerce.services.loyalty_funding import release_checkout_funding
+from apps.commerce.services.loyalty_funding import release_payment_funding
 from apps.rental.services import release_booking_for_expired_payment
 from apps.stay.services import release_reservation_for_expired_payment
 
@@ -138,7 +138,7 @@ def expire_abandoned_payment_attempts() -> int:
                 > timezone.now() - timedelta(seconds=_PROVIDER_ORDER_CREATE_GRACE_SECONDS)
             ):
                 continue
-            release_checkout_funding(attempt=attempt)
+            release_payment_funding(attempt=attempt)
             attempt.status = PaymentAttempt.Status.EXPIRED
             attempt.failure_code = "payment_attempt_expired"
             attempt.version += 1

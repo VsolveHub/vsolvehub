@@ -11,14 +11,16 @@ its own.
 """
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.utils import timezone
 
 from apps.catalog.models import ServiceVariant
 from apps.identity.account_status import pending_deletion_user_ids
-from apps.locations.models import ServiceArea
+from apps.locations.models import Address, ServiceArea
+from apps.partners.coverage import calendar_filter, serves_area
+from apps.partners.dispatch import distance_to, in_range
 from apps.partners.exceptions import (
     CapabilityNotApprovedError,
     CapabilitySuspendedError,
@@ -32,7 +34,6 @@ from apps.partners.models import (
     PartnerCapability,
     PartnerDocument,
     PartnerProfile,
-    PartnerServiceArea,
     commercial_mode_for_archetype,
 )
 from apps.partners.selectors import required_document_kinds
@@ -130,6 +131,7 @@ def partner_unavailable_on(
     partner: PartnerProfile,
     service_area: ServiceArea,
     on_day: date,
+    through: date | None = None,
 ) -> bool:
     """Whether this Partner has *said* they cannot work a day in an area.
 
@@ -143,23 +145,27 @@ def partner_unavailable_on(
     published rule covers **when the Partner has published rules for that area at all**. A Partner
     with no rules has made no statement, and no statement is not a refusal.
     """
-    exception = PartnerAvailabilityException.objects.filter(
-        partner=partner,
-        service_area=service_area,
-        date=on_day,
-    ).first()
-    if exception is not None:
-        return not exception.is_available
+    last = through or on_day
+    overrides = dict(
+        PartnerAvailabilityException.objects.filter(
+            calendar_filter(service_area), partner=partner, date__range=(on_day, last)
+        ).values_list("date", "is_available")
+    )
+    if False in overrides.values():
+        return True
 
     rules = PartnerAvailabilityRule.objects.filter(
+        calendar_filter(service_area),
         partner=partner,
-        service_area=service_area,
         is_active=True,
     )
     weekdays = set(rules.values_list("weekday", flat=True))
     if not weekdays:
         return False
-    return on_day.weekday() not in weekdays
+    return any(
+        day not in overrides and day.weekday() not in weekdays
+        for day in (on_day + timedelta(days=index) for index in range((last - on_day).days + 1))
+    )
 
 
 def assert_capability_active(
@@ -167,6 +173,7 @@ def assert_capability_active(
     partner: PartnerProfile,
     variant: ServiceVariant,
     service_area: ServiceArea | None = None,
+    destination: Address | None = None,
     on_day: date | None = None,
 ) -> PartnerCapability:
     """The single eligibility guard. Invitations and assignments both call it.
@@ -209,12 +216,12 @@ def assert_capability_active(
         raise CapabilityNotApprovedError()
 
     if service_area is not None:
-        serves_area = PartnerServiceArea.objects.filter(
-            partner=partner,
-            service_area=service_area,
-            is_active=True,
-        ).exists()
-        if not serves_area or not capability_serves_area(capability, service_area):
+        target = (destination.latitude, destination.longitude) if destination else None
+        if (
+            not in_range(partner, distance_to(partner, target))
+            or not serves_area(partner, service_area)
+            or not capability_serves_area(capability, service_area)
+        ):
             # `m2_capability_not_approved` rather than a new code, for the same reason document
             # expiry reuses it: `07-state-machines-and-permissions.md` §8 is the authority on
             # codes and lists none for coverage. The *message* is what tells the vendor which of

@@ -23,7 +23,8 @@ from drf_spectacular.utils import OpenApiParameter
 from rest_framework import serializers
 from rest_framework.request import Request
 
-from apps.commerce.models import Refund
+from apps.commerce.models import PaymentAttempt, Refund
+from apps.pricing.tax import gst_kept_after_refund_paise
 from common.pagination import browse_window
 
 if TYPE_CHECKING:
@@ -104,6 +105,38 @@ def refunded_paise(attempt_ref: str) -> Coalesce:
         models.Value(0),
         output_field=models.BigIntegerField(),
     )
+
+
+def discount_costs(attempts: models.QuerySet[PaymentAttempt]) -> tuple[int, int]:
+    """What coupons and V Coins cost on the captured payments in ``attempts``, in paise.
+
+    ``(coupon_paise, coin_paise)``: the discount given, less the share of it that came back in
+    successful refunds. A payment refunded in full costs nothing.
+    """
+    paid = PaymentAttempt.objects.filter(
+        id__in=attempts.order_by().values("id"), captured_at__isnull=False
+    )
+    given = paid.aggregate(
+        coupon=Coalesce(models.Sum("coupon_discount_paise"), 0),
+        coins=Coalesce(models.Sum("coin_discount_paise"), 0),
+    )
+    back = Refund.objects.filter(
+        payment_attempt__in=paid, status=Refund.Status.SUCCEEDED
+    ).aggregate(
+        coupon=Coalesce(models.Sum("coupon_share_paise"), 0),
+        coins=Coalesce(models.Sum("coin_share_paise"), 0),
+    )
+    return int(given["coupon"] - back["coupon"]), int(given["coins"] - back["coins"])
+
+
+def discount_cost_totals(attempts: models.QuerySet[PaymentAttempt]) -> list[dict[str, Any]]:
+    """The "Coupon cost" and "V Coins cost" tiles of a Money tab."""
+    coupon_paise, coin_paise = discount_costs(attempts)
+    note = "Paid by Vsolve, less what came back in refunds."
+    return [
+        total("coupon_cost", "Coupon cost", "money", coupon_paise, note),
+        total("coin_cost", "V Coins cost", "money", coin_paise, note),
+    ]
 
 
 def annotated(row: Any, name: str) -> int:
@@ -207,6 +240,7 @@ def plan_rows(
     *,
     partner_field: str,
     active_statuses: tuple[str, ...],
+    gst_field: str | None = None,
 ) -> list[dict[str, Any]]:
     """One row per plan: paid purchases and net revenue in the period, partners on it now.
 
@@ -217,13 +251,20 @@ def plan_rows(
     paid = (
         subscriptions.filter(period.filter("payment_attempt__captured_at"))
         .annotate(refunded=refunded_paise("payment_attempt"))
-        .values_list("plan_id", "payment_attempt__amount_paise", "refunded")
+        .values_list(
+            "plan_id",
+            "payment_attempt__amount_paise",
+            "refunded",
+            *([gst_field] if gst_field else []),
+        )
     )
     purchases: dict[Any, int] = defaultdict(int)
     revenue: dict[Any, int] = defaultdict(int)
-    for plan_id, amount, refunded in paid:
+
+    for plan_id, amount, refunded, *tax in paid:
         purchases[plan_id] += 1
-        revenue[plan_id] += int(amount) - int(refunded)
+        kept = gst_kept_after_refund_paise(int(amount), int(refunded), int(tax[0])) if tax else 0
+        revenue[plan_id] += int(amount) - int(refunded) - kept
     now = timezone.now()
     active = dict(
         subscriptions.filter(status__in=active_statuses)

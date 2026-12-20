@@ -150,6 +150,7 @@ class PartnerProposalCollectionView(ThrottledWriteMixin, APIView):
             requirement = invitation.requirement
             assert_capability_active(
                 partner=profile,
+                destination=requirement.address,
                 variant=requirement.variant,
                 service_area=requirement.service_area,
             )

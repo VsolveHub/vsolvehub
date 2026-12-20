@@ -1,11 +1,21 @@
 "use client";
 
-import { describeError, isAmendmentNotActionable, useServerCountdown } from "@vsolve/query";
+import {
+  describeError,
+  isAmendmentNotActionable,
+  isPaymentPreviewChanged,
+  usePaymentBox,
+  useServerCountdown,
+  type PaymentFunding,
+  type PaymentReference,
+} from "@vsolve/query";
 import { Badge, Button, ConfirmAction, ErrorState, Skeleton, formatMoney } from "@vsolve/ui";
 import { useState } from "react";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
 import { completeOrOpenCheckout } from "@/features/payment/standalone-handoff";
+import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
+import { getApiClient } from "@/lib/api/browser";
 import { toAmendmentsView, type AmendmentView, type EngagementView } from "../adapters";
 import {
   useAcceptAmendment,
@@ -122,12 +132,13 @@ export function AmendmentPanel({ engagement, nouns }: AmendmentPanelProps) {
           setConfirming={setConfirming}
           isAccepting={accept.isPending}
           isDeclining={decline.isPending}
-          onAccept={() =>
-            void (async () => {
+          amountChanged={isPaymentPreviewChanged(accept.error)}
+          onAccept={async (funding) => {
               try {
                 const decision = await accept.mutateAsync({
                   engagementId: engagement.engagementId,
                   amendmentId: live.amendmentId,
+                  funding,
                 });
                 setConfirming(false);
                 const attemptId = decision.checkout?.payment_attempt_id ?? null;
@@ -136,11 +147,12 @@ export function AmendmentPanel({ engagement, nouns }: AmendmentPanelProps) {
                     businessName: "Vsolve Hub",
                   });
                 }
-              } catch {
-                // Mutation / handoff errors surface via accept.error / AccessRefusal.
+                return null;
+              } catch (error) {
+                // Mutation errors also surface via accept.error / AccessRefusal.
+                return error;
               }
-            })()
-          }
+          }}
           onDecline={() =>
             decline.mutate({
               engagementId: engagement.engagementId,
@@ -150,7 +162,9 @@ export function AmendmentPanel({ engagement, nouns }: AmendmentPanelProps) {
         />
       )}
 
-      {isAmendmentNotActionable(accept.error ?? decline.error) ? (
+      {isPaymentPreviewChanged(accept.error) ? null : isAmendmentNotActionable(
+          accept.error ?? decline.error,
+        ) ? (
         <div className="mt-3">
           <ErrorState
             title="That request has moved on"
@@ -184,6 +198,7 @@ function LiveAmendment({
   setConfirming,
   isAccepting,
   isDeclining,
+  amountChanged,
   onAccept,
   onDecline,
 }: {
@@ -194,9 +209,29 @@ function LiveAmendment({
   setConfirming: (open: boolean) => void;
   isAccepting: boolean;
   isDeclining: boolean;
-  onAccept: () => void;
+  /** The last acceptance was refused because the total is no longer the one shown. */
+  amountChanged: boolean;
+  /** Resolves to the error when the acceptance or the payment window failed, else null. */
+  onAccept: (funding?: PaymentFunding) => Promise<unknown>;
   onDecline: () => void;
 }) {
+  // Only a managed increase is paid here. A crew is paid directly, and a reduction is refunded.
+  const startsPayment = amendment.direction === "charge" && engagement.mode !== "lead_only";
+  const reference: PaymentReference | null =
+    startsPayment && confirming && amendment.isDecidable
+      ? { kind: "ENGAGEMENT_AMENDMENT", reference_id: amendment.amendmentId }
+      : null;
+  const box = usePaymentBox(getApiClient(), reference);
+  const toPay = box.preview?.to_pay_paise ?? null;
+  const accept = async () => {
+    if (!startsPayment) {
+      await onAccept();
+      return;
+    }
+    if (box.funding === null) return;
+    const error = await onAccept(box.funding);
+    if (isPaymentPreviewChanged(error)) void box.refresh();
+  };
   const countdown = useServerCountdown(
     amendment.isDecidable ? amendment.expiresAtIso : null,
     60_000,
@@ -343,10 +378,23 @@ function LiveAmendment({
                 : `We will refund ${amendment.deltaLabel} to you, and the work is reduced after the refund is issued.`
               : "What was agreed changes. No money moves."
         }
-        confirmLabel="Yes, accept it"
+        confirmLabel={
+          !startsPayment || toPay === null
+            ? "Yes, accept it"
+            : toPay === 0
+              ? "Accept and confirm"
+              : `Accept and pay ${formatMoney(toPay)}`
+        }
         pending={isAccepting}
-        onConfirm={onAccept}
-      />
+        onConfirm={() => void accept()}
+      >
+        {reference ? (
+          <div>
+            {amountChanged ? <AmountChangedNotice /> : null}
+            <PayBox box={box} reference={reference} />
+          </div>
+        ) : null}
+      </ConfirmAction>
     </div>
   );
 }

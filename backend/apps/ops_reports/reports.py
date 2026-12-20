@@ -24,6 +24,7 @@ from rest_framework import serializers
 
 from apps.catalog.models import Service
 from apps.commerce.models import Booking, Order, PaymentAttempt, Refund, TaxDocument
+from apps.commerce.ops_money import discount_costs
 from apps.listings.models import VendorSubscription, VendorSubscriptionPlan
 from apps.partners.models import PartnerProfile
 from apps.payouts.models import PartnerLedgerEntry
@@ -339,7 +340,29 @@ PAYMENT_PURPOSE_LABELS = {
     "A7_RENTAL_BOOKING": "Rental booking",
     "A9_STAY_SUBSCRIPTION": "Stay plan",
     "RIDE_CAPTAIN_PASS": "Ride captain pass",
+    "A9_STAY_CONTACT_PLAN": "Stay contact plan",
+    "A9_STAY_FEATURED_SLOT": "Stay featured slot",
 }
+
+
+def _payment_row(p: PaymentAttempt) -> dict[str, Any]:
+    use = getattr(p, "coupon_use", None)
+    return {
+        "id": str(p.id),
+        "reference": ref(p.id),
+        "created_at": p.created_at,
+        "paid_at": p.captured_at,
+        "purpose": label_of(PaymentAttempt.Purpose, p.purpose, PAYMENT_PURPOSE_LABELS),
+        "status": label_of(PaymentAttempt.Status, p.status),
+        "amount_paise": int(p.amount_paise),
+        # These four always add up to the amount: `gateway_amount_paise` is what is left.
+        "coupon_code": str(use.rule_snapshot.get("code", "")) if use else "",
+        "coupon_paise": int(p.coupon_discount_paise),
+        "coins_paise": int(p.coin_discount_paise),
+        "wallet_paise": int(p.wallet_reserved_paise),
+        "online_paise": int(p.gateway_amount_paise),
+        "provider_reference": p.provider_payment_id or p.provider_order_id,
+    }
 
 
 def _payment_totals(qs: models.QuerySet[Any]) -> list[dict[str, Any]]:
@@ -347,9 +370,12 @@ def _payment_totals(qs: models.QuerySet[Any]) -> list[dict[str, Any]]:
     refunded = Refund.objects.filter(
         payment_attempt__in=qs.values("id"), status=Refund.Status.SUCCEEDED
     ).aggregate(v=models.Sum("amount_paise"))["v"]
+    coupon_paise, coin_paise = discount_costs(qs)
     return [
         money_total("collected", "Collected", collected),
         money_total("refunded", "Refunded", refunded),
+        money_total("coupon_cost", "Coupon cost", coupon_paise),
+        money_total("coin_cost", "V Coins cost", coin_paise),
         count_total(
             "failed", "Failed payments", qs.filter(status=PaymentAttempt.Status.FAILED).count()
         ),
@@ -383,21 +409,17 @@ PAYMENTS = Report(
         Column("purpose", "Payment for"),
         Column("status", "Status", "status", "status"),
         Column("amount_paise", "Amount", "money", "amount_paise"),
+        Column("coupon_code", "Coupon code"),
+        Column("coupon_paise", "Coupon", "money", "coupon_discount_paise"),
+        Column("coins_paise", "V Coins", "money", "coin_discount_paise"),
+        Column("wallet_paise", "Wallet", "money", "wallet_reserved_paise"),
+        Column("online_paise", "Paid online", "money"),
         Column("provider_reference", "Provider reference"),
     ),
-    base=PaymentAttempt.objects.all,
-    row=lambda p: {
-        "id": str(p.id),
-        "reference": ref(p.id),
-        "created_at": p.created_at,
-        "paid_at": p.captured_at,
-        "purpose": label_of(PaymentAttempt.Purpose, p.purpose, PAYMENT_PURPOSE_LABELS),
-        "status": label_of(PaymentAttempt.Status, p.status),
-        "amount_paise": int(p.amount_paise),
-        "provider_reference": p.provider_payment_id or p.provider_order_id,
-    },
+    base=lambda: PaymentAttempt.objects.select_related("coupon_use"),
+    row=_payment_row,
     totals=_payment_totals,
-    search=("provider_payment_id", "provider_order_id"),
+    search=("provider_payment_id", "provider_order_id", "coupon_use__coupon__code"),
 )
 
 

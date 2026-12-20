@@ -201,3 +201,10 @@ describe("team and project work on the draft (contract 1.138.0)", () => {
     expect(draftFromApplication(refused).workRequests).toEqual([]);
   });
 });
+
+it("keeps legacy exact years until a band is chosen and sends the whole confirmed base", () => {
+  const draft = draftFromApplication(application);
+  expect(changedFields({ ...draft, experienceBand: "NEW" }, application)).toEqual({ experience_band: "NEW" });
+  const workBase = { base_latitude: "17.443000", base_longitude: "78.351000", travel_radius_km: 5 } as const;
+  expect(changedFields({ ...draft, workBase }, application)).toEqual({ work_base: workBase });
+});

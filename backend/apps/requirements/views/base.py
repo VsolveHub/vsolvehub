@@ -97,6 +97,9 @@ def _checkout_payload(attempt: Any) -> dict[str, object]:
     return {
         "payment_attempt_id": attempt.id,
         "amount_paise": attempt.amount_paise,
+        "coupon_discount_paise": attempt.coupon_discount_paise,
+        "coin_discount_paise": attempt.coin_discount_paise,
+        "razorpay_amount_paise": attempt.gateway_amount_paise,
         "currency": attempt.currency,
         "provider": attempt.provider,
         "provider_order_id": attempt.provider_order_id,

@@ -209,6 +209,7 @@ export function order(overrides: Record<string, unknown> = {}) {
     status: "CONFIRMED",
     version: 1,
     total: money(31742),
+    payment_split: null,
     bookings: [],
     tax_documents: [taxDocument()],
     created_at: minutesAway(-1),

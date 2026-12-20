@@ -1,5 +1,6 @@
 "use client";
 
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { Badge, Button, EmptyState, ErrorState, Select, Spinner } from "@vsolve/ui";
 import { Filter, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -371,7 +372,7 @@ export function UnifiedDirectoryPane({
                         ) : null}
 
                         <p className="mt-1 text-xs text-text-muted">
-                          {row.experience_years} yr exp · {row.service_count} service
+                          {experienceLabel(row) && experienceLabel(row) + " exp · "}{row.service_count} service
                           {row.service_count === 1 ? "" : "s"} · {row.service_area_count} area
                           {row.service_area_count === 1 ? "" : "s"}
                         </p>

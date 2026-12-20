@@ -20,6 +20,7 @@ from django.utils import timezone
 from apps.notifications.models import NotificationIntent
 from apps.notifications.services import request_notification
 from apps.stay.models import Property, StayVisit, Unit, VisitBlockedDate, VisitSlot
+from apps.stay.monetisation import names_for_guest, require_unlocked
 from apps.stay.services import StayStateError, _require_stay_capability, resolve_look
 
 logger = logging.getLogger(__name__)
@@ -202,8 +203,11 @@ def _notify(
             ),
             template_code=template_code,
             context={
-                "property_title": prop.title,
-                "host_name": str(getattr(prop.host, "display_name", "") or "The owner"),
+                **(
+                    {"property_title": prop.title}
+                    if to_host
+                    else names_for_guest(visit.customer, prop)
+                ),
                 "guest_name": str(getattr(visit.customer, "full_name", "") or "A guest"),
                 "visit_date": _format_day(visit.visit_date),
                 "visit_time": format_window(visit.start_time, visit.end_time),
@@ -243,6 +247,7 @@ def request_visit(
         raise StayStateError("This is your own property.", code="own_property")
     if not prop.visits_enabled:
         raise StayStateError("The owner isn't taking visits right now.", code="visits_off")
+    require_unlocked(customer, prop)
     slot = VisitSlot.objects.filter(id=_as_uuid(slot_id), property=prop).first()
     if slot is None or slot.weekday != visit_date.weekday():
         raise StayStateError(

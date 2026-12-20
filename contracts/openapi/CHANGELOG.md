@@ -1,5 +1,328 @@
 # API Contract Changelog
 
+## 1.152.0 - Stays documents and finance fixes (17 December 2026) (was 1.146.0 on `feat/stays-monetisation`)
+
+- Behaviour only: a card payment that lands after its payment window closed takes the wallet
+  share and V Coins again when the booking is still payable. If the Customer has since spent
+  them, or the booking is closed, the card money is refunded and the wallet and coins are not
+  returned a second time (`capture_after_funding_released` alerts Finance). An unpaid wallet
+  top-up whose window closes now shows as released instead of pending; a late payment still
+  credits it. A "failed" event that arrives after a payment went through changes nothing.
+- Enquiries and visits require contact unlock.
+- Receipts show V Coins as funding and refund reporting apportions GST.
+- Operations can list and resolve financial alerts with an audited note.
+- Stays purchases issue invoices and refunds issue credit notes with buyer downloads.
+- `GET /me/stays/contact-packages` rows add `expires_at` and `is_usable`; `contacts_left` counts only credits that can still be used (0 once a package has expired).
+- Operations financial alert `parties` also lists `customers` and `bookings`, and each order carries its status and total.
+- `POST /partner/stays/properties/{id}/share-contact` now covers every property of the owner, now
+  and later; a new property starts with the owner's earlier answer in `contact_consent_at`, or null
+  if they have never agreed. A first listing is refused with `contact_consent_required` until then.
+- Removed `/stop-sharing-contact`: owners cannot switch it off.
+- On a guest's own `StayEnquiry` and `StayVisit`, `host_phone` is empty, `host_name` is
+  "Verified owner" and `property_title` is the public title until the guest unlocks that owner.
+  Partner and Operations responses are unchanged. No field was added or removed.
+- Growth now includes one featured slot and Premium three. `featured_options` offers an extra
+  slot for 7 days at 3900 paise or 30 days at 9900 paise, before GST. Moving to a plan with fewer slots ends the extra ones.
+
+## 1.151.0 - Rooms / PG / Hostel pricing: owner plans, contact packages, GST, consent (15 December 2026) (was 1.145.0 on `feat/stays-monetisation`)
+
+- Owner plans: `StaySubscriptionPlan` adds `quarterly_price_paise`, `annual_price_paise`,
+  `max_rooms` (0 = no limit) and read-only `period_prices` (each period sold, with GST).
+  `StaySubscription` adds `period` (`MONTHLY`, `QUARTERLY`, `ANNUAL`, `TRIAL`), `base_paise` and
+  `gst_paise`. `POST /partner/stays/subscription` takes an optional `period` (default `MONTHLY`).
+- Added `POST /partner/stays/subscription/trial`: the one free trial per owner. Refusals:
+  `trial_used`, `trial_unavailable`, `plan_already_active`.
+- `GET /partner/stays/subscription` adds `free_room_limit`, `featured_options`,
+  `trial_available`, `trial_days` and `trial_plan_name`; `usage` adds `active_rooms` and
+  `room_limit`. Going live or adding rooms past the room limit is refused with
+  `plan_room_limit_reached`.
+- One unlock now covers the owner: every property of the same owner shows the contact without
+  another credit. Enquiries and visit requests no longer need an unlock.
+- GST: `StayContactPlan` adds `price` (`base_paise`, `gst_rate_bps`, `gst_paise`, `total_paise`);
+  `StayContactPass` and `StayFeaturedSlot` add `base_paise` and `gst_paise`. Every Stays charge is
+  the price plus GST.
+- Featured listings: `POST /partner/stays/featured-slots` takes an optional `days` (one of
+  `featured_options`); `StayFeaturedSlot` adds `days`.
+- Owner consent: `contact_consent_at` on the host's and Operations' property views.
+  `POST /partner/stays/properties/{id}/share-contact` and `/stop-sharing-contact` set it; a listing
+  cannot go live without it (`contact_consent_required`), and withdrawing it pauses a live one.
+- Settings (`/ops/stays/monetization-settings`) add `free_room_limit`, `trial_plan`, `trial_days`,
+  `gst_enabled`, `gst_rate_bps`, `featured_short_price_paise` and `featured_short_days`.
+- Added `GET /ops/stays/pricing-history`: every Operations change to Stays prices, limits and tax,
+  with who, when, old and new value.
+- `GET /stays/properties` adds `layout`, `furnishing`, `attached_bathroom`, `amenities` and
+  `available_now`. Owners whose plan includes priority listing rank after featured listings.
+
+## 1.150.0 - Orders say how they were paid (15 December 2026) (was 1.144.0 on `feat/stays-monetisation`)
+
+- `Order` adds `payment_split` (nullable): `coins_used`, `coin_discount`, `wallet`, `online` and
+  `paid`. `paid` is wallet plus online; `coin_discount + paid` is the Order total. Null when no
+  captured payment is recorded. The receipt PDF prints the same split.
+
+## 1.149.0 - Operations wallets, V Coins and referrals: totals, lists and full wallet history (15 December 2026) (was 1.143.0 on `feat/stays-monetisation`)
+
+- Added `GET /operations/wallets/` (`q`, `state`, `cursor`), `GET /operations/wallets/summary/` and
+  `GET /operations/customers/{customer_id}/wallet/`. Operations only.
+- Removed `wallet_transactions` from `OpsCustomerLedger`: it stopped at 100 rows. The customer
+  wallet list above replaces it and is paged.
+- Added `GET /operations/coins/` (`q`, `state`, `cursor`), `GET /operations/coins/summary/` and
+  `GET /operations/referrals/summary/`. Operations only.
+- `GET /ops/referral/attributions/`: `q` (name or mobile number) replaces `phone`; rows add
+  `referrer_name` and `referee_name`.
+
+## 1.148.0 - Stays booking and availability: dated room holds, booking lifecycle, manual bookings, review rules (14 December 2026) (was 1.142.0 on `feat/stays-monetisation`)
+
+Every offline stay booking (from an enquiry, a visit, or added by the host) now holds a room, or
+one bed of a shared room, for a date range. Paid online reservations are checked against the
+same holds under one lock, so no two sources can take the same room for the same nights.
+Bookings end as completed, cancelled or no-show. Reviews open only once a stay has started.
+Plan proposal: `contracts/proposals/0034-stays-after-booking-edge-cases.md`.
+
+**Partners**
+
+- **Added** `GET /partner/stays/bookings` (`tab` = `current` | `past` | `all`, `property_id`,
+  cursor) and `POST /partner/stays/bookings` (manual booking: `property_id`, `room_id`, `bed`,
+  `check_in`, `check_out`, `guest_name`, `guest_phone`, `note`). Each booking has `status`
+  (`BOOKED`, `COMPLETED`, `CANCELLED`, `NO_SHOW`), `phase` (`UPCOMING`, `ONGOING`, `ENDED`),
+  room, `bed` / `bed_label`, dates, guest and `actions`.
+- **Added** `POST /partner/stays/bookings/{id}/{extend|set-move-out|complete|cancel|no-show}`
+  (`check_out` for extend).
+- **Changed** `POST /partner/stays/enquiries/{id}/confirm`: adds `bed`, `check_in`, `check_out`,
+  `open_ended`. Where the property has numbered rooms and no `room_id` is sent, the first room of
+  the enquiry's type free for the dates is taken; `400 room_required` if none is.
+- **Changed** `POST /partner/stays/rooms/{id}/book`: requires `check_in`; adds `check_out`,
+  `bed`, `guest_phone`, `note`. Without `visit_id` it is a manual booking (name and mobile
+  required).
+- **Changed** room payload: adds `bookings` (current and upcoming stays) and `bed_count`;
+  `status` reads `BOOKED` while the whole room, or every bed, is taken today. Switching a room off
+  keeps its bookings; deleting one with bookings is `400 room_has_bookings`.
+- **Added** `GET /partner/stays/payments`: what the host has paid the platform (host plans and
+  bought featured slots), newest first, at most 100: `kind` (`PLAN`, `FEATURED_SLOT`), `item`,
+  `detail`, `amount_paise`, `refunded_paise`, `paid_at`, `starts_at`, `ends_at`, `status`,
+  `reference`. Only captured payments.
+- New errors: `room_dates_taken`, `room_required`, `bed_required`, `check_out_required`,
+  `invalid_dates`, `booking_action_not_allowed`, `guest_phone_required`, `own_property`.
+
+**Guests**
+
+- **Changed** enquiry and visit `status` gain `COMPLETED` and `NO_SHOW` everywhere they appear.
+- **Changed** `GET /stays/{key}`: `reviews` holds the newest 10 published reviews,
+  `customer_name` is first name and last initial; adds `review_opens_on`, `review_count` and
+  `average_rating` (over every published review).
+- **Changed** `GET /stays`: optional `check_in` / `check_out` leave out room types with no room
+  or bed free for those dates. Without dates nothing is filtered by bookings. **Added**
+  `GET /stays/{id}/reviews` (cursor, 10 a page). Hidden reviews are not shown or counted.
+- **Changed** `POST /stays/reviews`: `400 stay_not_completed` before a monthly stay's move-in or
+  before a nightly stay ends; `400 own_property` on your own listing.
+- **Changed** `POST /stays/enquire`, `POST /stays/reserve`, `POST /stays/book`:
+  `400 own_property` on the guest's own listing.
+
+**Operations**
+
+- **Added** `GET /ops/stays/bookings` (`tab`, `property_id`, `q`) and
+  `POST /ops/stays/bookings/{id}/{action}` (same actions, `reason` required; audited; host and
+  guest notified).
+- **Added** `GET /ops/stays/reviews` (`status`, `property_id`) and
+  `POST /ops/stays/reviews/{id}/{hide|restore}` (`reason` required to hide).
+
+## 1.147.0 - Stays monetisation: owner-contact unlock, host plans, featured slots (13 December 2026) (was 1.141.0 on `feat/stays-monetisation`)
+
+Guests see every property but not who owns it or exactly where it is until they unlock the
+owner's contact: a few free unlocks, then a contact plan. Hosts list a few properties free;
+Growth Host lifts the limit and includes featured slots; extra slots are sold one at a time.
+Plan proposal: `contracts/proposals/0033-stays-contact-unlock-and-host-plans.md`.
+
+**Guests**
+
+- **Changed** `GET /stays`, `GET /stays/{key}`, `POST /stays/search`: `title` is now the public
+  title ("Boys PG in Gachibowli"), `host_name` is always "Verified owner" and `host_phone` is
+  always empty. Text search no longer matches the real title or the owner's name. Slugs are built
+  from the public title. **Added** `is_featured`; the default sort lists featured properties
+  first (rotating daily), price and rating sorts are unchanged.
+- **Added** `GET /stays/{id}/contact` (`no-store`): `unlock_state` (`next_action`: `UNLOCKED`,
+  `UNAVAILABLE`, `SIGN_IN`, `USE_FREE`, `USE_PLAN`, `BUY_PLAN`) and, once unlocked, `contact`
+  (real name, owner, phone, WhatsApp, address, exact pin).
+- **Added** `POST /stays/{id}/unlock`: spends a free contact or a plan credit; repeating it is
+  free. `400 contact_plan_required`, `400 daily_unlock_limit`, `400 property_unavailable`.
+- **Added** `GET /stays/contact-plans`, `POST /me/stay-contact-plans` (`plan_id`, `property_id`;
+  pay with `payment_attempt_id`, the property unlocks on capture), `GET /me/stay-contact-balance`,
+  `GET /me/stay-unlocks`, `POST /me/stay-unlocks/{id}/flag`.
+- **Changed** `POST /stays/enquire`, `POST /stays/visits`, `POST /stays/reserve`, `POST /stays/book`:
+  `400 contact_locked` until the guest has unlocked the property.
+
+**Partners**
+
+- **Changed** `GET /partner/stays/subscription`: lists active plans and adds `usage`
+  (`active_properties`, `property_limit`, `featured_slots`, `featured_slots_assigned`),
+  `free_property_limit`, `featured_slot_price_paise`, `featured_slot_days`. `StaySubscription`
+  adds `payment_attempt_id`; plans add `included_featured_slots`.
+- **Changed** `POST /partner/stays/subscription`: open again. Paying while a plan runs or is in
+  grace carries the remaining days over.
+- **Changed** property submit and resume: `400 plan_property_limit_reached` beyond the free
+  limit (submitted and live properties count; paused, drafts and archived do not).
+- **Changed** property create/update: optional private `address`;
+  `400 contact_details_not_allowed` for phone numbers, emails or links in the description, house
+  rules or cancellation text. Partner and Operations property responses add `address`,
+  `public_title` and `unlocks_30d`.
+- **Added** `GET/POST /partner/stays/featured-slots` and
+  `POST /partner/stays/featured-slots/{id}/assign` (`property_id`, null to empty;
+  `400 featured_slot_cooldown` within 24 hours).
+
+**Operations**
+
+- **Changed** Operations stays list and moderation return `OpsProperty` (real identity).
+- **Added** `GET/POST /ops/stays/contact-plans`, `PATCH /ops/stays/contact-plans/{id}`,
+  `GET/PATCH /ops/stays/monetization-settings`, `GET /ops/stays/unlocks` (`flagged=true`),
+  `POST /ops/stays/unlocks/{id}/replace-credit`, `GET /ops/stays/subscriptions`.
+- **Added** payment purposes `A9_STAY_CONTACT_PLAN` and `A9_STAY_FEATURED_SLOT`.
+
+## 1.146.0 - Stays: move a room to another configuration (18 December 2026)
+
+A Partner can now move a numbered room between the configurations of its room type, such as a
+Non-AC room that gained air conditioning.
+
+- **Added** an optional `unit_id` to `PATCH /api/v1/partner/stays/rooms/{room_id}`. It must be
+  another configuration of the room's own room type. With `look_id` the room takes that look of
+  the new configuration; otherwise its first. A booked room, or one with a live online booking, is
+  refused (`room_booked`, `room_has_bookings`).
+- New refusal codes on stay saves: `price_basis_invalid` (per-bed pricing on a private room, or
+  fewer beds than guests), `capacity_has_bookings` and `capacity_has_enquiries` (lowering guest
+  capacity while rooms are booked or enquiries ask for more guests), and `too_many_guests` when an
+  enquiry is booked into a room that fits fewer guests. Booking an enquiry into a room of another
+  configuration now re-prices its estimate (`total_quote_paise`) for that configuration.
+- `POST /api/v1/partner/stays/properties/{property_id}/submit` and `.../publish` now refuse with
+  `room_photo_required` while any photo set that has rooms has no photo.
+
+## 1.145.0 - Coupons, and V Coins on every payment (17 December 2026)
+
+Operations can create coupons, and a Customer can pay with a coupon and V Coins on every booking
+payment. Everything here is optional for a client: a payment started without the new fields is
+charged as it was in 1.140.0.
+
+**The pay box**
+
+- **Added** `POST /customer/payment-preview/`: what one payment comes to with a coupon, V Coins and
+  the wallet. Name the payment with `kind` and `reference_id`; a self-pickup rental that has no
+  booking yet is named by `asset_id`, `start_date`, `end_date` and `quantity`. A refused coupon is
+  a `200` with `coupon_error` (`code`, `message`). Clients show these amounts and work out none of
+  their own. When `payment_attempt_id` is set the payment has already started, and its coupon and
+  V Coins can't be changed. Limited to 30 requests a minute per Customer.
+- **Added** `GET /customer/coupons/offers/`: the listed coupons that can be used on that payment,
+  biggest `saving_paise` first. Takes the same reference, as query parameters.
+
+**Starting a payment**
+
+- **Added** optional `coupon_code`, `coin_burn_amount` and `expected_to_pay_paise` to the requests
+  that start a fixed-price booking, extra work, crew booking fee, quote unlock (V Coins only),
+  visit plan, stage or material payment, project extra work and rental payment.
+- Send `expected_to_pay_paise` with the "To pay" the Customer was shown. If the payment would come
+  to anything else the answer is `409 payment_preview_changed`, with the fresh preview in
+  `details.preview`.
+- A payment the coupon and V Coins cover in full is paid at once, with no Razorpay order.
+- **Added** `coupon_discount_paise` to payment attempts, beside the coin and online amounts.
+- **Renamed** the schema `TransportNoteRequest` to `CustomerTransportActionRequest`, which adds the
+  three fields above. `note` is unchanged.
+
+**V Coins**
+
+- **Added** the `RETURN` kind to coin transactions: coins given back by a refund, with their
+  original expiry date.
+
+**Operations**
+
+- **Added** `GET` and `POST /ops/coupons/`, `GET` and `PATCH /ops/coupons/{id}/`,
+  `POST /ops/coupons/{id}/activate|pause|resume|end/`, `GET /ops/coupons/{id}/uses/` and
+  `GET /ops/coupons/booking-types/`. Create, edit, activate and resume need a recent step-up;
+  pause and end do not.
+- A refused change is a `409` with `coupon_wrong_status`, `coupon_rules_locked` or
+  `coupon_limit_below_used`.
+
+## 1.144.0 - Background location for online service partners (18 December 2026)
+
+- `POST /api/v1/partner/presence/online/` and `POST /api/v1/partner/presence/heartbeat/` accept
+  an optional `captured_at`: when the device took the fix, in server time (use `server_now` to
+  keep the offset). Older clients that omit it keep working; their fix is stamped with the
+  request time, as before. On the heartbeat it is only sent with the four location fields.
+- A heartbeat keeps only the newest fix. A fix older than the one on record, a repeat of it, one
+  older than 30 minutes or one more than a minute ahead of the server clock is accepted but not
+  recorded, so a delayed or replayed update never makes a partner look fresh. A heartbeat without
+  coordinates still only renews the session. Going online with such a fix is refused with
+  `409 partner_location_stale`.
+- A heartbeat for a session that is over now answers `409 partner_presence_ended` (previously
+  `partner_presence_invalid`) with `details.end_reason`: `PARTNER_OFFLINE`, `REPLACED`,
+  `PRESENCE_EXPIRED`, `SUSPENDED`, `OFFBOARDED`, `MISSED_OFFERS`, or null for an unknown
+  session. A session whose presence lapsed is reported as ended even before the sweep closes it;
+  a late heartbeat no longer revives it. The heartbeat documents its existing `403` (partner no
+  longer eligible).
+- Behaviour only: every heartbeat renews presence for the full background TTL, so a phone that
+  keeps reporting stays online; two hours is the limit for a phone that stops reporting. Location
+  freshness for instant work is unchanged at 30 minutes and accuracy at 500 m.
+- New partner notice `partner_location_refresh` ("Refresh your location"): sent once when a phone
+  online in the background has sent no location for 20 minutes (`PARTNER_LOCATION_REMINDER_SECONDS`).
+  It is not sent while instant jobs are paused or on a day off in every area.
+
+## 1.143.0 - Scheduled job consent and dispatch timing (18 December 2026)
+
+- `PATCH /api/v1/partner/application/` and `PATCH /api/v1/partner/me/` accept write-only
+  `scheduled_consent: true`: the partner's own agreement that scheduled jobs are assigned during
+  their saved hours, even while offline. The server stores a consent receipt (purpose
+  `scheduled-auto-assignment`, version `2026-12-18`, time, hashed IP and device). `false` is
+  refused; choose `instant_only` to stop scheduled jobs. `PATCH /partner/me/` also accepts an
+  optional write-only `device_identifier` for that receipt.
+- The application and the partner profile return read-only `scheduled_consent_at`: when the
+  partner agreed to the current version, or null. Show the agreement unticked while it is null.
+- Submission, first Operations approval, resuming scheduled jobs and switching from instant-only
+  back to scheduled all require weekly hours **and** the agreement. Reinstating a suspended
+  partner does not; they get no scheduled jobs until they agree. Customer slot availability and
+  scheduled auto-assignment exclude partners without it, exactly as they exclude instant-only and
+  paused partners. Instant jobs, quotes, crew offers and project visits do not need it.
+- Behaviour only: an instant offer moves to the next candidate when its 30 seconds lapse rather
+  than at the next sweep, and going offline closes the partner's unanswered instant offers at once.
+  An offer whose alert the platform failed to deliver no longer counts as a missed offer. An offer
+  that lapses after Operations paused its area becomes `REVOKED`, not `EXPIRED`, and is not a miss.
+- A nearby-area calculation that could not finish never removes a saved working area. A PIN the
+  geocoder cannot place is left out of the preview without marking every preview incomplete.
+
+## 1.142.0 - Distance-based service coverage (18 December 2026)
+
+- POST /api/v1/partner/coverage-preview/ returns approximate nearby area names for a confirmed work base.
+- Include base_postal_code in work_base to opt into automatic coverage. Omit manual area IDs.
+  Existing area-only partners retain their coverage. The PIN is exposed only alongside base coordinates.
+- Offer eligibility uses actual customer coordinates, including newly open areas.
+
+## 1.141.0 - Service partner registration and dispatch (17 December 2026)
+
+**Partner registration and profile**
+
+- `PATCH /api/v1/partner/application/` accepts an optional `experience_band` instead of
+  `experience_years`. Use exactly one when editing experience. The values are `NEW` (under
+  one year), `ONE_TWO`, `THREE_FIVE`, `SIX_TEN` and `ELEVEN_PLUS`. Read both fields anywhere
+  professional experience appears. A band has null years. An exact number has a blank band.
+  Existing numeric records keep their value. Update all readers before enabling band writes.
+- The same endpoint and `PATCH /api/v1/partner/me/` accept `instant_only` and a complete
+  `work_base` object containing `base_latitude`, `base_longitude` (decimal strings, six places
+  maximum), and `travel_radius_km` (5, 10, 15 or 20). Reads expose the three fields flat.
+  A null base keeps legacy area coverage. Changing the base grants no new areas.
+- `working_hours_required` on the application identifies when submission and approval require
+  weekly rules for all active areas. The approved services profile also accepts `biography`
+  and `scheduled_paused`. Restore weekly rules before switching scheduled work back on.
+- `PATCH /api/v1/partner/availability/` requires `starts_on`, `ends_on` (inclusive local dates,
+  up to 366 days) and `on_leave`. True adds leave across active areas. False removes days off
+  within that range. A conflict with custom hours refuses the whole leave request. The existing
+  GET and full replacement PUT keep their shapes.
+- Presence online and heartbeat return `background_reachable` and nullable `instant_block_reason`.
+  Known reasons are `OFFLINE_FOR_SAME_DAY`, `location_stale`, `instant_paused` and `on_leave`.
+  These describe general readiness. A particular job still needs area, distance and capacity checks.
+
+**Booking behaviour**
+
+Instant service offers use fresh GPS, an online session, 2/4/6 km bands and a 30-second maximum
+per initial offer within the existing search deadline. Weekly hours apply to scheduled jobs.
+Leave and reservations still block instant jobs. Scheduled bookings retain direct assignment.
+Operations sees travel band, reserved minutes and last attempt in the ranking snapshot.
+Project visits use approved project capabilities. Quotes and crew invitations have no technician
+session prerequisite. Crew checks include daily absences and existing assignments across agencies.
+
 ## 1.140.0 - Pricing and GST: tax on top of the price (15 December 2026)
 
 Fixed-price home visits can now charge GST on top of the price, instead of inside it. A client
@@ -1993,6 +2316,7 @@ snapshots `transport_paise`, `transport_fee_percent` and `transport_fee_paise`;
   `AWAITING_TRANSPORT_QUOTE`, which changed its generated name). No app referenced it by name.
 - Removed: none. `pickup_or_delivery_mode` was a free string that the server always forced to
   `PICKUP`; it is now the `RentalBookingModeEnum` choice and `DELIVERY` is honoured.
+
 ## 1.67.0 - Native apps sign in with a bearer session
 
 The phone apps use the same Django session as the web, carried as `Authorization: Bearer`
@@ -2008,8 +2332,6 @@ instead of a cookie. Four endpoints publish that:
   and where to get the store update.
 
 - Removed: none.
-
-
 
 ## 1.66.0 - A requested price reduction becomes an overall estimate discount
 
@@ -4706,7 +5028,6 @@ should keep the header as their primary calibration source — it refreshes on e
 tracks drift — and treat `server_now` as the more precise reading where an endpoint publishes it.
 
 Migration note: regenerate clients at 1.11.0. No existing call site requires changes.
-
 
 ## 1.10.0 - Booking Group payments, unit refunds and financial documents
 

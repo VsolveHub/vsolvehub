@@ -9,6 +9,7 @@ export { readSessionToken, writeSessionToken, deleteSessionToken } from "./auth/
 export { useMobileOtpFlow } from "./auth/use-mobile-otp-flow";
 export type { MobileOtpFlow } from "./auth/use-mobile-otp-flow";
 export { useMobileLogout } from "./auth/use-mobile-logout";
+export { onBeforeSignOut } from "./auth/before-sign-out";
 
 export {
   WHATSAPP_UPDATES_PURPOSE,

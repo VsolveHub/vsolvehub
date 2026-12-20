@@ -1,6 +1,6 @@
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import type { Page } from "@vsolve/query/native";
+import type { Page, PaymentFunding } from "@vsolve/query/native";
 
 import type {
   CreateBookingRequest,
@@ -128,6 +128,7 @@ export function bookRental(payload: CreateBookingRequest): Promise<RentalBooking
       ...(mode === "DELIVERY" && payload.delivery_address ? { delivery_address: payload.delivery_address } : {}),
       delivery_note: mode === "DELIVERY" ? (payload.delivery_note ?? "") : "",
       notes: payload.notes ?? "",
+      ...payload.funding,
     },
   });
 }
@@ -141,10 +142,12 @@ export function rentalTransportAction(
   bookingId: string,
   action: "accept" | "reject" | "switch-to-pickup",
   note = "",
+  /** For `accept` and `switch-to-pickup`, which start the payment. */
+  funding?: PaymentFunding,
 ): Promise<unknown> {
   return callRentalApi<unknown>("POST", "/api/v1/me/rentals/{booking_id}/transport/{action}", {
     params: { path: { booking_id: bookingId, action } },
-    body: { note },
+    body: { note, ...funding },
   });
 }
 

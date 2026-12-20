@@ -226,7 +226,11 @@ def test_matching_exhaustion_is_explicit_and_charges_nothing(world: M2World) -> 
         actor=world.customer,
         slot_ids=[slot_id],
     )
-    PartnerAvailabilityRule.objects.all().delete()
+    # No vendor can take it: every capability is suspended. Removing weekly hours no longer
+    # exhausts supply, since project-only work needs none (see the project-only test below).
+    PartnerCapability.objects.update(
+        status=PartnerCapability.Status.SUSPENDED, suspension_reason_code="under-review"
+    )
     services.submit_requirement(
         requirement=requirement,
         actor=world.customer,
@@ -334,3 +338,23 @@ def test_nothing_held_publishes_no_hold_end(world: M2World) -> None:
     requirement = _draft_with_plan(world, size=1)
 
     assert access.visit_plan_hold_expires_at(requirement) is None
+
+
+def test_project_only_vendor_needs_no_technician_link_or_online_session(world: M2World) -> None:
+    requirement = _draft_with_plan(world, size=1)
+    PartnerService.objects.filter(variant=world.project_variant).delete()
+    PartnerAvailabilityRule.objects.filter(service_area=world.area).delete()
+    for vendor in (world.vendor, world.other_vendor):
+        vendor.online_sessions.all().delete()
+    visit_slots.choose_customer_visit_slots(
+        requirement_id=requirement.id,
+        actor=world.customer,
+        slot_ids=_available_slot_ids(requirement, count=1),
+    )
+    services.submit_requirement(requirement=requirement, actor=world.customer, allow_duplicate=True)
+    matching.open_matching_on_submission(requirement_id=requirement.id)
+    assert set(
+        VendorInvitation.objects.filter(requirement=requirement).values_list(
+            "partner_id", flat=True
+        )
+    ) == {world.vendor.id, world.other_vendor.id}

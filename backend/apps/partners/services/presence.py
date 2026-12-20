@@ -7,7 +7,8 @@ pass lives here too, as does the coarse location capture that instant matching r
 
 import logging
 import uuid
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import cast
 
@@ -19,8 +20,12 @@ from django.utils import timezone
 from apps.assignments.models import DispatchOffer
 from apps.identity.account_status import account_is_closing
 from apps.identity.models import User
+from apps.locations.models import ServiceArea
+from apps.partners.dispatch import instant_status, off_today, phone_subscriptions
 from apps.partners.exceptions import (
     PartnerEligibilityError,
+    PartnerLocationStaleError,
+    PartnerPresenceEndedError,
     PartnerPresenceError,
     PartnerPushSubscriptionConflictError,
 )
@@ -74,21 +79,7 @@ def partner_reachable_on_phone(partner_id: uuid.UUID) -> bool:
     phone rings for an offer does not need the app open to be offered one.
     """
 
-    if getattr(settings, "MOBILE_PUSH_PROVIDER", "") != "onesignal":
-        return False
-    return (
-        PartnerPushSubscription.objects.filter(
-            partner_id=partner_id,
-            platform__in=(
-                PartnerPushSubscription.Platform.ANDROID,
-                PartnerPushSubscription.Platform.IOS,
-            ),
-            is_active=True,
-            opted_in=True,
-        )
-        .exclude(permission_state__iexact="denied")
-        .exists()
-    )
+    return phone_subscriptions().filter(partner_id=partner_id).exists()
 
 
 def _presence_ttl_seconds(partner_id: uuid.UUID) -> int:
@@ -144,6 +135,77 @@ def _working_area_link(
     return next((link for link in links if link.service_area_id == requested_id), links[0])
 
 
+#: How far ahead of the server a phone's capture time may run. The app converts capture times to
+#: server time with the offset it keeps from `server_now`, so more than this is a broken clock.
+_CAPTURE_CLOCK_SKEW = timedelta(seconds=60)
+
+
+@dataclass(frozen=True)
+class _LocationFix:
+    latitude: Decimal
+    longitude: Decimal
+    accuracy_m: int
+    consent_version: str
+    captured_at: datetime
+    #: False for a client that sent no capture time (the web, older app builds): its fix was read
+    #: just before the request, so it is stamped now and always replaces the stored one, as before.
+    reported_capture_time: bool
+
+
+def _capture_time(captured_at: datetime | None, now: datetime) -> datetime | None:
+    """When a fix was taken, or None when it cannot count as the Partner's live position.
+
+    A fix older than `PARTNER_LOCATION_STALE_SECONDS`, or stamped by a clock running ahead, is a
+    replayed or cached reading. It is never recorded, so it can never make a Partner look fresh.
+    A capture time slightly ahead is clamped to now, which is what dispatch freshness expects.
+    """
+
+    if captured_at is None:
+        return now
+    if captured_at > now + _CAPTURE_CLOCK_SKEW:
+        return None
+    if now - captured_at > timedelta(seconds=settings.PARTNER_LOCATION_STALE_SECONDS):
+        return None
+    return min(captured_at, now)
+
+
+def _record_location(
+    *, partner: PartnerProfile, service_area: ServiceArea, fix: _LocationFix
+) -> bool:
+    """Store a fix unless the one on record was captured later. Returns whether it was stored.
+
+    Callers hold the Partner's application row lock (`_application_for_update`), so two updates
+    from one Partner never interleave here. A delayed, repeated or out-of-order update is
+    therefore accepted and changes nothing, instead of moving the Partner back in time.
+    """
+
+    stored_at = (
+        PartnerLocation.objects.filter(partner=partner)
+        .values_list("captured_at", flat=True)
+        .first()
+    )
+    if fix.reported_capture_time and stored_at is not None and stored_at >= fix.captured_at:
+        return False
+    PartnerLocation.objects.update_or_create(
+        partner=partner,
+        defaults={
+            "service_area": service_area,
+            "latitude": fix.latitude.quantize(COORDINATE_QUANTUM, rounding=ROUND_HALF_UP),
+            "longitude": fix.longitude.quantize(COORDINATE_QUANTUM, rounding=ROUND_HALF_UP),
+            "accuracy_m": fix.accuracy_m,
+            "purpose": PartnerLocation.Purpose.INSTANT_MATCHING,
+            "consent_version": fix.consent_version,
+            "captured_at": fix.captured_at,
+        },
+    )
+    return True
+
+
+def _assert_accurate(accuracy_m: int) -> None:
+    if not 0 < accuracy_m <= settings.PARTNER_LOCATION_MAX_ACCURACY_METERS:
+        raise PartnerPresenceError("Location accuracy is too low. Move outside and try again.")
+
+
 def go_online(
     *,
     user: User,
@@ -152,10 +214,22 @@ def go_online(
     accuracy_m: int,
     consent_version: str,
     service_area_id: uuid.UUID | None = None,
+    captured_at: datetime | None = None,
 ) -> PartnerOnlineSession:
-    if accuracy_m > settings.PARTNER_LOCATION_MAX_ACCURACY_METERS:
-        raise PartnerPresenceError("Location accuracy is too low. Move outside and try again.")
+    _assert_accurate(accuracy_m)
     now = timezone.now()
+    fix_time = _capture_time(captured_at, now)
+    if fix_time is None:
+        # Going online promises live work nearby, so it needs a live position, never an old one.
+        raise PartnerLocationStaleError
+    fix = _LocationFix(
+        latitude=latitude,
+        longitude=longitude,
+        accuracy_m=accuracy_m,
+        consent_version=consent_version,
+        captured_at=fix_time,
+        reported_capture_time=captured_at is not None,
+    )
     with transaction.atomic():
         application = _application_for_update(user)
         _assert_operational_eligibility(application)
@@ -163,27 +237,6 @@ def go_online(
             partner_id=application.partner_id,
             requested_id=service_area_id,
         )
-
-        if getattr(settings, "FEATURE_PUSH_GATED_INSTANT", False):
-            active_shift = (
-                PartnerShift.objects.select_for_update()
-                .filter(partner=application.partner, ended_at__isnull=True)
-                .first()
-            )
-            duration_hours = getattr(settings, "PARTNER_SHIFT_DEFAULT_DURATION_HOURS", 8)
-            if active_shift is None:
-                PartnerShift.objects.create(
-                    partner=application.partner,
-                    service_area=area_link.service_area,
-                    started_at=now,
-                    scheduled_end_at=now + timedelta(hours=duration_hours),
-                    last_active_at=now,
-                )
-            else:
-                if active_shift.service_area_id != area_link.service_area_id:
-                    active_shift.service_area = area_link.service_area
-                active_shift.last_active_at = now
-                active_shift.save(update_fields=("service_area", "last_active_at", "updated_at"))
 
         current = (
             PartnerOnlineSession.objects.select_for_update()
@@ -195,18 +248,7 @@ def go_online(
             current.end_reason = PartnerOnlineSession.EndReason.REPLACED
             current.save(update_fields=("ended_at", "end_reason"))
 
-        PartnerLocation.objects.update_or_create(
-            partner=application.partner,
-            defaults={
-                "service_area": area_link.service_area,
-                "latitude": latitude.quantize(COORDINATE_QUANTUM, rounding=ROUND_HALF_UP),
-                "longitude": longitude.quantize(COORDINATE_QUANTUM, rounding=ROUND_HALF_UP),
-                "accuracy_m": accuracy_m,
-                "purpose": PartnerLocation.Purpose.INSTANT_MATCHING,
-                "consent_version": consent_version,
-                "captured_at": now,
-            },
-        )
+        _record_location(partner=application.partner, service_area=area_link.service_area, fix=fix)
         session = PartnerOnlineSession.objects.create(
             partner=application.partner,
             service_area=area_link.service_area,
@@ -225,6 +267,77 @@ def go_online(
     return session
 
 
+def _presence_is_held(session: PartnerOnlineSession) -> bool:
+    """Whether the Redis presence key still belongs to this session."""
+
+    try:
+        payload = cache.get(presence_cache_key(session.partner_id))
+    except Exception as exc:
+        raise PartnerPresenceError(
+            "Instant availability is temporarily unavailable. Try again.",
+            retryable=True,
+        ) from exc
+    return isinstance(payload, dict) and str(payload.get("session_id")) == str(session.id)
+
+
+def _live_session(*, partner_id: uuid.UUID, session_id: uuid.UUID) -> PartnerOnlineSession:
+    """The Partner's open session, or `PartnerPresenceEndedError` saying why it is over.
+
+    A session whose presence key has lapsed, or now names another session, is over even if the
+    reconciliation sweep has not closed its row yet: a late heartbeat must not bring it back.
+    The sweep closes the row within a minute and tells a phone Partner they went offline.
+    """
+
+    session = (
+        PartnerOnlineSession.objects.filter(id=session_id, partner_id=partner_id)
+        .select_related("partner", "service_area")
+        .first()
+    )
+    if session is None:
+        raise PartnerPresenceEndedError(end_reason=None)
+    if session.ended_at is not None:
+        raise PartnerPresenceEndedError(end_reason=session.end_reason)
+    if not _presence_is_held(session):
+        raise PartnerPresenceEndedError(end_reason=PartnerOnlineSession.EndReason.PRESENCE_EXPIRED)
+    return session
+
+
+def _heartbeat_fix(
+    *,
+    latitude: Decimal | None,
+    longitude: Decimal | None,
+    accuracy_m: int | None,
+    consent_version: str | None,
+    captured_at: datetime | None,
+) -> _LocationFix | None:
+    """The fix a heartbeat carries, or None when it carries none that can count as live.
+
+    A heartbeat without coordinates only keeps the session alive; it never freshens the
+    location. A stale or future-dated fix is treated the same way, so the device is still known
+    to be reachable while dispatch keeps seeing the last genuinely fresh position.
+    """
+
+    location_values = (latitude, longitude, accuracy_m, consent_version)
+    if all(value is None for value in location_values):
+        if captured_at is not None:
+            raise PartnerPresenceError("A capture time needs a location.")
+        return None
+    if any(value is None for value in location_values):
+        raise PartnerPresenceError("A location refresh is incomplete.")
+    _assert_accurate(cast(int, accuracy_m))
+    fix_time = _capture_time(captured_at, timezone.now())
+    if fix_time is None:
+        return None
+    return _LocationFix(
+        latitude=cast(Decimal, latitude),
+        longitude=cast(Decimal, longitude),
+        accuracy_m=cast(int, accuracy_m),
+        consent_version=cast(str, consent_version),
+        captured_at=fix_time,
+        reported_capture_time=captured_at is not None,
+    )
+
+
 @transaction.atomic
 def heartbeat_presence(
     *,
@@ -234,60 +347,33 @@ def heartbeat_presence(
     longitude: Decimal | None = None,
     accuracy_m: int | None = None,
     consent_version: str | None = None,
+    captured_at: datetime | None = None,
 ) -> PartnerOnlineSession:
+    """Keep an online session alive, and record the fix it carries when that fix is live.
+
+    Each heartbeat renews presence for the full TTL, so a phone reporting in the background stays
+    online for as long as it keeps reporting; the background TTL only ends a session that has
+    gone quiet. Location freshness is separate and never stretched: dispatch still needs a fix
+    no older than `PARTNER_LOCATION_STALE_SECONDS`.
+    """
+
     # Atomic because `_application_for_update` takes a row lock, and Django
     # refuses `select_for_update` in autocommit. Its absence here made every
     # heartbeat a 500 while `go_online` and `go_offline`, which open one,
     # worked — so presence could be entered and never held.
     application = _application_for_update(user)
     _assert_operational_eligibility(application)
-    session = (
-        PartnerOnlineSession.objects.filter(
-            id=session_id,
-            partner=application.partner,
-            ended_at__isnull=True,
-        )
-        .select_related("partner", "service_area")
-        .first()
+    session = _live_session(partner_id=application.partner_id, session_id=session_id)
+    fix = _heartbeat_fix(
+        latitude=latitude,
+        longitude=longitude,
+        accuracy_m=accuracy_m,
+        consent_version=consent_version,
+        captured_at=captured_at,
     )
-    if session is None:
-        raise PartnerPresenceError("This online session has expired. Go online again.")
-    location_values = (latitude, longitude, accuracy_m, consent_version)
-    if any(value is not None for value in location_values):
-        if any(value is None for value in location_values):
-            raise PartnerPresenceError("A location refresh is incomplete.")
-        current_latitude = cast(Decimal, latitude)
-        current_longitude = cast(Decimal, longitude)
-        current_accuracy_m = cast(int, accuracy_m)
-        current_consent_version = cast(str, consent_version)
-        if current_accuracy_m > settings.PARTNER_LOCATION_MAX_ACCURACY_METERS:
-            raise PartnerPresenceError("Location accuracy is too low. Move outside and try again.")
-        now = timezone.now()
-        PartnerLocation.objects.update_or_create(
-            partner=application.partner,
-            defaults={
-                "service_area": session.service_area,
-                "latitude": current_latitude.quantize(
-                    COORDINATE_QUANTUM,
-                    rounding=ROUND_HALF_UP,
-                ),
-                "longitude": current_longitude.quantize(
-                    COORDINATE_QUANTUM,
-                    rounding=ROUND_HALF_UP,
-                ),
-                "accuracy_m": current_accuracy_m,
-                "purpose": PartnerLocation.Purpose.INSTANT_MATCHING,
-                "consent_version": current_consent_version,
-                "captured_at": now,
-            },
-        )
+    if fix is not None:
+        _record_location(partner=application.partner, service_area=session.service_area, fix=fix)
     _publish_presence(session)
-
-    if getattr(settings, "FEATURE_PUSH_GATED_INSTANT", False):
-        PartnerShift.objects.filter(
-            partner=application.partner,
-            ended_at__isnull=True,
-        ).update(last_active_at=timezone.now())
 
     persistence_cutoff = timezone.now() - timedelta(
         seconds=settings.PARTNER_PRESENCE_DB_TOUCH_SECONDS,
@@ -316,15 +402,7 @@ def go_offline(*, user: User, session_id: uuid.UUID) -> None:
         session.ended_at = now
         session.end_reason = PartnerOnlineSession.EndReason.PARTNER_OFFLINE
         session.save(update_fields=("ended_at", "end_reason"))
-
-    if getattr(settings, "FEATURE_PUSH_GATED_INSTANT", False):
-        PartnerShift.objects.filter(
-            partner=application.partner,
-            ended_at__isnull=True,
-        ).update(
-            ended_at=now,
-            end_reason=PartnerShift.EndReason.PARTNER_LOGOUT,
-        )
+        _release_live_instant_offers(partner_id=application.partner_id, now=now)
 
     try:
         cache.delete(presence_cache_key(application.partner_id))
@@ -333,6 +411,45 @@ def go_offline(*, user: User, session_id: uuid.UUID) -> None:
             "Offline status is saved, but presence cleanup is still retrying.",
             retryable=True,
         ) from exc
+
+
+def _release_live_instant_offers(*, partner_id: uuid.UUID, now: datetime) -> None:
+    """A partner who goes offline cannot accept, so the customer's search moves on now.
+
+    Their unanswered instant offers are closed at once instead of running out their 30 seconds;
+    the dispatch reconcile then expires them and offers the job to the next candidate. Accepting
+    is refused for an expired offer, so a late tap from another device cannot revive it. An
+    offer for a scheduled job (made by Operations) does not depend on being online and stays.
+    """
+    from apps.assignments.models import PartnerOffer  # noqa: PLC0415
+    from apps.carts.models import BookingGroup  # noqa: PLC0415
+
+    live = PartnerOffer.objects.filter(
+        partner_id=partner_id,
+        status=PartnerOffer.Status.OFFERED,
+        fulfilment_unit__booking_group__booking_mode=BookingGroup.BookingMode.INSTANT,
+        expires_at__gt=now,
+    )
+    group_ids = {
+        str(group_id)
+        for group_id in live.values_list("fulfilment_unit__booking_group_id", flat=True)
+        if group_id is not None
+    }
+    if not group_ids:
+        return
+    live.update(expires_at=now)
+
+    def _reconcile() -> None:
+        from apps.assignments.tasks import reconcile_one_booking_group_dispatch  # noqa: PLC0415
+
+        for group_id in group_ids:
+            try:
+                reconcile_one_booking_group_dispatch.delay(group_id)
+            except Exception:
+                # The ten-second dispatch sweep picks the group up anyway.
+                logger.warning("offer_release_enqueue_failed", extra={"group_id": group_id})
+
+    transaction.on_commit(_reconcile)
 
 
 def _tell_partner_they_are_offline(
@@ -369,6 +486,7 @@ def end_presence_after_missed_offers(*, partner_id: uuid.UUID) -> bool:
 
     # Local: `assignments` builds on `partners`, so a module-level import would cycle.
     from apps.assignments.models import PartnerOffer  # noqa: PLC0415
+    from apps.notifications.models import NotificationIntent  # noqa: PLC0415
 
     limit = int(settings.PARTNER_MAX_CONSECUTIVE_MISSED_OFFERS)
     if limit <= 0:
@@ -381,15 +499,26 @@ def end_presence_after_missed_offers(*, partner_id: uuid.UUID) -> bool:
     )
     if session is None:
         return False
-    recent = list(
+    offers = list(
         PartnerOffer.objects.filter(
             partner_id=partner_id,
             fulfilment_unit__isnull=False,
             created_at__gte=session.started_at,
         )
         .order_by("-created_at", "-id")
-        .values_list("status", flat=True)[:limit]
+        .values_list("id", "status")[: limit * 5]
     )
+    # An offer whose alert the platform failed to deliver (provider failure, kill switch) is not
+    # the partner's miss: it neither counts towards the limit nor breaks the streak.
+    undelivered = set(
+        NotificationIntent.objects.filter(
+            idempotency_key__in=[f"offer-created:{offer_id}" for offer_id, _ in offers],
+            status__in=(NotificationIntent.Status.FAILED, NotificationIntent.Status.SUPPRESSED),
+        ).values_list("idempotency_key", flat=True)
+    )
+    recent = [
+        status for offer_id, status in offers if f"offer-created:{offer_id}" not in undelivered
+    ][:limit]
     if len(recent) < limit or any(status != PartnerOffer.Status.EXPIRED for status in recent):
         return False
     session.ended_at = timezone.now()
@@ -439,6 +568,8 @@ def expire_missing_presence_sessions(*, batch_size: int = 500) -> int:
     )
     # A phone Partner was online in the background, so they would not notice being dropped.
     # A browser Partner closed the tab; telling them is noise, so they are not told.
+    # A phone reporting its location in the background renews presence with every report, so
+    # only a phone that stopped reporting (and was not opened) for the whole TTL gets here.
     hours = max(1, int(settings.PARTNER_PRESENCE_BACKGROUND_TTL_SECONDS) // 3600)
     for session in PartnerOnlineSession.objects.filter(
         id__in=expired_ids,
@@ -448,9 +579,74 @@ def expire_missing_presence_sessions(*, batch_size: int = 500) -> int:
             _tell_partner_they_are_offline(
                 partner=session.partner,
                 session_id=session.id,
-                reason=f"You had not opened the app for {hours} hours.",
+                reason=f"We had not heard from your phone for {hours} hours.",
             )
     return ended
+
+
+def remind_partners_to_refresh_location(*, batch_size: int = 500) -> int:
+    """Tell a phone Partner, once, that their location has stopped arriving.
+
+    Online in the background, the app reports a fix every ten minutes or so. When none has
+    arrived for `PARTNER_LOCATION_REMINDER_SECONDS` (Android stopped the app, location was
+    switched off), instant jobs are about to stop reaching them at
+    `PARTNER_LOCATION_STALE_SECONDS`. The idempotency key names the fix that went quiet, so a
+    Partner whose updates keep arriving is never reminded, one incident is reminded once, and a
+    later incident is reminded again. A Partner who could not get instant jobs anyway (paused
+    after missed visits, or on a day off in every area) is not told to refresh. Returns how many
+    reminders were newly requested.
+    """
+
+    from apps.notifications.models import NotificationIntent  # noqa: PLC0415
+    from apps.notifications.services import request_notification  # noqa: PLC0415
+
+    now = timezone.now()
+    quiet_since = now - timedelta(seconds=settings.PARTNER_LOCATION_REMINDER_SECONDS)
+    sessions = list(
+        PartnerOnlineSession.objects.filter(
+            ended_at__isnull=True,
+            partner__latest_location__captured_at__lte=quiet_since,
+            partner_id__in=phone_subscriptions().values("partner_id"),
+            partner__user__isnull=False,
+        )
+        .exclude(partner__instant_paused_until__gt=now)
+        .select_related("partner", "partner__latest_location")
+        .order_by("started_at")[:batch_size]
+    )
+    keys = {
+        session.id: (
+            f"location-refresh:{session.id}:"
+            f"{int(session.partner.latest_location.captured_at.timestamp())}"
+        )
+        for session in sessions
+    }
+    already = set(
+        NotificationIntent.objects.filter(idempotency_key__in=keys.values()).values_list(
+            "idempotency_key", flat=True
+        )
+    )
+    sent = 0
+    for session in sessions:
+        key = keys[session.id]
+        if key in already or off_today(session.partner, now):
+            continue
+        try:
+            request_notification(
+                recipient_id=session.partner.user_id,
+                purpose="partner.location_refresh",
+                channel="IN_APP",
+                audience="PARTNER",
+                template_code="partner_location_refresh",
+                idempotency_key=key,
+            )
+        except Exception:
+            # One Partner's failed notice must not stop the others' reminders.
+            logger.exception(
+                "partner_location_reminder_failed", extra={"session_id": str(session.id)}
+            )
+            continue
+        sent += 1
+    return sent
 
 
 def expire_expired_shifts() -> int:
@@ -623,20 +819,5 @@ def sync_partner_push_subscription(
         },
     )
 
-    has_active_shift = PartnerShift.objects.filter(
-        partner=profile,
-        ended_at__isnull=True,
-        scheduled_end_at__gt=now,
-    ).exists()
-    has_active_sub = PartnerPushSubscription.objects.filter(
-        partner=profile,
-        is_active=True,
-    ).exists()
-    max_age = getattr(settings, "PARTNER_LOCATION_MAX_AGE_MINUTES", 30)
-    has_fresh_loc = PartnerLocation.objects.filter(
-        partner=profile,
-        captured_at__gte=now - timedelta(minutes=max_age),
-    ).exists()
-
-    instant_eligible = bool(has_active_shift and has_active_sub and has_fresh_loc)
+    instant_eligible = instant_status(profile) is None
     return subscription, instant_eligible, created

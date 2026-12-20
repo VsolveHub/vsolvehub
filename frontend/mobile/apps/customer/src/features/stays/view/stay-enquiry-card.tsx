@@ -28,6 +28,9 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
   const [confirming, setConfirming] = useState(false);
   const statusInfo = getEnquiryStatusBadge(enquiry.status);
   const cancellable = canCancelStayEnquiry(enquiry.status);
+  const ownerShown =
+    Boolean(enquiry.host_phone) ||
+    ["SUBMITTED", "RESPONDED", "CONFIRMED"].includes(enquiry.status ?? "");
   const guestCount = enquiry.guest_count ?? 1;
   const duration = enquiry.stay_length
     ? stayLengthLabel(enquiry.stay_length, pricePeriodOf(enquiry.price_period))
@@ -89,7 +92,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
         </View>
       </View>
 
-      {enquiry.host_phone ? (
+      {ownerShown ? (
         <View className="mt-4 gap-2">
           {enquiry.status === "SUBMITTED" ? (
             <Text className="text-xs font-medium text-text">
@@ -124,11 +127,6 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
           </View>
           <Text className="mt-1 text-xs leading-relaxed text-success-text">{enquiry.host_response}</Text>
         </View>
-      ) : enquiry.status === "SUBMITTED" && !enquiry.host_phone ? (
-        <View className="mt-3 flex-row items-start gap-2">
-          <Clock size={14} color={COLOR_TOKENS.textSecondary} />
-          <Text className="flex-1 text-xs text-text-secondary">The owner will call you shortly.</Text>
-        </View>
       ) : null}
 
       {cancellable ? (
@@ -153,7 +151,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
           ) : null}
         </View>
       ) : null}
-      {enquiry.status === "CONFIRMED" ? (
+      {enquiry.status === "CONFIRMED" || enquiry.status==="COMPLETED" ? (
         <Pressable
           accessibilityRole="link"
           onPress={() => router.push(`/stays/${enquiry.property_slug}?review=1` as never)}

@@ -6,7 +6,7 @@ export type PortalVisit = Schemas["PartnerStayVisit"];
 export const VISIT_FILTER_STATUSES = {
   REQUESTED: "REQUESTED",
   ACCEPTED: "ACCEPTED",
-  CLOSED: "DECLINED,CANCELLED,EXPIRED",
+  CLOSED: "DECLINED,CANCELLED,EXPIRED,COMPLETED,NO_SHOW",
 } as const;
 export type VisitFilter = keyof typeof VISIT_FILTER_STATUSES;
 export const VISIT_DECLINE_REASONS = [
@@ -24,6 +24,6 @@ export function fetchVisitsPage(status: string, cursor?: string) {
 export function updateVisit(id: string, action: "accept" | "decline", reason: VisitReason = "", note = "") {
   return request(() => getApiClient().POST<PortalVisit>("/api/v1/partner/stays/visits/{visit_id}/{action}", { params: { path: { visit_id: id, action } }, body: { reason, note } }));
 }
-export function bookVisitRoom(roomId: string, visitId: string) {
-  return request(() => getApiClient().POST<Schemas["Room"]>("/api/v1/partner/stays/rooms/{room_id}/{action}", { params: { path: { room_id: roomId, action: "book" } }, body: { visit_id: visitId } }));
+export function bookVisitRoom(roomId: string, visitId: string, dates: import('./queries').BookingBody) {
+  return request(() => getApiClient().POST<Schemas["Room"]>("/api/v1/partner/stays/rooms/{room_id}/{action}", { params: { path: { room_id: roomId, action: "book" } }, body: { ...dates, visit_id: visitId } }));
 }

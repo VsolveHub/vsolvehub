@@ -12,6 +12,7 @@ from django.utils import timezone
 from rest_framework import status
 
 from apps.commerce.models import PaymentAttempt
+from apps.commerce.services.customer_payments import ReferenceKind, load_customer_payment
 from apps.payouts.models import PartnerLedgerEntry
 from apps.rental import transport
 from apps.rental.models import (
@@ -268,6 +269,25 @@ def test_accept_starts_one_payment_for_rent_fee_deposit_and_transport(rental_wor
     assert attempt.purpose == PaymentAttempt.Purpose.A7_RENTAL_BOOKING
     assert attempt.amount_paise == rent + fee + DEPOSIT + QUOTE
     assert booking.deposit.payment_attempt_id == attempt.id
+
+
+def test_the_payment_preview_prices_the_quote_before_it_is_accepted(rental_world):
+    """The customer picks a coupon and V Coins before accepting, on the total they will pay."""
+    customer = rental_world["customer"]
+    booking = _request(rental_world)
+
+    def shown():
+        return load_customer_payment(
+            kind=ReferenceKind.RENTAL_BOOKING, reference_id=booking.id, customer=customer
+        ).amount_paise
+
+    without_transport = shown()
+    _quote(rental_world, booking)
+    assert shown() == without_transport + QUOTE
+
+    booking = transport.accept_quote(booking=booking, customer=customer)
+    attempt = PaymentAttempt.objects.get(id=booking.deposit.payment_attempt_id)
+    assert attempt.amount_paise == shown() == without_transport + QUOTE
 
 
 def test_accept_twice_charges_once(rental_world):

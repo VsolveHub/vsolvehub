@@ -1,9 +1,10 @@
 "use client";
 
-import { presetPeriods } from "@vsolve/query/partner-hours";
-import { Badge, Button, useT } from "@vsolve/ui";
+import { presetPeriods, simpleWeek, suggestedWeek, toggleDay, validClock } from "@vsolve/query/partner-hours";
+import { Choice } from "./choice";
+import { Badge, Button, Input, useT } from "@vsolve/ui";
 import { Plus, Trash2, X, Clock, Edit2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { WEEKDAY_KEYS, scheduleProblems, weeklyHours, type DraftPeriod, type PeriodProblem } from "../model/schedule";
@@ -26,7 +27,21 @@ export interface ServiceAreaOption {
 export interface AvailabilityEditorProps {
   areas: readonly ServiceAreaOption[];
   initialPeriods: readonly DraftPeriod[];
-  onSave: (periods: readonly DraftPeriod[]) => Promise<void> | void;
+  /**
+   * `agreeing` is true only when the partner ticked the agreement to automatic scheduled jobs in
+   * this form: the caller sends `scheduled_consent: true` with the save (contract 1.143.0).
+   */
+  onSave: (
+    periods: readonly DraftPeriod[],
+    instantOnly: boolean,
+    edited: boolean,
+    agreeing: boolean,
+  ) => Promise<void>;
+  instantOnly?: boolean;
+  /** The partner already holds the current agreement (`scheduled_consent_at` is set). */
+  agreed?: boolean;
+  exempt?: boolean;
+  missing?: boolean;
   isSaving?: boolean;
   saveError?: string | null;
   /** Where Back and Continue go: the steps either side of hours, for this Partner's track. */
@@ -34,7 +49,6 @@ export interface AvailabilityEditorProps {
   nextHref: string;
   /** An older draft had different hours per area; saving writes one set to all of them. */
   differed?: boolean;
-  autoSaveOnLeave?: boolean;
 }
 
 type ModalShiftState = {
@@ -57,16 +71,36 @@ export function AvailabilityEditor({
   backHref,
   nextHref,
   differed = false,
-  autoSaveOnLeave = true,
+  instantOnly = false,
+  agreed = false,
+  exempt = false,
+  missing = false,
 }: AvailabilityEditorProps) {
   const router = useRouter();
   const [baseline, setBaseline] = useState<readonly DraftPeriod[]>(initialPeriods);
-  const [periods, setPeriods] = useState<DraftPeriod[]>([...initialPeriods]);
+  const areaId = areas[0]?.id;
+  const [periods, setPeriods] = useState<DraftPeriod[]>(() =>
+    initialPeriods.length || !areaId || exempt ? [...initialPeriods] : suggestedWeek(areaId));
+  const [advanced, setAdvanced] = useState(!simpleWeek(initialPeriods));
+  const [mode, setMode] = useState<boolean | null>(null);
+  const onlyInstant = mode ?? instantOnly;
+  const [confirmed, setConfirmed] = useState(false);
+  // Never pre-ticked: scheduled jobs reach a partner only after they tick this themselves.
+  const [consent, setConsent] = useState(false);
+  const needsAgreement = !onlyInstant && !agreed;
+  const agreeing = needsAgreement && consent;
+  const [lastRange, setLastRange] = useState(() => periods[0]);
+  const start = periods[0]?.startsAt ?? lastRange?.startsAt ?? "";
+  const end = periods[0]?.endsAt ?? lastRange?.endsAt ?? "";
+  const invalidTime = periods.some(p => !validClock(p.startsAt) || !validClock(p.endsAt));
+  const changeTime = (part: "startsAt" | "endsAt", value: string) =>
+    setPeriods(current => current.map(p => ({ ...p, [part]: value })));
   const [observedInitial, setObservedInitial] = useState(initialPeriods);
   // A new server snapshot may update a pristine form, never a draft the partner edited.
   if (JSON.stringify(initialPeriods) !== JSON.stringify(observedInitial)) {
     setObservedInitial(initialPeriods);
     if (JSON.stringify(periods) === JSON.stringify(baseline)) {
+      setAdvanced(!simpleWeek(initialPeriods));
       setPeriods([...initialPeriods]);
       setBaseline(initialPeriods);
     }
@@ -77,29 +111,17 @@ export function AvailabilityEditor({
 
   const problems = useMemo(() => scheduleProblems(periods), [periods]);
   const hours = weeklyHours(periods);
-  const hasProblems = problems.size > 0;
-  const hasChanges = JSON.stringify(periods) !== JSON.stringify(baseline);
-
-  // Keep ref for auto-saving on unmount
-  const stateRef = useRef({ periods, hasChanges, hasProblems, onSave });
-  useEffect(() => {
-    stateRef.current = { periods, hasChanges, hasProblems, onSave };
-  });
-
-  useEffect(() => {
-    return () => {
-      const current = stateRef.current;
-      if (autoSaveOnLeave && current.hasChanges && !current.hasProblems) {
-        void current.onSave(current.periods);
-      }
-    };
-  }, [autoSaveOnLeave]);
+  const edited = JSON.stringify(periods) !== JSON.stringify(baseline);
+  const needsConfirmation = differed && edited;
+  const skip = exempt || !areaId;
+  const hasProblems = !skip && !onlyInstant && (problems.size > 0 || invalidTime || !periods.length || (needsConfirmation && !confirmed) || (needsAgreement && !consent));
+  const hasChanges = !skip && (onlyInstant !== instantOnly || (!onlyInstant && (edited || missing || needsAgreement)));
 
   async function handleNavigate(href: string) {
     if (hasChanges && !hasProblems) {
       setNavigatingTo(href);
       try {
-        await onSave(periods);
+        await onSave(periods, onlyInstant, edited, agreeing);
         setBaseline(periods);
       } catch {
         setNavigatingTo(null);
@@ -181,13 +203,12 @@ export function AvailabilityEditor({
       return;
     }
 
-    // Every selected area, because Django needs hours for each one before it accepts the
-    // application. It used to fill only the first.
+    // ScheduleStep expands this one week across the selected areas on save.
     const stamp = Date.now();
     setPeriods(
       presetPeriods(
         type,
-        areas.map((area) => area.id),
+        [areas[0]!.id],
       ).map((period) => ({
         ...period,
         key: `preset-${period.serviceAreaId}-${period.weekday}-${stamp}`,
@@ -195,11 +216,11 @@ export function AvailabilityEditor({
     );
   }
 
-  if (areas.length === 0) {
+  if (skip) {
     return (
       <div className="flex flex-col gap-6 pb-24">
         <p className="rounded-control border border-line bg-surface p-4 text-sm text-text-secondary">
-          {t("apply.schedule.noHoursNeededYet")}
+          {t(areaId ? "prefs.exempt" : "apply.schedule.noHoursNeededYet")}
         </p>
         <ApplyDock>
           <div className="flex items-center justify-between gap-4">
@@ -217,6 +238,32 @@ export function AvailabilityEditor({
 
   return (
     <div className="flex flex-col gap-6 pb-24">
+      <div className="flex flex-row flex-wrap gap-2">
+        <Choice selected={!onlyInstant} label={t("prefs.scheduled")} disabled={isSaving} onPress={() => setMode(false)} />
+        <Choice selected={onlyInstant} label={t("prefs.instant")} disabled={isSaving} onPress={() => setMode(true)} />
+      </div>
+      <p className="rounded-control bg-action-surface p-3 text-sm text-text">{t(onlyInstant ? "prefs.instantNote" : "prefs.commit")}</p>
+      {!onlyInstant && <>
+      {agreed ? (
+        <p className="text-sm text-text-secondary">{t("prefs.agreed")}</p>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <label className={[
+            "flex items-start gap-3 rounded-control border p-3 cursor-pointer",
+            consent ? "border-action bg-selected-surface" : "border-line bg-surface",
+          ].join(" ")}>
+            <input
+              type="checkbox"
+              checked={consent}
+              disabled={isSaving}
+              onChange={(event) => setConsent(event.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded border-line-strong accent-action"
+            />
+            <span className="text-sm text-text break-words">{t("prefs.agree")}</span>
+          </label>
+          {!consent && <p className="text-xs text-text-secondary">{t("prefs.agreeNeeded")}</p>}
+        </div>
+      )}
       {/* Section Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-bold text-navy-900">{t("apply.schedule.weeklySchedule")}</h2>
@@ -234,6 +281,35 @@ export function AvailabilityEditor({
         </p>
       ) : null}
 
+      {needsConfirmation && <Choice label={t("prefs.replace")} selected={confirmed} onPress={() => setConfirmed(!confirmed)} />}
+      {!advanced ? (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-row flex-wrap gap-2">
+            {WEEKDAY_KEYS.map((key, weekday) => (
+              <Choice key={key} label={t(key)} disabled={isSaving}
+                selected={periods.some(p => p.weekday === weekday)}
+                onPress={() => {
+                  setLastRange(periods[0] ?? lastRange);
+                  setPeriods(toggleDay(periods, weekday, areaId, start, end));
+                }} />
+            ))}
+          </div>
+          {periods.length === 0 ? <p className="text-sm text-danger-text">{t("prefs.day")}</p> :
+          <div className="flex flex-row gap-3">
+            {(["startsAt", "endsAt"] as const).map(part => (
+              <div key={part} className="flex flex-1 flex-col gap-1">
+                <p className="text-sm font-semibold">{t("apply.schedule.modal." + part)}</p>
+                <Input value={part === "startsAt" ? start : end} disabled={isSaving}
+                  type="time" aria-label={t("apply.schedule.modal." + part)} maxLength={5}
+                  onChange={event => changeTime(part, event.target.value)} />
+              </div>
+            ))}
+          </div>}
+          {(invalidTime || problems.size > 0) && <p className="text-sm text-danger-text">{t("prefs.invalid")}</p>}
+          <Button variant="outline" onClick={() => setAdvanced(true)}>{t("prefs.advanced")}</Button>
+        </div>
+      ) : <>
+      {simpleWeek(periods) && periods.length > 0 && <Button variant="outline" onClick={() => setAdvanced(false)}>{t("prefs.simple")}</Button>}
       {/* Quick Schedule Presets */}
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -459,6 +535,8 @@ export function AvailabilityEditor({
         </div>
       )}
 
+      </>}
+      </>}
       {/* Validation error */}
       {saveError ? (
         <p role="alert" className="text-sm font-bold text-danger-text">
@@ -471,7 +549,7 @@ export function AvailabilityEditor({
           <Button
             variant="outline"
             size="lg"
-            onClick={() => void handleNavigate(backHref)}
+            onClick={() => router.push(backHref)}
             disabled={isSaving || navigatingTo !== null}
             loading={navigatingTo === backHref}
             className="shrink-0 font-bold text-sm px-3.5 sm:px-4"
@@ -484,7 +562,7 @@ export function AvailabilityEditor({
               <Button
                 variant="outline"
                 size="lg"
-                onClick={() => { void Promise.resolve(onSave(periods)).then(() => setBaseline(periods)).catch(() => {}); }}
+                onClick={() => { void Promise.resolve(onSave(periods, onlyInstant, edited, agreeing)).then(() => setBaseline(periods)).catch(() => {}); }}
                 disabled={hasProblems || isSaving || navigatingTo !== null}
                 loading={isSaving && navigatingTo === null}
                 loadingLabel={t("common.saving")}

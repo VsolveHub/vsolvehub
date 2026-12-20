@@ -80,7 +80,7 @@ export function CoinsScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const section = (
     <AccountSection
       title="V Coins Rewards"
-      description="Loyalty coins earned on completed bookings. Redeem directly at checkout for discounts."
+      description="Loyalty coins earned on completed bookings. Use V Coins on any payment for a discount."
       collapseHeaderOnMobile
     >
       {content}
@@ -93,6 +93,14 @@ export function CoinsScreen({ embedded = false }: { embedded?: boolean } = {}) {
       {section}
     </AccountPageShell>
   );
+}
+
+function unlockDate(value: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(value));
 }
 
 function BucketStat({
@@ -152,9 +160,17 @@ function CoinsBucketsCard({ summary }: { summary: CustomerCoinsSummary }) {
           </View>
           <Text className="mt-1.5 text-xs text-text-secondary">
             {typeof maxBurnPercent === "number"
-              ? `Apply at checkout for up to ${maxBurnPercent}% off your service bill.`
-              : "Apply at checkout. The live burn policy sets the discount cap."}
+              ? `Use V Coins on any payment, up to ${maxBurnPercent}% of the amount.`
+              : "Use V Coins on any payment."}
           </Text>
+          {summary.spendable_coins === 0 &&
+          summary.next_pending_coins > 0 &&
+          summary.next_pending_available_at ? (
+            <Text className="mt-1 text-xs text-text-muted">
+              {summary.next_pending_coins.toLocaleString("en-IN")} V Coins unlock on{" "}
+              {unlockDate(summary.next_pending_available_at)}
+            </Text>
+          ) : null}
         </View>
 
         <View className="gap-3 sm:flex-row lg:w-auto">
@@ -181,7 +197,7 @@ function CoinsBucketsCard({ summary }: { summary: CustomerCoinsSummary }) {
             iconBg="bg-amber-100/70"
             count={summary.expiring_soon_coins}
             label="Expiring Soon"
-            description="Expires within the next 30 days if unused at checkout."
+            description="Expires within the next 30 days if unused."
           />
         </View>
       </View>
@@ -233,9 +249,9 @@ function CoinsBurnExplainer({ summary }: { summary: CustomerCoinsSummary }) {
             unlocked as soon as your booking is marked completed.
           </RuleRow>
           <RuleRow n={3}>
-            <Text className="text-xs font-bold text-navy-900">Redeem at checkout:</Text>{" "}
+            <Text className="text-xs font-bold text-navy-900">Use on any payment:</Text>{" "}
             {typeof policy?.coin_value_paise === "number" && typeof policy?.max_burn_percent === "number"
-              ? `1 V Coin = ₹${(policy.coin_value_paise / 100).toFixed(2)}. Apply coins for up to ${policy.max_burn_percent}% off a booking total.`
+              ? `1 V Coin = ₹${(policy.coin_value_paise / 100).toFixed(2)}. Up to ${policy.max_burn_percent}% of the amount, never on a deposit.`
               : "The published burn policy sets the coin value and the maximum share of a bill you can pay with coins."}
           </RuleRow>
         </View>
@@ -314,6 +330,8 @@ function txnMeta(kind: CoinTransaction["kind"]) {
       return { label: "Held for Checkout", Icon: Clock };
     case "RELEASE":
       return { label: "Hold Released", Icon: CoinsIcon };
+    case "RETURN":
+      return { label: "Coins Returned", Icon: CoinsIcon };
     case "EXPIRE":
       return { label: "Expired", Icon: Clock };
     case "CANCEL":

@@ -35,9 +35,9 @@ from apps.stay.services import (
     get_stay_taxonomy,
     public_properties,
     respond_enquiry,
-    submit_property,
 )
 from tests.helpers import force_role_client
+from tests.stay.live import publish_live
 
 User = get_user_model()
 
@@ -80,7 +80,9 @@ def world(db):  # noqa: ARG001
     nightly = _variant(service, "call-hotel", A9VariantConfiguration.PricePeriod.NIGHT)
 
     host_user = User.objects.create(phone_number="+919966660001", full_name="Call Host")
-    host = PartnerProfile.objects.create(user=host_user, display_name="Call Host Stays")
+    host = PartnerProfile.objects.create(
+        user=host_user, display_name="Call Host Stays", paid_stays_trusted_at=timezone.now()
+    )
     PartnerApplication.objects.create(partner=host, status=PartnerApplication.Status.APPROVED)
     PartnerCapability.objects.create(
         partner=host,
@@ -108,7 +110,7 @@ def _live(world, key: str, *, rate: int, min_stay: int = 1):
         min_stay_nights=min_stay,
         image_urls=["https://cdn.example.com/cover.jpg"],
     )
-    submit_property(prop=prop, host=world["host"])
+    publish_live(prop=prop, host=world["host"])
     prop.refresh_from_db()
     return prop
 

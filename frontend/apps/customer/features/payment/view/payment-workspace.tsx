@@ -1,8 +1,14 @@
 "use client";
 
 import type { Schemas } from "@vsolve/api-client";
-import { describeError, useServerCountdown } from "@vsolve/query";
-import { Badge, Button, ErrorState, Skeleton } from "@vsolve/ui";
+import {
+  describeError,
+  isPaymentPreviewChanged,
+  useServerCountdown,
+  usePaymentBox,
+  type PaymentReference,
+} from "@vsolve/query";
+import { Badge, Button, ErrorState, Skeleton, formatMoney } from "@vsolve/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -11,6 +17,7 @@ import { useProfileCompletionGate } from "@/features/account/view/profile-comple
 import { markPayStarted } from "@/features/bookings/model/celebrations";
 import { useBookingGroup, type BookingGroup } from "@/features/bookings/queries";
 import { Money } from "@/features/checkout/view/money";
+import { getApiClient } from "@/lib/api/browser";
 
 import { paymentPhase, canReconcile, type PaymentAttempt } from "../model/outcome";
 import { handoffTarget, openProviderCheckout } from "../model/provider-handoff";
@@ -24,7 +31,7 @@ import {
   useStartPayment,
   type PaymentAllocation,
 } from "../queries";
-import { CheckoutLoyaltyOptions, useCheckoutLoyalty } from "./checkout-loyalty-options";
+import { PayBox } from "./pay-box";
 
 /**
  * The payment screen for one Booking Group.
@@ -89,6 +96,32 @@ function allocationLabel(
 }
 
 /** Per-unit allocations, named from the booking's own lines. */
+/** What the wallet and V Coins cover, and what is left for the online payment. */
+function FundingList({ attempt, paid }: { attempt: PaymentAttempt; paid: boolean }) {
+  if (attempt.wallet_reserved_paise === 0 && attempt.coin_discount_paise === 0) return null;
+
+  return (
+    <dl className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
+      {attempt.coin_discount_paise > 0 ? (
+        <div className="flex justify-between gap-3 text-text-secondary">
+          <dt>Paid with V Coins</dt>
+          <dd className="shrink-0 tabular-nums text-success-text">−{formatMoney(attempt.coin_discount_paise)}</dd>
+        </div>
+      ) : null}
+      {attempt.wallet_reserved_paise > 0 ? (
+        <div className="flex justify-between gap-3 text-text-secondary">
+          <dt>From your wallet</dt>
+          <dd className="shrink-0 tabular-nums">−{formatMoney(attempt.wallet_reserved_paise)}</dd>
+        </div>
+      ) : null}
+      <div className="flex justify-between gap-3 font-semibold text-text">
+        <dt>{paid ? "Paid online" : "Left to pay online"}</dt>
+        <dd className="shrink-0 tabular-nums">{formatMoney(attempt.razorpay_amount_paise)}</dd>
+      </div>
+    </dl>
+  );
+}
+
 function AllocationList({
   attempt,
   group,
@@ -158,9 +191,12 @@ export function PaymentWorkspace({ groupId }: { groupId: string }) {
 
   // `useStartPayment` writes the created attempt straight into the checkout key,
   // so the poll picks it up without a second round trip.
-  const payablePaise =
-    group?.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0) ?? 0;
-  const loyalty = useCheckoutLoyalty(payablePaise);
+  const reference: PaymentReference | null =
+    checkoutId !== null && group?.recovery_action === "PAYMENT_REQUIRED"
+      ? { kind: "CHECKOUT", reference_id: checkoutId }
+      : null;
+  const box = usePaymentBox(getApiClient(), reference);
+  const refreshBox = box.refresh;
   const attempt = attemptQuery.data ?? startPayment.data ?? null;
   const countdown = useServerCountdown(attempt?.expires_at ?? null);
   const returnToBooking = shouldReturnToBooking(group, attempt);
@@ -173,7 +209,8 @@ export function PaymentWorkspace({ groupId }: { groupId: string }) {
   const refreshAttempt = useCallback(() => {
     void attemptQuery.refetch();
     void groupQuery.refetch();
-  }, [attemptQuery, groupQuery]);
+    void refreshBox();
+  }, [attemptQuery, groupQuery, refreshBox]);
 
   /**
    * Re-read when the tab comes back.
@@ -199,6 +236,8 @@ export function PaymentWorkspace({ groupId }: { groupId: string }) {
       const readyAttempt = await waitForPaymentHandoff(current.id);
       const target = handoffTarget(readyAttempt);
       if (target === null) {
+        // A coupon and V Coins can cover the whole amount: paid already, nothing to open.
+        if (paymentPhase(readyAttempt, serverNow()) === "paid") return;
         setHandoffError(
           "This payment is still preparing or cannot be opened. Please try again in a moment.",
         );
@@ -221,6 +260,7 @@ export function PaymentWorkspace({ groupId }: { groupId: string }) {
 
   async function handleStartPayment() {
     if (group === null || checkoutId === null || group.checkout_version === null) return;
+    if (box.preview === null || box.funding === null) return;
 
     setHandoffError(null);
     try {
@@ -228,11 +268,14 @@ export function PaymentWorkspace({ groupId }: { groupId: string }) {
         checkoutId,
         expectedCheckoutVersion: group.checkout_version,
         groupId: group.id,
-        walletAmountPaise: loyalty.walletAmountPaise,
-        coinBurnAmount: loyalty.coinBurnAmount,
+        walletAmountPaise: box.preview.wallet.applied_paise,
+        coinBurnAmount: box.funding.coin_burn_amount,
+        couponCode: box.funding.coupon_code,
+        expectedToPayPaise: box.funding.expected_to_pay_paise,
       });
       await handlePay(created);
-    } catch {
+    } catch (error) {
+      if (isPaymentPreviewChanged(error)) void refreshBox();
       // The relevant mutation owns the visible error while the screen stays retryable.
     }
   }
@@ -315,18 +358,21 @@ export function PaymentWorkspace({ groupId }: { groupId: string }) {
 
         {startPayment.isError ? (
           <p className="mt-4 text-sm text-critical" role="alert">
-            {describeError(startPayment.error, "mutation").message}
+            {isPaymentPreviewChanged(startPayment.error)
+              ? "The amount changed. Check the new total, then pay. You have not been charged."
+              : describeError(startPayment.error, "mutation").message}
           </p>
         ) : null}
-        <CheckoutLoyaltyOptions loyalty={loyalty} />
+        {reference ? <PayBox box={box} reference={reference} /> : null}
 
         <div className="mt-5">
           <Button
             loading={startPayment.isPending}
+            disabled={!box.ready}
             loadingLabel="Opening payment"
             onClick={() => profileGate.run(() => void handleStartPayment())}
           >
-            Continue to payment
+            {box.preview?.to_pay_paise === 0 ? "Confirm" : "Continue to payment"}
           </Button>
         </div>
         {profileGate.dialog}
@@ -371,7 +417,11 @@ export function PaymentWorkspace({ groupId }: { groupId: string }) {
           <Money value={attempt.amount} className="text-xl font-bold tabular-nums text-text" />
         </div>
         <AllocationList attempt={attempt} group={group} />
+        <FundingList attempt={attempt} paid={phase === "paid"} />
       </div>
+      {reference && box.locked && phase !== "paid" ? (
+        <PayBox box={box} reference={reference} />
+      ) : null}
 
       {phase === "paid" ? (
         <div className="mt-4">

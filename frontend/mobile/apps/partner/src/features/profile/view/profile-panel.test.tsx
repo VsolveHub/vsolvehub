@@ -21,6 +21,10 @@ jest.mock("../queries", () => ({
   usePartnerProfile: () => mockProfile(),
   useUpdatePartnerProfile: () => ({ mutate: mockMutate, isPending: false, isError: false }),
 }));
+// An approved Services partner also sees their starting point, distance and bio.
+jest.mock("../../application/queries", () => ({
+  usePartnerApplication: () => ({ data: { track: "SERVICES" } }),
+}));
 
 const skills = ["AC repair", "AC installation", "Refrigerator service", "Deep cleaning", "Facial", "Plumbing", "Wifi setup", "Carpentry", "Hair spa", "Sofa cleaning", "Geyser repair", "Painting", "Termite control"];
 const profile = {
@@ -51,7 +55,9 @@ it("renders every section of the website profile", async () => {
   expect(screen.getByText("+919999900000")).toBeTruthy();
   expect(screen.getByText("Primary ID")).toBeTruthy();
   expect(screen.getAllByText("AC repair").length).toBeGreaterThan(0);
-  expect(screen.getByText("6y experience")).toBeTruthy();
+  // The hero chip and the experience card both use the website's shared experience label.
+  expect(screen.getAllByText("6 years")).toHaveLength(2);
+  expect(screen.getByText("Edit starting point, distance and bio")).toBeTruthy();
   expect(screen.getByText("You can take jobs")).toBeTruthy();
   expect(screen.getByText("05/03/2024")).toBeTruthy();
   expect(screen.getByText("Linked & Ready")).toBeTruthy();

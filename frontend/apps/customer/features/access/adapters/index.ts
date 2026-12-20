@@ -336,7 +336,8 @@ export interface VisitVendorView {
   displayName: string;
   businessType: string;
   isVerified: boolean;
-  experienceYears: number;
+  experienceYears: number | null;
+  experienceBand?: string;
   photoUrl: string | null;
   /** What the avatar falls back to. Derived from the real name, never invented. */
   initials: string;
@@ -368,6 +369,7 @@ function toVendorView(visit: SiteVisit | null): VisitVendorView | null {
     displayName: vendor.display_name,
     businessType: vendor.business_type,
     isVerified: vendor.is_verified,
+    experienceBand: vendor.experience_band,
     experienceYears: vendor.experience_years,
     photoUrl: vendor.photo_url,
     initials: vendorInitials(vendor.display_name),

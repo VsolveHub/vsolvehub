@@ -21,7 +21,15 @@ export declare const SITE_COLORS: Readonly<
     | "delete"
     | "coin"
     | "coin-deep"
-    | "coin-bright",
+    | "coin-bright"
+    | "featured-bg"
+    | "featured-line"
+    | "featured-ring"
+    | "featured-ink"
+    | "review-star"
+    | "unlocked-bg"
+    | "unlocked-line"
+    | "unlocked-ink",
     string
   >
 >;

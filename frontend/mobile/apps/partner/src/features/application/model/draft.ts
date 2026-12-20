@@ -1,4 +1,5 @@
 // Ported from frontend/apps/partner/features/application/model/draft.ts
+import { savedBase, type Band, type WorkBase } from "@vsolve/query/partner-preferences";
 import type { Schemas } from "@vsolve/api-client";
 import {
   sameWorkRequests,
@@ -39,6 +40,8 @@ export interface ApplicationDraft {
   displayName: string;
   biography: string;
   experienceYears: number;
+  experienceBand: Band | "";
+  workBase: WorkBase | null;
   track?: "SERVICES" | "STAY_HOST" | "RENTAL_OWNER" | "EMPLOYER" | "RIDE_CAPTAIN";
   skillCodes: readonly string[];
   serviceVariantIds: readonly string[];
@@ -57,6 +60,8 @@ export const EMPTY_DRAFT: ApplicationDraft = {
   displayName: "",
   biography: "",
   experienceYears: 0,
+  experienceBand: "",
+  workBase: null,
   skillCodes: [],
   serviceVariantIds: [],
   serviceAreaIds: [],
@@ -77,7 +82,9 @@ export function draftFromApplication(application: Application | null): Applicati
   return {
     displayName: application.display_name,
     biography: application.biography,
-    experienceYears: application.experience_years,
+    experienceYears: application.experience_years ?? 0,
+    experienceBand: application.experience_band ?? "",
+    workBase: savedBase(application),
     track: (application.track as any) || undefined,
     skillCodes: [...application.skill_codes],
     serviceVariantIds: [...application.service_variant_ids],
@@ -136,7 +143,15 @@ export function changedFields(
   const biography = draft.biography.trim();
   if (biography !== saved.biography.trim()) patch.biography = biography;
 
-  if (draft.experienceYears !== saved.experienceYears) {
+  if (draft.workBase && (
+    draft.workBase.base_postal_code !== saved.workBase?.base_postal_code ||
+    draft.workBase.base_latitude !== saved.workBase?.base_latitude ||
+    draft.workBase.base_longitude !== saved.workBase?.base_longitude ||
+    draft.workBase.travel_radius_km !== saved.workBase?.travel_radius_km
+  )) patch.work_base = draft.workBase;
+  if (draft.experienceBand && draft.experienceBand !== saved.experienceBand) {
+    patch.experience_band = draft.experienceBand;
+  } else if (draft.experienceYears !== saved.experienceYears) {
     patch.experience_years = draft.experienceYears;
   }
 
@@ -148,7 +163,7 @@ export function changedFields(
   if (!sameSet(draft.serviceVariantIds, saved.serviceVariantIds)) {
     patch.service_variant_ids = [...draft.serviceVariantIds];
   }
-  if (!sameSet(draft.serviceAreaIds, saved.serviceAreaIds)) {
+  if (!draft.workBase?.base_postal_code && !sameSet(draft.serviceAreaIds, saved.serviceAreaIds)) {
     patch.service_area_ids = [...draft.serviceAreaIds];
   }
 

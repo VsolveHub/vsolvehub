@@ -103,11 +103,39 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   for (const method of Object.values(client)) method.mockReset();
+  client.POST.mockResolvedValue(ok(preview()));
 });
 
 afterEach(() => {
   queryClient.clear();
 });
+
+function preview(): Schemas["PaymentPreview"] {
+  return {
+    amount_paise: 30000,
+    price_paise: 30000,
+    taxes_and_fee_paise: 0,
+    deposit_paise: 0,
+    payment_attempt_id: null,
+    coupon: null,
+    coupon_error: null,
+    coins: {
+      allowed: true,
+      usable_coins: 0,
+      saving_paise: 0,
+      applied_coins: 0,
+      discount_paise: 0,
+      spendable_coins: 0,
+      pending_coins: 0,
+      next_unlock_coins: 0,
+      next_unlock_at: null,
+    },
+    wallet: { allowed: false, balance_paise: 0, applied_paise: 0 },
+    to_pay_paise: 30000,
+  };
+}
+
+const PREVIEW_PATH = "/api/v1/customer/payment-preview/";
 
 function renderScreen() {
   return render(
@@ -131,7 +159,7 @@ describe("BookCrewFeeScreen", () => {
     client.GET.mockResolvedValue(ok(state()));
     renderScreen();
 
-    expect(await screen.findByText("₹300")).toBeInTheDocument();
+    expect((await screen.findAllByText("₹300")).length).toBeGreaterThan(0);
     expect(screen.getByText("₹2,550")).toBeInTheDocument();
   });
 
@@ -140,15 +168,24 @@ describe("BookCrewFeeScreen", () => {
     renderScreen();
 
     expect(await screen.findByRole("button", { name: /Pay ₹300 & confirm/ })).toBeInTheDocument();
-    expect(client.POST).not.toHaveBeenCalled();
+    expect(client.POST).not.toHaveBeenCalledWith(
+      "/api/v1/requirements/{requirement_id}/booking-fee/checkout/",
+      expect.anything(),
+    );
   });
 
   it("starts the checkout from the pay control", async () => {
     client.GET.mockResolvedValue(ok(state()));
-    client.POST.mockResolvedValue(ok({ payment_attempt_id: "attempt-1" }, 201));
+    client.POST.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === PREVIEW_PATH ? ok(preview()) : ok({ payment_attempt_id: "attempt-1" }, 201),
+      ),
+    );
     renderScreen();
 
-    fireEvent.click(await screen.findByRole("button", { name: /Pay ₹300 & confirm/ }));
+    const pay = await screen.findByRole("button", { name: /Pay ₹300 & confirm/ });
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.click(pay);
 
     await waitFor(() =>
       expect(client.POST).toHaveBeenCalledWith(

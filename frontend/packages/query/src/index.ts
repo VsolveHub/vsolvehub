@@ -3,6 +3,21 @@ export { QueryProvider } from "./provider";
 
 export { queryKeys } from "./keys";
 
+// The pay box: coupon, V Coins and To pay, the same on the website and in the app.
+export {
+  isPaymentPreviewChanged,
+  paymentFunding,
+  usePaymentBox,
+  usePaymentOffers,
+} from "./payment-box";
+export type {
+  CouponOffer,
+  PaymentBox,
+  PaymentFunding,
+  PaymentPreview,
+  PaymentReference,
+} from "./payment-box";
+
 // Crew-day wording shared by the Customer and Partner apps, web and native.
 export {
   toDayState,
@@ -31,6 +46,7 @@ export {
   nextBrowseOffset,
   useBrowseList,
   usePagedList,
+  useRestOfList,
 } from "./paged-list";
 export type { Page } from "./paged-list";
 
@@ -713,3 +729,6 @@ export type {
 
 
 export * from "./job-board";
+
+export { walletTransactionStatus } from "./wallet-status";
+export type { WalletTransactionStatus } from "./wallet-status";

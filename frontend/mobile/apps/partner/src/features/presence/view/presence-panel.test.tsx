@@ -24,16 +24,34 @@ jest.mock("../queries", () => ({
   useGoOnline: () => ({ mutateAsync: mockGoOnline, isPending: false, isError: false, error: null }),
   useGoOffline: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useHeartbeat: () => ({ mutateAsync: jest.fn() }),
+  usePresenceSnapshot: () => undefined,
 }));
 jest.mock("./partner-presence-provider", () => ({
   usePartnerPresence: () => ({ sessionId: null, status: "offline" }),
 }));
-jest.mock("../model/stored-session", () => ({ writeStoredSession: jest.fn(), clearStoredSession: jest.fn() }));
+jest.mock("../model/stored-session", () => ({
+  writeStoredSession: jest.fn(),
+  clearStoredSession: jest.fn(),
+  readEndReason: () => null,
+  subscribeStoredSession: () => () => undefined,
+}));
 jest.mock("../model/heartbeat-lease", () => ({
   announceHeartbeat: jest.fn(),
   claimRecurringHeartbeat: () => () => undefined,
+  onHeartbeat: () => () => undefined,
 }));
 jest.mock("../model/use-partner-receiving-offers", () => ({ sessionIsGone: () => false }));
+// The phone's location switch is on; the shared location service is not under test here.
+jest.mock("@/features/location/device", () => ({
+  locationSwitchOn: async () => true,
+  turnOnLocation: jest.fn(),
+}));
+jest.mock("../model/background-location", () => ({
+  backgroundPresenceSupported: () => false,
+  endReasonOf: () => null,
+  startBackgroundPresence: jest.fn(),
+  stopBackgroundPresence: jest.fn(async () => undefined),
+}));
 
 const AMEERPET = "Hyderabad 500016 – Ameerpet, Begumpet";
 const KUKATPALLY = "Hyderabad 500072 – Kukatpally";
@@ -71,7 +89,7 @@ describe("PresencePanel", () => {
     profileWith([KUKATPALLY]);
     const view = await show();
 
-    await fireEvent.press(view.getByLabelText("Go online"));
+    await fireEvent.press(view.getByLabelText("Go Online"));
 
     await waitFor(() => expect(mockGoOnline).toHaveBeenCalledTimes(1));
     const body = mockGoOnline.mock.calls[0][0];
@@ -84,7 +102,7 @@ describe("PresencePanel", () => {
     const view = await show();
 
     expect(view.getByText("No working area yet")).toBeTruthy();
-    await fireEvent.press(view.getByLabelText("Go online"));
+    await fireEvent.press(view.getByLabelText("Go Online"));
     expect(mockGoOnline).not.toHaveBeenCalled();
   });
 

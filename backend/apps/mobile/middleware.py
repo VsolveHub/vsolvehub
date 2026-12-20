@@ -26,7 +26,7 @@ SIGN_IN_PATHS = frozenset(
 
 
 class BearerAwareSessionMiddleware(SessionMiddleware):
-    def process_request(self, request: HttpRequest) -> HttpResponse | None:
+    def process_request(self, request: HttpRequest) -> HttpResponse | None:  # type: ignore[override]
         header = request.headers.get("Authorization", "")
         prefix = "Bearer "
         if header.startswith(prefix):

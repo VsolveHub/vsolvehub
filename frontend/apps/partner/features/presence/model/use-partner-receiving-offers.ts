@@ -18,6 +18,7 @@ import {
   subscribeStoredSession,
 } from "./stored-session";
 import { useHeartbeat } from "../queries";
+import { locationRefresh } from "./location-refresh";
 
 function useStoredSessionId(): string | null {
   return useSyncExternalStore(subscribeStoredSession, readStoredSession, () => null);
@@ -118,8 +119,10 @@ export function usePartnerReceivingOffers(): {
     const interval = setInterval(() => {
       /* A mounted presence panel is already beating, with a location. */
       if (recurringHeartbeatClaimed()) return;
-      void heartbeatRef.current
-        .mutateAsync({ session_id: sessionId })
+      /* Elsewhere in the app the position is refreshed too, without a prompt, so an online
+         partner does not drop out of instant jobs because their last fix went stale. */
+      void locationRefresh()
+        .then((refresh) => heartbeatRef.current.mutateAsync({ session_id: sessionId, ...refresh }))
         .then(() => announceHeartbeat())
         .catch(() => {
           /* Left for the stale timer to report. Retrying immediately would

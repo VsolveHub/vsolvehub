@@ -18,11 +18,13 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.identity.models import User
 from apps.locations.serializers import PartnerServiceAreaOptionSerializer
 from apps.partners.capabilities import send_work_requests, work_requests_for
+from apps.partners.coverage import nearby_areas
 from apps.partners.exceptions import EmployerDetailError, PartnerDomainError
 from apps.partners.models import PartnerApplication, PartnerProfile
 from apps.partners.permissions import IsPartnerUser
@@ -63,6 +65,8 @@ from apps.partners.serializers import (
     work_request_inputs,
     work_request_payload,
 )
+from apps.partners.serializers.availability import PartnerLeaveSerializer
+from apps.partners.serializers.onboarding import CoveragePreviewSerializer, WorkBaseSerializer
 from apps.partners.services import (
     ScheduleExceptionInput,
     ScheduleRuleInput,
@@ -83,6 +87,8 @@ from apps.partners.services import (
     update_employer_details,
     update_partner_application,
 )
+from apps.partners.services.application import update_work_preferences
+from apps.partners.services.schedule import set_partner_leave
 from common.errors.serializers import ApiErrorSerializer
 from common.schema import PARTNER_VERSION_CONFLICT_EXAMPLE
 from common.throttling import ThrottledWriteMixin
@@ -101,6 +107,27 @@ class ApplicantServiceAreaListView(APIView):
         return Response(
             PartnerServiceAreaOptionSerializer(applicant_service_areas(), many=True).data
         )
+
+
+class CoveragePreviewView(APIView):
+    throttle_classes = (ScopedRateThrottle,)
+    permission_classes = (IsAuthenticated,)
+    throttle_scope = "partner_coverage_preview"
+
+    @extend_schema(
+        tags=["Partner application"],
+        request=WorkBaseSerializer,
+        responses={200: CoveragePreviewSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        serializer = WorkBaseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        base = serializer.validated_data
+        if not base.get("base_postal_code"):
+            raise ValidationError({"base_postal_code": ["Confirm your starting PIN."]})
+        profile = partner_profile_for_user(cast(User, request.user))
+        areas, pending = nearby_areas(base, partner=profile, refresh=True)
+        return Response({"areas": [area.name for area in areas], "pending": pending})
 
 
 class PartnerSkillListView(APIView):
@@ -263,15 +290,23 @@ class PartnerMeView(APIView):
         profile = PartnerProfile.objects.filter(user=cast(User, request.user)).first()
         if profile is None:
             raise NotFound("No Partner profile exists for this account.")
-        updates = ["updated_at"]
-        if "default_location_text" in serializer.validated_data:
-            profile.default_location_text = cast(
-                str, serializer.validated_data["default_location_text"]
-            )
-            updates.append("default_location_text")
-        if len(updates) == 1:
-            raise ValidationError({"non_field_errors": ["Provide default_location_text."]})
-        profile.save(update_fields=updates)
+        data = dict(serializer.validated_data)
+        device_identifier = cast(str, data.pop("device_identifier", ""))
+        if not data:
+            raise ValidationError({"non_field_errors": ["Provide at least one profile change."]})
+        if set(data) == {"default_location_text"}:
+            profile.default_location_text = cast(str, data["default_location_text"])
+            profile.save(update_fields=("default_location_text", "updated_at"))
+        else:
+            try:
+                update_work_preferences(
+                    user=cast(User, request.user),
+                    request_ip=_request_ip(request),
+                    device_identifier=device_identifier,
+                    **data,
+                )
+            except PartnerDomainError as exc:
+                _raise_api_error(exc)
         profile = (
             PartnerProfile.objects.select_related("user", "application")
             .prefetch_related(
@@ -354,6 +389,10 @@ class PartnerApplicationView(APIView):
                 display_name=data.get("display_name"),
                 biography=data.get("biography"),
                 experience_years=data.get("experience_years"),
+                experience_band=data.get("experience_band"),
+                work_base=data.get("work_base"),
+                instant_only=data.get("instant_only"),
+                scheduled_consent=data.get("scheduled_consent"),
                 skill_codes=data.get("skill_codes"),
                 service_variant_ids=data.get("service_variant_ids"),
                 service_area_ids=data.get("service_area_ids"),
@@ -644,6 +683,24 @@ class PartnerScheduleView(APIView):
             PartnerScheduleSerializer({"rules": rules, "exceptions": exceptions}).data,
         )
 
+    @extend_schema(
+        tags=["Partner availability"],
+        request=PartnerLeaveSerializer,
+        responses={
+            200: PartnerScheduleSerializer,
+            400: ApiErrorSerializer,
+            409: ApiErrorSerializer,
+        },
+    )
+    def patch(self, request: Request) -> Response:
+        serializer = PartnerLeaveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            set_partner_leave(user=cast(User, request.user), **serializer.validated_data)
+        except PartnerDomainError as exc:
+            _raise_api_error(exc)
+        return self.get(request)
+
 
 class PartnerPresenceOnlineView(APIView):
     permission_classes = (IsAuthenticated,)
@@ -682,6 +739,7 @@ class PartnerPresenceHeartbeatView(APIView):
         request=PartnerPresenceHeartbeatSerializer,
         responses={
             200: PartnerPresenceSerializer,
+            403: ApiErrorSerializer,
             409: ApiErrorSerializer,
             503: ApiErrorSerializer,
         },

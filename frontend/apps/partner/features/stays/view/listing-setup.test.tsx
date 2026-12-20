@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -99,5 +99,18 @@ describe("listing setup in the step frame", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]!);
     expect(router.push).toHaveBeenCalledWith("/stays");
     client.clear();
+  });
+
+  it("asks to share the number only until the owner has agreed once", async () => {
+    const first = renderSetup("review");
+    expect(await screen.findByRole("checkbox", { name: /Share my number/ })).not.toBeChecked();
+    first.clear();
+    cleanup();
+
+    vi.mocked(fetchPartnerStayProperties).mockResolvedValue([{ ...property, contact_consent_at: "2026-12-01T00:00:00Z" }]);
+    const later = renderSetup("review");
+    expect(await screen.findByRole("checkbox", { name: /I own or manage/ })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Share my number/ })).toBeNull();
+    later.clear();
   });
 });

@@ -1,8 +1,7 @@
-"""Publishing rules: verified hosts go live at once; a first paid property is reviewed once.
+"""Publishing rules: a host's first listing is reviewed once; trusted hosts publish directly.
 
-The partner is verified when their application is approved, so enquiry-mode properties publish
-directly. A host's first paid-booking (RESERVATION-mode) property waits for one Operations review;
-approving it trusts the host, and a takedown withdraws that trust.
+Whatever the booking mode, a host's first listing waits for one Operations review. Approving it
+trusts the host, so their later listings go live at once; a takedown withdraws that trust.
 """
 
 import pytest
@@ -19,11 +18,12 @@ from apps.catalog.models import (
 )
 from apps.identity.models import Role, UserRole
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
-from apps.stay.models import Property, PropertyMedia, StayModerationEvent
+from apps.stay.models import Property, PropertyMedia, StayModerationEvent, UnitMedia
 from apps.stay.services import (
     StayStateError,
     add_property_media,
     create_property,
+    first_look,
     moderate_property,
     public_properties,
     remove_property_media,
@@ -31,6 +31,7 @@ from apps.stay.services import (
     update_unit,
 )
 from tests.helpers import force_role_client
+from tests.stay.live import publish_live
 
 User = get_user_model()
 
@@ -90,6 +91,14 @@ def _property(world, variant_key: str, *, with_room: bool = True, title: str = "
     )
 
 
+def _go_live(world, prop: Property) -> Property:
+    """Go live the way a first listing does: the host submits, Operations approve."""
+    submit_property(prop=prop, host=world["host"])
+    moderate_property(prop=prop, actor=world["ops"], action="APPROVE", reason="Verified")
+    prop.refresh_from_db()
+    return prop
+
+
 def _trusted_at(world):
     return PartnerProfile.objects.get(id=world["host"].id).paid_stays_trusted_at
 
@@ -104,15 +113,22 @@ def _partner_client(user) -> APIClient:
 
 
 @pytest.mark.django_db
-def test_enquiry_property_goes_live_on_publish_without_review(world):
-    prop = _property(world, "enquiry")
+def test_first_enquiry_property_waits_for_review_then_later_ones_go_live(world):
+    first = _property(world, "enquiry", title="First PG")
 
-    published = submit_property(prop=prop, host=world["host"])
+    waiting = submit_property(prop=first, host=world["host"])
+
+    assert waiting.moderation_status == Property.ModerationStatus.PENDING
+    assert waiting.public_state == "PENDING_REVIEW"
+    moderate_property(prop=first, actor=world["ops"], action="APPROVE", reason="Verified")
+
+    second = _property(world, "enquiry", title="Second PG")
+    published = submit_property(prop=second, host=world["host"])
 
     assert published.moderation_status == Property.ModerationStatus.APPROVED
     assert published.public_state == "PUBLISHED"
     assert StayModerationEvent.objects.filter(
-        property=prop, action=StayModerationEvent.Action.PUBLISHED
+        property=second, action=StayModerationEvent.Action.PUBLISHED
     ).exists()
 
 
@@ -158,15 +174,16 @@ def test_trust_is_read_fresh_not_from_a_stale_host_object(world):
 
 
 @pytest.mark.django_db
-def test_approving_an_enquiry_property_does_not_trust_host_for_paid(world):
+def test_approving_a_first_property_trusts_the_host_for_the_next_one(world):
     prop = _property(world, "enquiry")
     submit_property(prop=prop, host=world["host"])
+    assert _trusted_at(world) is None
 
     moderate_property(prop=prop, actor=world["ops"], action="APPROVE", reason="Spot check ok")
 
-    assert _trusted_at(world) is None
+    assert _trusted_at(world) is not None
     paid = _property(world, "paid")
-    assert submit_property(prop=paid, host=world["host"]).moderation_status == "PENDING"
+    assert submit_property(prop=paid, host=world["host"]).moderation_status == "APPROVED"
 
 
 @pytest.mark.django_db
@@ -199,8 +216,7 @@ def test_rejected_property_can_be_fixed_and_published_again(world):
 
 @pytest.mark.django_db
 def test_live_property_cannot_be_published_again(world):
-    prop = _property(world, "enquiry")
-    submit_property(prop=prop, host=world["host"])
+    prop = _go_live(world, _property(world, "enquiry"))
 
     with pytest.raises(StayStateError):
         submit_property(prop=prop, host=world["host"])
@@ -248,7 +264,7 @@ def test_switching_off_the_only_room_hides_a_live_property(world):
     off and mark them booked as they fill up, so a full property must be allowed to disappear.)
     """
     prop = _property(world, "enquiry")
-    submit_property(prop=prop, host=world["host"])
+    publish_live(prop=prop, host=world["host"])
     only_room = prop.units.get()
 
     assert update_unit(unit=only_room, host=world["host"], is_active=False).is_active is False
@@ -261,7 +277,7 @@ def test_switching_off_the_only_room_hides_a_live_property(world):
 @pytest.mark.django_db
 def test_live_property_keeps_at_least_one_photo(world):
     prop = _property(world, "enquiry")
-    prop = submit_property(prop=prop, host=world["host"])
+    prop = publish_live(prop=prop, host=world["host"])
     cover = prop.media.get()
 
     with pytest.raises(StayStateError) as exc:
@@ -297,8 +313,26 @@ def test_pasted_photo_link_cannot_be_added_to_a_property(world):
 
 
 @pytest.mark.django_db
+def test_publish_over_http_needs_a_photo_for_every_look_with_rooms(world):
+    prop = _property(world, "enquiry")
+    client = _partner_client(world["host_user"])
+
+    refused = client.post(f"/api/v1/partner/stays/properties/{prop.id}/submit")
+    assert refused.status_code == status.HTTP_400_BAD_REQUEST
+    assert refused.data["error"]["code"] == "room_photo_required"
+    prop.refresh_from_db()
+    assert prop.moderation_status == Property.ModerationStatus.DRAFT
+
+    unit = prop.units.get()
+    UnitMedia.objects.create(unit=unit, look=first_look(unit), url=COVER)
+    assert client.post(f"/api/v1/partner/stays/properties/{prop.id}/submit").status_code == 200
+
+
+@pytest.mark.django_db
 def test_partner_publish_http_and_review_note_is_partner_only(world):
     prop = _property(world, "paid")
+    unit = prop.units.get()
+    UnitMedia.objects.create(unit=unit, look=first_look(unit), url=COVER)
     client = _partner_client(world["host_user"])
 
     published = client.post(f"/api/v1/partner/stays/properties/{prop.id}/submit")

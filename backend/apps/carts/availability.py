@@ -35,24 +35,32 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 from psycopg.types.range import Range
 
 from apps.assignments.models import Reservation
+from apps.catalog.models import ServiceVariant
 from apps.identity.account_status import pending_deletion_user_ids
 from apps.locations.models import Address, ServiceArea
+from apps.locations.pauses import is_area_paused
 from apps.locations.services import operating_ranges_for_date
+from apps.partners.coverage import calendar_filter, coverage_filter
+from apps.partners.dispatch import (
+    accepts_scheduled,
+    active_sessions,
+    distance_to,
+    in_range,
+    instant_status,
+    scheduled_consent_ids,
+)
 from apps.partners.models import (
     PartnerApplication,
     PartnerAvailabilityException,
     PartnerAvailabilityRule,
-    PartnerLocation,
-    PartnerOnlineSession,
+    PartnerCapability,
     PartnerProfile,
-    PartnerPushSubscription,
-    PartnerShift,
 )
-from common.observability.context import get_request_id
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +74,6 @@ TURNAROUND_MINUTES_SETTING = "M1_TURNAROUND_MINUTES"
 #: treats per-area calibration as a follow-up once `PartnerLocation` history
 #: accumulates.
 _URBAN_AVERAGE_SPEED_KMPH = 24
-_EARTH_RADIUS_KM = 6371
 
 
 def _turnaround_minutes() -> int:
@@ -111,6 +118,11 @@ class AvailabilitySnapshot:
     _exceptions: dict[UUID, tuple[PartnerAvailabilityException, ...]]
     _reserved: dict[UUID, tuple[tuple[datetime, datetime], ...]]
 
+    project_visit: bool = False
+    outside_range: frozenset[UUID] = frozenset()
+    #: Partners with an active scheduled-assignment agreement (`dispatch.accepts_scheduled`).
+    scheduled_consented: frozenset[UUID] = frozenset()
+
     def free_partner_ids(self, *, starts_at: datetime, duration_minutes: int) -> tuple[UUID, ...]:
         """Partners who could take a visit of `duration_minutes` starting at `starts_at`."""
 
@@ -128,21 +140,6 @@ class AvailabilitySnapshot:
     def capacity(self, *, starts_at: datetime, duration_minutes: int) -> int:
         return len(self.free_partner_ids(starts_at=starts_at, duration_minutes=duration_minutes))
 
-    def location_fix(self, partner_id: UUID) -> PartnerLocation | None:
-        """The Partner's latest known position, or None when there isn't a usable one.
-
-        Free of charge — `latest_location` is a one-to-one primary-key relation
-        pulled in by `select_related` when the snapshot loaded. A fix past
-        `PARTNER_LOCATION_STALE_SECONDS` is worthless for reachability — the
-        Partner has typically gone offline since it was captured, and `go_offline`
-        leaves the row in place rather than deleting it.
-        """
-
-        partner = self._partners.get(partner_id)
-        if partner is None:
-            return None
-        return usable_location_fix(getattr(partner, "latest_location", None))
-
     def _is_reserved(self, partner_id: UUID, *, starts_at: datetime, duration_minutes: int) -> bool:
         occupied_end = starts_at + timedelta(minutes=duration_minutes + _turnaround_minutes())
         return any(
@@ -153,9 +150,55 @@ class AvailabilitySnapshot:
             for reserved_start, reserved_end in self._reserved.get(partner_id, ())
         )
 
+    def leave_allows(self, partner_id: UUID, starts_at: datetime, duration_minutes: int) -> bool:
+        zone = ZoneInfo(self.area.timezone)
+        first = starts_at.astimezone(zone).date()
+        last = (
+            (starts_at + timedelta(minutes=duration_minutes, microseconds=-1))
+            .astimezone(zone)
+            .date()
+        )
+        return not any(
+            not entry.is_available and first <= entry.date <= last
+            for entry in self._exceptions.get(partner_id, ())
+        )
+
+    def instant_available_at(
+        self, pid: UUID, starts_at: datetime, duration: int, now: datetime, window: int
+    ) -> bool:
+        return (
+            self.leave_allows(pid, starts_at, duration)
+            and not self._is_reserved(pid, starts_at=starts_at, duration_minutes=duration)
+            and earliest_reachable(snapshot=self, partner_id=pid, now=now)
+            <= starts_at + timedelta(minutes=window)
+        )
+
+    def instant_candidates(self, now: datetime) -> dict[UUID, float]:
+        online = active_sessions(self.partner_ids, now)
+        candidates = {}
+        for pid in online:
+            partner = self._partners[pid]
+            km = distance_to(partner, self.destination, instant=True)
+            if (
+                km is not None
+                and instant_status(partner, online=True) is None
+                and in_range(partner, km, instant=True)
+            ):
+                candidates[pid] = km
+        return candidates
+
     def _schedule_allows(
         self, partner_id: UUID, *, starts_at: datetime, duration_minutes: int
     ) -> bool:
+        partner = self._partners[partner_id]
+        if partner_id in self.outside_range:
+            return False
+        if self.project_visit and not self._rules.get(partner_id):
+            return self.leave_allows(partner_id, starts_at, duration_minutes)
+        if not self.project_visit and not accepts_scheduled(
+            partner, consented=partner_id in self.scheduled_consented
+        ):
+            return False
         return schedule_covers(
             area=self.area,
             rules=self._rules.get(partner_id, ()),
@@ -163,22 +206,6 @@ class AvailabilitySnapshot:
             starts_at=starts_at,
             duration_minutes=duration_minutes,
         )
-
-
-def usable_location_fix(location: PartnerLocation | None) -> PartnerLocation | None:
-    """One staleness rule for every caller that reasons about where a Partner is.
-
-    Extracted from `AvailabilitySnapshot.location_fix` when M2 matching needed the same judgement
-    without a whole grid snapshot. A second copy of "how old is too old" would drift from this one
-    the first time `PARTNER_LOCATION_STALE_SECONDS` moved.
-    """
-
-    if location is None:
-        return None
-    age = timezone.now() - location.captured_at
-    if age < timedelta(0) or age > timedelta(seconds=settings.PARTNER_LOCATION_STALE_SECONDS):
-        return None
-    return location
 
 
 def earliest_reachable_by_partner_ids(
@@ -197,25 +224,25 @@ def earliest_reachable_by_partner_ids(
 
     if not partner_ids:
         return {}
-    commit = timedelta(minutes=settings.M1_COMMIT_WINDOW_MINUTES)
-    fallback = now + commit + timedelta(minutes=settings.M1_DEFAULT_TRAVEL_MINUTES)
-    if destination is None:
-        return dict.fromkeys(partner_ids, fallback)
-
-    target = (destination.latitude, destination.longitude)
-    fixes = {
-        location.partner_id: location
-        for location in PartnerLocation.objects.filter(partner_id__in=list(partner_ids))
+    target = (destination.latitude, destination.longitude) if destination else None
+    return {
+        p.id: _arrival(p, target, now)
+        for p in PartnerProfile.objects.filter(id__in=partner_ids).select_related("latest_location")
     }
-    reachable: dict[UUID, datetime] = {}
-    for partner_id in partner_ids:
-        fix = usable_location_fix(fixes.get(partner_id))
-        reachable[partner_id] = (
-            fallback
-            if fix is None
-            else now + commit + timedelta(minutes=_travel_minutes(fix, target))
-        )
-    return reachable
+
+
+def _arrival(
+    partner: PartnerProfile, target: tuple[Decimal, Decimal] | None, now: datetime
+) -> datetime:
+    km = distance_to(partner, target, instant=True)
+    if km is None:
+        km = distance_to(partner, target)
+    minutes = (
+        math.ceil(km / _URBAN_AVERAGE_SPEED_KMPH * 60)
+        if km is not None
+        else settings.M1_DEFAULT_TRAVEL_MINUTES
+    )
+    return now + timedelta(minutes=settings.M1_COMMIT_WINDOW_MINUTES + minutes)
 
 
 def reserved_partner_ids(
@@ -310,6 +337,7 @@ def load_snapshot(
     horizon_start: datetime,
     horizon_end: datetime,
     destination: Address | None = None,
+    project_visit: bool = False,
     exclude_reservation_id: UUID | None = None,
 ) -> AvailabilitySnapshot:
     """Resolve capacity inputs for one area and skill set over a date range.
@@ -321,13 +349,41 @@ def load_snapshot(
     the `Address` row.
     """
 
-    partners = _eligible_partners(variant_ids=variant_ids, area=area)
+    partners = _eligible_partners(
+        variant_ids=variant_ids, area=area, project_visit=project_visit, destination=destination
+    )
+    return snapshot_for_pool(
+        partners=partners,
+        area=area,
+        destination=destination,
+        horizon_start=horizon_start,
+        horizon_end=horizon_end,
+        project_visit=project_visit,
+        exclude_reservation_id=exclude_reservation_id,
+    )
+
+
+def snapshot_for_pool(
+    *,
+    partners: dict[UUID, PartnerProfile],
+    area: ServiceArea,
+    destination: Address | None,
+    horizon_start: datetime,
+    horizon_end: datetime,
+    project_visit: bool = False,
+    exclude_reservation_id: UUID | None = None,
+    exclude_unit_id: UUID | None = None,
+) -> AvailabilitySnapshot:
+    target = (destination.latitude, destination.longitude) if destination is not None else None
     return AvailabilitySnapshot(
+        outside_range=frozenset(
+            p.id for p in partners.values() if not in_range(p, distance_to(p, target))
+        ),
         area=area,
         partner_ids=tuple(partners),
-        destination=(destination.latitude, destination.longitude)
-        if destination is not None
-        else None,
+        project_visit=project_visit,
+        scheduled_consented=frozenset() if project_visit else scheduled_consent_ids(partners),
+        destination=target,
         _partners=partners,
         _rules=_rules_by_partner(partners, area=area),
         _exceptions=_exceptions_by_partner(partners, area=area),
@@ -336,6 +392,7 @@ def load_snapshot(
             horizon_start=horizon_start,
             horizon_end=horizon_end,
             exclude_reservation_id=exclude_reservation_id,
+            exclude_unit_id=exclude_unit_id,
         ),
     )
 
@@ -353,11 +410,7 @@ def earliest_reachable(
     does today.
     """
 
-    commit = timedelta(minutes=settings.M1_COMMIT_WINDOW_MINUTES)
-    fix = snapshot.location_fix(partner_id)
-    if fix is None or snapshot.destination is None:
-        return now + commit + timedelta(minutes=settings.M1_DEFAULT_TRAVEL_MINUTES)
-    return now + commit + timedelta(minutes=_travel_minutes(fix, snapshot.destination))
+    return _arrival(snapshot._partners[partner_id], snapshot.destination, now)
 
 
 def reachability_by_partner(
@@ -378,42 +431,42 @@ def reachability_by_partner(
     }
 
 
-def _travel_minutes(fix: PartnerLocation, destination: tuple[Decimal, Decimal]) -> int:
-    """Straight-line distance at a fixed urban average speed — no routing dependency."""
-
-    distance_km = _haversine_km(
-        float(fix.latitude),
-        float(fix.longitude),
-        float(destination[0]),
-        float(destination[1]),
-    )
-    return math.ceil(distance_km / _URBAN_AVERAGE_SPEED_KMPH * 60)
-
-
-def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    phi1, phi2 = math.radians(lat1), math.radians(lat2)
-    d_phi = math.radians(lat2 - lat1)
-    d_lambda = math.radians(lon2 - lon1)
-    a = math.sin(d_phi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2) ** 2
-    return 2 * _EARTH_RADIUS_KM * math.asin(math.sqrt(a))
-
-
 def _eligible_partners(
-    *, variant_ids: Collection[UUID], area: ServiceArea
+    *,
+    variant_ids: Collection[UUID],
+    area: ServiceArea,
+    project_visit: bool = False,
+    destination: Address | None = None,
 ) -> dict[UUID, PartnerProfile]:
     """Approved Partners serving this area who hold every skill the visit needs.
 
-    The filters mirror `planning._eligible_partner_ids` exactly. Chaining one
+    Planning calls the same snapshot loader. Chaining one
     `filter` per variant is deliberate: a single `variant__in` would match a
     Partner holding *any* of the skills, and a visit needs all of them.
     """
 
-    candidates = PartnerProfile.objects.exclude(user_id__in=pending_deletion_user_ids()).filter(
-        application__status=PartnerApplication.Status.APPROVED,
-        service_area_links__service_area=area,
-        service_area_links__is_active=True,
+    if project_visit and (not area.is_active or is_area_paused(area)):
+        return {}
+    candidates = (
+        PartnerProfile.objects.exclude(user_id__in=pending_deletion_user_ids())
+        .filter(
+            application__status=PartnerApplication.Status.APPROVED,
+        )
+        .filter(coverage_filter(area, destination=destination, live=not project_visit))
     )
     for variant_id in variant_ids:
+        if project_visit:
+            enabled = (
+                PartnerCapability.objects.filter(
+                    variant_id=variant_id,
+                    archetype=ServiceVariant.BookingArchetype.A5_CUSTOM_PROJECT,
+                    status=PartnerCapability.Status.APPROVED,
+                )
+                .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
+                .filter(Q(service_areas=area) | Q(service_areas__isnull=True))
+            )
+            candidates = candidates.filter(pk__in=enabled.values("partner_id"))
+            continue
         candidates = candidates.filter(
             service_links__variant_id=variant_id,
             service_links__is_active=True,
@@ -429,8 +482,8 @@ def _rules_by_partner(
 ) -> dict[UUID, tuple[PartnerAvailabilityRule, ...]]:
     grouped: dict[UUID, list[PartnerAvailabilityRule]] = defaultdict(list)
     rules = PartnerAvailabilityRule.objects.filter(
+        calendar_filter(area),
         partner_id__in=list(partner_ids),
-        service_area=area,
         is_active=True,
     )
     for rule in rules:
@@ -443,8 +496,8 @@ def _exceptions_by_partner(
 ) -> dict[UUID, tuple[PartnerAvailabilityException, ...]]:
     grouped: dict[UUID, list[PartnerAvailabilityException]] = defaultdict(list)
     exceptions = PartnerAvailabilityException.objects.filter(
+        calendar_filter(area),
         partner_id__in=list(partner_ids),
-        service_area=area,
     )
     for exception in exceptions:
         grouped[exception.partner_id].append(exception)
@@ -457,6 +510,7 @@ def _reserved_by_partner(
     horizon_start: datetime,
     horizon_end: datetime,
     exclude_reservation_id: UUID | None = None,
+    exclude_unit_id: UUID | None = None,
 ) -> dict[UUID, tuple[tuple[datetime, datetime], ...]]:
     """Active reservations per Partner, as plain interval tuples.
 
@@ -478,6 +532,8 @@ def _reserved_by_partner(
     )
     if exclude_reservation_id is not None:
         reservations = reservations.exclude(id=exclude_reservation_id)
+    if exclude_unit_id is not None:
+        reservations = reservations.exclude(fulfilment_unit_id=exclude_unit_id)
     rows = reservations.values_list("partner_id", "occupied_range")
     for partner_id, occupied in rows:
         grouped[partner_id].append((occupied.lower, occupied.upper))
@@ -492,7 +548,7 @@ class InstantAvailability:
     unavailable_reason: str | None
 
 
-def compute_instant_availability(  # noqa: PLR0911, PLR0912, PLR0915
+def compute_instant_availability(
     *,
     area: ServiceArea,
     snapshot: AvailabilitySnapshot,
@@ -506,7 +562,7 @@ def compute_instant_availability(  # noqa: PLR0911, PLR0912, PLR0915
     - At least one eligible partner must be currently online (active PartnerOnlineSession).
     - The partner's arrival (`reachable_at`) must be within `M1_TODAY_LEAD_TIME_MINUTES` of `now`.
     - The service area must be open for `[starts_at, starts_at + duration]`.
-    - The partner's published schedule covers `[starts_at, starts_at + duration]`.
+    - Going online overrides weekly hours. Explicit days off still apply.
     - The partner has no active reservation conflicting with `[starts_at, starts_at + duration]`.
     """
     zone = ZoneInfo(area.timezone)
@@ -534,111 +590,9 @@ def compute_instant_availability(  # noqa: PLR0911, PLR0912, PLR0915
             unavailable_reason="NO_CAPACITY",
         )
 
-    feature_push_gated = getattr(settings, "FEATURE_PUSH_GATED_INSTANT", False)
-
-    if not feature_push_gated:
-        # Standard heartbeat presence model
-        online_partner_ids = set(
-            PartnerOnlineSession.objects.filter(
-                partner_id__in=snapshot.partner_ids,
-                ended_at__isnull=True,
-            ).values_list("partner_id", flat=True)
-        )
-
-        if not online_partner_ids:
-            return InstantAvailability(
-                is_available=False,
-                earliest_starts_at=None,
-                eta_minutes=None,
-                unavailable_reason="NO_ONLINE_PARTNERS",
-            )
-        candidate_partner_ids = online_partner_ids
-    else:
-        # Push-gated shift model
-        active_shift_partner_ids = set(
-            PartnerShift.objects.filter(
-                partner_id__in=snapshot.partner_ids,
-                ended_at__isnull=True,
-                scheduled_end_at__gt=now,
-            ).values_list("partner_id", flat=True)
-        )
-
-        freshness_days = getattr(settings, "PUSH_SUBSCRIPTION_FRESHNESS_DAYS", 30)
-        freshness_cutoff = now - timedelta(days=freshness_days)
-        push_capable_partner_ids = set(
-            PartnerPushSubscription.objects.filter(
-                partner_id__in=snapshot.partner_ids,
-                is_active=True,
-                opted_in=True,
-                last_verified_at__gte=freshness_cutoff,
-            )
-            .exclude(
-                permission_state__iexact="denied",
-            )
-            .values_list("partner_id", flat=True)
-        )
-
-        max_loc_age = getattr(settings, "PARTNER_LOCATION_MAX_AGE_MINUTES", 30)
-        loc_cutoff = now - timedelta(minutes=max_loc_age)
-        fresh_loc_partner_ids = set(
-            PartnerLocation.objects.filter(
-                partner_id__in=snapshot.partner_ids,
-                captured_at__gte=loc_cutoff,
-            ).values_list("partner_id", flat=True)
-        )
-
-        candidate_partner_ids = (
-            active_shift_partner_ids & push_capable_partner_ids & fresh_loc_partner_ids
-        )
-
-        excluded_reasons: dict[str, list[str]] = defaultdict(list)
-        for pid in snapshot.partner_ids:
-            if pid not in active_shift_partner_ids:
-                excluded_reasons[str(pid)].append("NO_ACTIVE_SHIFT")
-            if pid not in push_capable_partner_ids:
-                excluded_reasons[str(pid)].append("NO_PUSH_SUBSCRIPTION")
-            if pid not in fresh_loc_partner_ids:
-                excluded_reasons[str(pid)].append("STALE_LOCATION")
-
-        logger.info(
-            "instant_availability_evaluated",
-            extra={
-                "feature_push_gated": feature_push_gated,
-                "service_area_id": str(area.id),
-                "candidate_pool_size": len(snapshot.partner_ids),
-                "active_shift_count": len(active_shift_partner_ids),
-                "push_capable_count": len(push_capable_partner_ids),
-                "fresh_location_count": len(fresh_loc_partner_ids),
-                "eligible_candidate_count": len(candidate_partner_ids),
-                "excluded_partners": dict(excluded_reasons),
-                "request_id": get_request_id() or "",
-            },
-        )
-
-        if not candidate_partner_ids:
-            return InstantAvailability(
-                is_available=False,
-                earliest_starts_at=None,
-                eta_minutes=None,
-                unavailable_reason="NO_ONLINE_PARTNERS",
-            )
-
-    # A partner paused from instant work after missed visits (`fulfilment.visit_clock`) can be
-    # offered no instant job, so they are no instant capacity either: counting them would sell an
-    # instant booking nobody may take.
-    paused_partner_ids = set(
-        PartnerProfile.objects.filter(
-            id__in=candidate_partner_ids, instant_paused_until__gt=now
-        ).values_list("id", flat=True)
-    )
-    candidate_partner_ids = set(candidate_partner_ids) - paused_partner_ids
+    candidate_partner_ids = {} if snapshot.project_visit else snapshot.instant_candidates(now)
     if not candidate_partner_ids:
-        return InstantAvailability(
-            is_available=False,
-            earliest_starts_at=None,
-            eta_minutes=None,
-            unavailable_reason="NO_ONLINE_PARTNERS",
-        )
+        return InstantAvailability(False, None, None, "NO_ONLINE_PARTNERS")
 
     if reachable_at is None:
         reachable_at = reachability_by_partner(snapshot=snapshot, now=now)
@@ -656,7 +610,7 @@ def compute_instant_availability(  # noqa: PLR0911, PLR0912, PLR0915
                 continue
             if effective_start + timedelta(minutes=duration) > closes_at:
                 continue
-            if not snapshot._schedule_allows(
+            if not snapshot.leave_allows(
                 partner_id, starts_at=effective_start, duration_minutes=duration
             ):
                 continue

@@ -122,7 +122,8 @@ def test_stays_count_only_captured_plans_net_of_refunds() -> None:
 
     body = _get("/api/v1/ops/stays/money").json()
     totals = {row["key"]: row["value"] for row in body["totals"]}
-    plan = body["plans"][0]
+    # The seeded owner plans (Starter, Growth, Premium) are listed too, with no purchases.
+    plan = next(row for row in body["plans"] if row["id"] == str(basic.id))
 
     assert totals["revenue"] == 49900 - 10000
     assert totals["purchases"] == 1
@@ -130,6 +131,27 @@ def test_stays_count_only_captured_plans_net_of_refunds() -> None:
     assert plan["purchases"] == 1
     assert plan["active_now"] == 1
     assert plan["revenue_paise"] == 39900
+
+
+@pytest.mark.parametrize(
+    ("refund", "gst", "revenue"), [(0, 3582, 19900), (11741, 1791, 9950), (23482, 0, 0)]
+)
+def test_stays_refunds_reduce_gst_and_plan_revenue(refund, gst, revenue):
+    plan = _stay_plan("refund-gst", 23482)
+    sub = _stay_sub(
+        _partner("+919933300099", "Host"), plan, captured=timezone.now(), status="ACTIVE"
+    )
+    sub.base_paise = 19900
+    sub.gst_paise = 3582
+    sub.save(update_fields=("base_paise", "gst_paise"))
+    if refund:
+        _refund(sub.payment_attempt, refund)
+    body = _get("/api/v1/ops/stays/money").json()
+    totals = {row["key"]: row["value"] for row in body["totals"]}
+    row = next(row for row in body["plans"] if row["id"] == str(plan.id))
+    assert totals["gst"] == gst
+    assert totals["revenue"] == revenue
+    assert row["revenue_paise"] == revenue
 
 
 def test_a_purchase_from_an_earlier_month_counts_only_in_all_time() -> None:

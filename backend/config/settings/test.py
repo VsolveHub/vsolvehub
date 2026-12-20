@@ -50,6 +50,7 @@ ONESIGNAL_CUSTOMER_REST_API_KEY = "test-customer-rest-key"
 # The paid-stay mechanics stay under test even though production keeps them closed (see
 # `STAY_PAID_RESERVATIONS_ENABLED` in base). The closed default has its own test:
 # `tests/stay/test_paid_reservations_closed.py`.
+STAY_ENQUIRY_ONLY_LAUNCH = False
 STAY_PAID_RESERVATIONS_ENABLED = True
 STAY_SANDBOX_RESERVATIONS_ENABLED = False
 STAY_ALLOW_FAKE_PAYMENTS = True

@@ -148,8 +148,10 @@ def test_stay_quote_calculation_and_filters(stay_world):
     assert quote["total_quote_paise"] == 450000
 
     # Structured filters testing
-    results = public_properties(query="Luxury", location="Hyderabad")
+    results = public_properties(query="Banjara", location="Hyderabad")
     assert any(p.id == prop.id for p in results)
+    # The real title is never searched: a guest could find a property by name and skip unlocking.
+    assert not any(p.id == prop.id for p in public_properties(query="Luxury"))
 
     # AC is a room fact now; the title is never searched for it ("ac" matches "Palace").
     assert not any(p.id == prop.id for p in public_properties(has_ac=True))
@@ -203,7 +205,6 @@ def test_partner_must_upload_stay_photos_not_paste_urls(stay_world):
             "variant_id": str(stay_world["variant"].id),
             "title": "Pasted URL room",
             "location_text": "Gachibowli",
-            "nightly_rate_paise": 85000,
             "image_urls": ["https://cdn.example.com/room.jpg"],
         },
         format="json",
@@ -227,7 +228,6 @@ def test_partner_must_upload_stay_photos_not_paste_urls(stay_world):
             "variant_id": str(stay_world["variant"].id),
             "title": "Uploaded photo room",
             "location_text": "Gachibowli",
-            "nightly_rate_paise": 85000,
             "image_urls": [body["url"]],
         },
         format="json",

@@ -393,18 +393,26 @@ def test_max_stay_nights_exceeded(stay_env):
 def test_stay_sorting_price_and_rating(stay_env, client):
     # Prop 1: rate 3000, 1 review of rating 3
     prop1 = _create_published_prop(
-        stay_env["variant_res"], stay_env["partner"], title="Stay Low Price"
+        stay_env["variant_res"],
+        stay_env["partner"],
+        title="Stay Low Price",
+        nightly_rate_paise=300000,
     )
     unit1 = prop1.units.first()
     unit1.nightly_rate_paise = 300000
+    unit1.prices = [{**unit1.prices[0], "amount_paise": 300000}]
     unit1.save()
 
     # Prop 2: rate 8000, 1 review of rating 5
     prop2 = _create_published_prop(
-        stay_env["variant_res"], stay_env["partner"], title="Stay High Price"
+        stay_env["variant_res"],
+        stay_env["partner"],
+        title="Stay High Price",
+        nightly_rate_paise=800000,
     )
     unit2 = prop2.units.first()
     unit2.nightly_rate_paise = 800000
+    unit2.prices = [{**unit2.prices[0], "amount_paise": 800000}]
     unit2.save()
 
     # Ratings
@@ -489,7 +497,8 @@ def test_stay_enquiry_notifications(stay_env):
 def test_duplicate_stay_review_prevention(stay_env):
     prop = _create_published_prop(stay_env["variant_enq"], stay_env["partner"])
     unit = prop.units.first()
-    check_in = timezone.localdate() + timedelta(days=1)
+    # Reviews open once the stay has started, so this one begins today.
+    check_in = timezone.localdate()
     check_out = check_in + timedelta(days=2)
 
     enq = create_enquiry(

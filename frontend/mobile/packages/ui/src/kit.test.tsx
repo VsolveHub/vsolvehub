@@ -25,6 +25,17 @@ describe("ChoiceChips", () => {
     await user.press(view.getByRole("radio", { name: "Painting" }));
     expect(onChange).toHaveBeenCalledWith("paint");
   });
+
+  it("pill appearance keeps the radios and still reports the chosen value", async () => {
+    const onChange = jest.fn();
+    const user = userEvent.setup();
+    const view = await render(
+      <ChoiceChips appearance="pill" label="Parking" name="parking" value="yes" onChange={onChange} options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} />,
+    );
+    expect(view.getByRole("radio", { name: "Yes" })).toBeChecked();
+    await user.press(view.getByRole("radio", { name: "No" }));
+    expect(onChange).toHaveBeenCalledWith("no");
+  });
 });
 
 describe("QuantityStepper", () => {

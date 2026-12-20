@@ -1,3 +1,4 @@
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { cn } from "@vsolve/ui";
 
 import type { VendorTrustView } from "../adapters";
@@ -45,7 +46,9 @@ export function VendorTrustLine({
     parts.push("New on Vsolve");
   }
 
-  if (trust.experienceYears > 0) {
+  if (trust.experienceBand) {
+    parts.push(experienceLabel({ experience_band: trust.experienceBand, experience_years: trust.experienceYears }));
+  } else if (trust.experienceYears && trust.experienceYears > 0) {
     parts.push(`${trust.experienceYears} ${trust.experienceYears === 1 ? "yr" : "yrs"} in trade`);
   } else if (trust.activeSinceLabel !== null) {
     // Only when there is no tenure figure to contradict. "6 yrs · since 2026"

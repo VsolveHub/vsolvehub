@@ -17,6 +17,7 @@ from apps.commerce.ops_money import (
     Period,
     annotated,
     counts,
+    discount_cost_totals,
     money_views,
     refunded_paise,
     summary,
@@ -131,6 +132,7 @@ def home_money_summary(period: Period) -> dict[str, Any]:
                 earned["partners"],
                 "The partners' money, not platform revenue.",
             ),
+            *discount_cost_totals(attempts),
         ],
         listing_counts=visit_counts,
     )

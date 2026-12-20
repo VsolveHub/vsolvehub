@@ -1,10 +1,11 @@
 "use client";
 
-import type { UnlockPhase } from "@vsolve/query";
-import { Badge, Button, buttonStyles, EmptyState, Skeleton } from "@vsolve/ui";
+import { isPaymentPreviewChanged, type UnlockPhase } from "@vsolve/query";
+import { Badge, Button, buttonStyles, EmptyState, Skeleton, formatMoney } from "@vsolve/ui";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { AmountChangedNotice } from "@/features/payment/view/pay-box";
 import type { TeaserView } from "../adapters";
 import { AccessRefusal } from "./access-refusal";
 
@@ -49,6 +50,11 @@ export interface UnlockPanelProps {
   onStartCheckout: () => void;
   isStartingCheckout: boolean;
   checkoutError: unknown;
+  /** V Coins and To pay, shown above the button while the unlock can be bought. */
+  payBox: ReactNode;
+  /** The server's To pay, or null until it has answered. */
+  toPayPaise: number | null;
+  payDisabled: boolean;
 
   /** Where the unlocked quotes are read. Injected — this feature owns no route. */
   quotesHref: string;
@@ -66,6 +72,9 @@ export function UnlockPanel({
   onStartCheckout,
   isStartingCheckout,
   checkoutError,
+  payBox,
+  toPayPaise,
+  payDisabled,
   quotesHref,
   supportAction,
 }: UnlockPanelProps) {
@@ -119,16 +128,23 @@ export function UnlockPanel({
         <UnlockAction
           phase={phase}
           priceLabel={priceLabel}
+          payBox={payBox}
+          toPayPaise={toPayPaise}
+          payDisabled={payDisabled}
           onStartCheckout={onStartCheckout}
           isStartingCheckout={isStartingCheckout}
           quotesHref={quotesHref}
         />
         <div className="mt-3">
-          <AccessRefusal
-            error={checkoutError}
-            attempting="unlock these quotes"
-            supportAction={supportAction}
-          />
+          {isPaymentPreviewChanged(checkoutError) ? (
+            <AmountChangedNotice />
+          ) : (
+            <AccessRefusal
+              error={checkoutError}
+              attempting="unlock these quotes"
+              supportAction={supportAction}
+            />
+          )}
         </div>
       </div>
     </section>
@@ -179,16 +195,24 @@ function TeaserList({ teasers }: { teasers: readonly TeaserView[] }) {
 function UnlockAction({
   phase,
   priceLabel,
+  payBox,
+  toPayPaise,
+  payDisabled,
   onStartCheckout,
   isStartingCheckout,
   quotesHref,
 }: {
   phase: UnlockPhase;
   priceLabel: string | null;
+  payBox: ReactNode;
+  toPayPaise: number | null;
+  payDisabled: boolean;
   onStartCheckout: () => void;
   isStartingCheckout: boolean;
   quotesHref: string;
 }) {
+  const amountLabel = toPayPaise === null ? priceLabel : formatMoney(toPayPaise);
+
   switch (phase) {
     case "unavailable":
       return (
@@ -215,6 +239,7 @@ function UnlockAction({
             above, and who sent them. You are charged once for this request — not
             per quote, and not again if you come back later.
           </p>
+          {payBox}
           <div className="mt-3">
             <Button
               onClick={onStartCheckout}
@@ -223,9 +248,13 @@ function UnlockAction({
               // `priceLabel` is null only in the `unavailable` phase, which
               // never reaches here. Guarded anyway: a button reading "Unlock
               // for" with nothing after it is worse than a disabled one.
-              disabled={priceLabel === null}
+              disabled={priceLabel === null || payDisabled}
             >
-              {priceLabel === null ? "Unlock the quotes" : `Unlock the quotes for ${priceLabel}`}
+              {toPayPaise === 0
+                ? "Confirm"
+                : amountLabel === null
+                  ? "Unlock the quotes"
+                  : `Unlock the quotes for ${amountLabel}`}
             </Button>
           </div>
         </div>
@@ -266,14 +295,19 @@ function UnlockAction({
             You have not been charged. The quotes are still here and still yours
             to unlock.
           </p>
+          {payBox}
           <div className="mt-3">
             <Button
               onClick={onStartCheckout}
               loading={isStartingCheckout}
               loadingLabel="Starting your payment"
-              disabled={priceLabel === null}
+              disabled={priceLabel === null || payDisabled}
             >
-              {priceLabel === null ? "Try again" : `Try again — ${priceLabel}`}
+              {toPayPaise === 0
+                ? "Confirm"
+                : amountLabel === null
+                  ? "Try again"
+                  : `Try again — ${amountLabel}`}
             </Button>
           </div>
         </div>
