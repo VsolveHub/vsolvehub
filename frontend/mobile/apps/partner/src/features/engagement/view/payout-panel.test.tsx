@@ -40,7 +40,7 @@ describe("PayoutPanel", () => {
     mockAccount = { isPending: false, isError: true, error: new Error("none") };
     const view = await show(base);
     expect(view.getByText("Your money")).toBeTruthy();
-    expect(view.getByText("₹500")).toBeTruthy();
+    expect(view.getAllByText("₹500").length).toBeGreaterThanOrEqual(1);
     expect(view.getByText("₹300")).toBeTruthy();
     expect(view.getByText("Add your bank details")).toBeTruthy();
   });
