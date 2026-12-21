@@ -141,7 +141,9 @@ function Panel({
     <View accessibilityLiveRegion="polite" className={`rounded-card border p-4 ${PANEL_TONES[tone]}`}>
       <View className="flex-row items-start justify-between gap-3">
         <Text className="flex-1 font-semibold text-text">{title}</Text>
-        <View className="shrink-0">{badge}</View>
+        {/* Straight in the row: the Badge caps itself at 60% of its parent, and a box sized by the
+            badge would shrink it below its own label. */}
+        {badge}
       </View>
       <View className="mt-2 gap-0">{children}</View>
     </View>

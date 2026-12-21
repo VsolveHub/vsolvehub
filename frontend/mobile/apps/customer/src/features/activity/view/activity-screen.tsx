@@ -577,7 +577,13 @@ function BookingTimelineRow({ item }: { item: BookingItem }) {
   }
 }
 
-/** The website's booking row, with the title beside its status and the price below. */
+/**
+ * The website's booking row, with the title beside its status and the price below.
+ *
+ * The status badges sit directly in the title row, with no box of their own: the kit's Badge caps
+ * itself at 60% of its parent, and inside a box sized by the badge that cap shrinks the badge
+ * below its own label, so "Completed" broke into "Com / plete / d".
+ */
 function BookingCard({
   href,
   hint,
@@ -600,7 +606,7 @@ function BookingCard({
         <View className="min-w-0 flex-1 justify-center">
           <View className="flex-row items-start justify-between gap-3">
             <Text className="min-w-0 flex-1 text-base font-semibold leading-snug text-navy-900">{title}</Text>
-            <View className="shrink-0 flex-row flex-wrap gap-1">{status}</View>
+            {status}
           </View>
           {detail != null || amount != null ? (
             <View className="mt-1 flex-row flex-wrap items-end justify-between gap-x-3">
