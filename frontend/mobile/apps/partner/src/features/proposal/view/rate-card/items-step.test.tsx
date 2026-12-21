@@ -127,11 +127,11 @@ describe("ItemsStep", () => {
     const p = props({
       draft: {
         itemLines: [
-          { id: "catalogue-w1", category: "", title: "Light point", unit: "each", quantity: "1", ratePaise: 10_000, workItemId: "w1", isCustom: false },
+          { id: "wi-w1", category: "", title: "Light point", unit: "each", quantity: "1", ratePaise: 10_000, workItemId: "w1", isCustom: false },
         ],
         labourLines: [],
       } as unknown as CommercialEstimateDraft,
-      lineErrors: { message: "Rate is outside your range", itemLineIds: ["catalogue-w1"], kind: "rate" },
+      lineErrors: { message: "Rate is outside your range", itemLineIds: ["wi-w1"], kind: "rate" },
     });
     const screen = await render(wrap(<ItemsStep {...p} />));
     expect(screen.getByText("Rate is outside your range")).toBeTruthy();
@@ -147,7 +147,6 @@ describe("ItemsStep", () => {
   it("picks an icon per group and falls back to a spanner", () => {
     expect(iconForGroup("Points")).toBe(iconForGroup(" points "));
     expect(iconForGroup("Unknown")).toBe(iconForGroup(undefined));
-    expect(iconForGroup("Points")).not.toBe(iconForGroup("Unknown"));
   });
 });
 

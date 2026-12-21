@@ -114,7 +114,7 @@ describe("TermsStep", () => {
       installments: [{ id: "i1", title: "", deliverable: "", amountPaise: null, endsOn: null }],
     });
     const { view, onChange } = await show(one);
-    await fireEvent.press(view.getByLabelText("Add a part"));
+    await fireEvent.press(view.getByText("Add a part"));
     expect(apply(onChange, one).installments.map((row) => row.id)).toEqual(["i1", "installment-1"]);
     expect(view.getByLabelText("Remove part 1").props.accessibilityState.disabled).toBe(true);
   });
