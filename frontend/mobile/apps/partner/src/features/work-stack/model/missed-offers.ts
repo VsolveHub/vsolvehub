@@ -7,8 +7,8 @@ export interface MissedOffer {
   readonly area: string | null;
   /** The day the offer's answer window ended (falls back to the day the customer asked for). */
   readonly whenIso: string | null;
-  /** "expired": the time ran out. "passed": it went to someone else / was pulled back. */
-  readonly outcome: "expired" | "passed";
+  /** "expired": the time ran out. "cancelled": the customer cancelled. "passed": it went to someone else / was pulled back. */
+  readonly outcome: "expired" | "passed" | "cancelled";
 }
 
 /**
@@ -24,7 +24,12 @@ export function toMissedOffers(enquiries: readonly EnquirySummary[]): MissedOffe
       service: enquiry.service_name,
       area: enquiry.approximate_area.trim() || null,
       whenIso: enquiry.responds_by || enquiry.requested_start || null,
-      outcome: enquiry.status === "EXPIRED" ? "expired" : "passed",
+      outcome:
+        enquiry.status === "EXPIRED"
+          ? "expired"
+          : enquiry.requirement_status === "CLOSED_CANCELLED"
+            ? "cancelled"
+            : "passed",
     }))
     .sort((a, b) => (b.whenIso ?? "").localeCompare(a.whenIso ?? ""));
 }

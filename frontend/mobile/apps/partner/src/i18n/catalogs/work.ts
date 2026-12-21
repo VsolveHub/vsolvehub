@@ -793,6 +793,7 @@ const en: Catalog = {
   "missedOffers.empty": "No missed offers",
   "missedOffers.expired": "Expired",
   "missedOffers.passed": "Passed",
+  "missedOffers.cancelled": "Customer cancelled",
 };
 
 const te: Catalog = {
@@ -1588,6 +1589,7 @@ const te: Catalog = {
   "missedOffers.empty": "మిస్ అయిన ఆఫర్లు లేవు",
   "missedOffers.expired": "సమయం అయిపోయింది",
   "missedOffers.passed": "వేరొకరికి వెళ్ళింది",
+  "missedOffers.cancelled": "కస్టమర్ రద్దు చేశారు",
 };
 
 const hi: Catalog = {
@@ -2383,6 +2385,7 @@ const hi: Catalog = {
   "missedOffers.empty": "कोई छूटा हुआ ऑफ़र नहीं",
   "missedOffers.expired": "समय निकल गया",
   "missedOffers.passed": "किसी और को मिला",
+  "missedOffers.cancelled": "ग्राहक ने रद्द किया",
 };
 
 export const catalogsByLocale: Record<Locale, Catalog> = {

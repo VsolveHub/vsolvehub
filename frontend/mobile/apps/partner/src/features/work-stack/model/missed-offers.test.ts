@@ -46,6 +46,18 @@ describe("toMissedOffers", () => {
     ]);
   });
 
+  it("says the customer cancelled when the request was cancelled", () => {
+    const rows = toMissedOffers([
+      enquiry({ id: "c", status: "WITHDRAWN", requirement_status: "CLOSED_CANCELLED" }),
+      enquiry({ id: "w", status: "WITHDRAWN", requirement_status: "MATCHING" }),
+    ]);
+
+    expect(rows.map((row) => [row.id, row.outcome])).toEqual([
+      ["c", "cancelled"],
+      ["w", "passed"],
+    ]);
+  });
+
   it("lists the newest first and points at the enquiry page", () => {
     const rows = toMissedOffers([
       enquiry({ id: "old", responds_by: "2026-08-01T10:00:00Z" }),

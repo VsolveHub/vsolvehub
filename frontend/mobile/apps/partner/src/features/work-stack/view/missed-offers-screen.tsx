@@ -95,7 +95,7 @@ function Body({
 function MissedRow({ row }: { row: MissedOffer }) {
   const t = useT();
   const router = useRouter();
-  const outcome = row.outcome === "expired" ? t("missedOffers.expired") : t("missedOffers.passed");
+  const outcome = t(`missedOffers.${row.outcome}`);
   const date = dayLabel(row.whenIso);
   const details = [row.area, date].filter((part): part is string => part !== null).join(" · ");
   return (
