@@ -23,6 +23,38 @@ describe("EngagementHistory", () => {
     expect(view.queryByText("What has happened")).toBeNull();
   });
 
+  it("shows a stage payment start in rupees, not raw paise", async () => {
+    mockEvents = {
+      isPending: false,
+      isError: false,
+      data: {
+        events: [
+          {
+            id: "1",
+            reason: "stage:abc position:1 for 511800 paise",
+            reason_code: "stage_funding_started",
+            to_status: "ACTIVE",
+            occurred_at: "2026-03-01T10:00:00Z",
+            actor_is_system: false,
+          },
+          {
+            id: "2",
+            reason: "stage:abc position:2 for oddly worded text",
+            reason_code: "stage_funding_started",
+            to_status: "ACTIVE",
+            occurred_at: "2026-03-02T10:00:00Z",
+            actor_is_system: false,
+          },
+        ],
+      },
+    };
+    const view = await show();
+    expect(view.getByText("Payment started for stage 1 · ₹5,118")).toBeTruthy();
+    expect(view.queryByText(/511800 paise/)).toBeNull();
+    // A note in a shape we do not know is shown as the server wrote it, never guessed at.
+    expect(view.getByText("stage:abc position:2 for oddly worded text")).toBeTruthy();
+  });
+
   it("tells a clock's decision from a person's", async () => {
     mockEvents = {
       isPending: false,

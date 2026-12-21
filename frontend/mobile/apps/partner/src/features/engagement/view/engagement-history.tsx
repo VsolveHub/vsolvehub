@@ -1,6 +1,6 @@
 // Ported from the EngagementHistory function in frontend/apps/partner/features/engagement/view/engagement-detail.tsx
 import { eventsOldestFirst } from "@vsolve/query/native";
-import { Card, Text, Timeline, TimelineEvent, useT } from "@vsolve/mobile-ui";
+import { Card, Text, Timeline, TimelineEvent, formatMoney, useT } from "@vsolve/mobile-ui";
 
 import { usePartnerEngagementEvents, type Engagement } from "@/features/engagement/queries";
 
@@ -17,6 +17,21 @@ function timeAgo(value: string, t: ReturnType<typeof useT>): string {
   if (date.toDateString() === new Date().toDateString()) return t("common.format.todayAt", { time });
   const day = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(date);
   return `${day}, ${time}`;
+}
+
+/** The server writes this note when a stage payment starts: "stage:<id> position:1 for 511800 paise". */
+const FUNDING_STARTED_NOTE = /^stage:\S+ position:(\d+) for (\d+) paise$/;
+
+/** What the event says. The raw "511800 paise" note becomes a sentence with the amount in rupees. */
+function eventTitle(event: { reason: string; reason_code: string; to_status: string }, t: ReturnType<typeof useT>): string {
+  const reason = event.reason.trim();
+  if (event.reason_code === "stage_funding_started") {
+    const note = FUNDING_STARTED_NOTE.exec(reason);
+    if (note !== null) {
+      return t("work.engagementDetail.history.fundingStarted", { position: note[1], amount: formatMoney(Number(note[2])) });
+    }
+  }
+  return reason === "" ? event.to_status : reason;
 }
 
 /**
@@ -41,7 +56,7 @@ export function EngagementHistory({ engagement, wording }: EngagementHistoryProp
         {events.map((event) => (
           <TimelineEvent
             key={event.id}
-            title={event.reason.trim() === "" ? event.to_status : event.reason}
+            title={eventTitle(event, t)}
             timestamp={timeAgo(event.occurred_at, t)}
             tone={event.to_status === "DISPUTED" ? "warning" : "neutral"}
           >
