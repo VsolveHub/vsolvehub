@@ -10,7 +10,7 @@ export const dynamic = "force-static";
 export const metadata: Metadata = {
   title: "Start Earning as a Service Partner",
   description:
-    "Join V Solve Hub as a Technician, Beauty & Wellness, Home Services or Pet Services professional. More categories coming soon.",
+    "Join V Solve Hub as a Technician, Beauty & Wellness, Home Services, Pet Services, Rentals, Property Host, Events & Media or Hire Staff partner.",
   alternates: { canonical: "/solutions" },
 };
 

@@ -91,8 +91,8 @@ export const PARTNER_CATEGORIES: PartnerCategory[] = [
   { id: "pet", name: "Pet Services", icon: "🐾", description: "Grooming, vet visits, walking & boarding", status: "live" },
   { id: "rentals", name: "Rentals", icon: "📦", description: "Rent out equipment, furniture & vehicles", status: "live" },
   { id: "property", name: "Property Host", icon: "🏠", description: "List rooms, PGs, hostels & rentals", status: "live" },
-  { id: "events", name: "Events & Media", icon: "🎥", description: "Photography, catering, decor & DJ", status: "coming-soon" },
-  { id: "jobs", name: "Hire Staff", icon: "💼", description: "Post jobs & hire local talent", status: "coming-soon" },
+  { id: "events", name: "Events & Media", icon: "🎥", description: "Photography, catering, decor & DJ", status: "live" },
+  { id: "jobs", name: "Hire Staff", icon: "💼", description: "Post jobs & hire local talent", status: "live" },
 ];
 
 export const SERVICE_CATALOG: ServiceCard[] = [

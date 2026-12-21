@@ -66,7 +66,7 @@ function readableFieldError(t: ReturnType<typeof useT>, message: string | null |
 const PANEL_POINTS = [
   {
     title: "KYC & Document Review",
-    detail: "Fast 24-hour verification for Government ID, Address Proof & bank accounts.",
+    detail: "Verification within 72 hours for Government ID, Address Proof & bank accounts.",
   },
   {
     title: "Mobile App Operations",
@@ -177,12 +177,12 @@ export function LoginScreen() {
     <LoginShell>
       {/* Floating Dynamic-Island Navigation Matching All Screens */}
       <div className="fixed top-3 inset-x-0 z-50 px-3 sm:px-6 pointer-events-none">
-        <header className="pointer-events-auto mx-auto max-w-6xl xl:max-w-7xl rounded-2xl sm:rounded-full bg-white/95 backdrop-blur-2xl border border-line-strong shadow-[0_12px_32px_rgba(0,17,46,0.12),0_1px_3px_rgba(0,0,0,0.05)] px-3.5 sm:px-5 py-2.5 transition-all duration-300">
+        <header className="pointer-events-auto mx-auto max-w-6xl xl:max-w-7xl rounded-2xl sm:rounded-full bg-white/95 backdrop-blur-2xl border border-line-strong shadow-[0_12px_32px_rgba(0,17,46,0.12),0_1px_3px_rgba(0,0,0,0.05)] px-3 min-[400px]:px-3.5 sm:px-5 py-2.5 transition-all duration-300">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
             {/* Brand */}
-            <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
               <HomeHeroLink className="flex min-h-11 items-center gap-2 group">
-                <Logo className="h-6 sm:h-7 w-auto" />
+                <Logo className="h-6 sm:h-7 w-auto" wordmarkClassName="max-[359px]:text-base" />
               </HomeHeroLink>
 
               {/* Live Demand Status Badge */}
@@ -210,7 +210,7 @@ export function LoginScreen() {
             </nav>
 
             {/* Right Action CTA & Mobile Drawer */}
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 min-[400px]:gap-2">
               <MarketingNavCta />
               <MarketingMobileNav items={nav} />
             </div>

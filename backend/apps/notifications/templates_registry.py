@@ -595,7 +595,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     #: and it is kept on the transition for the audit trail, not sent to the applicant.
     "partner_application_submitted": (
         "We have your application",
-        "A reviewer will check it, usually within 24 hours. We will tell you when it is decided.",
+        "A reviewer will check it, usually within 72 hours. We will tell you when it is decided.",
     ),
     "partner_application_review_started": (
         "Your application is being reviewed",

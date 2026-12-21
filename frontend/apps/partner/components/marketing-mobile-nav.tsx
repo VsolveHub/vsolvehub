@@ -83,7 +83,7 @@ export function MarketingMobileNav({
         <div className="mt-4 rounded-2xl bg-amber-50/70 p-4 border border-amber-200/70">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
             <Zap className="h-4 w-4 text-signal-500 fill-signal-500" />
-            <span>Fast 24h Activation</span>
+            <span>Account Activation in 72 Hours</span>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-amber-950/80">
             Zero joining fee. Direct bank settlements within 24 hours of job completion.
@@ -115,7 +115,7 @@ export function MarketingMobileNav({
           {isApprovedPartner ? (
             <>
               <Link href="/home" onClick={close} className="w-full flex items-center justify-center gap-2 rounded-full bg-emerald-600 py-3 text-sm font-extrabold text-white shadow-lg shadow-emerald-600/25 hover:bg-emerald-500 transition-all active:scale-[0.99]">
-                  <span>Open Partner App</span>
+                  <span>Open App</span>
                 </Link>
               <Link href="/me" onClick={close} className="block w-full rounded-full bg-surface py-2.5 text-sm font-bold text-navy-900 hover:bg-surface-sunken border border-line-strong transition-colors text-center">
                   My Profile & Settings
@@ -157,7 +157,7 @@ export function MarketingMobileNav({
   );
 
   return (
-    <div className="lg:hidden">
+    <div className="shrink-0 lg:hidden">
       <button
         type="button"
         onClick={() => setOpen(true)}
