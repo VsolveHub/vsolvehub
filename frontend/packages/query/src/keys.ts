@@ -353,6 +353,8 @@ export const queryKeys = {
     /** Weekly availability rules and dated exceptions. */
     presence: (id: string | null) => [...queryKeys.partner.all, "presence", id] as const,
     availability: () => [...queryKeys.partner.all, "availability"] as const,
+    /** Where the Partner works and the PIN codes still waiting on Operations (contract 1.162.0). */
+    areaPins: () => [...queryKeys.partner.all, "area-pins"] as const,
 
     /**
      * The Partner's live offer inbox (contract 1.9.0).

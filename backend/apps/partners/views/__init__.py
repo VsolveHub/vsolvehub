@@ -13,6 +13,7 @@ reaches for — still resolves:
 * `m2_crew` — M2 proposal 0013: the crew roster and per-day crew availability.
 """
 
+from .area_pins import PartnerAreaPinRequestView, PartnerAreaPinsView
 from .base import (
     OperationsApplicationCursorPagination,
     OperationsPartnerDirectoryCursorPagination,
@@ -133,6 +134,8 @@ __all__ = [
     "PartnerApiException",
     "PartnerApplicationSubmitView",
     "PartnerApplicationView",
+    "PartnerAreaPinRequestView",
+    "PartnerAreaPinsView",
     "PartnerBusinessProfileView",
     "PartnerCapabilityCollectionView",
     "PartnerCapabilityOptionListView",

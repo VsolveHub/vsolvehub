@@ -904,6 +904,9 @@ class PartnerApplicationAreaDetailSerializer(serializers.Serializer[dict[str, An
     hours_set = serializers.BooleanField()
     #: False when the area enables none of the partner's chosen services (the mismatch flag).
     offers_partner_trades = serializers.BooleanField()
+    #: When the Partner added this area themselves ("Add PIN code"); null when Operations,
+    #: registration or a starting-point move did (1.162.0).
+    added_by_partner_at = serializers.DateTimeField(allow_null=True)
 
 
 class PartnerAreaRequestSerializer(serializers.Serializer[dict[str, object]]):
@@ -1124,6 +1127,7 @@ class PartnerApplicationSerializer(serializers.ModelSerializer[PartnerApplicatio
                     "hours_set": area.id in hours_areas,
                     # A partner with no services chosen yet is not flagged.
                     "offers_partner_trades": not variant_ids or bool(variant_ids & offered),
+                    "added_by_partner_at": link.added_by_partner_at,
                 }
             )
         return sorted(details, key=lambda item: item["name"])

@@ -37,6 +37,7 @@ import {
 } from "../queries";
 import { useDismissAreaRequest } from "@/features/area-requests/queries";
 import { getApiClient } from "@/lib/api/browser";
+import { formatIstShort } from "@/features/partners/model/unified-meta";
 
 import { DocumentReveal } from "./document-reveal";
 import {
@@ -527,6 +528,9 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
                         >
                           {detail.hours_set ? "Hours ✓" : "No hours"}
                         </span>
+                      ) : null}
+                      {detail?.added_by_partner_at ? (
+                        <Badge tone="info">Added by partner · {formatIstShort(detail.added_by_partner_at)}</Badge>
                       ) : null}
                       {mismatch ? (
                         <Badge tone="warning">Offers none of their services</Badge>

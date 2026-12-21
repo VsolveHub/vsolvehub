@@ -1,7 +1,10 @@
 // Ported from frontend/apps/partner/features/presence/view/presence-panel.tsx
+import { ApiRequestError } from "@vsolve/api-client";
 import { describeError } from "@vsolve/query/native";
+import { useAreaPins } from "@vsolve/query/partner-area-pins";
 import { measuredAccuracy } from "@vsolve/query/partner-preferences";
 import {
+  getApiClient,
   getCurrentPosition,
   hasLocationPermission,
   PERMISSION_DENIED,
@@ -10,7 +13,7 @@ import {
 } from "@vsolve/mobile-core";
 import { Button, COLOR_TOKENS, Card, Dialog, ErrorState, Text, useT } from "@vsolve/mobile-ui";
 import { onlineManager } from "@tanstack/react-query";
-import { ChevronRight, MapPin } from "lucide-react-native";
+import { ChevronRight, MapPin, Plus } from "lucide-react-native";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Linking, Pressable, View } from "react-native";
 
@@ -36,6 +39,7 @@ import {
 } from "../model/stored-session";
 import { sessionIsGone } from "../model/use-partner-receiving-offers";
 import { useGoOffline, useGoOnline, useHeartbeat, usePresenceSnapshot } from "../queries";
+import { AddPinSheet } from "./add-pin-sheet";
 import { usePartnerPresence } from "./partner-presence-provider";
 
 function GoOnlineFailure({ error }: { error: unknown }) {
@@ -82,9 +86,13 @@ function WorkingIn({ areas, onPress }: { areas: readonly string[]; onPress: () =
   );
 }
 
-/** An approved Partner whose area has not opened yet: said before the tap, not after it. */
-function NoWorkingArea() {
+/**
+ * A Partner with no area yet: said before the tap, not after it. A service Partner adds a PIN code
+ * here (`onAddPin`), and a PIN already saved says so instead; anyone else asks on WhatsApp.
+ */
+function NoWorkingArea({ onAddPin }: { onAddPin?: () => void }) {
   const t = useT();
+  if (onAddPin) return <AddPinNotice onAddPin={onAddPin} />;
   return (
     <ErrorState
       inline
@@ -93,6 +101,31 @@ function NoWorkingArea() {
       message={t("presence.areas.none.message")}
       actionLabel={t("screens.chatOnWhatsapp")}
       onAction={() => openSupportWhatsApp(ADD_AREA_MESSAGE)}
+    />
+  );
+}
+
+/** The service Partner's notice: "Add PIN code", or the PIN codes already waiting on us. */
+function AddPinNotice({ onAddPin }: { onAddPin: () => void }) {
+  const t = useT();
+  const pins = useAreaPins(getApiClient);
+  // The server says this Partner may not add one (409): WhatsApp, never a dead button.
+  if (pins.error instanceof ApiRequestError && pins.error.code === "partner_not_approved") return <NoWorkingArea />;
+  const waiting = pins.data?.requests.map((row) => row.postal_code) ?? [];
+  return (
+    <ErrorState
+      inline
+      severity={waiting.length > 0 ? "info" : "warning"}
+      title={t(waiting.length > 0 ? "presence.pins.waiting.title" : "presence.areas.none.title")}
+      message={
+        waiting.length > 0
+          ? t("presence.pins.waiting.message", { pins: waiting.join(", ") })
+          : t("presence.areas.none.message")
+      }
+      actionLabel={t("presence.pins.add")}
+      onAction={onAddPin}
+      secondaryLabel={t("screens.chatOnWhatsapp")}
+      onSecondary={() => openSupportWhatsApp(ADD_AREA_MESSAGE)}
     />
   );
 }
@@ -178,6 +211,7 @@ export function PresencePanel({
   const goOffline = useGoOffline();
   const heartbeat = useHeartbeat();
   const [showAreas, setShowAreas] = useState(false);
+  const [showAddPin, setShowAddPin] = useState(false);
   const [explainLocation, setExplainLocation] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationProblem, setLocationProblem] = useState<LocationProblem | null>(null);
@@ -363,6 +397,8 @@ export function PresencePanel({
   // `service_areas` is the Partner's own active areas, exactly the ones going online counts.
   const areas = profile.data?.service_areas ?? [];
   const noWorkingArea = profile.data !== undefined && areas.length === 0;
+  // A service Partner adds a PIN code themselves (contract 1.162.0); drivers and captains ask on WhatsApp.
+  const addsPins = variant === "default";
   const canGoOnline = areas.length > 0 && consentVersion !== null && !goOnline.isPending && !locating;
   const goingOnline = locating || goOnline.isPending;
   // Online, but no push reaches this phone: the session lasts only while the app is open.
@@ -377,7 +413,7 @@ export function PresencePanel({
       onAction={() => void profile.refetch()}
     />
   ) : noWorkingArea ? (
-    <NoWorkingArea />
+    <NoWorkingArea onAddPin={addsPins ? () => setShowAddPin(true) : undefined} />
   ) : null;
   const workingIn = areas.length > 0 ? <WorkingIn areas={areas} onPress={() => setShowAreas(true)} /> : null;
 
@@ -514,9 +550,23 @@ export function PresencePanel({
         title={t("presence.areas.dialogTitle")}
         description={t("presence.areas.dialogDescription")}
         footer={
-          <Button variant="outline" onPress={() => openSupportWhatsApp(ADD_AREA_MESSAGE)}>
-            {t("screens.chatOnWhatsapp")}
-          </Button>
+          <>
+            <Button variant="outline" onPress={() => openSupportWhatsApp(ADD_AREA_MESSAGE)}>
+              {t("screens.chatOnWhatsapp")}
+            </Button>
+            {addsPins ? (
+              <Button
+                icon={<Plus size={18} color={COLOR_TOKENS.actionText} />}
+                onPress={() => {
+                  setShowAreas(false);
+                  // Android drops a modal raised while another one is still closing.
+                  setTimeout(() => setShowAddPin(true), 350);
+                }}
+              >
+                {t("presence.pins.add")}
+              </Button>
+            ) : null}
+          </>
         }
       >
         <View className="gap-2">
@@ -526,9 +576,17 @@ export function PresencePanel({
               <Text className="min-w-0 flex-1 text-sm font-bold text-text">{name}</Text>
             </View>
           ))}
-          <Text className="pt-1 text-sm text-text-secondary">{t("presence.areas.needAnother")}</Text>
+          {addsPins ? null : <Text className="pt-1 text-sm text-text-secondary">{t("presence.areas.needAnother")}</Text>}
         </View>
       </Dialog>
+
+      {addsPins ? (
+        <AddPinSheet
+          open={showAddPin}
+          onOpenChange={setShowAddPin}
+          onChat={() => openSupportWhatsApp(ADD_AREA_MESSAGE)}
+        />
+      ) : null}
     </View>
   );
 }

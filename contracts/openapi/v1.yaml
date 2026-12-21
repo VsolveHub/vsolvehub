@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.161.0
+  version: 1.162.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -17121,6 +17121,109 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PartnerApplication'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/partner/area-pins/:
+    get:
+      operationId: partner_area_pins_retrieve
+      tags:
+      - Partner
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerAreaPins'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+    post:
+      operationId: partner_area_pins_add
+      description: |-
+        Add one PIN code: the area at once when it is open, else a request Operations see.
+
+        Answers that save nothing (`MOVE_NEEDED`, `HOURS_NEEDED`) are asked again with the same
+        PIN plus `move_base` or `weekly_hours`. 409 `partner_area_requests_limit` when five PIN
+        codes already wait; 422/503 `postal_code_not_located` when the map cannot place the PIN.
+      tags:
+      - Partner
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerAreaPinAddRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PartnerAreaPinAddRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PartnerAreaPinAddRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerAreaPinResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/partner/area-pins/requests/{postal_code}/:
+    delete:
+      operationId: partner_area_pin_request_remove
+      parameters:
+      - in: path
+        name: postal_code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Partner
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: The PIN code no longer waits.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
           description: ''
         '409':
           content:
@@ -48240,7 +48343,12 @@ components:
           type: boolean
         offers_partner_trades:
           type: boolean
+        added_by_partner_at:
+          type: string
+          format: date-time
+          nullable: true
       required:
+      - added_by_partner_at
       - hours_set
       - name
       - offers_partner_trades
@@ -48320,6 +48428,137 @@ components:
       - reason
       - reason_code
       - to_status
+    PartnerAreaPinAddRequest:
+      type: object
+      properties:
+        postal_code:
+          type: string
+          minLength: 1
+          pattern: ^[1-9][0-9]{5}$
+        move_base:
+          type: boolean
+          default: false
+        weekly_hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerAreaPinHoursRequest'
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+      required:
+      - postal_code
+    PartnerAreaPinArea:
+      type: object
+      properties:
+        service_area_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - name
+      - service_area_id
+    PartnerAreaPinHoursRequest:
+      type: object
+      properties:
+        weekday:
+          type: integer
+          maximum: 6
+          minimum: 0
+          description: Monday is 0.
+        starts_at:
+          type: string
+          format: time
+        ends_at:
+          type: string
+          format: time
+      required:
+      - ends_at
+      - starts_at
+      - weekday
+    PartnerAreaPinOutcomeEnum:
+      enum:
+      - ADDED
+      - ALREADY_YOURS
+      - MOVE_NEEDED
+      - HOURS_NEEDED
+      - REQUESTED
+      - AREA_FULL
+      - NOT_ALLOWED
+      type: string
+      description: |-
+        * `ADDED` - Added
+        * `ALREADY_YOURS` - Already one of your areas
+        * `MOVE_NEEDED` - Farther than your travel distance
+        * `HOURS_NEEDED` - Weekly hours needed
+        * `REQUESTED` - Saved: not served yet
+        * `AREA_FULL` - Saved: area full
+        * `NOT_ALLOWED` - Operations decide this one
+    PartnerAreaPinResult:
+      type: object
+      description: |-
+        What happened to the PIN code.
+
+        `ADDED`, `REQUESTED` and `AREA_FULL` saved something. `ALREADY_YOURS` and `NOT_ALLOWED`
+        (Operations switched the area off for this Partner or declined the PIN, or the area offers
+        none of their work) save nothing.
+        `MOVE_NEEDED` (farther than the travel distance: send again with `move_base`) and
+        `HOURS_NEEDED` (no hours to carry over: send again with `weekly_hours`) save nothing either.
+      properties:
+        outcome:
+          $ref: '#/components/schemas/PartnerAreaPinOutcomeEnum'
+        postal_code:
+          type: string
+        place:
+          type: string
+          nullable: true
+        area_name:
+          type: string
+          nullable: true
+        distance_km:
+          type: integer
+          nullable: true
+        base_postal_code:
+          type: string
+        leaving_area_names:
+          type: array
+          items:
+            type: string
+      required:
+      - area_name
+      - base_postal_code
+      - distance_km
+      - leaving_area_names
+      - outcome
+      - place
+      - postal_code
+    PartnerAreaPins:
+      type: object
+      description: |-
+        Where the Partner works, and the PIN codes still waiting on Operations.
+
+        `requests` holds only waiting rows: `WAITING` (no area yet), `AREA_FULL` (the area takes no new
+        partners now) and `READY` (an area opened; adding the PIN again adds it).
+      properties:
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerAreaPinArea'
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerAreaRequest'
+        max_requests:
+          type: integer
+      required:
+      - areas
+      - max_requests
+      - requests
     PartnerAreaRequest:
       type: object
       properties:

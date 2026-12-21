@@ -12,6 +12,7 @@ import {
 } from "@/features/partner-review/queries";
 
 import { EmployerDetailsSection } from "./employer-sections";
+import { formatIstShort } from "../../model/unified-meta";
 
 type ApplicationDetail = Schemas["OperationsPartnerApplicationDetail"];
 type PartnerRecord = Schemas["OperationsPartnerDetail"];
@@ -221,6 +222,9 @@ export function OverviewTradeTab({
                       </span>
                     ) : null}
                     {mismatch ? <Badge tone="warning">No matching services</Badge> : null}
+                    {detail?.added_by_partner_at ? (
+                      <Badge tone="info">Added by partner · {formatIstShort(detail.added_by_partner_at)}</Badge>
+                    ) : null}
                     {isMine ? (
                       <button
                         type="button"

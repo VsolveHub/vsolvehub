@@ -367,6 +367,10 @@ class PartnerServiceArea(models.Model):
     )
     is_active = models.BooleanField(default=True)
     enabled_at = models.DateTimeField(default=timezone.now)
+    #: When the Partner added this area themselves from the app ("Add PIN code",
+    #: `services.area_pins`). Null for areas from registration, a radius move or Operations, so
+    #: the Operations record can say which areas no reviewer chose.
+    added_by_partner_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

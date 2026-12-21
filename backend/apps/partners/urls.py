@@ -31,6 +31,8 @@ from apps.partners.views import (
     OperationsServiceAreaTargetsView,
     PartnerApplicationSubmitView,
     PartnerApplicationView,
+    PartnerAreaPinRequestView,
+    PartnerAreaPinsView,
     PartnerBusinessProfileView,
     PartnerCapabilityCollectionView,
     PartnerCapabilityOptionListView,
@@ -114,6 +116,12 @@ urlpatterns = [
         name="partner-application-submit",
     ),
     path("partner/availability/", PartnerScheduleView.as_view(), name="partner-availability"),
+    path("partner/area-pins/", PartnerAreaPinsView.as_view(), name="partner-area-pins"),
+    path(
+        "partner/area-pins/requests/<str:postal_code>/",
+        PartnerAreaPinRequestView.as_view(),
+        name="partner-area-pin-request",
+    ),
     path(
         "partner/presence/online/",
         PartnerPresenceOnlineView.as_view(),

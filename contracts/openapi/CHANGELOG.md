@@ -1,5 +1,36 @@
 # API Contract Changelog
 
+## 1.162.0 - Partner adds a PIN code (21 December 2026)
+
+- **Added** `GET /partner/area-pins/` (approved service partner): `areas` (`service_area_id`,
+  `name`) where they work now, `requests` (the PIN codes still waiting on Operations, in the
+  `PartnerAreaRequest` shape: `WAITING`, `AREA_FULL` or `READY`) and `max_requests` (5). 409
+  `partner_not_approved` for anyone else (drivers, captains, applications not approved).
+- **Added** `POST /partner/area-pins/` `{postal_code, move_base?, weekly_hours?, latitude?,
+  longitude?}`. `outcome` is one of:
+  - `ADDED`: an open area covers the PIN; it is added at once with the partner's usual weekly
+    hours. No "area added" notice is sent (they did it on screen).
+  - `ALREADY_YOURS`: one of their areas covers it already.
+  - `REQUESTED` / `AREA_FULL`: no open area covers it (or its area takes no new partners); the
+    PIN is saved to the same request queue Operations see at registration. Sending it again does
+    not add a second row.
+  - `NOT_ALLOWED`: Operations switched that area off for this partner, declined the PIN, or the
+    area offers none of their work. Nothing is saved; the app says "chat with us".
+  - `MOVE_NEEDED`: the PIN is farther than the travel distance from the starting point
+    (`distance_km`, `base_postal_code`, and `leaving_area_names` a move would retire). Nothing is
+    saved. Sending again with `move_base: true` moves the starting point to the PIN (the partner's
+    own position when `latitude`/`longitude` lie inside it), exactly as the profile screen does.
+  - `HOURS_NEEDED`: the partner has no weekly hours to carry over. Nothing is saved. Send again
+    with `weekly_hours` (`[{weekday 0-6, starts_at, ends_at}]`, one window a day).
+  - Errors: 400 bad input; 409 `partner_area_requests_limit` when 5 PINs already wait; 422
+    `postal_code_not_located` (the map cannot place the PIN), 503 the same code when the map
+    service is down (retryable). Throttled per user (`partner_area_pins`, 30/min).
+- **Added** `DELETE /partner/area-pins/requests/{postal_code}/`: takes back a waiting PIN (204);
+  404 `area_request_not_found`. A PIN Operations declined stays on their record.
+- **Changed** `PartnerApplication.area_details[]` adds `added_by_partner_at` (null when Operations
+  added the area), so the Operations record shows "Added by partner".
+- Operations' own "Add area" (`add_area_to_approved_partner`) is unchanged.
+
 ## 1.161.0 - Catalogue search endpoint (20 December 2026)
 
 - New `GET /search/?q=&input=typed|voice`: one catalogue search for the website, the app and the

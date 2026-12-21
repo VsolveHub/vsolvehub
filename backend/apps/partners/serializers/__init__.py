@@ -10,8 +10,16 @@ Where to look:
   projection that composes a Partner's documents and transitions.
 - `m2` — the M2 (proposal 0013) contracts: business identity, capabilities, declared languages,
   insurance, the advisory progressive gates, and the crew roster.
+- `area_pins` — the Partner adding a PIN code themselves from the Home screen.
 """
 
+from .area_pins import (
+    PartnerAreaPinAddSerializer,
+    PartnerAreaPinAreaSerializer,
+    PartnerAreaPinHoursSerializer,
+    PartnerAreaPinResultSerializer,
+    PartnerAreaPinsSerializer,
+)
 from .availability import (
     OperationsPartnerScheduleSerializer,
     OperationsPartnerScheduleUpdateSerializer,
@@ -189,6 +197,11 @@ __all__ = [
     "PartnerApplicationSerializer",
     "PartnerApplicationTransitionSerializer",
     "PartnerApplicationUpdateSerializer",
+    "PartnerAreaPinAddSerializer",
+    "PartnerAreaPinAreaSerializer",
+    "PartnerAreaPinHoursSerializer",
+    "PartnerAreaPinResultSerializer",
+    "PartnerAreaPinsSerializer",
     "PartnerAvailabilityExceptionInputSerializer",
     "PartnerAvailabilityExceptionSerializer",
     "PartnerAvailabilityRuleInputSerializer",

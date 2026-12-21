@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { I18nProvider } from "@vsolve/mobile-ui";
 import { Linking } from "react-native";
@@ -8,8 +9,12 @@ import { PresencePanel } from "./presence-panel";
 const mockProfile = jest.fn();
 const mockGoOnline = jest.fn();
 const mockPosition = jest.fn();
+const mockGet = jest.fn();
+const mockPost = jest.fn();
+const mockAgree = jest.fn();
 
 jest.mock("@vsolve/mobile-core", () => ({
+  getApiClient: () => ({ GET: mockGet, POST: mockPost, DELETE: jest.fn() }),
   getCurrentPosition: () => mockPosition(),
   hasLocationPermission: () => Promise.resolve(true),
   PERMISSION_DENIED: "PERMISSION_DENIED",
@@ -19,7 +24,10 @@ jest.mock("@vsolve/mobile-core", () => ({
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock("@/features/profile/queries", () => ({ usePartnerProfile: () => mockProfile() }));
+jest.mock("@/features/profile/queries", () => ({
+  usePartnerProfile: () => mockProfile(),
+  useUpdatePartnerProfile: () => ({ mutate: mockAgree, reset: jest.fn(), isPending: false, isError: false }),
+}));
 jest.mock("../queries", () => ({
   useGoOnline: () => ({ mutateAsync: mockGoOnline, isPending: false, isError: false, error: null }),
   useGoOffline: () => ({ mutateAsync: jest.fn(), isPending: false }),
@@ -118,5 +126,92 @@ describe("PresencePanel", () => {
     expect(view.getByText(KUKATPALLY)).toBeTruthy();
     await fireEvent.press(view.getByText("Chat on WhatsApp"));
     expect(openURL).toHaveBeenCalledWith(expect.stringContaining("https://wa.me/918790564634?text="));
+  });
+});
+
+function ok<T>(data: T) {
+  return { data, response: { ok: true, headers: { get: () => null } } };
+}
+
+const NO_PINS = { areas: [], requests: [], max_requests: 5 };
+
+function showServices() {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <I18nProvider locale="en-IN" catalog={catalogs["en-IN"]}>
+        <PresencePanel consentVersion="location-v1" />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+}
+
+function pinBodies() {
+  return mockPost.mock.calls.filter((call) => call[0] === "/api/v1/partner/area-pins/").map((call) => call[1].body);
+}
+
+describe("adding a PIN code from Home", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    profileWith([]);
+    mockGet.mockResolvedValue(ok(NO_PINS));
+  });
+
+  it("asks for a PIN code instead of only a chat, and adds an open area at once", async () => {
+    mockPost.mockResolvedValue(
+      ok({
+        outcome: "ADDED",
+        postal_code: "480107",
+        place: "Chhindwara",
+        area_name: "Chhindwara",
+        distance_km: null,
+        base_postal_code: "",
+        leaving_area_names: [],
+      }),
+    );
+    const view = await showServices();
+
+    expect(view.getByText("Add your PIN code to get jobs.")).toBeTruthy();
+    await fireEvent.press(view.getByText("Add PIN code"));
+    await fireEvent.changeText(view.getByPlaceholderText("480107"), "480107");
+    await fireEvent.press(view.getByText("Add"));
+
+    await waitFor(() => expect(view.getByText("480107 added")).toBeTruthy());
+    expect(pinBodies()).toEqual([{ postal_code: "480107", move_base: false }]);
+    expect(view.getByText("Get scheduled jobs too?")).toBeTruthy();
+    await fireEvent.press(view.getByText("Yes, I agree"));
+    expect(mockAgree).toHaveBeenCalledWith({ scheduled_consent: true }, expect.anything());
+  });
+
+  it("says a saved PIN code is waiting", async () => {
+    mockGet.mockResolvedValue(
+      ok({
+        ...NO_PINS,
+        requests: [
+          {
+            id: "req-1",
+            postal_code: "500099",
+            place: null,
+            status: "WAITING",
+            covering_area_id: null,
+            covering_area_name: null,
+            created_at: "2026-12-21T10:00:00Z",
+            notified_at: null,
+            dismissed_at: null,
+          },
+        ],
+      }),
+    );
+    const view = await showServices();
+
+    await waitFor(() => expect(view.getByText("PIN code saved")).toBeTruthy());
+    expect(view.getByText("We’ll add 500099 when we start there.")).toBeTruthy();
+  });
+
+  it("keeps drivers on WhatsApp, without asking the server about PIN codes", async () => {
+    const view = await show();
+
+    expect(view.getByText("No working area yet")).toBeTruthy();
+    expect(view.queryByText("Add PIN code")).toBeNull();
+    expect(mockGet).not.toHaveBeenCalled();
   });
 });

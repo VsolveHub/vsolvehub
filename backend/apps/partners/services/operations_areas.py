@@ -7,7 +7,7 @@ import io
 import uuid
 from collections import Counter, defaultdict
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import time, timedelta
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -919,7 +919,20 @@ def add_area_to_approved_partner(
     service_area_id: uuid.UUID | str,
     reason: str = "Area opened for partner",
     actor: User | None = None,
+    default_week: Sequence[tuple[int, time, time]] = (),
+    notify: bool = True,
+    added_by_partner: bool = False,
 ) -> dict[str, Any]:
+    """Link an approved Partner to an open area, with the weekly hours they already keep.
+
+    The three keyword switches are for the Partner adding a PIN code themselves
+    (`services.area_pins`); Operations leave them at their defaults and nothing changes for them:
+
+    * ``default_week`` — (weekday, starts, ends) the Partner confirmed, used only when they have
+      no hours anywhere to copy. Never invented here: without it that case is still refused.
+    * ``notify`` — the "area added" notice. Off when the Partner did it themselves, on screen.
+    * ``added_by_partner`` — stamps the link so the Operations record says who chose the area.
+    """
     del reason
     partner = PartnerProfile.objects.select_for_update().filter(id=partner_id).first()
     if not partner or not partner.application:
@@ -964,11 +977,15 @@ def add_area_to_approved_partner(
             "exceptions_copied_count": 0,
         }
 
-    # Link partner to area
+    # Link partner to area. Operations re-enabling a link makes it theirs, so the stamp follows
+    # whoever added it this time.
     _link, _ = PartnerServiceArea.objects.update_or_create(
         partner=partner,
         service_area=area,
-        defaults={"is_active": True},
+        defaults={
+            "is_active": True,
+            "added_by_partner_at": timezone.now() if added_by_partner else None,
+        },
     )
 
     # Copy schedule rules (gap 9):
@@ -987,7 +1004,12 @@ def add_area_to_approved_partner(
         .order_by("-count"),
     )
 
-    if not area_rule_counts and partner_variant_ids and not partner.instant_only:
+    if (
+        not area_rule_counts
+        and partner_variant_ids
+        and not partner.instant_only
+        and not default_week
+    ):
         raise PartnerNoScheduleToCopyError
 
     source_area_id = area_rule_counts[0]["service_area_id"] if area_rule_counts else None
@@ -1015,6 +1037,20 @@ def add_area_to_approved_partner(
         )
         for r in source_rules
     ]
+    if not new_rules:
+        # Nothing to copy: the week the Partner confirmed, if they gave one (never invented).
+        new_rules = [
+            PartnerAvailabilityRule(
+                partner=partner,
+                service_area=area,
+                weekday=weekday,
+                starts_at=starts_at,
+                ends_at=ends_at,
+                ends_next_day=False,
+                is_active=True,
+            )
+            for weekday, starts_at, ends_at in default_week
+        ]
     PartnerAvailabilityRule.objects.bulk_create(new_rules)
 
     # Copy active exceptions too
@@ -1069,16 +1105,17 @@ def add_area_to_approved_partner(
         )
 
     # Notify partner
-    _notify_application_event(
-        application=partner.application,
-        template_code="area-added-approved",
-        purpose="area_added",
-        idempotency_key=f"partner-add-area-{partner.id}-{area.id}",
-        context={
-            "postal_code": area.name,
-            "area_name": area.name,
-        },
-    )
+    if notify:
+        _notify_application_event(
+            application=partner.application,
+            template_code="area-added-approved",
+            purpose="area_added",
+            idempotency_key=f"partner-add-area-{partner.id}-{area.id}",
+            context={
+                "postal_code": area.name,
+                "area_name": area.name,
+            },
+        )
 
     return {
         "status": "added",

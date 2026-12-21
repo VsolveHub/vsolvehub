@@ -30,8 +30,12 @@ const profile = {
   refetch: vi.fn(),
 };
 
+/** The agreement after an added PIN ("Get scheduled jobs too?") saves through the profile. */
+const agree = { mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false };
+
 vi.mock("@/features/profile/queries", () => ({
   usePartnerProfile: () => profile,
+  useUpdatePartnerProfile: () => agree,
 }));
 
 const { PresencePanel } = await import("./view/presence-panel");
@@ -73,6 +77,7 @@ beforeEach(() => {
 
   profile.data = { service_areas: [AREA.name] };
   profile.isError = false;
+  agree.mutate.mockReset();
 
   // jsdom has no geolocation, and the panel asks for a position before it calls
   // Django at all — without this every test would stop at "Location needed".
@@ -350,10 +355,120 @@ describe("where the Partner works", () => {
 
   it("says before the tap that there is no working area yet, and cannot go online", async () => {
     profile.data = { service_areas: [] };
+    client.GET.mockResolvedValue(ok(NO_PINS));
 
     render(<PresencePanel consentVersion="2026-07" />, { wrapper });
 
     expect(await screen.findByText("No working area yet")).toBeInTheDocument();
+    expect(screen.getByText("Add your PIN code to get jobs.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add PIN code" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /go online/i })).toBeDisabled();
+  });
+});
+
+const NO_PINS = { areas: [], requests: [], max_requests: 5 };
+
+function pinAnswer(outcome: string, extra: Record<string, unknown> = {}) {
+  return {
+    outcome,
+    postal_code: "500033",
+    place: "Hyderabad",
+    area_name: "East",
+    distance_km: null,
+    base_postal_code: "",
+    leaving_area_names: [],
+    ...extra,
+  };
+}
+
+async function addPin(pin: string) {
+  fireEvent.click(await screen.findByRole("button", { name: "Add PIN code" }));
+  fireEvent.change(await screen.findByLabelText("PIN code"), { target: { value: pin } });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+}
+
+function pinBodies() {
+  return client.POST.mock.calls.filter((call) => call[0] === "/api/v1/partner/area-pins/").map((call) => call[1].body);
+}
+
+describe("adding a PIN code from Home", () => {
+  beforeEach(() => {
+    profile.data = { service_areas: [] };
+    client.GET.mockResolvedValue(ok(NO_PINS));
+  });
+
+  it("adds an open area at once and then asks about scheduled jobs", async () => {
+    client.POST.mockResolvedValue(ok(pinAnswer("ADDED")));
+
+    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+    await addPin("500033");
+
+    expect(await screen.findByText("500033 added")).toBeInTheDocument();
+    expect(pinBodies()).toEqual([{ postal_code: "500033", move_base: false }]);
+    expect(screen.getByText("Get scheduled jobs too?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, I agree" }));
+    expect(agree.mutate).toHaveBeenCalledWith({ scheduled_consent: true }, expect.anything());
+  });
+
+  it("refuses a PIN that is not six digits without asking the server", async () => {
+    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+    await addPin("5000");
+
+    expect(await screen.findByText("Enter a 6-digit PIN code.")).toBeInTheDocument();
+    expect(pinBodies()).toEqual([]);
+  });
+
+  it("asks before moving the starting point for a far PIN, then sends the same PIN again", async () => {
+    client.POST.mockResolvedValueOnce(
+      ok(pinAnswer("MOVE_NEEDED", { distance_km: 22, base_postal_code: "500032", leaving_area_names: ["West"] })),
+    ).mockResolvedValueOnce(ok(pinAnswer("ADDED")));
+
+    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+    await addPin("500033");
+
+    expect(await screen.findByText("500033 is far away")).toBeInTheDocument();
+    expect(screen.getByText(/22 km from 500032/)).toBeInTheDocument();
+    expect(screen.getByText("You’ll stop getting jobs in: West")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, I work here now" }));
+
+    expect(await screen.findByText("500033 added")).toBeInTheDocument();
+    expect(pinBodies()).toEqual([
+      { postal_code: "500033", move_base: false },
+      { postal_code: "500033", move_base: true },
+    ]);
+  });
+
+  it("says a saved PIN is waiting instead of asking again", async () => {
+    client.GET.mockResolvedValue(
+      ok({
+        ...NO_PINS,
+        requests: [
+          {
+            id: "req-1",
+            postal_code: "500099",
+            place: null,
+            status: "WAITING",
+            covering_area_id: null,
+            covering_area_name: null,
+            created_at: new Date().toISOString(),
+            notified_at: null,
+            dismissed_at: null,
+          },
+        ],
+      }),
+    );
+
+    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+
+    expect(await screen.findByText("PIN code saved")).toBeInTheDocument();
+    expect(screen.getByText("We’ll add 500099 when we start there.")).toBeInTheDocument();
+  });
+
+  it("keeps WhatsApp for drivers, who do not add PIN codes", async () => {
+    render(<PresencePanel consentVersion="2026-07" variant="driver" />, { wrapper });
+
+    expect(await screen.findByText("No working area yet")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add PIN code" })).not.toBeInTheDocument();
+    expect(client.GET).not.toHaveBeenCalledWith("/api/v1/partner/area-pins/");
   });
 });

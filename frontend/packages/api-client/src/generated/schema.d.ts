@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.161.0)
- * Checksum: 987b45a193b6e8f5
+ * Source:   contracts/openapi/v1.yaml (version 1.162.0)
+ * Checksum: fee7b3890217f5e2
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -7154,6 +7154,45 @@ export interface paths {
         put?: never;
         post: operations["partner_application_submit_create"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/area-pins/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_area_pins_retrieve"];
+        put?: never;
+        /**
+         * @description Add one PIN code: the area at once when it is open, else a request Operations see.
+         *
+         *     Answers that save nothing (`MOVE_NEEDED`, `HOURS_NEEDED`) are asked again with the same
+         *     PIN plus `move_base` or `weekly_hours`. 409 `partner_area_requests_limit` when five PIN
+         *     codes already wait; 422/503 `postal_code_not_located` when the map cannot place the PIN.
+         */
+        post: operations["partner_area_pins_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/area-pins/requests/{postal_code}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["partner_area_pin_request_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -19703,6 +19742,8 @@ export interface components {
             zone: string;
             hours_set: boolean;
             offers_partner_trades: boolean;
+            /** Format: date-time */
+            added_by_partner_at: string | null;
         };
         PartnerApplicationPage: {
             /** Format: uri */
@@ -19733,6 +19774,69 @@ export interface components {
             readonly application_version: number;
             /** Format: date-time */
             readonly occurred_at: string;
+        };
+        PartnerAreaPinAddRequest: {
+            postal_code: string;
+            /** @default false */
+            move_base: boolean;
+            weekly_hours?: components["schemas"]["PartnerAreaPinHoursRequest"][];
+            /** Format: decimal */
+            latitude?: string;
+            /** Format: decimal */
+            longitude?: string;
+        };
+        PartnerAreaPinArea: {
+            /** Format: uuid */
+            service_area_id: string;
+            name: string;
+        };
+        PartnerAreaPinHoursRequest: {
+            /** @description Monday is 0. */
+            weekday: number;
+            /** Format: time */
+            starts_at: string;
+            /** Format: time */
+            ends_at: string;
+        };
+        /**
+         * @description * `ADDED` - Added
+         *     * `ALREADY_YOURS` - Already one of your areas
+         *     * `MOVE_NEEDED` - Farther than your travel distance
+         *     * `HOURS_NEEDED` - Weekly hours needed
+         *     * `REQUESTED` - Saved: not served yet
+         *     * `AREA_FULL` - Saved: area full
+         *     * `NOT_ALLOWED` - Operations decide this one
+         * @enum {string}
+         */
+        PartnerAreaPinOutcomeEnum: "ADDED" | "ALREADY_YOURS" | "MOVE_NEEDED" | "HOURS_NEEDED" | "REQUESTED" | "AREA_FULL" | "NOT_ALLOWED";
+        /**
+         * @description What happened to the PIN code.
+         *
+         *     `ADDED`, `REQUESTED` and `AREA_FULL` saved something. `ALREADY_YOURS` and `NOT_ALLOWED`
+         *     (Operations switched the area off for this Partner or declined the PIN, or the area offers
+         *     none of their work) save nothing.
+         *     `MOVE_NEEDED` (farther than the travel distance: send again with `move_base`) and
+         *     `HOURS_NEEDED` (no hours to carry over: send again with `weekly_hours`) save nothing either.
+         */
+        PartnerAreaPinResult: {
+            outcome: components["schemas"]["PartnerAreaPinOutcomeEnum"];
+            postal_code: string;
+            place: string | null;
+            area_name: string | null;
+            distance_km: number | null;
+            base_postal_code: string;
+            leaving_area_names: string[];
+        };
+        /**
+         * @description Where the Partner works, and the PIN codes still waiting on Operations.
+         *
+         *     `requests` holds only waiting rows: `WAITING` (no area yet), `AREA_FULL` (the area takes no new
+         *     partners now) and `READY` (an area opened; adding the PIN again adds it).
+         */
+        PartnerAreaPins: {
+            areas: components["schemas"]["PartnerAreaPinArea"][];
+            requests: components["schemas"]["PartnerAreaRequest"][];
+            max_requests: number;
         };
         PartnerAreaRequest: {
             /** Format: uuid */
@@ -43705,6 +43809,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartnerApplication"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_area_pins_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerAreaPins"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_area_pins_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerAreaPinAddRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PartnerAreaPinAddRequest"];
+                "multipart/form-data": components["schemas"]["PartnerAreaPinAddRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerAreaPinResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_area_pin_request_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postal_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PIN code no longer waits. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             409: {

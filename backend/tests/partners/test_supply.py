@@ -398,6 +398,8 @@ def test_review_read_model_shows_zone_hours_mismatch_and_unoffered_services(
         "zone": "West",
         "hours_set": True,
         "offers_partner_trades": True,
+        # Operations chose it at review; "Added by partner" shows only for a Partner's own PIN.
+        "added_by_partner_at": None,
     }
     assert details["Miyapur"]["hours_set"] is False
     assert details["Miyapur"]["offers_partner_trades"] is False  # the mismatch flag

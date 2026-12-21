@@ -2,10 +2,14 @@
 
 import { describeError } from "@vsolve/query";
 import { Badge, Button, Card, Dialog, ErrorState, Spinner, buttonStyles, cn, useT } from "@vsolve/ui";
-import { ChevronRight, MapPin, MessageCircle, Power } from "lucide-react";
+import { ChevronRight, MapPin, MessageCircle, Plus, Power } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { usePartnerProfile } from "@/features/profile/queries";
+import { ApiRequestError } from "@vsolve/api-client";
+import { useAreaPins } from "@vsolve/query/partner-area-pins";
+import { getApiClient } from "@/lib/api/browser";
+import { AddPinDialog } from "./add-pin-dialog";
 import { PARTNER_SUPPORT_PHONE } from "@/features/support/contact";
 
 import {
@@ -141,6 +145,16 @@ export function PresencePanel({
   const areas = profile.data?.service_areas ?? [];
   const noWorkingArea = profile.data !== undefined && areas.length === 0;
   const [showAreas, setShowAreas] = useState(false);
+  const [showAddPin, setShowAddPin] = useState(false);
+  /**
+   * A service Partner adds a PIN code themselves (contract 1.162.0). Drivers and captains still
+   * ask on WhatsApp, and so does anyone the server says may not (409), never a dead button.
+   */
+  const waitingPins = useAreaPins(getApiClient, { enabled: variant === "default" && noWorkingArea });
+  const addsPins =
+    variant === "default" &&
+    !(waitingPins.error instanceof ApiRequestError && waitingPins.error.code === "partner_not_approved");
+  const waiting = waitingPins.data?.requests.map((row) => row.postal_code) ?? [];
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [lastBeatAt, setLastBeatAt] = useState<number | null>(null);
   const [locationDenied, setLocationDenied] = useState(false);
@@ -379,8 +393,24 @@ export function PresencePanel({
         actionLabel={t("common.tryAgain")}
         onAction={() => void profile.refetch()}
       />
+    ) : noWorkingArea && addsPins ? (
+      // Said before the tap, not as a refusal after it. A PIN already saved says so instead.
+      <ErrorState
+        inline
+        className={className}
+        severity={waiting.length > 0 ? "info" : "warning"}
+        title={t(waiting.length > 0 ? "presence.pins.waiting.title" : "presence.areas.none.title")}
+        message={
+          waiting.length > 0
+            ? t("presence.pins.waiting.message", { pins: waiting.join(", ") })
+            : t("presence.areas.none.message")
+        }
+        actionLabel={t("presence.pins.add")}
+        onAction={() => setShowAddPin(true)}
+        secondaryLabel={t("presence.areas.whatsapp")}
+        onSecondary={() => window.open(ADD_AREA_WHATSAPP, "_blank", "noopener,noreferrer")}
+      />
     ) : noWorkingArea ? (
-      // Said before the tap, not as a refusal after it.
       <ErrorState
         inline
         className={className}
@@ -392,7 +422,24 @@ export function PresencePanel({
       />
     ) : null;
   const workingIn = areas.length > 0 ? <WorkingIn areas={areas} onClick={() => setShowAreas(true)} /> : null;
-  const areasDialog = <AreasDialog open={showAreas} onOpenChange={setShowAreas} areas={areas} />;
+  const areasDialog = (
+    <>
+      <AreasDialog
+        open={showAreas}
+        onOpenChange={setShowAreas}
+        areas={areas}
+        onAddPin={
+          addsPins
+            ? () => {
+                setShowAreas(false);
+                setShowAddPin(true);
+              }
+            : undefined
+        }
+      />
+      {addsPins ? <AddPinDialog open={showAddPin} onOpenChange={setShowAddPin} chatHref={ADD_AREA_WHATSAPP} /> : null}
+    </>
+  );
 
   if (variant === "driver") {
     return (
@@ -667,15 +714,20 @@ function WorkingIn({ areas, onClick }: { areas: readonly string[]; onClick: () =
   );
 }
 
-/** Every area the Partner works in, and how to ask for another: only Operations adds one. */
+/**
+ * Every area the Partner works in, and how to get another: a service Partner adds a PIN code
+ * (`onAddPin`), anyone else asks on WhatsApp.
+ */
 function AreasDialog({
   open,
   onOpenChange,
   areas,
+  onAddPin,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   areas: readonly string[];
+  onAddPin?: () => void;
 }) {
   const t = useT();
   return (
@@ -685,14 +737,21 @@ function AreasDialog({
       title={t("presence.areas.dialogTitle")}
       description={t("presence.areas.dialogDescription")}
       footer={
-        <a
-          href={ADD_AREA_WHATSAPP}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonStyles({ variant: "outline" })}
-        >
-          <MessageCircle size={17} aria-hidden /> {t("presence.areas.whatsapp")}
-        </a>
+        <>
+          <a
+            href={ADD_AREA_WHATSAPP}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonStyles({ variant: "outline" })}
+          >
+            <MessageCircle size={17} aria-hidden /> {t("presence.areas.whatsapp")}
+          </a>
+          {onAddPin ? (
+            <Button variant="primary" icon={<Plus size={17} aria-hidden />} onClick={onAddPin}>
+              {t("presence.pins.add")}
+            </Button>
+          ) : null}
+        </>
       }
     >
       <ul className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto py-2">
@@ -703,7 +762,7 @@ function AreasDialog({
           </li>
         ))}
       </ul>
-      <p className="pt-1 text-sm text-text-secondary">{t("presence.areas.needAnother")}</p>
+      {onAddPin ? null : <p className="pt-1 text-sm text-text-secondary">{t("presence.areas.needAnother")}</p>}
     </Dialog>
   );
 }

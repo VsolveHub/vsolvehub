@@ -257,6 +257,9 @@ REST_FRAMEWORK = {
         # a minute; the app debounces. The cost is one in-memory pass over the catalogue.
         "search": "60/min",
         "partner_coverage_preview": "60/min",
+        # The Partner's own "Add PIN code" (`partners.views.area_pins`): a few taps a session;
+        # an add may ask the geocoder, so a script cannot run up Google charges.
+        "partner_area_pins": "30/min",
         # The pay box (`commerce.views.PaymentPreviewView`), keyed per customer. Far above anyone
         # flipping switches on a pay screen; low enough that coupon codes cannot be guessed.
         "payment_preview": "30/min",
@@ -496,7 +499,7 @@ BOOKING_FEE_GST_BASIS_POINTS = 1_800
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.161.0",
+    "VERSION": "1.162.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -517,6 +520,7 @@ SPECTACULAR_SETTINGS = {
             "apps.requirements.models.CommercialPolicy.SupplierOfRecord"
         ),
         "PartnerApplicationStatusEnum": "apps.partners.models.PartnerApplication.Status",
+        "PartnerAreaPinOutcomeEnum": "apps.partners.services.area_pins.AreaPinOutcome",
         # Shared by the Operations queue row and the Partner's own work requests (1.138.0); pinned
         # so the second use does not rename it to a positional `Status…Enum`.
         "OperationsCapabilityStatusEnum": "apps.partners.models.PartnerCapability.Status",
