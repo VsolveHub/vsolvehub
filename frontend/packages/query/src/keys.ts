@@ -67,6 +67,9 @@ export const queryKeys = {
     categoryServices: (categorySlug: string) =>
       [...queryKeys.catalog.all, "category", categorySlug, "services"] as const,
     service: (serviceSlug: string) => [...queryKeys.catalog.all, "service", serviceSlug] as const,
+    /** `GET /search/`. The text and how it was entered are both inputs to the server's answer. */
+    search: (query: string, input: "typed" | "voice") =>
+      [...queryKeys.catalog.all, "search", { query, input }] as const,
     serviceConfiguration: (serviceSlug: string) =>
       [...queryKeys.catalog.all, "service", serviceSlug, "configuration"] as const,
   },

@@ -6,6 +6,7 @@ import { ENGAGEMENT_STATUS } from "@/features/engagement/model/engagement-status
 import type { RentalBooking } from "@/features/rentals/model";
 import type { RequestRowView } from "@/features/requirement/adapters";
 import type { StayEnquiry, StayReservation, StayVisit } from "@/features/stays/queries";
+import { normalizeSearchText } from "@/lib/search-text";
 
 /**
  * Client-side matching for the Bookings hub search field.
@@ -24,15 +25,20 @@ export type SearchableBooking =
   | { kind: "stay-visit"; visit: StayVisit }
   | { kind: "stay-reservation"; reservation: StayReservation };
 
+/**
+ * The query in the same shape as the text it is matched against: punctuation gone,
+ * "a c" joined, lowercase. So "VSH-1234" and "vsh 1234" find the same booking, and a
+ * full stop a speech engine adds to "cleaning." does not stop it matching.
+ */
 export function normalizeBookingSearch(query: string): string {
-  return query.trim().replace(/\s+/g, " ").toLowerCase();
+  return normalizeSearchText(query);
 }
 
 export function matchesBookingSearch(haystack: string, query: string): boolean {
   const normalised = normalizeBookingSearch(query);
   if (normalised === "") return true;
 
-  const hay = haystack.toLowerCase();
+  const hay = normalizeSearchText(haystack);
   if (hay.includes(normalised)) return true;
 
   return normalised.split(" ").every((token) => token.length > 0 && hay.includes(token));

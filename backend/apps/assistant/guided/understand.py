@@ -1,7 +1,8 @@
 """Reading what a Customer typed without a model: buttons, numbers, yes or no, days, keywords.
 
-Pure functions over text. Nothing here touches the database, so every rule is cheap and has a
-unit test. The vocabulary covers English plus the Hindi and Telugu words customers commonly type
+Pure functions over text, so every rule is cheap and has a unit test. The one exception is
+`search_terms`, which reads the `SearchSynonym` table Operations edit in Django admin.
+The vocabulary covers English plus the Hindi and Telugu words customers commonly type
 in Latin letters; anything it does not recognise falls through to the catalogue search, and then
 to a friendly "tap an option" — never to a guess.
 """
@@ -19,7 +20,6 @@ _EDGE_PUNCTUATION = " .,!?;:'\"()[]{}*#-\u201c\u201d\u2018\u2019\u2026\u2013\u20
 #: Longer than this and a message is a sentence, not an answer to a yes-or-no question.
 _MAX_ANSWER_WORDS = 6
 _MAX_ORDINAL = 30
-_MIN_STEM = 4
 _MAX_SEARCH_TERMS = 6
 
 
@@ -411,63 +411,6 @@ _REQUEST_PREFIXES = (
     "show me",
     "show",
 )
-#: One string split into words: a 170-word list literal would bury the words in quotes.
-_STOPWORDS = frozenset(
-    """
-    i im me my mine we us our you your a an the to for of in on at is are am was be been it its
-    this that there here and or with from by as so very too also just please pls plz kindly need
-    needs needed want wanted wants looking look require required get got some someone somebody
-    any anyone can could would will do does did done not no dont cant isnt working work works
-    broken damaged problem problems issue issues help book booking booked home house flat today
-    tomorrow now asap urgent urgently immediately morning evening afternoon night hi hello hey sir
-    madam bro bhai bhaiya anna ji hai hain ho hota hoga nahi nahin na kar karo karna karwana
-    karvana raha rahi rahe rha rhi chahiye chahie chaiye mera meri mere mujhe humko hamara ka ki
-    ke ko se mein main aur bhi kuch koi jaldi abhi aaj kal kharab band chal chalta gaya gayi
-    hogaya wala wali thik theek naaku naku kavali kaavali ledu undi cheyali cheyyali cheyandi
-    emaina oka mana am pm
-    """.split()  # noqa: SIM905
-)
-#: Words customers type for things the catalogue names differently. Each maps to the catalogue
-#: words to search for; a short stem such as "plumb" finds both "plumber" and "plumbing".
-_SYNONYMS: dict[str, tuple[str, ...]] = {
-    "plumber": ("plumb",),
-    "plumbing": ("plumb",),
-    "electrician": ("electric",),
-    "electrical": ("electric",),
-    "bijli": ("electric",),
-    "current": ("electric",),
-    "wireman": ("electric", "wiring"),
-    "pankha": ("fan",),
-    "pankhe": ("fan",),
-    "nal": ("tap",),
-    "nalka": ("tap",),
-    "safai": ("clean",),
-    "saaf": ("clean",),
-    "cleaner": ("clean",),
-    "cleaning": ("clean",),
-    "maid": ("clean", "maid"),
-    "painter": ("paint",),
-    "painting": ("paint",),
-    "rang": ("paint",),
-    "carpenter": ("carpent",),
-    "furniture": ("furniture", "carpent"),
-    "fridge": ("fridge", "refrigerat"),
-    "refrigerator": ("fridge", "refrigerat"),
-    "aircon": ("ac",),
-    "airconditioner": ("ac",),
-    "geysar": ("geyser",),
-    "heater": ("geyser", "heater"),
-    "tv": ("tv", "television"),
-    "television": ("tv", "television"),
-    "cockroach": ("pest",),
-    "cockroaches": ("pest",),
-    "termite": ("pest",),
-    "termites": ("pest",),
-    "keede": ("pest",),
-    "mosquito": ("pest",),
-    "washing": ("wash",),
-}
-_SUFFIXES = ("ation", "ing", "ers", "er", "es", "s")
 
 
 def strip_request(text: str) -> str:
@@ -482,23 +425,17 @@ def strip_request(text: str) -> str:
     return norm
 
 
-def _stem(token: str) -> str:
-    for suffix in _SUFFIXES:
-        if token.endswith(suffix) and len(token) - len(suffix) >= _MIN_STEM:
-            return token[: -len(suffix)]
-    return token
-
-
 def search_terms(text: str) -> list[str]:
-    """Catalogue keywords for a message: fillers dropped, synonyms mapped, endings trimmed."""
+    """Catalogue keywords for a message: fillers dropped, synonyms mapped, endings trimmed.
 
-    terms: list[str] = []
-    for token in words(text):
-        if token in _STOPWORDS or len(token) < 2:  # noqa: PLR2004 - "ac" and "tv" are words
-            continue
-        for term in _SYNONYMS.get(token) or (_stem(token),):
-            if term not in terms:
-                terms.append(term)
+    The rules are `common.search_text` (cleaning, `FILLERS`, word endings) and the `SearchSynonym`
+    table Operations edit in Django admin, so this reads the database.
+    """
+
+    # Imported here so this module stays importable without Django's app registry.
+    from apps.catalog.search import search_terms_for  # noqa: PLC0415
+
+    terms = [term for term in search_terms_for(text) if len(term) >= 2]  # noqa: PLR2004 - "ac" and "tv" are words
     return terms[:_MAX_SEARCH_TERMS]
 
 

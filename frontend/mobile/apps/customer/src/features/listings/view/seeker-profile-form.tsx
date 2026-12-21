@@ -21,6 +21,7 @@ import {
 } from "react-native";
 
 import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
+import { normalizeSearchText } from "@/lib/search-text";
 
 import { fetchJobOptions, type JobOptions } from "../queries";
 import {
@@ -138,9 +139,16 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
   }, [opts]);
 
   const roleHits = useMemo(() => {
-    if (!roleSearch.trim()) return [];
-    const q = roleSearch.trim().toLowerCase();
-    return allRoles.filter((r) => `${r.name} ${r.category}`.toLowerCase().includes(q)).slice(0, 10);
+    // Cleaned the same way on both sides, so "sales exec." and "R.O. technician" find their role.
+    const q = normalizeSearchText(roleSearch);
+    if (!q) return [];
+    const words = q.split(" ");
+    return allRoles
+      .filter((r) => {
+        const text = normalizeSearchText(`${r.name} ${r.category}`);
+        return words.every((word) => text.includes(word));
+      })
+      .slice(0, 10);
   }, [allRoles, roleSearch]);
 
   const skillIdeas = useMemo(() => {

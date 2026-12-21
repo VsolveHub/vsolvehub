@@ -1,10 +1,12 @@
 // Ported from frontend/apps/customer/features/catalog/client-queries.ts
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { request, type Schemas } from "@vsolve/api-client";
 import { STATIC_CONTENT, queryKeys } from "@vsolve/query/native";
 
 import { getApiClient } from "@vsolve/mobile-core";
 
+import { MAX_SEARCH_LENGTH } from "@/lib/search-text";
 import { findCatalogService, type CatalogServiceHint } from "./service-cover";
 
 export type Category = Schemas["Category"];
@@ -51,27 +53,50 @@ export function useCategoryServices(categorySlug: string | null, enabled = true)
   });
 }
 
-export function useCatalogIndex(categories: readonly Category[]) {
-  const serviceQueries = useQueries({
-    queries: categories.map((category) => ({
-      queryKey: queryKeys.catalog.categoryServices(category.slug),
-      queryFn: () =>
-        request(() =>
-          getApiClient().GET("/api/v1/categories/{category_slug}/services/", {
-            params: { path: { category_slug: category.slug } },
-          }),
-        ),
-      ...CATALOG_FRESHNESS,
-    })),
-  });
-  const servicesByCategory = new Map<string, ServiceCard[]>();
-  categories.forEach((category, index) => {
-    servicesByCategory.set(category.slug, serviceQueries[index]?.data ?? []);
+export type CatalogSearch = Schemas["SearchResponse"];
+export type SearchInput = "typed" | "voice";
+
+/** How long the customer must stop typing before a search is sent. */
+export const SEARCH_DEBOUNCE_MS = 250;
+
+/**
+ * The server's own search (`GET /api/v1/search/`), the same one the website uses: cleaning,
+ * synonyms, word endings, spelling and the closest services all happen there.
+ *
+ * Debounced, and the previous results stay on screen while the next ones load, so the list does
+ * not flash empty on every keystroke. Not stored for long: the answer follows a synonym table
+ * Operations edit.
+ */
+export function useCatalogSearch(query: string, input: SearchInput = "typed") {
+  const text = query.trim();
+  const debounced = useDebouncedValue(text, SEARCH_DEBOUNCE_MS);
+  const result = useQuery({
+    queryKey: queryKeys.catalog.search(debounced, input),
+    queryFn: () =>
+      request(() =>
+        getApiClient().GET("/api/v1/search/", { params: { query: { q: debounced, input } } }),
+      ),
+    // Over the limit the server would refuse it; the screen asks for a shorter search instead.
+    enabled: debounced.length > 0 && debounced.length <= MAX_SEARCH_LENGTH,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
   });
   return {
-    servicesByCategory,
-    isPending: serviceQueries.some((query) => query.isPending),
+    ...result,
+    /** The text the shown results are for, which trails `query` while the customer types. */
+    searchedText: debounced,
+    /** True while the customer has typed something that has not been answered yet. */
+    isWaiting: text.length > 0 && (text !== debounced || result.isFetching),
   };
+}
+
+function useDebouncedValue<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs]);
+  return debounced;
 }
 
 export function useServiceDetail(serviceSlug: string | null, enabled = true) {

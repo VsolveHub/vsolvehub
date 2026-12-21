@@ -22,15 +22,17 @@ function Mic({
   onFinal,
   withField = false,
   focus = jest.fn(),
+  hints,
 }: {
   name: string;
   onPartial?: (text: string) => void;
   onFinal: (text: string) => void;
   withField?: boolean;
   focus?: () => void;
+  hints?: string[];
 }) {
   const field = useRef<{ focus(): void } | null>({ focus });
-  const voice = useVoiceInput({ onPartial, onFinal, inputRef: withField ? field : undefined });
+  const voice = useVoiceInput({ onPartial, onFinal, inputRef: withField ? field : undefined, hints });
   return (
     <View testID={name}>
       <Text>{voicePlaceholder(voice.listening, "Search for a service...", "AC repair")}</Text>
@@ -201,5 +203,31 @@ describe("joinSpoken", () => {
   it("adds the spoken words after what was typed", () => {
     expect(joinSpoken("", "AC repair")).toBe("AC repair");
     expect(joinSpoken("Need help with  ", "AC repair")).toBe("Need help with AC repair");
+  });
+});
+
+describe("useVoiceInput hints", () => {
+  it("passes the hints as contextualStrings", async () => {
+    const view = await render(<Mic name="home" onFinal={jest.fn()} hints={["AC", "RO", "geyser"]} />);
+    await pressMic(within(view.getByTestId("home")));
+
+    expect(speech.start).toHaveBeenCalledWith(
+      expect.objectContaining({ lang: "en-IN", contextualStrings: ["AC", "RO", "geyser"] }),
+    );
+  });
+
+  it("sends no contextualStrings when there are no hints", async () => {
+    const view = await render(<Mic name="assistant" onFinal={jest.fn()} />);
+    await pressMic(within(view.getByTestId("assistant")));
+
+    expect(speech.start).toHaveBeenCalledTimes(1);
+    expect(speech.start.mock.calls[0]?.[0]).not.toHaveProperty("contextualStrings");
+  });
+
+  it("sends no contextualStrings for an empty list", async () => {
+    const view = await render(<Mic name="empty" onFinal={jest.fn()} hints={[]} />);
+    await pressMic(within(view.getByTestId("empty")));
+
+    expect(speech.start.mock.calls[0]?.[0]).not.toHaveProperty("contextualStrings");
   });
 });

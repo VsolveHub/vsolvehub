@@ -65,6 +65,7 @@ from apps.stay.room_management import (
     with_starting_price,
     with_unit_starting_price,
 )
+from common.search_text import match_all_words
 
 logger = logging.getLogger(__name__)
 
@@ -2093,13 +2094,12 @@ def public_properties(  # noqa: PLR0912, PLR0915
     )
 
     if query:
-        q = query.strip()
         # Never the real title or the owner's name: a guest could find a property by name
-        # and skip unlocking it.
-        qs = qs.filter(
-            models.Q(description__icontains=q)
-            | models.Q(location_text__icontains=q)
-            | models.Q(variant__service__name__icontains=q)
+        # and skip unlocking it. Every word must appear in one of these fields, in any order.
+        qs = match_all_words(
+            qs,
+            ("description", "location_text", "variant__service__name"),
+            query,
         )
     if near is not None:
         # A searched place: nearest first. `location` is then the place's name, used only to keep

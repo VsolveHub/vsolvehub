@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
+import { normalizeSearchText } from "@/lib/search-text";
 
 import { fetchJobOptions, type JobOptions } from "../queries";
 import {
@@ -156,8 +157,15 @@ export function JobProfileForm({ defaultName = "", returnTo }: { defaultName?: s
     () => (opts?.categories ?? []).flatMap((cat) => cat.roles.map((role) => ({ ...role, category: cat.name }))),
     [opts],
   );
-  const roleHits = roleSearch.trim()
-    ? allRoles.filter((r) => `${r.name} ${r.category}`.toLowerCase().includes(roleSearch.trim().toLowerCase())).slice(0, 12)
+  // Cleaned the same way on both sides, so "sales exec." and "R.O. technician" find their role.
+  const roleQuery = normalizeSearchText(roleSearch);
+  const roleHits = roleQuery
+    ? allRoles
+        .filter((r) => {
+          const text = normalizeSearchText(`${r.name} ${r.category}`);
+          return roleQuery.split(" ").every((word) => text.includes(word));
+        })
+        .slice(0, 12)
     : [];
   // Skills added by applying, grouped by job category. The seeker's own view only.
   const groups = skillGroupsOf(profile.data?.skill_groups);

@@ -70,6 +70,16 @@ describe("matchesBookingSearch", () => {
   it("treats a blank query as matching everything", () => {
     expect(matchesBookingSearch("anything", "   ")).toBe(true);
   });
+
+  it("ignores the full stop a speech engine adds", () => {
+    expect(matchesBookingSearch("Home Deep Cleaning", "cleaning.")).toBe(true);
+  });
+
+  it("finds a booking reference however it is punctuated", () => {
+    expect(matchesBookingSearch("VSH-1234", "VSH-1234")).toBe(true);
+    expect(matchesBookingSearch("VSH-1234", "vsh 1234")).toBe(true);
+    expect(matchesBookingSearch("vsh 1234", "VSH-1234")).toBe(true);
+  });
 });
 
 describe("searchableBookingMatches", () => {

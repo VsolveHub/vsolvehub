@@ -83,10 +83,10 @@ const HOW_IT_WORKS_STEPS = [
     step: "02",
     icon: ShieldCheck,
     color: "#d97706",
-    badge: "24h Review",
+    badge: "72h Review",
     badgeBg: "bg-amber-50 text-amber-800 border-amber-200",
     title: "Fast Verification",
-    desc: "Our operations desk approves your profile and documents within 24 hours. Zero registration fee.",
+    desc: "Our operations desk approves your profile and documents within 72 hours. Zero registration fee.",
     highlight: "Zero Upfront Cost",
   },
   {
@@ -232,7 +232,7 @@ const HIGH_DEMAND_TRADES = [
 const FAQS = [
   {
     q: "How do I become a V Solve Hub partner?",
-    a: "Sign up with your mobile number, choose the service you offer, add your basic details, and upload your ID proof. Most applications are verified and approved within 24 hours.",
+    a: "Sign up with your mobile number, choose the service you offer, add your basic details, and upload your ID proof. Most applications are verified and approved within 72 hours.",
   },
   {
     q: "Is there any joining or registration fee?",

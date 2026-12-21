@@ -280,3 +280,37 @@ def test_stay_reservation_simulated_capture(stay_world):
 
     attempt.refresh_from_db()
     assert attempt.status == PaymentAttempt.Status.CAPTURED
+
+
+@pytest.mark.django_db
+def test_stay_search_needs_every_word_in_any_order_and_never_the_title(stay_world):
+    prop = create_property(
+        host=stay_world["host"],
+        variant_id=stay_world["variant"].id,
+        title="Sri Sai Luxury Studio",
+        description="A quiet furnished studio near the lake.",
+        location_text="Banjara Hills, Hyderabad",
+        nightly_rate_paise=150000,
+        sharing_count=1,
+        image_urls=["https://cdn.example.com/cover.jpg"],
+    )
+    submit_property(prop=prop, host=stay_world["host"])
+    moderate_property(
+        prop=prop, actor=stay_world["host_user"], action="APPROVE", reason="demo approved"
+    )
+
+    def found(query: str) -> bool:
+        return any(row.id == prop.id for row in public_properties(query=query))
+
+    # Location and description, any order, with the full stop a speech engine adds.
+    assert found("Banjara Hyderabad")
+    assert found("Hyderabad banjara.")
+    assert found("furnished studio near lake")
+    assert not found("Banjara Mumbai")
+
+    # The title and the owner's name are never searched, even in a multi-word query: a guest
+    # could find a property by name and skip unlocking it.
+    assert not found("Sri Sai")
+    assert not found("Luxury")
+    assert not found("Banjara Luxury")
+    assert not found("Hyderabad Sri")

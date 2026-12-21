@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.160.0)
- * Checksum: 3693aa7369ab5a24
+ * Source:   contracts/openapi/v1.yaml (version 1.161.0)
+ * Checksum: 987b45a193b6e8f5
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -11377,6 +11377,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description One catalogue search for the website, the app and the assistant (`apps/catalog/search.py`).
+         *
+         *     Signed-out customers use it, so it is throttled per IP (`search` rate). What was searched is
+         *     logged without any user, phone number or IP, so Operations can see what customers ask for that
+         *     the catalogue does not answer.
+         */
+        get: operations["catalog_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/selections/{selection_id}/decline/": {
         parameters: {
             query?: never;
@@ -16765,6 +16788,14 @@ export interface components {
             matched: string[];
             missing: string[];
         };
+        /**
+         * @description * `all_words` - all_words
+         *     * `spelling` - spelling
+         *     * `some_words` - some_words
+         *     * `none` - none
+         * @enum {string}
+         */
+        MatchEnum: "all_words" | "spelling" | "some_words" | "none";
         /**
          * @description * `SEARCHING` - Searching
          *     * `HELD` - Professional held while payment is pending
@@ -25217,6 +25248,25 @@ export interface components {
          * @enum {string}
          */
         ScopeAmendmentStatusEnum: "PROPOSED" | "CUSTOMER_APPROVED" | "CUSTOMER_DECLINED" | "PAYMENT_PENDING" | "AUTHORIZED" | "EXPIRED";
+        SearchCategory: {
+            readonly slug: string;
+            readonly name: string;
+        };
+        /**
+         * @description One catalogue search. `match` says how the services were found, so a screen can say so.
+         *
+         *     - `all_words`: the services match what was asked.
+         *     - `spelling`: nothing matched as typed; these match `searched_for`, a spelling fix of it.
+         *     - `some_words`: no exact match. These are the closest and must be labelled that way.
+         *     - `none`: nothing matched.
+         */
+        SearchResponse: {
+            readonly query: string;
+            readonly searched_for: string;
+            readonly match: components["schemas"]["MatchEnum"];
+            readonly services: components["schemas"]["ServiceCard"][];
+            readonly categories: components["schemas"]["SearchCategory"][];
+        };
         SelectionCreateRequest: {
             /** Format: uuid */
             proposal_id: string;
@@ -52918,6 +52968,48 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    catalog_search: {
+        parameters: {
+            query: {
+                /**
+                 * @description * `typed` - typed
+                 *     * `voice` - voice
+                 */
+                input?: "typed" | "voice";
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

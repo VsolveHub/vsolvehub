@@ -21,7 +21,19 @@ export function HomeSearchField() {
       const input = inputRef.current;
       if (!input) return;
       input.value = text;
-      input.form?.requestSubmit();
+      // Tells the server this search was spoken, for its search log. Added to the form just
+      // before it is submitted, so a typed search never carries it.
+      const form = input.form;
+      if (!form) return;
+      let flag = form.querySelector<HTMLInputElement>("input[name=input]");
+      if (!flag) {
+        flag = document.createElement("input");
+        flag.type = "hidden";
+        flag.name = "input";
+        form.append(flag);
+      }
+      flag.value = "voice";
+      form.requestSubmit();
     },
   });
 
@@ -29,6 +41,8 @@ export function HomeSearchField() {
     <>
       <input
         ref={inputRef}
+        // Typing after a spoken search is a typed search again.
+        onChange={(event) => event.currentTarget.form?.querySelector("input[name=input]")?.remove()}
         type="search"
         name="q"
         enterKeyHint="search"

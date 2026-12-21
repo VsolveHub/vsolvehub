@@ -463,3 +463,33 @@ class PromoBannerSerializer(serializers.ModelSerializer[PromoBanner]):
     class Meta:
         model = PromoBanner
         fields = ("id", "title", "subtitle", "terms", "image_url", "category_slug")
+
+
+class SearchQuerySerializer(serializers.Serializer[dict[str, str]]):
+    """`GET /search/` parameters: a query of 1 to 120 characters, typed unless it was spoken."""
+
+    q = serializers.CharField(min_length=1, max_length=120, trim_whitespace=True)
+    input = serializers.ChoiceField(choices=("typed", "voice"), required=False, default="typed")
+
+
+class SearchCategorySerializer(serializers.Serializer[dict[str, str]]):
+    slug = serializers.CharField(read_only=True)
+    name = serializers.CharField(read_only=True)
+
+
+class SearchResponseSerializer(serializers.Serializer[dict[str, object]]):
+    """One catalogue search. `match` says how the services were found, so a screen can say so.
+
+    - `all_words`: the services match what was asked.
+    - `spelling`: nothing matched as typed; these match `searched_for`, a spelling fix of it.
+    - `some_words`: no exact match. These are the closest and must be labelled that way.
+    - `none`: nothing matched.
+    """
+
+    query = serializers.CharField(read_only=True)
+    searched_for = serializers.CharField(read_only=True)
+    match = serializers.ChoiceField(
+        choices=("all_words", "spelling", "some_words", "none"), read_only=True
+    )
+    services = ServiceCardSerializer(many=True, read_only=True)
+    categories = SearchCategorySerializer(many=True, read_only=True)

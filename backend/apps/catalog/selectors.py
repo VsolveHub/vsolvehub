@@ -334,6 +334,21 @@ def public_service_index() -> QuerySet[Service]:
     )
 
 
+def public_service_cards(service_ids: Iterable[UUID]) -> list[Service]:
+    """Offerable services hydrated for `ServiceCardSerializer`, in the order the ids are given.
+
+    Search ranks over the light `public_service_index()` and then asks for just the winners here,
+    so a search never prefetches rates and media for the whole catalogue. An id that is no longer
+    offerable is skipped.
+    """
+
+    ids = list(service_ids)
+    if not ids:
+        return []
+    by_id = {service.id: service for service in _offerable_services().filter(id__in=ids)}
+    return [by_id[service_id] for service_id in ids if service_id in by_id]
+
+
 def public_services_by_id(service_ids: Iterable[UUID]) -> QuerySet[Service]:
     """Publishable cards for an explicit set of services — **priced ones only**.
 

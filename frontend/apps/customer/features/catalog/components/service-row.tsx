@@ -1,7 +1,7 @@
 import { IntentLink } from "@/components/intent-link";
 import { formatMoney } from "@vsolve/ui";
 
-import { bookingModeLabel } from "../search";
+import { bookingModeLabel } from "../booking-mode";
 import type { Category, ServiceCard as ServiceCardData } from "../queries";
 import { serviceHref } from "../service-href";
 

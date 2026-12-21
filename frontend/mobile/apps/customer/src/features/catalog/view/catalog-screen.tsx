@@ -2,7 +2,7 @@
 // and features/catalog/components/catalog-category-rows.tsx, search-results.tsx, service-row.tsx.
 // 100% faithful desktop layout matching the web customer portal when on desktop,
 // while leaving the mobile version 100% unchanged.
-import { COLOR_TOKENS, Button, EmptyState, Skeleton, Text, formatMoney, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, EmptyState, Skeleton, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ElementRef, useEffect, useRef, useState } from "react";
@@ -10,10 +10,10 @@ import { DeviceEventEmitter, Pressable, RefreshControl, ScrollView, TextInput, V
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
-import { useCatalogIndex, useCategories, usePromoBanners, type Category, type ServiceCard } from "@/features/catalog/client-queries";
+import { useCategories, usePromoBanners, type Category, type SearchInput } from "@/features/catalog/client-queries";
+import { voiceHintsFromCategories } from "@/features/catalog/voice-hints";
 import { PromoBanners } from "@/features/catalog/view/promo-banners";
-import { bookingModeLabel, rankCatalogMatches } from "@/features/catalog/search";
-import { serviceHref } from "@/features/catalog/service-href";
+import { SearchHits } from "@/features/catalog/view/search-hits";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { useIsDesktop } from "@/lib/responsive";
 import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
@@ -21,11 +21,14 @@ import { ServiceIcon } from "@/features/catalog/icon-catalogue/service-icon-view
 
 export function CatalogScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ search?: string; q?: string; t?: string }>();
+  const params = useLocalSearchParams<{ search?: string; q?: string; t?: string; input?: string }>();
   const isDesktop = useIsDesktop();
   const categories = useCategories();
   const promoBannersQuery = usePromoBanners();
   const [query, setQuery] = useState(typeof params.q === "string" ? params.q : "");
+  // True while the words came from the mic (home's voice search lands here with `input=voice`),
+  // so the server's search log can tell spoken searches from typed ones. Typing clears it.
+  const [spoken, setSpoken] = useState(params.input === "voice");
   const [searchOpen, setSearchOpen] = useState(params.search === "1" || params.search === "true" || !!params.t);
   const scrollViewRef = useRef<ElementRef<typeof ScrollView>>(null);
   const inputRef = useRef<ElementRef<typeof TextInput>>(null);
@@ -50,6 +53,7 @@ export function CatalogScreen() {
     setPrevQParam(params.q);
     if (typeof params.q === "string" && params.q !== query) {
       setQuery(params.q);
+      setSpoken(params.input === "voice");
       setSearchOpen(true);
     }
   }
@@ -64,7 +68,17 @@ export function CatalogScreen() {
   const open = searchOpen || query.trim().length > 0;
   // Home's voice search lands here, so the customer can speak again without going back. The words
   // fill the box and the results below follow them, exactly as typing does.
-  const voice = useVoiceInput({ inputRef, onPartial: setQuery, onFinal: setQuery });
+  const hear = (text: string) => {
+    setSpoken(true);
+    setQuery(text);
+  };
+  const voice = useVoiceInput({
+    inputRef,
+    onPartial: hear,
+    onFinal: hear,
+    // The words this catalogue is made of, so "AC" or "geyser" is heard as that.
+    hints: voiceHintsFromCategories(categories.data),
+  });
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -131,7 +145,10 @@ export function CatalogScreen() {
               <TextInput
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={query}
-                onChangeText={setQuery}
+                onChangeText={(text) => {
+                  setSpoken(false);
+                  setQuery(text);
+                }}
                 placeholder={voicePlaceholder(voice.listening, "Search services...", "AC repair")}
                 placeholderTextColor={COLOR_TOKENS.textMuted}
                 autoFocus
@@ -157,7 +174,11 @@ export function CatalogScreen() {
         ) : null}
         {categories.data ? (
           query.trim().length > 0 ? (
-            <SearchHits categories={categories.data} query={query.trim()} />
+            <SearchHits
+              categories={categories.data}
+              query={query.trim()}
+              input={(spoken ? "voice" : "typed") satisfies SearchInput}
+            />
           ) : (
             <>
               <PromoBanners banners={promoBannersQuery.data ?? []} fallbackImageUrl="" className="my-6 px-4" />
@@ -285,97 +306,6 @@ function TilePhoto({
         <ServiceIcon iconKey={iconKey} size={isDesktop ? 32 : 26} color={COLOR_TOKENS.text} strokeWidth={1.8} />
       )}
     </View>
-  );
-}
-
-function SearchHits({ categories, query }: { categories: Category[]; query: string }) {
-  const router = useRouter();
-  const index = useCatalogIndex(categories);
-  if (index.isPending) return <Text className="mt-6 text-sm text-text-secondary">Searching…</Text>;
-  const matches = rankCatalogMatches(categories, index.servicesByCategory, query);
-  if (matches.services.length === 0 && matches.categories.length === 0) {
-    return (
-      <View className="mt-6">
-        <EmptyState
-          title={`Nothing matches “${query}”`}
-          description="Try a shorter word, or the name of the appliance or room. Everything we do is on the catalogue below."
-          action={
-            <Button variant="outline" onPress={() => router.push("/catalog")}>
-              Browse all services
-            </Button>
-          }
-        />
-      </View>
-    );
-  }
-
-  return (
-    <View className="mt-6 gap-10">
-      {matches.services.length > 0 ? (
-        <View>
-          <View className="flex-row flex-wrap items-baseline justify-between gap-1 border-b border-line pb-3">
-            <Text className="text-2xl font-extrabold tracking-tight text-navy-900">Services</Text>
-            <Text className="text-sm font-medium text-text-secondary">
-              {matches.services.length} {matches.services.length === 1 ? "match" : "matches"} for “{query}”
-            </Text>
-          </View>
-          <View className="mt-4 gap-2.5">
-            {matches.services.map(({ service, category }) => (
-              <ServiceResult key={service.id} service={service} category={category} />
-            ))}
-          </View>
-        </View>
-      ) : null}
-      {matches.categories.length > 0 ? (
-        <View>
-          <Text className="border-b border-line pb-3 text-2xl font-extrabold tracking-tight text-navy-900">
-            {matches.services.length > 0 ? "Or open the whole trade" : "Trades that match"}
-          </Text>
-          <View className="mt-4 flex-row flex-wrap gap-2">
-            {matches.categories.map((category) => (
-              <Pressable
-                key={category.id}
-                accessibilityRole="link"
-                onPress={() => router.push(`/catalog/${category.slug}` as never)}
-                className="flex-row items-center gap-2 rounded-full border border-line bg-surface px-4 py-2"
-              >
-                <Text className="text-sm font-bold text-navy-900">{category.name}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function ServiceResult({ service, category }: { service: ServiceCard; category: Category }) {
-  const router = useRouter();
-  const mode = bookingModeLabel(service);
-  return (
-    <Pressable
-      accessibilityRole="link"
-      onPress={() => router.push(serviceHref(service, category.slug) as never)}
-      className="flex-row items-stretch gap-4 rounded-card border border-line bg-surface px-4 py-4"
-    >
-      <View className="min-w-0 flex-1">
-        <Text className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted">{category.name}</Text>
-        <Text className="mt-1 text-lg font-bold leading-snug text-navy-900">{service.name}</Text>
-        {service.short_description ? (
-          <Text className="mt-1.5 text-sm leading-relaxed text-text-secondary">
-            {service.short_description}
-          </Text>
-        ) : null}
-      </View>
-      <View className="items-end justify-center">
-        {mode ? <Text className="text-xs font-bold uppercase tracking-[0.1em] text-text-muted">{mode}</Text> : null}
-        {service.starting_price !== null ? (
-          <Text className="mt-1 text-lg font-extrabold leading-none text-navy-900">
-            {formatMoney(service.starting_price.amount_paise)}
-          </Text>
-        ) : null}
-      </View>
-    </Pressable>
   );
 }
 

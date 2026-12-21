@@ -102,8 +102,9 @@ export function MarketingHeader({
               <Logo />
             </Pressable>
 
-            {/* Live Demand Status Badge (shown on desktop width >= 1024) */}
-            {isDesktop ? (
+            {/* Live Demand Status Badge (web: hidden xl:flex -> width >= 1280; at 1024 it
+                pushed the CTA past the edge of the pill) */}
+            {width >= 1280 ? (
               <View
                 style={{
                   flexDirection: "row",

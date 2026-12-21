@@ -138,6 +138,7 @@ export function useVoiceInput({
   onFinal,
   purpose = "search",
   inputRef,
+  hints,
 }: {
   /** Live text while the customer speaks. */
   onPartial: (text: string) => void;
@@ -146,12 +147,18 @@ export function useVoiceInput({
   purpose?: VoicePurpose;
   /** The field to focus where the app cannot listen, so the keyboard's own mic can be used. */
   inputRef?: RefObject<{ focus(): void } | null>;
+  /**
+   * Words the speech engine should expect (`contextualStrings`), so it hears "AC" or "geyser"
+   * instead of something that sounds similar. iOS and Android 13+ use them; older Android
+   * ignores the option. Leave out for free speech, as the assistant's mic does.
+   */
+  hints?: readonly string[];
 }): VoiceInput {
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<VoiceError | null>(null);
-  const latest = useRef({ onPartial, onFinal, inputRef });
+  const latest = useRef({ onPartial, onFinal, inputRef, hints });
   useEffect(() => {
-    latest.current = { onPartial, onFinal, inputRef };
+    latest.current = { onPartial, onFinal, inputRef, hints };
   });
   const alive = useRef(true);
 
@@ -238,7 +245,16 @@ export function useVoiceInput({
     Keyboard.dismiss();
     setListening(true);
     try {
-      mod.start({ lang: "en-IN", interimResults: true, continuous: false, maxAlternatives: 1 });
+      const contextualStrings = latest.current.hints;
+      mod.start({
+        lang: "en-IN",
+        interimResults: true,
+        continuous: false,
+        maxAlternatives: 1,
+        ...(contextualStrings && contextualStrings.length > 0
+          ? { contextualStrings: [...contextualStrings] }
+          : {}),
+      });
     } catch {
       owner = null;
       awaitingStart = false;

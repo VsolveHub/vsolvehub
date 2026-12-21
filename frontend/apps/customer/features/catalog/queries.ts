@@ -1,5 +1,6 @@
 import "server-only";
 
+import { headers } from "next/headers";
 import { cache } from "react";
 import {
   ApiNetworkError,
@@ -40,6 +41,9 @@ export type IconKey = Schemas["IconKeyEnum"];
 /** One row of the compact catalogue: identity, ordering and an icon key. No media. */
 export type ServiceIndexItem = Schemas["ServiceIndexItem"];
 export type PromoBanner = Schemas["PromoBanner"];
+/** One catalogue search: how it matched, what was searched for, the cards and the trades. */
+export type CatalogSearch = Schemas["SearchResponse"];
+export type SearchInput = "typed" | "voice";
 
 const catalogPolicy = (tags: string[]) => ({
   revalidate: CATALOG_REVALIDATE_SECONDS,
@@ -233,3 +237,22 @@ export const getServicesByCategory = cache(
     return index;
   },
 );
+
+/**
+ * The server's own search (`GET /api/v1/search/`): cleaning, synonyms, word endings, spelling and
+ * the closest services all happen there, so the website, the app and the assistant agree.
+ *
+ * Never cached: a search is a different question every time, and the answer follows the
+ * synonym table Operations edit. A failure throws, so the page shows its error state; it must not
+ * be turned into "Nothing matches".
+ *
+ * The throttle is per IP. This request is made by the Next server, so the visitor's own
+ * `X-Forwarded-For` is passed on; otherwise every visitor would share one limit of 60 a minute.
+ */
+export async function searchCatalogue(query: string, input: SearchInput): Promise<CatalogSearch> {
+  const forwardedFor = (await headers()).get("x-forwarded-for");
+  const api = createPublicApi({ revalidate: false }, forwardedFor ? { "x-forwarded-for": forwardedFor } : undefined);
+  return readCatalog(() =>
+    request(() => api.GET("/api/v1/search/", { params: { query: { q: query, input } } })),
+  );
+}

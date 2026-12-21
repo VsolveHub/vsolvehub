@@ -2,31 +2,58 @@ import Link from "next/link";
 import { IntentLink } from "@/components/intent-link";
 import { EmptyState, buttonStyles } from "@vsolve/ui";
 
-import type { CatalogSearchResults } from "../search";
+import type { CatalogSearch, Category } from "../queries";
 import { ServiceRow } from "./service-row";
 import { catalogCategoryHref } from "@/lib/routes";
+import { MAX_SEARCH_LENGTH } from "@/lib/search-text";
+
+/** Shown instead of a search the server would refuse for being over the length limit. */
+export function TooLongSearch() {
+  return (
+    <EmptyState
+      title="That search is too long"
+      description={`Please shorten it to ${MAX_SEARCH_LENGTH} characters or fewer, such as the name of the service you want.`}
+      action={
+        <Link href="/catalog" className={buttonStyles({ variant: "outline" })}>
+          Browse all services
+        </Link>
+      }
+    />
+  );
+}
 
 /**
- * What `/catalog?q=…` renders.
+ * What `/catalog?q=…` renders. The server decides the results and says how it found them
+ * (`search.match`); this only words that honestly.
  *
- * Three states, and the distinction between the last two is the point:
+ *   all_words  -> "12 matches for “AC service”"
+ *   spelling   -> "Showing results for “ac service”", with what was typed under it
+ *   some_words -> "No exact match for “geyser repair”. Closest services:" — never shown as matches
+ *   none       -> "nothing matches *that*", with the way back to browsing
  *
- *   matches      -> the ranked list, plus the trades worth opening whole
- *   no matches   -> "nothing matches *that*", with the way back to browsing
- *   no catalogue -> handled by the page, not here
- *
- * The old search collapsed the middle case into "No services are published
- * yet", which told a customer searching for something we do not offer that we
- * offer nothing at all. Those two sentences have to be different sentences.
+ * The old search collapsed "nothing matches" into "No services are published yet", which told a
+ * customer searching for something we do not offer that we offer nothing at all. Those two
+ * sentences have to stay different sentences.
  */
 export function SearchResults({
   query,
-  results,
+  search,
+  categories: allCategories,
 }: {
   query: string;
-  results: CatalogSearchResults;
+  search: CatalogSearch;
+  /** The published categories, to say which one each card belongs to. */
+  categories: readonly Category[];
 }) {
-  const { services, categories } = results;
+  const bySlug = new Map(allCategories.map((category) => [category.slug, category]));
+  const services = search.services.flatMap((service) => {
+    const category = bySlug.get(service.category_slug);
+    return category ? [{ service, category }] : [];
+  });
+  const categories = search.categories.flatMap((ref) => {
+    const category = bySlug.get(ref.slug);
+    return category ? [category] : [];
+  });
 
   if (services.length === 0 && categories.length === 0) {
     return (
@@ -46,20 +73,14 @@ export function SearchResults({
     <div className="flex flex-col gap-10">
       {services.length > 0 ? (
         <section aria-labelledby="search-services-heading">
-          {/* The count is a real one and is said plainly. A search that quietly
-              caps its own results and does not say so teaches people the
-              catalogue is smaller than it is. */}
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line pb-3">
+          <div className="flex flex-col gap-1 border-b border-line pb-3">
             <h2
               id="search-services-heading"
               className="text-[1.35rem] font-extrabold tracking-tight text-navy-900"
             >
-              Services
+              {search.match === "some_words" ? "Closest services" : "Services"}
             </h2>
-            <p className="text-sm font-medium text-text-secondary">
-              {services.length} {services.length === 1 ? "match" : "matches"} for{" "}
-              <span className="font-bold text-navy-900">“{query}”</span>
-            </p>
+            <MatchLine query={query} search={search} count={services.length} />
           </div>
 
           <ul className="mt-4 flex flex-col gap-2.5">
@@ -106,5 +127,40 @@ export function SearchResults({
         </section>
       ) : null}
     </div>
+  );
+}
+
+/** The sentence under the heading. The count is a real one and is said plainly. */
+function MatchLine({
+  query,
+  search,
+  count,
+}: {
+  query: string;
+  search: CatalogSearch;
+  count: number;
+}) {
+  const quoted = (text: string) => <span className="font-bold text-navy-900">“{text}”</span>;
+
+  if (search.match === "spelling") {
+    return (
+      <p className="text-sm font-medium text-text-secondary">
+        Showing results for {quoted(search.searched_for)}
+        <br />
+        You searched {quoted(query)}
+      </p>
+    );
+  }
+  if (search.match === "some_words") {
+    return (
+      <p className="text-sm font-medium text-text-secondary">
+        No exact match for {quoted(query)}. These are the closest services we have.
+      </p>
+    );
+  }
+  return (
+    <p className="text-sm font-medium text-text-secondary">
+      {count} {count === 1 ? "match" : "matches"} for {quoted(query)}
+    </p>
   );
 }

@@ -76,7 +76,7 @@ Ready to grow? Open the V Solve Hub partner app, top up your skills, and go onli
     date: "2026-06-18",
     author: BLOG_AUTHOR,
     tags: ["Onboarding", "KYC", "Guide"],
-    body: `Verification protects both you and your customers — it's what lets people trust a professional arriving at their home. Most applications are reviewed within 24 hours. Here's how to get approved on the first try.
+    body: `Verification protects both you and your customers — it's what lets people trust a professional arriving at their home. Most applications are reviewed within 72 hours. Here's how to get approved on the first try.
 
 ## What you'll need
 
@@ -111,7 +111,7 @@ Take two minutes to get your photos right and you'll usually be **active within 
     faqs: [
       {
         q: "How long does verification take?",
-        a: "Most applications are reviewed within 24 hours. You'll be notified in the app as soon as a decision is made.",
+        a: "Most applications are reviewed within 72 hours. You'll be notified in the app as soon as a decision is made.",
       },
       {
         q: "Is Aadhaar mandatory to sign up?",

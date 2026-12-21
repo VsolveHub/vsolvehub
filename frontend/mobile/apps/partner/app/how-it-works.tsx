@@ -51,7 +51,7 @@ const DETAILED_STEPS = [
     icon: ShieldCheck,
     desc: "Upload a government-issued photo ID (Aadhaar Card, Voter ID, Driving Licence, or Passport) and bank details for automated weekly settlements.",
     highlights: [
-      "Fast 24-hour verification desk",
+      "72-hour verification desk",
       "Bank-grade encrypted document storage",
       "Instant SMS confirmation upon approval",
     ],
@@ -112,7 +112,7 @@ const REQUIREMENTS = [
 const FAQS = [
   {
     q: "How long does it take for my partner application to be approved?",
-    a: "Most partner applications are reviewed and approved within 24 hours of document submission. You will receive an SMS and WhatsApp notification once your account is live.",
+    a: "Most partner applications are reviewed and approved within 72 hours of document submission. You will receive an SMS and WhatsApp notification once your account is live.",
   },
   {
     q: "Is there any upfront security deposit or joining fee?",

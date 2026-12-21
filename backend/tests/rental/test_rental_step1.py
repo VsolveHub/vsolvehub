@@ -27,7 +27,14 @@ from apps.catalog.models import (
 )
 from apps.identity.models import Role, UserRole
 from apps.partners.capabilities.eligibility import is_approved_rental_owner, workspace_grants
-from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
+from apps.partners.models import (
+    PartnerApplication,
+    PartnerCapability,
+    PartnerConsent,
+    PartnerConsentDocument,
+    PartnerProfile,
+)
+from apps.partners.selectors import required_partner_consent_documents
 from apps.partners.services.base import _base_application_is_complete
 from apps.rental.models import RentalAsset, RentalPlatformFeeVersion
 from apps.rental.pickup_hours import DayHours, save_pickup_hours
@@ -43,8 +50,8 @@ from apps.rental.services import (
     public_assets,
     remove_media,
     resume_asset,
+    store_rental_photo,
     update_asset,
-    validate_rental_photo,
 )
 from tests.helpers import force_role_client
 
@@ -129,16 +136,32 @@ def _owner_has_pickup_hours(request):
 @pytest.mark.django_db
 def test_rental_owner_track_onboarding_and_grants(rental_world):
     partner = rental_world["partner"]
-    app = partner.applications.first()
+    app = partner.application
     assert app.track == PartnerApplication.Track.RENTAL_OWNER
     assert is_approved_rental_owner(partner) is True
 
-    # Simplified completeness check — name and agreements are enough, no trades/areas
+    # Simplified completeness check — name and agreements are enough, no trades/areas.
+    # Without the agreements accepted the application is not complete.
+    assert _base_application_is_complete(app) is False
+    if not required_partner_consent_documents().exists():
+        PartnerConsentDocument.objects.create(
+            purpose="partner_terms",
+            title="Partner terms",
+            document_version="2026-07",
+            document_url="https://legal.vsolvehub.test/partner-terms/2026-07",
+        )
+    for document in required_partner_consent_documents():
+        PartnerConsent.objects.create(
+            partner=partner,
+            document=document,
+            purpose=document.purpose,
+            document_version=document.document_version,
+        )
     assert _base_application_is_complete(app) is True
 
     # Workspace grants auto-include A7_RENTAL for approved rental owners
     grants = workspace_grants(partner)
-    keys = [g.workspace_key for g in grants]
+    keys = [g["workspace_key"] for g in grants]
     assert ServiceVariant.BookingArchetype.A7_RENTAL in keys
 
 
@@ -169,17 +192,21 @@ def test_auto_publish_asset_requires_photo(rental_world):
     partner = rental_world["partner"]
     variant = rental_world["variant"]
 
-    with pytest.raises(RentalStateError, match="at least 1 photo"):
-        auto_publish_asset(
-            **PICKUP,
-            partner=partner,
-            variant_id=variant.id,
-            title="Profoto B10X No Photo",
-            daily_rate_paise=150000,
-            location_text="Koramangala",
-            image_urls=[],
-            media=[],
-        )
+    asset = auto_publish_asset(
+        **PICKUP,
+        partner=partner,
+        variant_id=variant.id,
+        title="Profoto B10X No Photo",
+        daily_rate_paise=150000,
+        location_text="Koramangala",
+        image_urls=[],
+        media=[],
+    )
+
+    # No photo: the ad is saved but not published, and says why, so the owner can fix it.
+    assert asset.moderation_status != RentalAsset.ModerationStatus.APPROVED
+    assert "At least one photo is required" in asset.moderation_reason
+    assert public_assets().filter(id=asset.id).exists() is False
 
 
 @pytest.mark.django_db
@@ -281,15 +308,13 @@ def test_remove_media(rental_world):
     assert asset.media.count() == 1
 
 
-def test_validate_rental_photo_size_limit():
-    small_file = SimpleUploadedFile("test.jpg", b"x" * 1024, content_type="image/jpeg")
-    assert validate_rental_photo(small_file) == small_file
-
+@pytest.mark.django_db
+def test_store_rental_photo_size_limit(rental_world):
     oversized_file = SimpleUploadedFile(
-        "huge.jpg", b"x" * (11 * 1024 * 1024), content_type="image/jpeg"
+        "huge.jpg", b"\xff\xd8\xff" + b"x" * (11 * 1024 * 1024), content_type="image/jpeg"
     )
     with pytest.raises(RentalStateError, match="10 MB"):
-        validate_rental_photo(oversized_file)
+        store_rental_photo(partner=rental_world["partner"], upload=oversized_file)
 
 
 @pytest.mark.django_db
@@ -312,8 +337,8 @@ def test_partner_booking_serializer_customer_contact(rental_world):
     booking = create_booking(
         customer=customer,
         asset_id=asset.id,
-        start_date=today,
-        end_date=today,
+        start_date=today + timedelta(days=1),
+        end_date=today + timedelta(days=2),
         quantity=1,
     )
 
@@ -348,7 +373,9 @@ def test_partner_asset_api_actions(rental_world):
         image_urls=["https://storage.vsolve.in/img1.jpg"],
     )
 
-    client = force_role_client(owner, Role.Kind.PARTNER)
+    role, _ = Role.objects.get_or_create(code="partner", defaults={"name": "Partner"})
+    UserRole.objects.get_or_create(user=owner, role=role, revoked_at=None)
+    client = force_role_client(user=owner, role_code="partner")
 
     # Pause via API
     resp = client.post(f"/api/v1/partner/rentals/assets/{asset.id}/pause")
@@ -531,3 +558,24 @@ def test_the_fee_in_force_is_the_latest_version_that_has_started():
 
     assert current_platform_fee_percent() == 10
     assert current_platform_fee_percent(at=timezone.now() + timedelta(days=8)) == 12
+
+
+@pytest.mark.django_db
+def test_rental_search_needs_every_word_in_any_order_and_ignores_a_trailing_stop(rental_world):
+    asset = auto_publish_asset(
+        **PICKUP,
+        partner=rental_world["partner"],
+        variant_id=rental_world["variant"].id,
+        title="Royal Enfield Bike",
+        daily_rate_paise=100000,
+        image_urls=["https://storage.vsolve.in/img1.jpg"],
+    )
+    RentalAsset.objects.filter(pk=asset.pk).update(location_text="Hanamkonda, Warangal")
+
+    for query in ("Hanamkonda bike.", "bike in Hanamkonda", "Bike Hanamkonda", "bikes hanamkonda!"):
+        assert public_assets(query=query).filter(id=asset.id).exists(), query
+
+    assert not public_assets(query="bike in Hyderabad").filter(id=asset.id).exists()
+    assert not public_assets(query="Hanamkonda helicopter").filter(id=asset.id).exists()
+    # The owner's name is still one of the fields searched.
+    assert public_assets(query="Rental Studio bike").filter(id=asset.id).exists()
