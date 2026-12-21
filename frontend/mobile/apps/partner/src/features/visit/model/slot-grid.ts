@@ -1,5 +1,6 @@
 // Ported from frontend/apps/partner/features/visit/model/slot-grid.ts
 import type { Schemas } from "@vsolve/api-client";
+import type { Translator } from "@vsolve/mobile-ui";
 
 /**
  * Reading `VisitSlotGrid` into something a picker can render.
@@ -36,6 +37,13 @@ import type { Schemas } from "@vsolve/api-client";
  * `m2_visit_slot_unavailable` recovers by refreshing the grid rather than by
  * retrying the same id.
  */
+
+/**
+ * What the sentence builders in `features/visit/model` need from the active
+ * translator: `t` for the words and `locale` for the weekday/month names `Intl`
+ * produces. A `Translator` from `useTranslator()` satisfies it as is.
+ */
+export type VisitTranslator = Pick<Translator, "t" | "locale">;
 
 export type VisitSlotGrid = Schemas["VisitSlotGrid"];
 export type UnavailableReason = Schemas["UnavailableReasonEnum"];

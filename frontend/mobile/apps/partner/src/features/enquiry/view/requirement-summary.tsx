@@ -19,8 +19,8 @@ export function RequirementSummary({ enquiry, collapsible = false }: Requirement
   const budget = budgetLine(enquiry.budgetMinPaise, enquiry.budgetMaxPaise);
   const brief = enquiry.brief.filter((line) => line.value.trim() !== "");
   const dates = [
-    ...(enquiry.requestedStart ? [{ label: "Wants work to start", value: shortDate(enquiry.requestedStart) }] : []),
-    ...(enquiry.serviceBy ? [{ label: "Enquiry closes", value: shortDate(enquiry.serviceBy) }] : []),
+    ...(enquiry.requestedStart ? [{ label: t("enquiry.summary.wantsStart"), value: shortDate(enquiry.requestedStart) }] : []),
+    ...(enquiry.serviceBy ? [{ label: t("enquiry.summary.closes"), value: shortDate(enquiry.serviceBy) }] : []),
   ];
   const body = (
     <View className="flex-col gap-4">
@@ -32,7 +32,7 @@ export function RequirementSummary({ enquiry, collapsible = false }: Requirement
           {t("enquiry.summary.noBrief")}
         </Text>
       )}
-      {budget ? <FactList items={[{ label: "Customer's budget", value: budget }]} /> : null}
+      {budget ? <FactList items={[{ label: t("enquiry.summary.budget"), value: budget }]} /> : null}
       <Text className="text-xs leading-5 text-text-muted">
         {t("enquiry.summary.privacy")}
       </Text>
@@ -42,7 +42,7 @@ export function RequirementSummary({ enquiry, collapsible = false }: Requirement
   if (collapsible) {
     return (
       <Card className="p-0">
-        <Disclosure className="px-4 py-3" summary="What the customer asked for" hint={`${dates.length + brief.length} details`}>
+        <Disclosure className="px-4 py-3" summary={t("enquiry.summary.title")} hint={t("enquiry.summary.detailsCount", { count: dates.length + brief.length })}>
           {body}
         </Disclosure>
       </Card>

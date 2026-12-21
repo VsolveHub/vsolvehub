@@ -54,14 +54,14 @@ export function EnquiryDetailScreen({ invitationId }: { invitationId: string }) 
       <Screen>
         <View className="px-4 py-6">
           <ErrorState
-            title={forbidden ? "This enquiry is not yours to read" : (presentation?.title ?? "We could not load this enquiry")}
+            title={forbidden ? t("enquiry.detail.forbidden.title") : (presentation?.title ?? t("enquiry.detail.loadError.title"))}
             message={
               forbidden
-                ? "Vsolve has no enquiry with this reference on your account. If you followed a link from somewhere else, it may belong to another vendor."
-                : (presentation?.message ?? "Check your connection and try again.")
+                ? t("enquiry.detail.forbidden.message")
+                : (presentation?.message ?? t("visit.arrival.loadError.message"))
             }
             severity={presentation?.severity}
-            actionLabel={forbidden ? undefined : "Try again"}
+            actionLabel={forbidden ? undefined : t("common.tryAgain")}
             onAction={forbidden ? undefined : () => void enquiry.refetch()}
             reference={presentation?.reference}
           />
@@ -126,10 +126,10 @@ function EnquiryDecision({ detail }: { readonly detail: EnquiryDetail }) {
           {acceptPresentation ? (
             <ErrorState
               inline
-              title={kycGate ? "Vsolve needs to verify you first" : acceptPresentation.title}
+              title={kycGate ? t("enquiry.detail.kyc.title") : acceptPresentation.title}
               message={acceptPresentation.message}
               severity={acceptPresentation.severity}
-              actionLabel={kycGate ? "Finish verification" : "Try again"}
+              actionLabel={kycGate ? t("enquiry.detail.kyc.action") : t("common.tryAgain")}
               // Only approved Partners see enquiries, and their verification documents live on
               // the documents screen; the application form sends an approved Partner home.
               onAction={kycGate ? () => router.push("/me/documents" as never) : () => accept.mutate()}
@@ -195,8 +195,8 @@ function EnquiryHero({ enquiry, isProject, showsEarning, onMessage }: { readonly
   return (
     <View className="flex-row items-center justify-between gap-3 bg-navy-900 p-4">
       <View className="min-w-0 flex-1 gap-1">
-        <Text className="text-xs font-bold uppercase tracking-[0.06em] text-navy-200">{isProject ? "Project enquiry" : "Workforce enquiry"}</Text>
-        <Text className="text-[1.1875rem] font-bold leading-snug text-surface">{enquiry.serviceName === "" ? "Enquiry" : enquiry.serviceName}</Text>
+        <Text className="text-xs font-bold uppercase tracking-[0.06em] text-navy-200">{isProject ? t("enquiry.detail.hero.project") : t("enquiry.detail.hero.workforce")}</Text>
+        <Text className="text-[1.1875rem] font-bold leading-snug text-surface">{enquiry.serviceName === "" ? t("enquiry.detail.hero.defaultTitle") : enquiry.serviceName}</Text>
         {showsLocality ? (
           <View className="flex-row items-center gap-1">
             <Pictogram name="distance" size="xs" className="text-navy-100" />
