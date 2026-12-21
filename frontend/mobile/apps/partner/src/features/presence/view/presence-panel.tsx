@@ -200,9 +200,13 @@ function useNetworkOnline(): boolean {
 export function PresencePanel({
   consentVersion,
   variant = "default",
+  canAddPins = false,
 }: {
   consentVersion: string | null;
+  /** Layout only: Home's bottom-sheet look ("driver") or the plain card. Says nothing about the track. */
   variant?: "default" | "driver";
+  /** An approved service Partner, who adds PIN codes themselves; anyone else asks on WhatsApp. */
+  canAddPins?: boolean;
 }) {
   const t = useT();
   const profile = usePartnerProfile();
@@ -397,8 +401,8 @@ export function PresencePanel({
   // `service_areas` is the Partner's own active areas, exactly the ones going online counts.
   const areas = profile.data?.service_areas ?? [];
   const noWorkingArea = profile.data !== undefined && areas.length === 0;
-  // A service Partner adds a PIN code themselves (contract 1.162.0); drivers and captains ask on WhatsApp.
-  const addsPins = variant === "default";
+  // A service Partner adds a PIN code themselves (contract 1.162.0); captains ask on WhatsApp.
+  const addsPins = canAddPins;
   const canGoOnline = areas.length > 0 && consentVersion !== null && !goOnline.isPending && !locating;
   const goingOnline = locating || goOnline.isPending;
   // Online, but no push reaches this phone: the session lasts only while the app is open.

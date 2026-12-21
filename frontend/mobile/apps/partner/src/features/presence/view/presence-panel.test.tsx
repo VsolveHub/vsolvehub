@@ -135,11 +135,12 @@ function ok<T>(data: T) {
 
 const NO_PINS = { areas: [], requests: [], max_requests: 5 };
 
+/** A service Partner on Home, which uses the "driver" layout for every Partner. */
 function showServices() {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <I18nProvider locale="en-IN" catalog={catalogs["en-IN"]}>
-        <PresencePanel consentVersion="location-v1" />
+        <PresencePanel consentVersion="location-v1" variant="driver" canAddPins />
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -207,7 +208,18 @@ describe("adding a PIN code from Home", () => {
     expect(view.getByText("We’ll add 500099 when we start there.")).toBeTruthy();
   });
 
-  it("keeps drivers on WhatsApp, without asking the server about PIN codes", async () => {
+  // The first release keyed this to the layout, and service Partners on Home saw only WhatsApp.
+  it("offers Add PIN code on Home to a service Partner who already has an area", async () => {
+    profileWith([AMEERPET]);
+    const view = await showServices();
+
+    await fireEvent.press(view.getByLabelText(`Working in: ${AMEERPET}`));
+
+    expect(view.getByText("Add PIN code")).toBeTruthy();
+    expect(view.queryByText("Need another area? Talk to us and we will add it.")).toBeNull();
+  });
+
+  it("keeps captains on WhatsApp, without asking the server about PIN codes", async () => {
     const view = await show();
 
     expect(view.getByText("No working area yet")).toBeTruthy();

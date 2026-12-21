@@ -357,7 +357,7 @@ describe("where the Partner works", () => {
     profile.data = { service_areas: [] };
     client.GET.mockResolvedValue(ok(NO_PINS));
 
-    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+    render(<PresencePanel consentVersion="2026-07" canAddPins />, { wrapper });
 
     expect(await screen.findByText("No working area yet")).toBeInTheDocument();
     expect(screen.getByText("Add your PIN code to get jobs.")).toBeInTheDocument();
@@ -400,7 +400,7 @@ describe("adding a PIN code from Home", () => {
   it("adds an open area at once and then asks about scheduled jobs", async () => {
     client.POST.mockResolvedValue(ok(pinAnswer("ADDED")));
 
-    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+    render(<PresencePanel consentVersion="2026-07" variant="driver" canAddPins />, { wrapper });
     await addPin("500033");
 
     expect(await screen.findByText("500033 added")).toBeInTheDocument();
@@ -411,7 +411,7 @@ describe("adding a PIN code from Home", () => {
   });
 
   it("refuses a PIN that is not six digits without asking the server", async () => {
-    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+    render(<PresencePanel consentVersion="2026-07" variant="driver" canAddPins />, { wrapper });
     await addPin("5000");
 
     expect(await screen.findByText("Enter a 6-digit PIN code.")).toBeInTheDocument();
@@ -423,7 +423,7 @@ describe("adding a PIN code from Home", () => {
       ok(pinAnswer("MOVE_NEEDED", { distance_km: 22, base_postal_code: "500032", leaving_area_names: ["West"] })),
     ).mockResolvedValueOnce(ok(pinAnswer("ADDED")));
 
-    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+    render(<PresencePanel consentVersion="2026-07" variant="driver" canAddPins />, { wrapper });
     await addPin("500033");
 
     expect(await screen.findByText("500033 is far away")).toBeInTheDocument();
@@ -458,13 +458,31 @@ describe("adding a PIN code from Home", () => {
       }),
     );
 
-    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+    render(<PresencePanel consentVersion="2026-07" variant="driver" canAddPins />, { wrapper });
 
     expect(await screen.findByText("PIN code saved")).toBeInTheDocument();
     expect(screen.getByText("We’ll add 500099 when we start there.")).toBeInTheDocument();
   });
 
-  it("keeps WhatsApp for drivers, who do not add PIN codes", async () => {
+  /**
+   * Home shows every Partner the "driver" layout, so the layout must not decide this: the first
+   * release did, and service Partners on Home saw only WhatsApp.
+   */
+  it("offers Add PIN code on Home to a service Partner who already has an area", async () => {
+    profile.data = { service_areas: [AREA.name] };
+    client.POST.mockResolvedValue(ok(pinAnswer("ADDED")));
+
+    render(<PresencePanel consentVersion="2026-07" variant="driver" canAddPins />, { wrapper });
+    fireEvent.click(await screen.findByRole("button", { name: /working in/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Add PIN code" }));
+    fireEvent.change(await screen.findByLabelText("PIN code"), { target: { value: "500033" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByText("500033 added")).toBeInTheDocument();
+    expect(screen.queryByText("Need another area? Talk to us and we will add it.")).not.toBeInTheDocument();
+  });
+
+  it("keeps WhatsApp for captains, who do not add PIN codes", async () => {
     render(<PresencePanel consentVersion="2026-07" variant="driver" />, { wrapper });
 
     expect(await screen.findByText("No working area yet")).toBeInTheDocument();

@@ -126,9 +126,13 @@ function GoOnlineFailure({ error }: { error: unknown }) {
 export function PresencePanel({
   consentVersion,
   variant = "default",
+  canAddPins = false,
 }: {
   consentVersion: string | null;
+  /** Layout only: Home's bottom-sheet look ("driver") or the plain card. Says nothing about the track. */
   variant?: "default" | "driver";
+  /** An approved service Partner, who adds PIN codes themselves; anyone else asks on WhatsApp. */
+  canAddPins?: boolean;
 }) {
   const t = useT();
   const profile = usePartnerProfile();
@@ -147,12 +151,12 @@ export function PresencePanel({
   const [showAreas, setShowAreas] = useState(false);
   const [showAddPin, setShowAddPin] = useState(false);
   /**
-   * A service Partner adds a PIN code themselves (contract 1.162.0). Drivers and captains still
-   * ask on WhatsApp, and so does anyone the server says may not (409), never a dead button.
+   * A service Partner adds a PIN code themselves (contract 1.162.0). Captains still ask on
+   * WhatsApp, and so does anyone the server says may not (409), never a dead button.
    */
-  const waitingPins = useAreaPins(getApiClient, { enabled: variant === "default" && noWorkingArea });
+  const waitingPins = useAreaPins(getApiClient, { enabled: canAddPins && noWorkingArea });
   const addsPins =
-    variant === "default" &&
+    canAddPins &&
     !(waitingPins.error instanceof ApiRequestError && waitingPins.error.code === "partner_not_approved");
   const waiting = waitingPins.data?.requests.map((row) => row.postal_code) ?? [];
   const [sessionId, setSessionId] = useState<string | null>(null);

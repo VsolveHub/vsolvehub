@@ -46,5 +46,10 @@ export function PartnerPresence({ variant = "default" }: { variant?: "default" |
         ),
     ) ?? null;
 
-  return <PresencePanel consentVersion={accepted?.document_version ?? null} variant={variant} />;
+  // An approved service Partner adds PIN codes themselves (contract 1.162.0); captains ask on
+  // WhatsApp. Decided by the track, never by the layout: Home uses the "driver" look for everyone.
+  const canAddPins = application.data?.track === "SERVICES" && application.data.status === "APPROVED";
+  return (
+    <PresencePanel consentVersion={accepted?.document_version ?? null} variant={variant} canAddPins={canAddPins} />
+  );
 }
