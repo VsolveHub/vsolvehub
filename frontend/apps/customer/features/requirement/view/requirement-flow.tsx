@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAddresses } from "@/features/addresses/queries";
+import { useServiceability } from "@/features/booking/queries";
 import {
   VisitPlanChooser as MobileVisitPlanChooser,
   defaultPlanSize,
@@ -243,6 +244,15 @@ function FlowBody({
   const router = useRouter();
   const [addressSignal, setAddressSignal] = useState(0);
   const addresses = useAddresses();
+  // Django's own answer for the chosen address. Only a clear "no" stops the Customer: while it is
+  // loading, or if it cannot be read, the submit command still re-checks it.
+  const chosenPostalCode =
+    (addresses.data ?? []).find((address) => address.id === state.addressId)?.postal_code ?? null;
+  const serviceability = useServiceability({
+    postalCode: chosenPostalCode,
+    serviceVariantId: variant.id,
+  });
+  const addressNotCovered = serviceability.data?.is_serviceable === false;
   const [pendingPlanSize, setPendingPlanSize] = useState<number | null>(null);
   const [visitSlotOverrides, setVisitSlotOverrides] = useState<{
     requirementId: string | null;
@@ -521,6 +531,7 @@ function FlowBody({
 
   async function handleAdvance() {
     if (!canContinue) return;
+    if (state.screen === "where_when" && addressNotCovered) return;
     if (state.screen === "what") {
       if ((await saveAnswers()) === null) return;
       advance();
@@ -566,6 +577,8 @@ function FlowBody({
   );
   const sectionBlocks = {
     ...stateSectionBlocks,
+    where_when:
+      stateSectionBlocks.where_when ?? (addressNotCovered ? ("ADDRESS_NOT_COVERED" as const) : null),
     visits_send:
       stateSectionBlocks.visits_send ??
       (needsVisitPlanSelection
@@ -735,7 +748,9 @@ function FlowBody({
           }
           handleSend();
         }}
-        canContinue={isFinal ? canSubmit : canContinue}
+        canContinue={
+          isFinal ? canSubmit : canContinue && !(state.screen === "where_when" && addressNotCovered)
+        }
         isSaving={wizardActionPending}
         continueLabel={isFinal ? "Send a request" : "Continue →"}
         reassurance={

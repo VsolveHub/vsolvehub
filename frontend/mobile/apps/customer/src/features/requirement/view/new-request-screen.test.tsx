@@ -30,6 +30,7 @@ const mockReplace = jest.fn();
 const mockCreate = jest.fn();
 const mockSave = jest.fn();
 const mockSubmit = jest.fn();
+let mockServiceable = true;
 
 function mockMutation(mutateAsync: jest.Mock) {
   return { mutateAsync, mutate: jest.fn(), reset: jest.fn(), isPending: false, error: null };
@@ -71,6 +72,10 @@ jest.mock("@/features/addresses/queries", () => {
       selected ?? list.find((address) => address.is_default)?.id ?? list[0]?.id ?? null,
   };
 });
+
+jest.mock("@/features/booking/queries", () => ({
+  useServiceability: () => ({ data: { is_serviceable: mockServiceable } }),
+}));
 
 jest.mock("@/features/crew/view/crew-address-picker", () => ({
   CrewAddressPicker: () => null,
@@ -179,6 +184,7 @@ function service(variants: MockVariant[]) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockServiceable = true;
 });
 
 test("a service with no questions opens on Where and when, step 1 of 2", async () => {
@@ -270,4 +276,22 @@ test("Where and when saves the address and date, then offers the server's prices
   expect(view.getByText("2 of 2")).toBeTruthy();
   await fireEvent.press(view.getByText("Send a request"));
   expect(mockSubmit).not.toHaveBeenCalled();
+});
+
+test("an address Django does not cover stops Continue on Where and when", async () => {
+  mockServiceState = service([VISIT_FIRST_VARIANT]);
+  mockServiceable = false;
+  const view = await render(<NewRequestScreen serviceSlug="custom-furniture-work" />);
+
+  await fireEvent.press(view.getByText("When should the pro come?"));
+  await fireEvent.press(
+    view
+      .getAllByRole("radio")
+      .find((element) => String(element.props.accessibilityLabel ?? "").startsWith("Today"))!,
+  );
+  await fireEvent.press(view.getByText("Use this date"));
+  await fireEvent.press(view.getByText("Continue →"));
+
+  expect(mockCreate).not.toHaveBeenCalled();
+  expect(view.queryByText("Choose visits & send")).toBeNull();
 });

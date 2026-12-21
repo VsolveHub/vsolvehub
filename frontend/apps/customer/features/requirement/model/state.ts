@@ -248,6 +248,8 @@ export function initialDraftState(categorySlug: string, screen: Screen = "what")
 export type BlockReason =
   | "REQUIRED_ANSWER_MISSING"
   | "ADDRESS_NOT_CHOSEN"
+  /** The chosen address is outside the areas this service covers. Django said so. */
+  | "ADDRESS_NOT_COVERED"
   | "START_DATE_NOT_CHOSEN"
   | "START_DATE_IN_PAST"
   | "SERVICE_DATE_IN_PAST"

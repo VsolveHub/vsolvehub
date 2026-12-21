@@ -25,6 +25,7 @@ import {
   useVisitPlan,
 } from "@/features/access/queries";
 import { preferredAddressId, useAddresses } from "@/features/addresses/queries";
+import { useServiceability } from "@/features/booking/queries";
 import { useServiceDetail } from "@/features/catalog/client-queries";
 import { CrewAddressPicker } from "@/features/crew/view/crew-address-picker";
 import {
@@ -333,6 +334,15 @@ function RequestFlow({
   const addresses = useMemo(() => addressesQuery.data ?? [], [addressesQuery.data]);
   // The web's rule: the chosen address while it exists, else the default, else the first.
   const addressId = preferredAddressId(addresses, chosenAddressId);
+  // Django's own answer for the chosen address. Only a clear "no" stops the Customer; while it is
+  // loading, or if it cannot be read, the submit command still re-checks it.
+  const chosenPostalCode =
+    addresses.find((address) => address.id === addressId)?.postal_code ?? null;
+  const serviceability = useServiceability({
+    postalCode: chosenPostalCode,
+    serviceVariantId: variant.id,
+  });
+  const addressNotCovered = serviceability.data?.is_serviceable === false;
 
   const createRequirement = useCreateRequirement();
   const saveRequirement = useSaveRequirement();
@@ -532,6 +542,7 @@ function RequestFlow({
   const setupAccessQuestion = brief.setupAccessQuestion;
   const whereComplete =
     addressId !== null &&
+    !addressNotCovered &&
     requestedStart !== null &&
     (setupAccessQuestion === null ||
       !setupAccessQuestion.required ||
