@@ -1,6 +1,7 @@
 // Ported from frontend/apps/partner/features/proposal/model/commercial-estimate-draft.ts
 import type { Schemas } from "@vsolve/api-client";
 import { storageAdapter } from "@vsolve/mobile-core";
+import type { useT } from "@vsolve/mobile-ui";
 
 export type EstimateMode = Schemas["EstimateTypeEnum"];
 export type EstimateUnit = Schemas["UnitEnum"];
@@ -136,26 +137,26 @@ export interface CommercialEstimateDraft {
   readonly materialBrandTier: MaterialBrandTier;
 }
 
-export const ESTIMATE_UNITS: readonly { value: EstimateUnit; label: string }[] = [
-  { value: "each", label: "Nos" },
-  { value: "job", label: "Job" },
-  { value: "day", label: "Days" },
-  { value: "hour", label: "Hours" },
-  { value: "sq_ft", label: "Sq ft" },
-  { value: "running_ft", label: "Running ft" },
-  { value: "metre", label: "Metre" },
-  { value: "kg", label: "Kg" },
-  { value: "litre", label: "Litre" },
-  { value: "set", label: "Set" },
+export const ESTIMATE_UNITS: readonly { value: EstimateUnit; label: string; labelKey: string }[] = [
+  { value: "each", label: "Nos", labelKey: "proposal.unit.each" },
+  { value: "job", label: "Job", labelKey: "proposal.unit.job" },
+  { value: "day", label: "Days", labelKey: "proposal.unit.day" },
+  { value: "hour", label: "Hours", labelKey: "proposal.unit.hour" },
+  { value: "sq_ft", label: "Sq ft", labelKey: "proposal.unit.sqFt" },
+  { value: "running_ft", label: "Running ft", labelKey: "proposal.unit.runningFt" },
+  { value: "metre", label: "Metre", labelKey: "proposal.unit.metre" },
+  { value: "kg", label: "Kg", labelKey: "proposal.unit.kg" },
+  { value: "litre", label: "Litre", labelKey: "proposal.unit.litre" },
+  { value: "set", label: "Set", labelKey: "proposal.unit.set" },
 ];
 
-export const CHARGE_OPTIONS: readonly { value: ChargeCode; label: string }[] = [
-  { value: "TRANSPORT", label: "Transportation" },
-  { value: "LOADING_UNLOADING", label: "Loading and unloading" },
-  { value: "DISPOSAL", label: "Waste disposal" },
-  { value: "EQUIPMENT_DELIVERY", label: "Equipment delivery" },
-  { value: "PERMIT", label: "Permit or approval" },
-  { value: "CUSTOM", label: "Other named charge" },
+export const CHARGE_OPTIONS: readonly { value: ChargeCode; label: string; labelKey: string }[] = [
+  { value: "TRANSPORT", label: "Transportation", labelKey: "proposal.charge.TRANSPORT" },
+  { value: "LOADING_UNLOADING", label: "Loading and unloading", labelKey: "proposal.charge.LOADING_UNLOADING" },
+  { value: "DISPOSAL", label: "Waste disposal", labelKey: "proposal.charge.DISPOSAL" },
+  { value: "EQUIPMENT_DELIVERY", label: "Equipment delivery", labelKey: "proposal.charge.EQUIPMENT_DELIVERY" },
+  { value: "PERMIT", label: "Permit or approval", labelKey: "proposal.charge.PERMIT" },
+  { value: "CUSTOM", label: "Other named charge", labelKey: "proposal.charge.CUSTOM" },
 ];
 
 export const EMPTY_COMMERCIAL_ESTIMATE: CommercialEstimateDraft = {
@@ -781,40 +782,43 @@ export type CommercialEstimateErrors = Readonly<Record<string, string>>;
 
 export function validateCommercialEstimate(
   draft: CommercialEstimateDraft,
+  t?: ReturnType<typeof useT>,
 ): CommercialEstimateErrors {
+  // English when no translator is passed (the wire body check), the catalogue wording otherwise.
+  const m = (key: string, english: string): string => (t === undefined ? english : t(key));
   const errors: Record<string, string> = {};
   if (draft.mode === null) {
-    errors.mode = "Choose Item-wise or Labour-wise pricing.";
+    errors.mode = m("proposal.commercialDraft.error.mode", "Choose Item-wise or Labour-wise pricing.");
   } else if (draft.mode === "ITEM_WISE") {
-    if (draft.itemLines.length === 0) errors.lines = "Add at least one priced item.";
+    if (draft.itemLines.length === 0) errors.lines = m("proposal.commercialDraft.error.noItems", "Add at least one priced item.");
     draft.itemLines.forEach((line, index) => {
       if (line.title.trim() === "") {
-        errors[`item-${index}`] = "Name the item.";
+        errors[`item-${index}`] = m("proposal.commercialDraft.error.itemName", "Name the item.");
       } else if (itemLineAmount(line) === null) {
-        errors[`item-${index}`] = "Enter a quantity and rate greater than zero.";
+        errors[`item-${index}`] = m("proposal.commercialDraft.error.quantityRate", "Enter a quantity and rate greater than zero.");
       } else if (checkBand(line, line.ratePaise) === "below" || checkBand(line, line.ratePaise) === "above") {
-        errors[`item-${index}`] = "This rate is outside the allowed range.";
+        errors[`item-${index}`] = m("proposal.commercialDraft.error.outsideRange", "This rate is outside the allowed range.");
       }
     });
   } else {
-    if (draft.labourLines.length === 0) errors.lines = "Add at least one labour role.";
+    if (draft.labourLines.length === 0) errors.lines = m("proposal.commercialDraft.error.noLabour", "Add at least one labour role.");
     draft.labourLines.forEach((line, index) => {
-      if (line.role.trim() === "") errors[`labour-${index}`] = "Name this role or team.";
+      if (line.role.trim() === "") errors[`labour-${index}`] = m("proposal.commercialDraft.error.labourName", "Name this role or team.");
       else if (line.memberCount < 1 || line.dayCount < 1 || labourLineAmount(line) === null) {
-        errors[`labour-${index}`] = "Enter members, days and a daily rate greater than zero.";
+        errors[`labour-${index}`] = m("proposal.commercialDraft.error.labourAmounts", "Enter members, days and a daily rate greater than zero.");
       }
     });
   }
 
   draft.materialLines.forEach((line, index) => {
-    if (line.title.trim() === "") errors[`material-${index}`] = "Name this material.";
+    if (line.title.trim() === "") errors[`material-${index}`] = m("proposal.commercialDraft.error.materialName", "Name this material.");
     else if (materialLineAmount(line) === null) {
-      errors[`material-${index}`] = "Enter a quantity and rate greater than zero.";
+      errors[`material-${index}`] = m("proposal.commercialDraft.error.quantityRate", "Enter a quantity and rate greater than zero.");
     }
   });
   draft.otherCharges.forEach((charge, index) => {
     if (charge.label.trim() === "" || (charge.amountPaise ?? 0) <= 0) {
-      errors[`charge-${index}`] = "Give this charge a clear label and amount.";
+      errors[`charge-${index}`] = m("proposal.commercialDraft.error.charge", "Give this charge a clear label and amount.");
     }
   });
 
@@ -824,18 +828,18 @@ export function validateCommercialEstimate(
 
   const serviceSubtotal = partnerServiceSubtotal(draft);
   if (draft.installments.length === 0) {
-    errors.installments = "Add at least one payment installment.";
+    errors.installments = m("proposal.commercialDraft.error.noInstallments", "Add at least one payment installment.");
   } else if (
     draft.installments.some(
       (row) => row.title.trim() === "" || (row.amountPaise ?? 0) <= 0,
     )
   ) {
-    errors.installments = "Name every installment and enter its service amount.";
+    errors.installments = m("proposal.commercialDraft.error.installmentIncomplete", "Name every installment and enter its service amount.");
   } else if (
     serviceSubtotal !== null &&
     allocatedInstallmentSubtotal(draft) !== serviceSubtotal
   ) {
-    errors.installments = "Installments must exactly match priced work and named charges.";
+    errors.installments = m("proposal.commercialDraft.error.installmentMismatch", "Installments must exactly match priced work and named charges.");
   }
   return errors;
 }
