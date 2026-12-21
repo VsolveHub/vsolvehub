@@ -76,6 +76,7 @@ from apps.rental.pickup_hours import (
     hours_are_set,
     save_pickup_hours,
 )
+from common.search_text import match_all_words
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -1748,12 +1749,12 @@ def public_assets(
     )
 
     if query:
-        q = query.strip()
-        qs = qs.filter(
-            models.Q(title__icontains=q)
-            | models.Q(description__icontains=q)
-            | models.Q(location_text__icontains=q)
-            | models.Q(partner__display_name__icontains=q)
+        # Every word must appear in one of these fields, in any order: "bike in Hanamkonda",
+        # "Hanamkonda bike" and a full stop a speech engine adds all find the same item.
+        qs = match_all_words(
+            qs,
+            ("title", "description", "location_text", "partner__display_name"),
+            query,
         )
     if near is not None:
         # `location` is then the searched place's name, used only to keep an item with no pin.

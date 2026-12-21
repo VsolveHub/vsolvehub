@@ -1,5 +1,23 @@
 # API Contract Changelog
 
+## 1.161.0 - Catalogue search endpoint (20 December 2026)
+
+- New `GET /search/?q=&input=typed|voice`: one catalogue search for the website, the app and the
+  assistant. Signed-out callers may use it; it is throttled per IP (`search`, 60/min). `q` is 1 to
+  120 characters after trimming, otherwise 400; `input` is optional and defaults to `typed`.
+- Response: `query` (as sent, trimmed), `searched_for` (after cleaning, synonyms and spelling),
+  `match`, `services` (the same `ServiceCard` the category list returns, best first, at most 50)
+  and `categories` (`slug`, `name`).
+- `match` says how the services were found: `all_words` (they match what was asked), `spelling`
+  (nothing matched as typed; they match `searched_for`, a spelling fix of it), `some_words` (no
+  exact match: at most 10 closest services, to be labelled as closest and never shown as a match)
+  or `none` (nothing matched; `services` is empty).
+- Behaviour only: the search cleans the text before matching (punctuation, "A.C." to "ac"), drops
+  filler words, trims word endings, and maps synonyms from a table Operations edit in Django
+  admin. Each search is logged as `searched_for`, `match`, `result_count` and `input` only, with no
+  user, phone number or IP, and never when the query has six or more digits in a row. Rows are
+  deleted after 90 days.
+
 ## 1.160.0 - Rides v2 (21 December 2026) (was 1.138.0 on `rides/v2`; 1.154.0-1.159.0 are held by `stays-configuration-changes`)
 
 Customer:

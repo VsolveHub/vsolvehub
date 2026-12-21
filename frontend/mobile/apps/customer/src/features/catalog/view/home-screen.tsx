@@ -9,6 +9,7 @@ import Svg, { Circle, Line, Path, Polyline, Rect } from "react-native-svg";
 
 import { CategoryArtwork } from "@/features/catalog/category-artwork";
 import { useCategories, usePromoBanners, type Category } from "@/features/catalog/client-queries";
+import { voiceHintsFromCategories } from "@/features/catalog/voice-hints";
 import { groupHomeRepairs, type HomeItem } from "@/features/catalog/home-category-groups";
 import {
   GroupedDesktopTile,
@@ -298,9 +299,11 @@ function MobileHomeScreen() {
     router.push(categoryDestination(category.slug) as never);
   };
 
-  const submitSearch = (text: string) => {
+  const submitSearch = (text: string, spoken = false) => {
     const q = text.trim();
-    router.push((q ? { pathname: "/catalog", params: { q } } : "/catalog") as never);
+    // `input=voice` tells the server's search log this was spoken, not typed.
+    const params = spoken ? { q, input: "voice" } : { q };
+    router.push((q ? { pathname: "/catalog", params } : "/catalog") as never);
   };
 
   // Speech fills the box as it is heard; the finished words open the search, like pressing search.
@@ -310,8 +313,10 @@ function MobileHomeScreen() {
     onPartial: setQuery,
     onFinal: (text) => {
       setQuery(text);
-      submitSearch(text);
+      submitSearch(text, true);
     },
+    // The words this catalogue is made of, so "AC" or "geyser" is heard as that.
+    hints: voiceHintsFromCategories(categories.data),
   });
 
   const onRefresh = async () => {

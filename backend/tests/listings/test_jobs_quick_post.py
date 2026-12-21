@@ -35,7 +35,7 @@ from tests.listings.jobs_helpers import SALES_PAY_MAX, SALES_PAY_MIN, VACANCIES,
 @pytest.mark.django_db
 def test_approved_hire_staff_signup_can_post_jobs(employer):
     assert is_approved_employer(employer)
-    keys = {grant.workspace_key for grant in workspace_grants(employer)}
+    keys = {grant["workspace_key"] for grant in workspace_grants(employer)}
     assert ServiceVariant.BookingArchetype.A10_LISTING in keys
 
 
@@ -174,10 +174,12 @@ def test_duplicate_copies_every_detail_as_a_draft(employer):
 
 
 @pytest.mark.django_db
-def test_free_plan_still_limits_live_jobs(employer):
-    post_job(poster=employer, actor=employer.user, data=_sales_job())
-    with pytest.raises(ListingStateError):
-        post_job(poster=employer, actor=employer.user, data=_sales_job(title="Cashier"))
+def test_free_posting_is_not_limited_to_one_live_job(employer):
+    # Free posting is unlimited; only a paid plan caps live jobs (see `publish_listing`).
+    first = post_job(poster=employer, actor=employer.user, data=_sales_job())
+    second = post_job(poster=employer, actor=employer.user, data=_sales_job(title="Cashier"))
+
+    assert first.status == second.status == Listing.Status.PUBLISHED
 
 
 def test_description_skips_what_was_not_picked():
@@ -214,3 +216,17 @@ def test_api_post_duplicate_and_filter(employer, client):
 
     found = client.get("/api/v1/listings", {"category": "Retail & Sales", "city": "hyderabad"})
     assert [row["id"] for row in found.data] == [created.data["id"]]
+
+
+@pytest.mark.django_db
+def test_job_search_needs_every_word_in_any_order(employer):
+    job = post_job(poster=employer, actor=employer.user, data=_sales_job())
+
+    def found(query: str) -> bool:
+        return public_listings({"q": query}).filter(id=job.id).exists()
+
+    assert found("Kukatpally sales")
+    assert found("sales executive in Kukatpally.")
+    assert found("Hyderabad Kukatpally")
+    assert not found("sales Warangal")
+    assert not found("Kukatpally helicopter")

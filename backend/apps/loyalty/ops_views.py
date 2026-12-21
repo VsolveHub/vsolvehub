@@ -456,7 +456,9 @@ class _OpsCouponStatusView(APIView):
     """Stopping a coupon needs no step-up, so spending can be stopped at once."""
 
     permission_classes: tuple[type[BasePermission], ...] = (IsAuthenticated, IsOperationsUser)
-    action = ""
+    #: Not called `action`: drf-spectacular reads that name as the view method to take its
+    #: description from, and on Python 3.13 a missing one falls back to the docstring of `None`.
+    status_action = ""
 
     @extend_schema(
         tags=["operations"],
@@ -465,26 +467,28 @@ class _OpsCouponStatusView(APIView):
     )
     def post(self, request: Request, coupon_id: UUID) -> Response:
         get_object_or_404(Coupon, id=coupon_id)
-        change_status(coupon_id=coupon_id, actor=cast(User, request.user), action=self.action)
+        change_status(
+            coupon_id=coupon_id, actor=cast(User, request.user), action=self.status_action
+        )
         return Response(_coupon_detail(coupon_id))
 
 
 class OpsCouponActivateView(_OpsCouponStatusView):
     permission_classes = (IsAuthenticated, IsOperationsUser, HasRecentOperationsStepUp)
-    action = "activate"
+    status_action = "activate"
 
 
 class OpsCouponResumeView(_OpsCouponStatusView):
     permission_classes = (IsAuthenticated, IsOperationsUser, HasRecentOperationsStepUp)
-    action = "resume"
+    status_action = "resume"
 
 
 class OpsCouponPauseView(_OpsCouponStatusView):
-    action = "pause"
+    status_action = "pause"
 
 
 class OpsCouponEndView(_OpsCouponStatusView):
-    action = "end"
+    status_action = "end"
 
 
 class OpsCouponUseListView(APIView):

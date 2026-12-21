@@ -18,8 +18,8 @@ from apps.identity.models import User
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 from apps.payouts.models import PartnerLedgerEntry
 from apps.payouts.services import release_payout_hold, settle_rental_earning
-from apps.rental.models import RentalAsset, RentalBooking, RentalDeposit
-from apps.rental.services import decide_deposit_dispute, raise_deposit_dispute
+from apps.rental.models import AssetReservation, RentalAsset, RentalBooking, RentalDeposit
+from apps.rental.services import decide_deposit_dispute, dispute_deposit
 
 pytestmark = pytest.mark.django_db
 
@@ -79,9 +79,7 @@ def rental_payout_setup():
         title="5kVA Silent Generator",
         daily_rate_paise=200000,
         deposit_paise=DEPOSIT_PAISE,
-        total_quantity=2,
-        available_quantity=2,
-        is_active=True,
+        quantity_available=2,
     )
 
     deposit = RentalDeposit.objects.create(
@@ -92,11 +90,17 @@ def rental_payout_setup():
     start_date = timezone.localdate() + timedelta(days=1)
     end_date = start_date + timedelta(days=2)
 
+    reservation = AssetReservation.objects.create(
+        asset=asset,
+        start_date=start_date,
+        end_date=end_date,
+        status=AssetReservation.Status.CONFIRMED,
+    )
     booking = RentalBooking.objects.create(
         asset=asset,
+        reservation=reservation,
         customer=customer_user,
         deposit=deposit,
-        quantity=1,
         start_date=start_date,
         end_date=end_date,
         price_paise=GROSS_PAISE,
@@ -172,7 +176,7 @@ def test_deposit_dispute_flow_holds_and_releases_earning(rental_payout_setup):
     assert entry.status == PartnerLedgerEntry.Status.AVAILABLE
 
     # Partner raises dispute over deposit damage
-    raise_deposit_dispute(
+    dispute_deposit(
         booking=booking,
         partner=partner,
         consume_paise=DISPUTE_CONSUME_PAISE,

@@ -1,12 +1,14 @@
 """Marketable services and their configurable booking questions."""
 
 import uuid
-from typing import ClassVar, Final
+from typing import Any, ClassVar, Final
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from apps.catalog.icons import ServiceIconKey
+from common.search_text import normalise
 
 
 class Category(models.Model):
@@ -911,3 +913,82 @@ class A9VariantConfiguration(models.Model):
 
     def __str__(self) -> str:
         return f"a9:{self.variant_id}:v{self.version}:{self.status}"
+
+
+class SearchSynonym(models.Model):
+    """A word customers say for something the catalogue names differently.
+
+    "air conditioner" → "ac"; "safai" → "clean". Operations edit these in Django admin, so a
+    search that found nothing is fixed with a row and not a deploy. The phrase is saved
+    normalised (`common.search_text.normalise`) and is one to three words; `means` is the
+    catalogue words it stands for, separated by spaces ("clean maid"). A short stem such as
+    "plumb" is fine: words are matched by their start, so it finds "plumber" and "plumbing".
+    """
+
+    MAX_PHRASE_WORDS: ClassVar[int] = 3
+
+    phrase = models.CharField(max_length=80, unique=True)
+    means = models.CharField(max_length=160)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("phrase",)
+
+    def __str__(self) -> str:
+        return f"{self.phrase} → {self.means}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.phrase = normalise(self.phrase)
+        self.means = normalise(self.means)
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        phrase = normalise(self.phrase or "")
+        means = normalise(self.means or "")
+        errors: dict[str, str] = {}
+        if not phrase:
+            errors["phrase"] = "Write one to three words."
+        elif len(phrase.split()) > self.MAX_PHRASE_WORDS:
+            errors["phrase"] = f"At most {self.MAX_PHRASE_WORDS} words."
+        if not means:
+            errors["means"] = "Write the catalogue words this stands for."
+        if errors:
+            raise ValidationError(errors)
+        self.phrase = phrase
+        self.means = means
+
+
+class SearchQueryLog(models.Model):
+    """What was searched, how many results it had, and whether it was typed or spoken.
+
+    Nothing else: no user, phone number, IP or device. A query with six or more digits in a row is
+    never saved, because that is usually a phone number. Operations read the rows with
+    `match` = none or some_words each week to add synonyms and to see which services customers want
+    that the catalogue does not have. Rows older than 90 days are deleted by
+    `apps.catalog.tasks.purge_old_search_logs`.
+    """
+
+    class Match(models.TextChoices):
+        ALL_WORDS = "all_words", "All words"
+        SPELLING = "spelling", "Spelling fixed"
+        SOME_WORDS = "some_words", "Some words (closest)"
+        NONE = "none", "Nothing"
+
+    class Input(models.TextChoices):
+        TYPED = "typed", "Typed"
+        VOICE = "voice", "Voice"
+
+    MAX_QUERY_LENGTH: ClassVar[int] = 120
+
+    searched_for = models.CharField(max_length=MAX_QUERY_LENGTH)
+    match = models.CharField(max_length=12, choices=Match.choices)
+    result_count = models.PositiveSmallIntegerField()
+    input = models.CharField(max_length=8, choices=Input.choices, default=Input.TYPED)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self) -> str:
+        return f"{self.searched_for} ({self.match}, {self.result_count})"

@@ -253,6 +253,9 @@ REST_FRAMEWORK = {
         # "Yes, I will wait" from the status link: one tap per visit, so a tight limit.
         "booking_status_answer": "10/min",
         "geocoding": "30/min",
+        # `GET /api/v1/search/`, keyed per IP. A person typing or speaking a query runs a handful
+        # a minute; the app debounces. The cost is one in-memory pass over the catalogue.
+        "search": "60/min",
         "partner_coverage_preview": "60/min",
         # The pay box (`commerce.views.PaymentPreviewView`), keyed per customer. Far above anyone
         # flipping switches on a pay screen; low enough that coupon codes cannot be guessed.
@@ -493,7 +496,7 @@ BOOKING_FEE_GST_BASIS_POINTS = 1_800
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.160.0",
+    "VERSION": "1.161.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -1256,6 +1259,11 @@ OUTBOX_RETRY_BACKOFF_MAX_SECONDS = env.int("OUTBOX_RETRY_BACKOFF_MAX_SECONDS", d
 OUTBOX_RECOVERY_BATCH_SIZE = env.int("OUTBOX_RECOVERY_BATCH_SIZE", default=200)
 
 CELERY_BEAT_SCHEDULE = {
+    # Search log rows are kept 90 days (`SEARCH_LOG_RETENTION_DAYS` in `apps/catalog/tasks.py`).
+    "catalog-purge-search-logs": {
+        "task": "apps.catalog.tasks.purge_old_search_logs",
+        "schedule": 86400.0,
+    },
     "recover-outbox-events": {
         "task": "apps.foundation.tasks.recover_outbox_events",
         "schedule": 30.0,

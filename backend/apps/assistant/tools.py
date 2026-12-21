@@ -2,7 +2,7 @@
 
 | Tool | Wraps |
 | --- | --- |
-| `search_services` | `catalog.selectors.public_service_index` + current rates |
+| `search_services` | `catalog.search.search_catalogue` + current rates |
 | `get_service_details` | A1 variants, `pricing.selectors.current_task_rate`, `ServicePolicy` |
 | `list_my_addresses` | the Customer's saved `Address` rows |
 | `add_service_to_booking`, `view_booking`, `remove_from_booking` | `carts.services` commands |
@@ -26,7 +26,6 @@ confirmed only by the provider-verified capture path (see `progress`).
 """
 
 import logging
-import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -56,6 +55,7 @@ from apps.carts.services import (
     remove_cart_item,
 )
 from apps.catalog.models import A1VariantConfiguration, Service, ServicePolicy, ServiceVariant
+from apps.catalog.search import search_catalogue, search_tokens
 from apps.catalog.selectors import public_service_index
 from apps.identity.models import User
 from apps.locations.models import Address
@@ -268,38 +268,14 @@ def _open_booking(ctx: ToolContext) -> AssistantBooking | None:
 
 
 def _search_services(ctx: ToolContext, args: JsonObject) -> JsonObject:
-    query = _text(args, "query", max_length=120).lower()
-    tokens = [token for token in re.split(r"[^a-z0-9]+", query) if len(token) >= 2]  # noqa: PLR2004
-    if not tokens:
+    query = _text(args, "query", max_length=120)
+    if not search_tokens(query):
         raise ToolError("missing_argument", "Search with one or two English keywords.")
-    stems = [{token, token.rstrip("s")} for token in tokens]
-    services = list(public_service_index())
+    # The same search the website and the app use: cleaned, synonyms, word endings, spelling, and
+    # the closest services when nothing matches exactly. The guided chat filters what comes back.
+    services = search_catalogue(query).services[:MAX_SEARCH_RESULTS]
     prices = _lowest_prices([service.id for service in services])
-    scored: list[tuple[int, int, Service]] = []
-    for position, service in enumerate(services):
-        name = service.name.lower()
-        haystack = " ".join(
-            (
-                name,
-                service.short_description.lower(),
-                service.slug.replace("-", " "),
-                service.subcategory.name.lower(),
-                service.subcategory.category.name.lower(),
-            )
-        )
-        score = 0
-        for forms in stems:
-            if any(form and form in name for form in forms):
-                score += 2
-            elif any(form and form in haystack for form in forms):
-                score += 1
-        if score:
-            scored.append((-score, position, service))
-    scored.sort(key=lambda row: (row[0], row[1]))
-    results = [
-        _service_entry(ctx, service, prices)
-        for _negative_score, _position, service in scored[:MAX_SEARCH_RESULTS]
-    ]
+    results = [_service_entry(ctx, service, prices) for service in services]
     if not results:
         return {
             "results": [],

@@ -22,11 +22,21 @@ export interface CachePolicy {
   tags?: string[];
 }
 
-export function createPublicApi(cache: CachePolicy): ApiClient {
+/**
+ * `forwardHeaders` is only for a read that Django rate-limits per visitor (the catalogue search).
+ * It is passed in rather than read here, so this module stays free of `next/headers`.
+ */
+export function createPublicApi(
+  cache: CachePolicy,
+  forwardHeaders?: Record<string, string>,
+): ApiClient {
   return createApiClient({
     baseUrl: SERVER_API_BASE_URL,
-    fetch: (request) =>
-      fetch(request, {
+    fetch: (request) => {
+      for (const [name, value] of Object.entries(forwardHeaders ?? {})) {
+        request.headers.set(name, value);
+      }
+      return fetch(request, {
         // Next reads caching options from the init argument, which is why the
         // policy is applied here rather than on the Request.
         next:
@@ -35,6 +45,7 @@ export function createPublicApi(cache: CachePolicy): ApiClient {
             : { revalidate: cache.revalidate, tags: cache.tags },
         // Belt and braces: a cacheable request must never carry credentials.
         credentials: "omit",
-      }),
+      });
+    },
   });
 }

@@ -14,7 +14,18 @@ export function SearchInput() {
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
   const [prevQ, setPrevQ] = useState(searchParams.get("q"));
   // Speech fills the same query, so the debounced search below runs exactly as for typing.
-  const voice = useVoiceInput({ onPartial: setQuery, onFinal: setQuery });
+  // `spoken` is true from the moment the mic fills the box until the customer types.
+  const [spoken, setSpoken] = useState(false);
+  const voice = useVoiceInput({
+    onPartial: (text) => {
+      setSpoken(true);
+      setQuery(text);
+    },
+    onFinal: (text) => {
+      setSpoken(true);
+      setQuery(text);
+    },
+  });
 
   // Sync state if URL changes externally
   if (searchParams.get("q") !== prevQ) {
@@ -33,6 +44,12 @@ export function SearchInput() {
       } else {
         newParams.delete("q");
       }
+      // The server logs spoken searches apart from typed ones.
+      if (spoken && query.trim()) {
+        newParams.set("input", "voice");
+      } else {
+        newParams.delete("input");
+      }
 
       // If searching from homepage, redirect to catalog page
       const destPath = pathname === "/" ? "/catalog" : pathname;
@@ -43,7 +60,7 @@ export function SearchInput() {
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [query, pathname, router, searchParams]);
+  }, [query, spoken, pathname, router, searchParams]);
 
   return (
     <div className="relative w-full">
@@ -59,7 +76,10 @@ export function SearchInput() {
       <input
         type="search"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          setSpoken(false);
+          setQuery(e.target.value);
+        }}
         // Only rendered once someone has asked to search, so the cursor goes straight in.
         autoFocus
         enterKeyHint="search"

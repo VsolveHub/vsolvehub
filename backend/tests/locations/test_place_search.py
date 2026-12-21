@@ -5,6 +5,7 @@ from decimal import Decimal
 from http import HTTPStatus
 from typing import Any
 from unittest import mock
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from django.core.cache import cache
@@ -109,3 +110,30 @@ def test_without_a_provider_it_is_unavailable() -> None:
 
     assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
     assert response.json()["error"]["code"] == "geocoding_unavailable"
+
+
+def _address_sent(opened: mock.MagicMock) -> str:
+    return parse_qs(urlparse(opened.call_args.args[0].full_url).query)["address"][0]
+
+
+@override_settings(GEOCODING_PROVIDER="google", GOOGLE_MAPS_SERVER_KEY="server-key")
+def test_a_trailing_full_stop_from_voice_is_ignored() -> None:
+    payload = _google([_result("Gachibowli, Hyderabad", 17.44, 78.35)])
+    with mock.patch("apps.locations.geocoding.urlopen", return_value=payload) as opened:
+        first = search_places(query="Gachibowli.")
+        second = search_places(query="Gachibowli")
+        third = search_places(query="Gachibowli!? ")
+
+    assert first == second == third
+    # One provider call: the stop never reached the cache key, and never reached Google.
+    assert opened.call_count == 1
+    assert _address_sent(opened) == "gachibowli"
+
+
+@override_settings(GEOCODING_PROVIDER="google", GOOGLE_MAPS_SERVER_KEY="server-key")
+def test_the_rest_of_an_address_is_left_alone() -> None:
+    payload = _google([_result("Plot 12, Hyderabad", 17.44, 78.35)])
+    with mock.patch("apps.locations.geocoding.urlopen", return_value=payload) as opened:
+        search_places(query="Plot #12/A, Dr. A.S. Rao Nagar - Hyderabad.")
+
+    assert _address_sent(opened) == "plot #12/a, dr. a.s. rao nagar - hyderabad"

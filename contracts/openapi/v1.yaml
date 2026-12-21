@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.160.0
+  version: 1.161.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -27178,6 +27178,58 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/search/:
+    get:
+      operationId: catalog_search
+      description: |-
+        One catalogue search for the website, the app and the assistant (`apps/catalog/search.py`).
+
+        Signed-out customers use it, so it is throttled per IP (`search` rate). What was searched is
+        logged without any user, phone number or IP, so Operations can see what customers ask for that
+        the catalogue does not answer.
+      parameters:
+      - in: query
+        name: input
+        schema:
+          enum:
+          - typed
+          - voice
+          type: string
+          default: typed
+          minLength: 1
+        description: |-
+          * `typed` - typed
+          * `voice` - voice
+      - in: query
+        name: q
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+        required: true
+      tags:
+      - Catalog
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/selections/{selection_id}/decline/:
     post:
       operationId: m2_selection_decline
@@ -40268,6 +40320,18 @@ components:
       - matched
       - missing
       - score
+    MatchEnum:
+      enum:
+      - all_words
+      - spelling
+      - some_words
+      - none
+      type: string
+      description: |-
+        * `all_words` - all_words
+        * `spelling` - spelling
+        * `some_words` - some_words
+        * `none` - none
     MatchingStatusEnum:
       enum:
       - SEARCHING
@@ -62077,6 +62141,54 @@ components:
         * `PAYMENT_PENDING` - Payment pending
         * `AUTHORIZED` - Authorized
         * `EXPIRED` - Expired
+    SearchCategory:
+      type: object
+      properties:
+        slug:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - name
+      - slug
+    SearchResponse:
+      type: object
+      description: |-
+        One catalogue search. `match` says how the services were found, so a screen can say so.
+
+        - `all_words`: the services match what was asked.
+        - `spelling`: nothing matched as typed; these match `searched_for`, a spelling fix of it.
+        - `some_words`: no exact match. These are the closest and must be labelled that way.
+        - `none`: nothing matched.
+      properties:
+        query:
+          type: string
+          readOnly: true
+        searched_for:
+          type: string
+          readOnly: true
+        match:
+          allOf:
+          - $ref: '#/components/schemas/MatchEnum'
+          readOnly: true
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceCard'
+          readOnly: true
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchCategory'
+          readOnly: true
+      required:
+      - categories
+      - match
+      - query
+      - searched_for
+      - services
     SelectionCreateRequest:
       type: object
       properties:

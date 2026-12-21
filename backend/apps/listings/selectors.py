@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.identity.account_status import pending_deletion_user_ids
 from apps.listings.models import Listing
 from apps.partners.models import EmployerProfile, PartnerApplication, PartnerBusinessProfile
+from common.search_text import match_all_words
 
 #: What `employer_public_identity` reads. Add these to a listing query's `select_related` (with a
 #: `listing__` prefix from an application) to keep a page of jobs at one query.
@@ -127,11 +128,7 @@ def public_listings(  # noqa: PLR0912
     )
     query = str(filters.get("q") or "").strip()
     if query:
-        qs = qs.filter(
-            Q(title__icontains=query)
-            | Q(description__icontains=query)
-            | Q(location_text__icontains=query)
-        )
+        qs = match_all_words(qs, ("title", "description", "location_text"), query)
     location = str(filters.get("location") or "").strip()
     if location:
         qs = qs.filter(location_text__icontains=location)

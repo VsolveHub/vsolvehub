@@ -40,7 +40,8 @@ function renderField() {
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
-        submitted(new FormData(event.currentTarget).get("q"));
+        const data = new FormData(event.currentTarget);
+        submitted(data.get("q"), data.get("input"));
       }}
     >
       <HomeSearchField />
@@ -93,7 +94,8 @@ describe("HomeSearchField voice search", () => {
     fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
     act(() => FakeRecognition.last?.hear("ac repair", true));
 
-    expect(submitted).toHaveBeenCalledWith("ac repair");
+    // A spoken search says so, for the server's search log.
+    expect(submitted).toHaveBeenCalledWith("ac repair", "voice");
   });
 
   it("searches with the last words heard when listening ends without a final result", () => {
@@ -103,8 +105,28 @@ describe("HomeSearchField voice search", () => {
     act(() => FakeRecognition.last?.hear("plumber", false));
     act(() => FakeRecognition.last?.onend?.());
 
-    expect(submitted).toHaveBeenCalledWith("plumber");
+    expect(submitted).toHaveBeenCalledWith("plumber", "voice");
     expect(screen.getByRole("button", { name: "Search by voice" })).toBeInTheDocument();
+  });
+
+  it("sends a typed search without the voice flag", () => {
+    const submitted = renderField();
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ac repair" } });
+    fireEvent.submit(screen.getByRole("search"));
+
+    expect(submitted).toHaveBeenCalledWith("ac repair", null);
+  });
+
+  it("drops the voice flag when the customer types after speaking", () => {
+    const submitted = renderField();
+
+    fireEvent.click(screen.getByRole("button", { name: "Search by voice" }));
+    act(() => FakeRecognition.last?.hear("ac repair", true));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "tap leak" } });
+    fireEvent.submit(screen.getByRole("search"));
+
+    expect(submitted).toHaveBeenLastCalledWith("tap leak", null);
   });
 
   it("says so when the microphone is blocked", () => {

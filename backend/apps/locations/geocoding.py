@@ -272,6 +272,16 @@ def _google_place_search(query: str) -> list[PlaceSuggestion]:
     return suggestions
 
 
+def _without_trailing_sentence_mark(text: str) -> str:
+    """Drop a trailing `.`, `!` or `?`, the full stop a speech engine adds to a spoken address.
+
+    Only those, and only at the end: an address needs its commas, slashes, `#` and hyphens, and a
+    full stop inside "Dr. A.S. Rao Nagar" is part of the name.
+    """
+
+    return text.rstrip(".!? ")
+
+
 def search_places(*, query: str) -> list[PlaceSuggestion]:
     """Places matching a typed address, for the mobile apps' address search.
 
@@ -282,7 +292,9 @@ def search_places(*, query: str) -> list[PlaceSuggestion]:
     provider = cast(str, settings.GEOCODING_PROVIDER).lower()
     if provider != "google":
         raise GeocodingError("No geocoding provider is configured.")
-    normalized = " ".join(query.lower().split())
+    normalized = _without_trailing_sentence_mark(" ".join(query.lower().split()))
+    if not normalized:
+        return []
     digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
     cache_key = f"geocoding:search:{provider}:{digest}"
     cached = cache.get(cache_key)

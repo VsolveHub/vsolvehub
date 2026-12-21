@@ -3,10 +3,10 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { CatalogCategoryRows } from "@/features/catalog/components/catalog-category-rows";
-import { SearchResults } from "@/features/catalog/components/search-results";
+import { SearchResults, TooLongSearch } from "@/features/catalog/components/search-results";
 import { CatalogueHeader } from "@/features/catalog/icon-catalogue/catalogue-header";
-import { getCategories, getServicesByCategory } from "@/features/catalog/queries";
-import { rankCatalogMatches } from "@/features/catalog/search";
+import { getCategories, searchCatalogue, type SearchInput } from "@/features/catalog/queries";
+import { MAX_SEARCH_LENGTH } from "@/lib/search-text";
 
 /**
  * The service catalogue, progressively disclosed by category.
@@ -47,13 +47,11 @@ async function Catalogue() {
   return <CatalogCategoryRows categories={categories} />;
 }
 
-async function CatalogueSearchResults({ query }: { query: string }) {
-  const categories = await getCategories();
-  const servicesByCategory = await getServicesByCategory(categories);
+async function CatalogueSearchResults({ query, input }: { query: string; input: SearchInput }) {
+  // The server searches; `getCategories()` is already cached and only names each card's trade.
+  const [categories, search] = await Promise.all([getCategories(), searchCatalogue(query, input)]);
 
-  return (
-    <SearchResults query={query} results={rankCatalogMatches(categories, servicesByCategory, query)} />
-  );
+  return <SearchResults query={query} search={search} categories={categories} />;
 }
 
 function GridSkeleton() {
@@ -90,14 +88,15 @@ function previewSkeletonVisibility(index: number): string {
 export default async function CatalogPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; input?: string | string[] }>;
 }) {
   await connection();
-  const { q } = await searchParams;
+  const { q, input } = await searchParams;
   // Kept in the reader's own casing: it is quoted back to them in the results
-  // heading and in the "nothing matches" state. `rankCatalogMatches` normalises
-  // it for matching, which is the only place case is irrelevant.
+  // heading and in the "nothing matches" state. The server cleans it for matching.
   const query = typeof q === "string" && q.trim() !== "" ? q.trim() : null;
+  // Set by the microphone, so the server's search log can tell spoken searches from typed ones.
+  const searchInput: SearchInput = input === "voice" ? "voice" : "typed";
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 sm:py-6">
@@ -112,10 +111,14 @@ export default async function CatalogPage({
             <Catalogue />
           </Suspense>
         </div>
+      ) : query.length > MAX_SEARCH_LENGTH ? (
+        <div className="pt-3">
+          <TooLongSearch />
+        </div>
       ) : (
         <div className="pt-3">
-          <Suspense key={query} fallback={<GridSkeleton />}>
-            <CatalogueSearchResults query={query} />
+          <Suspense key={`${searchInput}:${query}`} fallback={<GridSkeleton />}>
+            <CatalogueSearchResults query={query} input={searchInput} />
           </Suspense>
         </div>
       )}
