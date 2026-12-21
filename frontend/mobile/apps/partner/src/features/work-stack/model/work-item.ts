@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/work-stack/model/work-item.ts
-import { describeCountdown } from "@vsolve/query/native";
+import { describeCountdown, enquiryNextStep, type EnquiryNextStep } from "@vsolve/query/native";
 
 import { helperNoun, isOfferLive } from "@/features/crew-offer/model/offer-state";
 import type { CrewOffer } from "@/features/crew-offer/queries";
@@ -413,9 +413,20 @@ function fromDirectOffers(offers: readonly Offer[]): WorkItem[] {
  * accepted. The question here is whose move it is.
  */
 function isVendorsMove(enquiry: EnquirySummary): boolean {
+  // A request the customer cancelled or that closed is over, whatever the invitation still says.
+  if (enquiry.requirement_status.startsWith("CLOSED_")) return false;
   const bucket = bucketOf(enquiry.status);
   return bucket === "needs_response" || bucket === "accepted";
 }
+
+/** The button on an enquiry card. One mapping (`enquiryNextStep`), shared with the website. */
+const NEXT_STEP_LABEL: Record<EnquiryNextStep, string> = {
+  review_request: "Review request",
+  open_visit: "Open visit",
+  write_estimate: "Write the estimate",
+  prepare_quote: "Prepare quote",
+  view_estimate: "View estimate",
+};
 
 /**
  * An enquiry that is still an open offer: invited, not answered.
@@ -450,14 +461,7 @@ function fromEnquiries(enquiries: readonly EnquirySummary[]): WorkItem[] {
       whenIsDay: true,
       durationMinutes: null,
       areaLabel: enquiry.approximate_area.trim() || null,
-      actionLabel:
-        enquiry.archetype === "A5_CUSTOM_PROJECT"
-          ? enquiry.status === "INVITED"
-            ? "Review & book visit"
-            : "Book visit"
-          : enquiry.status === "INVITED"
-            ? "Review request"
-            : "Prepare quote",
+      actionLabel: NEXT_STEP_LABEL[enquiryNextStep(enquiry)],
       // An `INVITED` enquiry has not been accepted yet, so "needs a price" would
       // be the wrong state for it even though it shares the `needs_price`
       // urgency. The urgency is the card's colour; this is the chip.
@@ -525,6 +529,7 @@ function fromQuotedEnquiries(enquiries: readonly EnquirySummary[]): WorkItem[] {
         whenIsDay: true,
         durationMinutes: null,
         areaLabel: enquiry.approximate_area.trim() || null,
+        actionLabel: outcome === "waiting" ? NEXT_STEP_LABEL.view_estimate : undefined,
         ...named(
           enquiry.service_name,
           outcome === "waiting"

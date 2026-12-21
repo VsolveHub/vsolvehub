@@ -1,4 +1,4 @@
-import { describeCountdown } from "@vsolve/query";
+import { describeCountdown, enquiryNextStep, type EnquiryNextStep } from "@vsolve/query";
 import type { useT } from "@vsolve/ui";
 
 import { helperCountLine, isOfferLive } from "@/features/crew-offer/model/offer-state";
@@ -426,9 +426,20 @@ function fromDirectOffers(offers: readonly Offer[], t: ReturnType<typeof useT>):
  * accepted. The question here is whose move it is.
  */
 function isVendorsMove(enquiry: EnquirySummary): boolean {
+  // A request the customer cancelled or that closed is over, whatever the invitation still says.
+  if (enquiry.requirement_status.startsWith("CLOSED_")) return false;
   const bucket = bucketOf(enquiry.status);
   return bucket === "needs_response" || bucket === "accepted";
 }
+
+/** The button on an enquiry card. One mapping (`enquiryNextStep`), shared with the app. */
+const NEXT_STEP_KEY: Record<EnquiryNextStep, string> = {
+  review_request: "work.workItem.enquiry.action.reviewRequest",
+  open_visit: "work.workItem.enquiry.action.openVisit",
+  write_estimate: "work.workItem.enquiry.action.writeEstimate",
+  prepare_quote: "work.workItem.enquiry.action.prepareQuote",
+  view_estimate: "work.workItem.enquiry.action.viewEstimate",
+};
 
 /**
  * Whether an `INVITED` enquiry's own clock has already run out, by the one
@@ -472,14 +483,7 @@ function fromEnquiries(
       whenIsDay: true,
       durationMinutes: null,
       areaLabel: enquiry.approximate_area.trim() || null,
-      actionLabel:
-        enquiry.archetype === "A5_CUSTOM_PROJECT"
-          ? enquiry.status === "INVITED"
-            ? t("work.workItem.enquiry.action.reviewAndBookVisit")
-            : t("work.workItem.enquiry.action.bookVisit")
-          : enquiry.status === "INVITED"
-            ? t("work.workItem.enquiry.action.reviewRequest")
-            : t("work.workItem.enquiry.action.prepareQuote"),
+      actionLabel: t(NEXT_STEP_KEY[enquiryNextStep(enquiry)]),
       // An `INVITED` enquiry has not been accepted yet, so "needs a price" would
       // be the wrong state for it even though it shares the `needs_price`
       // urgency. The urgency is the card's colour; this is the chip.
@@ -547,6 +551,7 @@ function fromQuotedEnquiries(enquiries: readonly EnquirySummary[], t: ReturnType
         whenIsDay: true,
         durationMinutes: null,
         areaLabel: enquiry.approximate_area.trim() || null,
+        actionLabel: outcome === "waiting" ? t(NEXT_STEP_KEY.view_estimate) : undefined,
         ...named(
           enquiry.service_name,
           outcome === "waiting"

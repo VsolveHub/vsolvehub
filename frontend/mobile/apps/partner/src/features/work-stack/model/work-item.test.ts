@@ -611,8 +611,46 @@ describe("toWorkItems — enquiries", () => {
 
     expect(item?.amountPaise).toBeNull();
     expect(item?.areaLabel).toBe("Kukatpally, Hyderabad");
-    expect(item?.actionLabel).toBe("Book visit");
+    expect(item?.actionLabel).toBe("Write the estimate");
     expect(item?.href).toBe("/work/enquiries/e1");
+  });
+
+  it("says Open visit for a booked visit and Write the estimate once it is done", () => {
+    const [booked] = toWorkItems({
+      ...EMPTY,
+      enquiries: [enquiry({ fixed_visit_status: "BOOKED" })],
+    });
+    const [done] = toWorkItems({
+      ...EMPTY,
+      enquiries: [enquiry({ fixed_visit_status: "VISITED" })],
+    });
+
+    expect(booked?.actionLabel).toBe("Open visit");
+    expect(done?.actionLabel).toBe("Write the estimate");
+  });
+
+  it("says View estimate on a sent estimate", () => {
+    const [sent] = toWorkItems({
+      ...EMPTY,
+      enquiries: [
+        enquiry({
+          status: "QUOTED",
+          latest_proposal_status: "SUBMITTED",
+          fixed_visit_status: "ESTIMATE_RECEIVED",
+        }),
+      ],
+    });
+
+    expect(sent?.actionLabel).toBe("View estimate");
+  });
+
+  it("drops an enquiry whose request is closed, even if the invitation is still open", () => {
+    const items = toWorkItems({
+      ...EMPTY,
+      enquiries: [enquiry({ requirement_status: "CLOSED_EXPIRED" })],
+    });
+
+    expect(items).toHaveLength(0);
   });
 
   it("chips an accepted enquiry as needing a price", () => {

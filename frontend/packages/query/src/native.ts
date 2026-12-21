@@ -95,6 +95,8 @@ export {
   CUSTOMER_CANCEL_REASON,
 } from "./m2-cancellation";
 export type { CancellationSubject, RequirementCancellation } from "./m2-cancellation";
+export { enquiryNextStep } from "./enquiry-next-step";
+export type { EnquiryNextStep } from "./enquiry-next-step";
 
 // M2 (A3 workforce / A5 project). Keys are kept out of `queryKeys` until the
 // contract publishes their endpoints — see the header of `m2-keys.ts`.
