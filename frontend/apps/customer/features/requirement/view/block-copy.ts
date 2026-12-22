@@ -15,6 +15,7 @@ import type { BlockReason } from "../model/state";
 export const BLOCK_COPY: Record<BlockReason, string> = {
   REQUIRED_ANSWER_MISSING: "Please answer the questions marked required.",
   ADDRESS_NOT_CHOSEN: "Choose where the work is.",
+  ADDRESS_NOT_COVERED: "We do not cover this address yet. Choose another address to continue.",
   START_DATE_NOT_CHOSEN: "Choose when the work should start.",
   START_DATE_IN_PAST: "That start date has passed. Pick a date in the future.",
   SERVICE_DATE_IN_PAST: "That date has passed. Pick a date in the future.",

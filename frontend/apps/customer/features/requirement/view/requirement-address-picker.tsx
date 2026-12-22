@@ -27,14 +27,14 @@ import { useRequirement } from "./requirement-context";
  * would be a second place a Customer can create an address that behaves
  * slightly differently.
  *
- * ## Serviceability is checked here and never blocks
+ * ## Serviceability is shown here, and the flow stops on a clear "no"
  *
  * The same `POST /serviceability/check/` the cart runs, against this variant.
- * `AddressStage` renders the verdict; nothing here refuses on it. A requirement
- * is free and Operations can cover an area manually, so an unserviceable
- * postcode is a warning the Customer should see rather than a door closed by a
- * lookup that is itself only advisory. The submit command re-checks it, and
- * `_assert_submittable` is where a genuine refusal comes from.
+ * `AddressStage` renders the verdict. Owner decision, 21 Dec 2026: an address
+ * Django says it does not cover stops Continue on this step (`RequirementFlow`
+ * adds the `ADDRESS_NOT_COVERED` block), instead of letting the Customer reach
+ * step 3 and be told to check their connection. The submit command still
+ * re-checks it, and `_assert_submittable` is where a genuine refusal comes from.
  */
 
 export interface RequirementAddressPickerProps {
