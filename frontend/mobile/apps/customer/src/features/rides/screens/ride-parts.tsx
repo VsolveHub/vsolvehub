@@ -79,23 +79,6 @@ export function CaptainCard({ ride }: { ride: Ride }) {
   );
 }
 
-export function StartCode({ code }: { code: string }) {
-  return (
-    <View className="flex-row items-center justify-between gap-3 rounded-2xl bg-surface-sunken px-4 py-3">
-      <View className="flex-1">
-        <Text className="text-xs font-semibold uppercase text-text-muted">Start code</Text>
-        <Text className="text-xs text-text-muted">Tell it to your captain when you meet.</Text>
-      </View>
-      <Text
-        accessibilityLabel={`Start code ${code.split("").join(" ")}`}
-        className="text-3xl font-extrabold tracking-[0.25em] text-text"
-      >
-        {code}
-      </Text>
-    </View>
-  );
-}
-
 /** The bill line by line (Taxi brief §5.6), when there is more than the fare: from the server. */
 export function FareLines({ ride }: { ride: Ride }) {
   const lines = ride.fare_lines ?? [];

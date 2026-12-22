@@ -142,15 +142,20 @@ test("a captain on the way shows who is coming and the start code", async () => 
   expect(view.getByText(/★ 4\.6/)).toBeTruthy();
   expect(view.getByText("Call Ravi")).toBeTruthy();
   expect(view.getByText("TS09TC0001")).toBeTruthy();
-  expect(view.getByText("9062")).toBeTruthy();
+  // The start code: each digit in its own box, read out as one code, and said aloud, not shared.
+  expect(view.getByLabelText("Start code 9 0 6 2")).toBeTruthy();
+  expect(view.getByText("Tell your captain at pickup")).toBeTruthy();
+  expect(view.queryByLabelText("Share Start code")).toBeNull();
 });
 
 test("in the trip, no code and no cancel", async () => {
-  mockRide = ride("IN_TRIP", { captain: CAPTAIN });
+  // Even if a code were still sent, it is not shown once the trip has started.
+  mockRide = ride("IN_TRIP", { captain: CAPTAIN, otp: "9062" });
   const view = await renderRide();
 
   expect(view.getByText("On your way")).toBeTruthy();
   expect(view.queryByText("Cancel ride")).toBeNull();
+  expect(view.queryByText("Start code")).toBeNull();
   expect(view.getByText("SOS")).toBeTruthy();
   expect(view.getByText("Share trip")).toBeTruthy();
 });

@@ -225,6 +225,33 @@ export function parcelStageLabel(ride: Pick<ParcelRideLike, "state" | "parcel">)
   }
 }
 
+const DELIVERY_STEPS = ["Captain", "Pickup", "In transit", "At drop", "Delivered"] as const;
+const RETURN_STEPS = ["Picked up", "At drop", "Returning", "Returned"] as const;
+
+/**
+ * The V3 preview's progress track: the steps of the parcel's way, and the one it is on now, from
+ * the server's state. `current` is -1 while a captain is still being found (every step still to
+ * come). On the way back the track shows the return instead.
+ */
+export function parcelTrack(ride: Pick<ParcelRideLike, "state" | "parcel">): { steps: readonly string[]; current: number } {
+  switch (ride.state) {
+    case "RETURNING":
+      return { steps: RETURN_STEPS, current: 2 };
+    case "RETURNED":
+      return { steps: RETURN_STEPS, current: 3 };
+    case "CAPTAIN_ASSIGNED":
+      return { steps: DELIVERY_STEPS, current: 0 };
+    case "CAPTAIN_ARRIVED":
+      return { steps: DELIVERY_STEPS, current: 1 };
+    case "IN_TRIP":
+      return { steps: DELIVERY_STEPS, current: ride.parcel?.arrived_at_drop_at ? 3 : 2 };
+    case "COMPLETED":
+      return { steps: DELIVERY_STEPS, current: 4 };
+    default:
+      return { steps: DELIVERY_STEPS, current: -1 };
+  }
+}
+
 export interface ShareableCode {
   /** "pickup" or "pin": a stable key for the list. */
   key: "pickup" | "pin";
@@ -256,7 +283,8 @@ export function shareableCodes(ride: ParcelRideLike, money: string): ShareableCo
     codes.push({
       key: "pickup",
       title: "Pickup code",
-      forWhom: ride.state === "RETURNING" ? "For the person at the pickup, to take the parcel back" : "For the person at the pickup",
+      // The V3 preview's words: the person at the pickup is the sender, and takes it back there.
+      forWhom: ride.state === "RETURNING" ? "For the return handover" : "For the sender",
       code: ride.otp,
       shareText: `${who}. Pickup code ${ride.otp}`,
     });
@@ -269,7 +297,7 @@ export function shareableCodes(ride: ParcelRideLike, money: string): ShareableCo
     codes.push({
       key: "pin",
       title: "Delivery PIN",
-      forWhom: "For the receiver, to take the parcel",
+      forWhom: "For the receiver",
       code: pin,
       shareText: ride.parcel?.payer === "RECEIVER" ? `${base}.${pay}` : base,
     });

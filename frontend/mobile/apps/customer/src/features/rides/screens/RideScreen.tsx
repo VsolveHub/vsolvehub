@@ -14,17 +14,18 @@ import { talkToUsUrl } from "@/lib/support";
 
 import { ART_RATIO, VEHICLE_ART } from "../art";
 import { timeLabel, whenLabel } from "../later";
-import { CodesCard } from "../parcel/CodesCard";
 import { GuidelinesSheet } from "../parcel/GuidelinesSheet";
+import { ParcelTrack } from "../parcel/ParcelTrack";
 import { rentalUsageText } from "../rental";
-import { parcelCopy, parcelStageLabel } from "../parcel/model";
+import { parcelCopy, shareableCodes } from "../parcel/model";
 import { cancelRide, rideKey, useAvailability, useRide, type Ride } from "../queries";
 import { sameTripParams } from "../trip-params";
 import { canRiderCancel, cancelledText, etaText, rideStage } from "../ride-stage";
 import { useReduceMotion } from "../use-reduce-motion";
 import { VEHICLES } from "../vehicles";
+import { CodesCard, type CodeItem } from "./CodesCard";
 import { RideMap } from "./RideMap";
-import { CancelSheet, CaptainCard, RatedStars, ReviewSheet, StartCode, TripActions, TripSummary } from "./ride-parts";
+import { CancelSheet, CaptainCard, RatedStars, ReviewSheet, TripActions, TripSummary } from "./ride-parts";
 
 type Result = "booked" | "pay" | "cancelled" | "no_captain" | "returned";
 
@@ -235,6 +236,7 @@ export function RideScreen() {
             </Text>
             {detail ? <Text className="max-w-[320px] text-center text-sm text-text-secondary">{detail}</Text> : null}
           </View>
+          {isParcel && (stage === "pay" || stage === "returned") ? <ParcelTrack ride={data} /> : null}
           {data.captain && (stage === "pay" || stage === "returned") ? <CaptainCard ride={data} /> : null}
           <TripSummary ride={data} />
           {stage === "pay" && data.my_rating != null ? (
@@ -278,6 +280,14 @@ export function RideScreen() {
     );
   }
 
+  // A parcel lists the codes it hands on (each with Share); a ride, its start code until the trip
+  // starts. Either way only what the server sent is shown.
+  const codes: CodeItem[] = isParcel
+    ? shareableCodes(data, formatMoney(data.final_fare_paise ?? data.fare_paise))
+    : (stage === "coming" || stage === "arrived") && data.otp
+      ? [{ key: "start", title: "Start code", forWhom: "Tell your captain at pickup", code: data.otp }]
+      : [];
+
   return (
     <View className="flex-1 bg-canvas">
       {title}
@@ -293,11 +303,6 @@ export function RideScreen() {
               </Text>
               {stage === "searching" ? <ActivityIndicator color={COLOR_TOKENS.action} /> : null}
             </View>
-            {isParcel ? (
-              <Text accessibilityLabel="Parcel stage" className="text-xs font-bold uppercase text-action-strong">
-                {parcelStageLabel(data)}
-              </Text>
-            ) : null}
             {detail ? <Text className="text-sm text-text-secondary">{detail}</Text> : null}
             {stage === "in_trip" && data.rental ? (
               <Text accessibilityLabel="Rental use" className="text-sm font-semibold text-text">
@@ -306,13 +311,10 @@ export function RideScreen() {
             ) : null}
           </View>
 
+          {isParcel ? <ParcelTrack ride={data} /> : null}
           {stage === "searching" ? <BookedVehicle ride={data} /> : null}
           {live ? <CaptainCard ride={data} /> : null}
-          {isParcel ? (
-            <CodesCard ride={data} money={formatMoney(data.final_fare_paise ?? data.fare_paise)} />
-          ) : (stage === "coming" || stage === "arrived") && data.otp ? (
-            <StartCode code={data.otp} />
-          ) : null}
+          <CodesCard codes={codes} />
 
           <TripSummary ride={data} />
         </ScrollView>

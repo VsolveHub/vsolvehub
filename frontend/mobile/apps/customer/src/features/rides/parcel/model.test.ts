@@ -10,6 +10,7 @@ import {
   meetLabel,
   parcelCopy,
   parcelStageLabel,
+  parcelTrack,
   paymentNote,
   payerLine,
   placeLine,
@@ -208,6 +209,27 @@ describe("the tracking stages (§5.2 item 6)", () => {
   });
 });
 
+describe("the progress track (V3 preview)", () => {
+  const track = (state: string, arrived: string | null = null) =>
+    parcelTrack({ state, parcel: { payer: "SENDER", arrived_at_drop_at: arrived, delivery_pin: null } });
+  const DELIVERY = ["Captain", "Pickup", "In transit", "At drop", "Delivered"];
+  const RETURN = ["Picked up", "At drop", "Returning", "Returned"];
+
+  it("follows the parcel from captain to delivery", () => {
+    expect(track("SEARCHING")).toEqual({ steps: DELIVERY, current: -1 }); // every step still to come
+    expect(track("CAPTAIN_ASSIGNED")).toEqual({ steps: DELIVERY, current: 0 });
+    expect(track("CAPTAIN_ARRIVED")).toEqual({ steps: DELIVERY, current: 1 });
+    expect(track("IN_TRIP")).toEqual({ steps: DELIVERY, current: 2 });
+    expect(track("IN_TRIP", "2026-11-23T10:00:00Z")).toEqual({ steps: DELIVERY, current: 3 });
+    expect(track("COMPLETED")).toEqual({ steps: DELIVERY, current: 4 });
+  });
+
+  it("shows the way back when the parcel returns", () => {
+    expect(track("RETURNING")).toEqual({ steps: RETURN, current: 2 });
+    expect(track("RETURNED")).toEqual({ steps: RETURN, current: 3 });
+  });
+});
+
 describe("the codes card and Share (D10)", () => {
   const ride = (extra: Partial<ParcelRideLike> = {}, parcel: Partial<NonNullable<ParcelRideLike["parcel"]>> = {}): ParcelRideLike => ({
     state: "CAPTAIN_ASSIGNED",
@@ -226,8 +248,8 @@ describe("the codes card and Share (D10)", () => {
       ["pickup", "Pickup code", "4821"],
       ["pin", "Delivery PIN", "7305"],
     ]);
-    expect(codes[0]?.forWhom).toMatch(/pickup/);
-    expect(codes[1]?.forWhom).toMatch(/receiver/);
+    expect(codes[0]?.forWhom).toBe("For the sender");
+    expect(codes[1]?.forWhom).toBe("For the receiver");
   });
 
   it("shares the captain, the vehicle and the code, in the brief's words", () => {
@@ -261,7 +283,7 @@ describe("the codes card and Share (D10)", () => {
     const [code] = shareableCodes(ride({ state: "RETURNING" }, { delivery_pin: null }), "₹51");
 
     expect(code?.key).toBe("pickup");
-    expect(code?.forWhom).toMatch(/take the parcel back/);
+    expect(code?.forWhom).toBe("For the return handover");
   });
 
   it("still names the service before a captain is found", () => {

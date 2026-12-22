@@ -117,7 +117,8 @@ describe("the stages of a parcel", () => {
     const view = await renderRide();
 
     expect(view.getByText("Finding your captain…")).toBeTruthy();
-    expect(view.getByText("Finding a captain")).toBeTruthy();
+    expect(view.getByLabelText("Parcel stage: Finding a captain")).toBeTruthy();
+    expect(view.getByText("Delivered")).toBeTruthy(); // the whole track, every step still to come
   });
 
   it("shows the codes card with the pickup code and the delivery PIN, once a captain is coming", async () => {
@@ -125,11 +126,14 @@ describe("the stages of a parcel", () => {
     const view = await renderRide();
 
     expect(view.getByText("Ravi Kumar is on the way")).toBeTruthy();
-    expect(view.getByText("Captain on the way")).toBeTruthy();
+    expect(view.getByLabelText("Parcel stage: Captain on the way")).toBeTruthy();
     expect(view.getByText("Pickup code")).toBeTruthy();
-    expect(view.getByText("4821")).toBeTruthy();
+    // Each digit in its own box, read out as one code.
+    expect(view.getByLabelText("Pickup code 4 8 2 1")).toBeTruthy();
+    expect(view.getByText("For the sender")).toBeTruthy();
     expect(view.getByText("Delivery PIN")).toBeTruthy();
-    expect(view.getByText("7305")).toBeTruthy();
+    expect(view.getByLabelText("Delivery PIN 7 3 0 5")).toBeTruthy();
+    expect(view.getByText("For the receiver")).toBeTruthy();
     expect(view.queryByText("Start code")).toBeNull(); // a ride's wording is not used
   });
 
@@ -137,7 +141,7 @@ describe("the stages of a parcel", () => {
     mockRide = parcelRide("CAPTAIN_ASSIGNED", { captain: CAPTAIN, otp: "4821" }, { pin_required: false, delivery_pin: null });
     const view = await renderRide();
 
-    expect(view.getByText("4821")).toBeTruthy();
+    expect(view.getByLabelText("Pickup code 4 8 2 1")).toBeTruthy();
     expect(view.queryByText("Delivery PIN")).toBeNull();
   });
 
@@ -197,15 +201,16 @@ describe("the stages of a parcel", () => {
   it("names picked up and at the drop", async () => {
     mockRide = parcelRide("IN_TRIP", { captain: CAPTAIN }, { delivery_pin: "7305" });
     const picked = await renderRide();
-    expect(picked.getByText("Picked up")).toBeTruthy();
+    expect(picked.getByLabelText("Parcel stage: Picked up")).toBeTruthy();
+    expect(picked.getByText("In transit")).toBeTruthy();
     expect(picked.getByText("Your parcel is on its way")).toBeTruthy();
     expect(picked.queryByText("Pickup code")).toBeNull(); // the server has stopped sending it
 
     mockRide = parcelRide("IN_TRIP", { captain: CAPTAIN }, { arrived_at_drop_at: "2026-11-23T10:00:00Z", delivery_pin: "7305" });
     const atDrop = await renderRide();
-    expect(atDrop.getByText("At drop")).toBeTruthy();
+    expect(atDrop.getByLabelText("Parcel stage: At drop")).toBeTruthy();
     expect(atDrop.getByText("Your parcel is at the drop")).toBeTruthy();
-    expect(atDrop.getByText("7305")).toBeTruthy();
+    expect(atDrop.getByLabelText("Delivery PIN 7 3 0 5")).toBeTruthy();
   });
 
   it("cannot be cancelled once picked up", async () => {
@@ -231,9 +236,10 @@ describe("the way back", () => {
     const view = await renderRide();
 
     expect(view.getByText("Your parcel is coming back")).toBeTruthy();
-    expect(view.getByText("Returning")).toBeTruthy();
-    expect(view.getByText("4821")).toBeTruthy();
-    expect(view.getByText("For the person at the pickup, to take the parcel back")).toBeTruthy();
+    expect(view.getByLabelText("Parcel stage: Returning")).toBeTruthy();
+    expect(view.getByText("Returned")).toBeTruthy(); // the way back's own track
+    expect(view.getByLabelText("Pickup code 4 8 2 1")).toBeTruthy();
+    expect(view.getByText("For the return handover")).toBeTruthy();
     expect(view.getByText("Includes the return trip")).toBeTruthy();
     expect(view.getByText("₹30")).toBeTruthy();
     expect(view.queryByText("Cancel parcel")).toBeNull();
@@ -245,6 +251,7 @@ describe("the way back", () => {
 
     expect(view.getByText("Parcel returned")).toBeTruthy();
     expect(view.getByText("Your parcel is back at the pickup.")).toBeTruthy();
+    expect(view.getByLabelText("Parcel stage: Returned")).toBeTruthy();
     fireEvent.press(view.getByText("Done"));
     expect(mockReplace).toHaveBeenCalledWith("/");
   });
@@ -257,6 +264,7 @@ describe("how it ends", () => {
 
     // The page's headline and the sheet's title.
     expect(view.getAllByText("Parcel delivered")).toHaveLength(2);
+    expect(view.getByLabelText("Parcel stage: Delivered")).toBeTruthy(); // the track, at its end
     expect(view.getByText("How was your delivery with Ravi?")).toBeTruthy();
     expect(view.queryByText("Pay Ravi by cash or UPI")).toBeNull();
     expect(view.queryByText("Fare breakdown")).toBeNull();
@@ -287,6 +295,7 @@ describe("how it ends", () => {
     mockRide = parcelRide("CANCELLED", { cancelled_by: "RIDER", cancel_reason: "CHANGED_MIND" });
     const you = await renderRide();
     expect(you.getByText("You cancelled this parcel.")).toBeTruthy();
+    expect(you.queryByLabelText(/^Parcel stage/)).toBeNull(); // no track for a parcel that never went
 
     mockRide = parcelRide("CANCELLED", { cancelled_by: "OPERATIONS", cancel_reason: "x" });
     const support = await renderRide();
