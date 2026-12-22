@@ -4,7 +4,7 @@ import MapView, { Marker, Polyline } from "react-native-maps";
 
 import mapStyle from "../map-style.json";
 import { decodePolyline, routeRegion } from "../polyline";
-import { ROUTE_BLUE } from "./RideMap";
+import { ROUTE_INK } from "./RideMap";
 
 /**
  * A small map of a past trip's route, for a list row. Android draws it as a static image
@@ -32,7 +32,7 @@ export function RouteThumb({ polyline, height = 96 }: { polyline: string; height
       >
         <Marker coordinate={start} pinColor="green" />
         <Marker coordinate={end} pinColor="red" />
-        <Polyline coordinates={route} strokeColor={ROUTE_BLUE} strokeWidth={3} />
+        <Polyline coordinates={route} strokeColor={ROUTE_INK} strokeWidth={3} />
       </MapView>
     </View>
   );

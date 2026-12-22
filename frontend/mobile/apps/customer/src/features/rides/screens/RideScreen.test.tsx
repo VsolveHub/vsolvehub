@@ -1,8 +1,10 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 
-import { AccessibilityInfo, Alert } from "react-native";
+import { AccessibilityInfo } from "react-native";
 
 import { canRiderCancel, etaText, rideStage, shareTripText } from "../ride-stage";
+import { ConfirmProvider } from "@vsolve/mobile-ui";
+
 import { RideScreen } from "./RideScreen";
 
 const mockReplace = jest.fn();
@@ -18,6 +20,7 @@ jest.mock("lottie-react-native", () => {
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: mockReplace }),
   useLocalSearchParams: () => ({ rideId: "ride-1" }),
+  Stack: { Screen: () => null },
 }));
 jest.mock("react-native-maps", () => {
   const { Component } = jest.requireActual("react");
@@ -79,7 +82,9 @@ async function renderRide() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <RideScreen />
+      <ConfirmProvider>
+        <RideScreen />
+      </ConfirmProvider>
     </QueryClientProvider>,
   );
 }
@@ -144,7 +149,7 @@ test("in the trip, no code and no cancel", async () => {
   expect(view.getByText("On your way")).toBeTruthy();
   expect(view.queryByText("Cancel ride")).toBeNull();
   expect(view.getByText("SOS")).toBeTruthy();
-  expect(view.getByText("Share")).toBeTruthy();
+  expect(view.getByText("Share trip")).toBeTruthy();
 });
 
 test("on the trip, the full addresses and vehicle are shown, never cut short, with the captain's photo", async () => {
@@ -188,19 +193,54 @@ test("after the trip the captain stays on the page, with only the end of the pla
   expect(view.queryByText("TS09TC0001")).toBeNull();
 });
 
-test("SOS asks first, then alerts support and offers the emergency number", async () => {
+test("SOS asks first in the app's own dialog, then alerts support and offers the emergency number", async () => {
   mockRide = ride("IN_TRIP", { captain: CAPTAIN });
   mockSos.mockResolvedValue({ sos_id: "sos-1", emergency_number: "112" });
-  const alert = jest.spyOn(Alert, "alert");
   const view = await renderRide();
 
   await fireEvent.press(view.getByText("SOS"));
-  const confirm = alert.mock.calls[0]?.[2]?.find((b) => b.text === "Send SOS");
-  confirm?.onPress?.();
+  expect(view.getByText("VSolve support will be alerted at once.")).toBeTruthy();
+  expect(mockSos).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByText("Send SOS"));
 
   await waitFor(() => expect(mockSos).toHaveBeenCalledWith("ride-1", null));
-  await waitFor(() => expect(alert).toHaveBeenCalledWith("SOS sent", expect.any(String), expect.any(Array)));
-  alert.mockRestore();
+  expect(await view.findByText("SOS sent")).toBeTruthy();
+  expect(view.getByText("VSolve support has been alerted.")).toBeTruthy();
+  expect(view.getByText("Call 112")).toBeTruthy();
+});
+
+test("an SOS that does not go through says so and still offers the ride's emergency number", async () => {
+  mockRide = ride("IN_TRIP", { captain: CAPTAIN, emergency_number: "100" });
+  mockSos.mockRejectedValue(new Error("offline"));
+  const view = await renderRide();
+
+  await fireEvent.press(view.getByText("SOS"));
+  await fireEvent.press(view.getByText("Send SOS"));
+
+  expect(await view.findByText("SOS not sent")).toBeTruthy();
+  expect(view.getByText("Call 100")).toBeTruthy();
+});
+
+test("while searching, the booked vehicle and its fare show, with Cancel ride only", async () => {
+  const view = await renderRide();
+
+  expect(view.getByText("Bike")).toBeTruthy();
+  expect(view.getAllByText("₹40").length).toBeGreaterThan(0);
+  expect(view.getByText("Cancel ride")).toBeTruthy();
+  expect(view.queryByText("SOS")).toBeNull();
+  expect(view.queryByText("Share trip")).toBeNull();
+});
+
+test("Keep booking closes the cancel sheet without cancelling", async () => {
+  mockRide = ride("CAPTAIN_ASSIGNED", { captain: CAPTAIN, otp: "9062" });
+  const view = await renderRide();
+
+  await fireEvent.press(view.getByText("Cancel ride"));
+  expect(view.getByText("Select a reason to cancel this ride.")).toBeTruthy();
+  await fireEvent.press(view.getByText("Keep booking"));
+
+  await waitFor(() => expect(view.queryByText("Select a reason to cancel this ride.")).toBeNull());
+  expect(mockCancel).not.toHaveBeenCalled();
 });
 
 test("no captain nearby offers to try again for the same trip", async () => {

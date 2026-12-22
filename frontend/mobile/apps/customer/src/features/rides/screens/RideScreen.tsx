@@ -1,7 +1,8 @@
-import { Button, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Image } from "expo-image";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import LottieView from "lottie-react-native";
 import { CheckCircle2, Clock, SearchX, Undo2, XCircle } from "lucide-react-native";
 import { useState } from "react";
@@ -10,16 +11,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import paidCheckAnimation from "@/features/bookings/view/paid-check-lottie.json";
 
+import { ART_RATIO, VEHICLE_ART } from "../art";
 import { timeLabel, whenLabel } from "../later";
 import { CodesCard } from "../parcel/CodesCard";
 import { rentalUsageText } from "../rental";
 import { parcelCopy, parcelStageLabel } from "../parcel/model";
 import { cancelRide, rideKey, useRide, type Ride } from "../queries";
 import { sameTripParams } from "../trip-params";
-import { RIDER_CANCEL_REASONS, canRiderCancel, cancelledText, etaText, rideStage } from "../ride-stage";
+import { canRiderCancel, cancelledText, etaText, rideStage } from "../ride-stage";
 import { useReduceMotion } from "../use-reduce-motion";
+import { VEHICLES } from "../vehicles";
 import { RideMap } from "./RideMap";
-import { CaptainCard, ReviewSheet, SafetyRow, StartCode, TripSummary } from "./ride-parts";
+import { CancelSheet, CaptainCard, ReviewSheet, StartCode, TripActions, TripSummary } from "./ride-parts";
 
 /** A large soft icon for a finished ride: done, cancelled or nobody found. */
 function ResultIcon({
@@ -31,12 +34,12 @@ function ResultIcon({
 }) {
   const look = {
     // Booked for later: waiting, not a result yet.
-    booked: { Icon: Clock, color: "#00246b", bg: "bg-surface" },
-    pay: { Icon: CheckCircle2, color: "#16a34a", bg: "bg-green-50" },
-    cancelled: { Icon: XCircle, color: "#b3261e", bg: "bg-red-50" },
-    no_captain: { Icon: SearchX, color: "#756c5e", bg: "bg-surface" },
+    booked: { Icon: Clock, color: COLOR_TOKENS.textLink, bg: "bg-info-surface" },
+    pay: { Icon: CheckCircle2, color: COLOR_TOKENS.success, bg: "bg-success-surface" },
+    cancelled: { Icon: XCircle, color: COLOR_TOKENS.danger, bg: "bg-danger-surface" },
+    no_captain: { Icon: SearchX, color: COLOR_TOKENS.textMuted, bg: "bg-surface" },
     // A parcel handed back to the sender: not a failure, not a delivery.
-    returned: { Icon: Undo2, color: "#756c5e", bg: "bg-surface" },
+    returned: { Icon: Undo2, color: COLOR_TOKENS.textMuted, bg: "bg-surface" },
   }[stage];
   // The finished trip's tick plays once (the booking's own); still icon when animations are off.
   if (stage === "pay" && !reduceMotion) {
@@ -49,9 +52,29 @@ function ResultIcon({
   );
 }
 
+/** While searching, the preview shows what was booked: the vehicle and its fare. */
+function BookedVehicle({ ride }: { ride: Ride }) {
+  const type = ride.vehicle_type;
+  const Icon = VEHICLES[type].icon;
+  return (
+    <View className="flex-row items-center gap-3 rounded-3xl border border-line bg-surface p-3">
+      {type === "TEMPO" ? (
+        <View className="h-12 w-16 items-center justify-center">
+          <Icon size={34} />
+        </View>
+      ) : (
+        <Image source={VEHICLE_ART[type]} contentFit="contain" style={{ width: 64, aspectRatio: ART_RATIO }} />
+      )}
+      <Text className="flex-1 text-base font-bold text-text">{VEHICLES[type].name}</Text>
+      <Text className="text-base font-extrabold text-text">{formatMoney(ride.fare_paise)}</Text>
+    </View>
+  );
+}
+
 /**
- * The rider's live ride (brief §5.11): searching, the captain moving on the map with the ETA and
- * start code, the trip, then what to pay and the rating. Call, Share and SOS while it is live.
+ * The rider's live ride (brief §5.11) in the preview's look (docs/rides-v3/DECISIONS.md V18):
+ * searching, the captain moving on the map with the ETA and start code, the trip, then what to pay
+ * and the rating. Share trip, Cancel and SOS sit under the sheet while it is live.
  */
 export function RideScreen() {
   const router = useRouter();
@@ -71,15 +94,17 @@ export function RideScreen() {
   if (ride.isPending) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color="#2563EB" />
+        <ActivityIndicator color={COLOR_TOKENS.action} />
       </View>
     );
   }
   if (ride.isError) {
     return (
       <View className="flex-1 items-center justify-center gap-4 bg-canvas px-4">
-        <Text className="text-center text-slate-700">{describeError(ride.error, "read").message}</Text>
-        <Button onPress={() => void ride.refetch()}>Try again</Button>
+        <Text className="text-center text-text-secondary">{describeError(ride.error, "read").message}</Text>
+        <Button variant="secondary" onPress={() => void ride.refetch()}>
+          Try again
+        </Button>
       </View>
     );
   }
@@ -147,27 +172,20 @@ export function RideScreen() {
     stage === "returned" ||
     (stage === "pay" && !reviewing);
 
-  const cancelControls = canRiderCancel(stage) ? (
-    choosingReason ? (
-      <View className="gap-2">
-        <Text className="text-sm font-semibold text-slate-900">Why are you cancelling?</Text>
-        {RIDER_CANCEL_REASONS.map(({ code, label }) => (
-          <Button key={code} variant="outline" block disabled={cancel.isPending} onPress={() => cancel.mutate(code)}>
-            {label}
-          </Button>
-        ))}
-      </View>
-    ) : (
-      <Button variant="outline" block onPress={() => setChoosingReason(true)}>
-        Cancel ride
-      </Button>
-    )
+  const cancelLabel = isParcel ? "Cancel parcel" : "Cancel ride";
+  const canCancel = canRiderCancel(stage);
+  const cancelSheet = canCancel ? (
+    <CancelSheet
+      open={choosingReason}
+      onOpenChange={setChoosingReason}
+      parcel={isParcel}
+      pending={cancel.isPending}
+      error={cancel.isError ? cancel.error : null}
+      onReason={(code) => cancel.mutate(code)}
+    />
   ) : null;
-  const cancelError = cancel.isError ? (
-    <Text accessibilityRole="alert" className="text-sm text-red-600">
-      {describeError(cancel.error, "mutation").message}
-    </Text>
-  ) : null;
+  // The preview's header names what is being followed.
+  const title = <Stack.Screen options={{ headerTitle: isParcel ? "Track parcel" : "Your ride" }} />;
 
   if (!showMap) {
     // A finished ride: the result in the middle of the page, the trip and the buttons at the bottom.
@@ -177,6 +195,7 @@ export function RideScreen() {
         : "cancelled";
     return (
       <View className="flex-1 bg-canvas">
+        {title}
         <View className="flex-1 items-center justify-center gap-5 px-6">
           <ResultIcon stage={result} reduceMotion={reduceMotion} />
           <View className="items-center gap-1">
@@ -187,8 +206,11 @@ export function RideScreen() {
         <View className="gap-3 px-4" style={{ paddingBottom: Math.max(insets.bottom, 16) + 20 }}>
           {data.captain && (stage === "pay" || stage === "returned") ? <CaptainCard ride={data} /> : null}
           <TripSummary ride={data} />
-          {stage === "booked" ? cancelError : null}
-          {stage === "booked" ? cancelControls : null}
+          {stage === "booked" ? (
+            <Button variant="outline" block onPress={() => setChoosingReason(true)}>
+              {cancelLabel}
+            </Button>
+          ) : null}
           {stage === "no_captain" ? (
             <Button size="lg" block onPress={tryAgain}>
               Try again
@@ -200,6 +222,7 @@ export function RideScreen() {
             </Button>
           ) : null}
         </View>
+        {cancelSheet}
         {stage === "pay" && data.captain ? (
           <ReviewSheet ride={data} onRated={onRated} onDone={done} parcel={isParcel} />
         ) : null}
@@ -209,44 +232,55 @@ export function RideScreen() {
 
   return (
     <View className="flex-1 bg-canvas">
-      <View className="mx-4 mt-2 min-h-40 flex-1 overflow-hidden rounded-2xl border border-line">
+      {title}
+      <View className="min-h-40 flex-1">
         <RideMap ride={data} />
       </View>
-      <ScrollView
-        className="max-h-[58%] grow-0"
-        contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom, 16), gap: 12 }}
-      >
-        <View className="gap-1">
-          <View className="flex-row items-center gap-2">
-            <Text className="flex-1 text-xl font-extrabold text-text">{headline}</Text>
-            {stage === "searching" ? <ActivityIndicator color="#2563EB" /> : null}
+      <View className="-mt-5 max-h-[64%] rounded-t-3xl bg-surface shadow-lg">
+        <ScrollView className="shrink" contentContainerStyle={{ padding: 16, paddingTop: 20, gap: 12 }}>
+          <View className="gap-1">
+            <View className="flex-row items-center gap-2">
+              <Text accessibilityRole="header" className="flex-1 text-2xl font-extrabold text-text">
+                {headline}
+              </Text>
+              {stage === "searching" ? <ActivityIndicator color={COLOR_TOKENS.action} /> : null}
+            </View>
+            {isParcel ? (
+              <Text accessibilityLabel="Parcel stage" className="text-xs font-bold uppercase text-action-strong">
+                {parcelStageLabel(data)}
+              </Text>
+            ) : null}
+            {detail ? <Text className="text-sm text-text-secondary">{detail}</Text> : null}
+            {stage === "in_trip" && data.rental ? (
+              <Text accessibilityLabel="Rental use" className="text-sm font-semibold text-text">
+                {rentalUsageText(data.rental)}
+              </Text>
+            ) : null}
           </View>
+
+          {stage === "searching" ? <BookedVehicle ride={data} /> : null}
+          {live ? <CaptainCard ride={data} /> : null}
           {isParcel ? (
-            <Text accessibilityLabel="Parcel stage" className="text-xs font-semibold uppercase text-[#c25600]">
-              {parcelStageLabel(data)}
-            </Text>
+            <CodesCard ride={data} money={formatMoney(data.final_fare_paise ?? data.fare_paise)} />
+          ) : (stage === "coming" || stage === "arrived") && data.otp ? (
+            <StartCode code={data.otp} />
           ) : null}
-          {detail ? <Text className="text-sm text-text-muted">{detail}</Text> : null}
-          {stage === "in_trip" && data.rental ? (
-            <Text accessibilityLabel="Rental use" className="text-sm font-semibold text-text">
-              {rentalUsageText(data.rental)}
-            </Text>
-          ) : null}
+
+          <TripSummary ride={data} />
+        </ScrollView>
+
+        <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="border-t border-line px-4 pt-2">
+          <TripActions
+            ride={data}
+            // A parcel shares each code on its own; nothing to share while still searching.
+            share={live && !isParcel}
+            sos={live}
+            cancelLabel={canCancel ? cancelLabel : undefined}
+            onCancel={canCancel ? () => setChoosingReason(true) : undefined}
+          />
         </View>
-
-        {live ? <CaptainCard ride={data} /> : null}
-        {isParcel ? (
-          <CodesCard ride={data} money={formatMoney(data.final_fare_paise ?? data.fare_paise)} />
-        ) : (stage === "coming" || stage === "arrived") && data.otp ? (
-          <StartCode code={data.otp} />
-        ) : null}
-        {live ? <SafetyRow ride={data} hideShare={isParcel} /> : null}
-
-        <TripSummary ride={data} />
-
-        {cancelError}
-        {cancelControls}
-      </ScrollView>
+      </View>
+      {cancelSheet}
     </View>
   );
 }

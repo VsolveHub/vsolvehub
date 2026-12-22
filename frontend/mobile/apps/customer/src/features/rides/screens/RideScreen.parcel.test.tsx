@@ -2,6 +2,8 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { Share } from "react-native";
 
 import { canRiderCancel, rideStage } from "../ride-stage";
+import { ConfirmProvider } from "@vsolve/mobile-ui";
+
 import { RideScreen } from "./RideScreen";
 
 const mockReplace = jest.fn();
@@ -12,6 +14,7 @@ const spies: jest.SpyInstance[] = [];
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: mockReplace }),
   useLocalSearchParams: () => ({ rideId: "ride-1" }),
+  Stack: { Screen: () => null },
 }));
 jest.mock("react-native-maps", () => {
   const { Component } = jest.requireActual("react");
@@ -84,7 +87,9 @@ async function renderRide() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: Infinity } } });
   return render(
     <QueryClientProvider client={client}>
-      <RideScreen />
+      <ConfirmProvider>
+        <RideScreen />
+      </ConfirmProvider>
     </QueryClientProvider>,
   );
 }
@@ -205,13 +210,13 @@ describe("the stages of a parcel", () => {
   it("cannot be cancelled once picked up", async () => {
     mockRide = parcelRide("IN_TRIP", { captain: CAPTAIN });
 
-    expect((await renderRide()).queryByText("Cancel ride")).toBeNull();
+    expect((await renderRide()).queryByText("Cancel parcel")).toBeNull();
   });
 
   it("can be cancelled while a captain is coming", async () => {
     mockRide = parcelRide("CAPTAIN_ASSIGNED", { captain: CAPTAIN, otp: "4821" });
 
-    expect((await renderRide()).getByText("Cancel ride")).toBeTruthy();
+    expect((await renderRide()).getByText("Cancel parcel")).toBeTruthy();
   });
 });
 
@@ -230,7 +235,7 @@ describe("the way back", () => {
     expect(view.getByText("For the person at the pickup, to take the parcel back")).toBeTruthy();
     expect(view.getByText("Includes the return trip")).toBeTruthy();
     expect(view.getByText("₹30")).toBeTruthy();
-    expect(view.queryByText("Cancel ride")).toBeNull();
+    expect(view.queryByText("Cancel parcel")).toBeNull();
   });
 
   it("ends with Parcel returned", async () => {
@@ -298,7 +303,7 @@ describe("a ride is unchanged", () => {
 
     expect(view.getByText("Start code")).toBeTruthy();
     expect(view.queryByText("Pickup code")).toBeNull();
-    expect(view.getByText("Share")).toBeTruthy();
+    expect(view.getByText("Share trip")).toBeTruthy();
     expect(view.getByText("Cash or UPI to your captain")).toBeTruthy();
   });
 });

@@ -1,4 +1,4 @@
-import { COLOR_TOKENS } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, PALETTE } from "@vsolve/mobile-ui";
 import { LocateFixed } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -11,7 +11,9 @@ import { useReduceMotion } from "../use-reduce-motion";
 import { CaptainMarker } from "./CaptainMarker";
 import { PulseRings } from "./PulseRings";
 
-export const ROUTE_BLUE = "#2563EB";
+// The preview's ink route on a white road edge (docs/rides-v3/DECISIONS.md V12).
+export const ROUTE_INK = PALETTE.navy[800];
+const ROUTE_EDGE = PALETTE.warm[0];
 /** How long the camera takes to catch up with the captain after each position. */
 const FOLLOW_MS = 1000;
 
@@ -73,9 +75,10 @@ export function RideMap({ ride }: { ride: Ride }) {
         initialRegion={{ ...pickup, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
       >
         {captain === null && ride.state === "SEARCHING" ? <PulseRings center={pickup} reduceMotion={reduceMotion} /> : null}
-        <Marker coordinate={pickup} title="Pickup" pinColor="green" />
-        {drop ? <Marker coordinate={drop} title="Drop" pinColor="red" /> : null}
-        {route.length > 1 ? <Polyline coordinates={route} strokeColor={ROUTE_BLUE} strokeWidth={4} /> : null}
+        <Marker coordinate={pickup} title="Pickup" pinColor={COLOR_TOKENS.success} />
+        {drop ? <Marker coordinate={drop} title="Drop" pinColor={COLOR_TOKENS.action} /> : null}
+        {route.length > 1 ? <Polyline coordinates={route} strokeColor={ROUTE_EDGE} strokeWidth={9} /> : null}
+        {route.length > 1 ? <Polyline coordinates={route} strokeColor={ROUTE_INK} strokeWidth={5} /> : null}
         {position ? <CaptainMarker position={position} vehicleType={ride.vehicle_type} reduceMotion={reduceMotion} /> : null}
       </MapView>
       {captain && !following ? (
