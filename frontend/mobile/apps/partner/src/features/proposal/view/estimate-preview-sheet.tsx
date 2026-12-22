@@ -21,9 +21,9 @@ export function EstimatePreviewSheet({
   vendorName,
   materialList = [],
   partnerTurnkey = false,
-  title = "As the customer sees it",
-  description = "This is the page they compare against the other estimates.",
-  closeLabel = "Back to editing",
+  title: titleProp,
+  description: descriptionProp,
+  closeLabel: closeLabelProp,
 }: {
   open: boolean;
   onClose: () => void;
@@ -40,10 +40,13 @@ export function EstimatePreviewSheet({
   closeLabel?: string;
 }) {
   const t = useT();
+  const title = titleProp ?? t("proposal.screens.sheet.title");
+  const description = descriptionProp ?? t("proposal.screens.sheet.description");
+  const closeLabel = closeLabelProp ?? t("proposal.screens.sheet.close");
   const lines =
     draft.mode === "ITEM_WISE"
-      ? draft.itemLines.map((line) => ({ title: line.title || "Untitled", note: `${line.quantity} × ${formatMoney(line.ratePaise ?? 0)}`, amount: itemLineAmount(line) }))
-      : draft.labourLines.map((line) => ({ title: line.team ? `${line.role} — ${line.team}` : line.role || "Untitled", note: `${line.memberCount} people × ${line.dayCount} days × ${formatMoney(line.ratePaisePerDay ?? 0)}/day`, amount: labourLineAmount(line) }));
+      ? draft.itemLines.map((line) => ({ title: line.title || t("proposal.screens.sheet.untitled"), note: `${line.quantity} × ${formatMoney(line.ratePaise ?? 0)}`, amount: itemLineAmount(line) }))
+      : draft.labourLines.map((line) => ({ title: line.team ? `${line.role} — ${line.team}` : line.role || t("proposal.screens.sheet.untitled"), note: t("proposal.screens.sheet.labourNote", { members: line.memberCount, days: line.dayCount, rate: formatMoney(line.ratePaisePerDay ?? 0) }), amount: labourLineAmount(line) }));
   const first = draft.installments[0] ?? null;
   const firstDue = preview?.stages[0]?.total_due_paise ?? first?.amountPaise ?? null;
   const hasDiscount = (preview?.discount_paise ?? 0) > 0;
@@ -58,19 +61,21 @@ export function EstimatePreviewSheet({
             <View className="mt-2 flex-row flex-wrap items-center gap-x-3 gap-y-1">
               <Text className="text-sm text-surface/60 line-through">{formatMoney(preview.discount_base_paise ?? 0)}</Text>
               <Text className="text-sm font-bold text-success-200">
-                {preview.discount_bps !== null && preview.discount_bps !== undefined ? `${preview.discount_bps / 100}% off · ` : ""}
-                {t("common.save")}{" "}{formatMoney(preview.discount_paise ?? 0)}
+                {preview.discount_bps !== null && preview.discount_bps !== undefined
+                  ? `${t("proposal.status.percentOff", { percent: preview.discount_bps / 100 })} · `
+                  : ""}
+                {t("proposal.screens.sheet.save", { amount: formatMoney(preview.discount_paise ?? 0) })}
               </Text>
             </View>
           ) : null}
           <View className="mt-3 flex-row gap-3 border-t border-surface/15 pt-3">
             <View className="flex-1">
               <Text className="text-xs uppercase text-surface/60">{t("proposal.screens.sheet.payToStart")}</Text>
-              <Text className="font-bold text-surface">{firstDue ? formatMoney(firstDue) : "Not stated"}</Text>
+              <Text className="font-bold text-surface">{firstDue ? formatMoney(firstDue) : t("proposal.screens.sheet.notStated")}</Text>
             </View>
             <View className="flex-1">
               <Text className="text-xs uppercase text-surface/60">{t("proposal.screens.sheet.timeline")}</Text>
-              <Text className="font-bold text-surface">{draft.installments.at(-1)?.endsOn ? `Ends ${draft.installments.at(-1)!.endsOn}` : "Not dated"}</Text>
+              <Text className="font-bold text-surface">{draft.installments.at(-1)?.endsOn ? t("proposal.screens.sheet.ends", { date: draft.installments.at(-1)!.endsOn! }) : t("proposal.screens.sheet.notDated")}</Text>
             </View>
           </View>
         </View>
@@ -103,7 +108,7 @@ export function EstimatePreviewSheet({
             </View>
           </View>
         </Block>
-        <Block title={`How the price is built${draft.mode === "ITEM_WISE" ? " — item-wise" : draft.mode === "LABOUR_WISE" ? " — labour-wise" : ""}`}>
+        <Block title={draft.mode === "ITEM_WISE" ? t("proposal.screens.sheet.priceBuilt.itemWise") : draft.mode === "LABOUR_WISE" ? t("proposal.screens.sheet.priceBuilt.labourWise") : t("proposal.screens.sheet.priceBuilt")}>
           {lines.map((line, index) => (
             <View key={index} className="flex-row justify-between gap-3 border-b border-line py-1.5">
               <View className="flex-1">
@@ -115,14 +120,14 @@ export function EstimatePreviewSheet({
           ))}
           {draft.otherCharges.map((charge) => (
             <View key={charge.id} className="flex-row justify-between gap-3 border-b border-line py-1.5">
-              <Text className="text-sm text-text">{charge.label || "Named charge"}</Text>
+              <Text className="text-sm text-text">{charge.label || t("proposal.screens.sheet.namedCharge")}</Text>
               <Text className="text-sm font-semibold text-text">{charge.amountPaise === null ? "—" : formatMoney(charge.amountPaise)}</Text>
             </View>
           ))}
           {draft.materialLines.map((material) => (
             <View key={material.id} className="flex-row justify-between gap-3 border-b border-line py-1.5">
               <View className="flex-1">
-                <Text className="text-sm text-text">{material.title || "Material"}</Text>
+                <Text className="text-sm text-text">{material.title || t("proposal.screens.sheet.material")}</Text>
                 <Text className="text-xs text-text-muted">{t("proposal.screens.sheet.materialAdvance")}</Text>
               </View>
               <Text className="text-sm font-semibold text-text">{materialLineAmount(material) === null ? "—" : formatMoney(materialLineAmount(material)!)}</Text>
@@ -130,11 +135,18 @@ export function EstimatePreviewSheet({
           ))}
         </Block>
         {materialList.length > 0 ? (
-          <Block title={partnerTurnkey ? "Materials & finish included" : "What you need to buy"}>
+          <Block title={partnerTurnkey ? t("proposal.screens.sheet.materialsIncluded") : t("proposal.screens.sheet.whatToBuy")}>
             <Text className="text-xs text-text-muted">
               {partnerTurnkey
-                ? "Supplied, installed and managed by the decorator · already inside the estimate"
-                : `${draft.materialBrandTier === "PREMIUM" ? "Premium brands" : draft.materialBrandTier === "STANDARD" ? "Standard brands" : "Any brand"} · you buy these, the estimate covers the work`}
+                ? t("proposal.screens.sheet.turnkeySupplied")
+                : t("proposal.screens.sheet.youBuy", {
+                    tier:
+                      draft.materialBrandTier === "PREMIUM"
+                        ? t("proposal.screens.sheet.tier.premium")
+                        : draft.materialBrandTier === "STANDARD"
+                          ? t("proposal.screens.sheet.tier.standard")
+                          : t("proposal.screens.sheet.tier.any"),
+                  })}
             </Text>
             {materialList.map((row) => (
               <View key={`${row.title}|${row.unit}`} className="flex-row justify-between gap-3 border-b border-line py-1.5">
@@ -153,7 +165,7 @@ export function EstimatePreviewSheet({
             return (
               <View key={row.id} className="flex-row justify-between gap-3 py-1">
                 <View className="flex-1">
-                  <Text className="text-sm text-text">{index + 1}. {row.title || `Stage ${index + 1}`}</Text>
+                  <Text className="text-sm text-text">{index + 1}. {row.title || t("proposal.screens.sheet.stage", { n: index + 1 })}</Text>
                   {row.deliverable ? <Text className="text-xs text-text-muted">{row.deliverable}</Text> : null}
                 </View>
                 <Text className="text-sm font-semibold text-text">{due === null ? "—" : formatMoney(due)}</Text>
@@ -165,11 +177,11 @@ export function EstimatePreviewSheet({
           <View className="flex-row gap-2">
             <View className="flex-1">
               <Text className="text-xs text-text-muted">{t("proposal.screens.sheet.warranty")}</Text>
-              <Text className={cn("text-sm", draft.warrantyTerms.trim() === "" && "text-warning-text")}>{draft.warrantyTerms.trim() || "Not stated"}</Text>
+              <Text className={cn("text-sm", draft.warrantyTerms.trim() === "" && "text-warning-text")}>{draft.warrantyTerms.trim() || t("proposal.screens.sheet.notStated")}</Text>
             </View>
             <View className="flex-1">
               <Text className="text-xs text-text-muted">{t("proposal.screens.sheet.validUntil")}</Text>
-              <Text className={cn("text-sm", draft.validUntil === null && "text-warning-text")}>{draft.validUntil ? draft.validUntil.slice(0, 10) : "No validity given"}</Text>
+              <Text className={cn("text-sm", draft.validUntil === null && "text-warning-text")}>{draft.validUntil ? draft.validUntil.slice(0, 10) : t("proposal.screens.sheet.noValidity")}</Text>
             </View>
           </View>
         </Block>
