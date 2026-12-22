@@ -1,7 +1,7 @@
 import {
   canConfirm,
   emptyEnd,
-  endLine,
+  endExtras,
   guidelineRows,
   handoverCode,
   initialDraft,
@@ -99,9 +99,9 @@ describe("who pays (D9)", () => {
     expect(withMode(withPayer(initialDraft(BOOKER), "SENDER"), "RECEIVE", BOOKER).payer).toBe("SENDER");
   });
 
-  it("says where the money is paid, with the server's fare", () => {
-    expect(payerLine("SENDER", "₹51")).toBe("Sender pays at pickup · ₹51 by cash or UPI to the captain.");
-    expect(payerLine("RECEIVER", "₹51")).toBe("Receiver pays at drop · ₹51 by cash or UPI to the captain.");
+  it("says where the money is paid, and how", () => {
+    expect(payerLine("SENDER")).toBe("Sender pays at pickup · Cash or UPI");
+    expect(payerLine("RECEIVER")).toBe("Receiver pays at drop · Cash or UPI");
   });
 });
 
@@ -174,19 +174,19 @@ describe("limits and guidelines", () => {
   });
 
   it("describes how to meet and where", () => {
-    expect(meetLabel("DOOR")).toBe("Meet at door");
-    expect(meetLabel("CURB")).toBe("Meet at curb");
+    expect(meetLabel("DOOR")).toBe("At door");
+    expect(meetLabel("CURB")).toBe("At curb");
     expect(placeLine({ building: "Sky Towers", unit: "4B" })).toBe("Sky Towers · 4B");
     expect(placeLine({ building: "", unit: " 4B " })).toBe("4B");
     expect(sideRole("pickup")).toBe("Sender");
     expect(sideRole("drop")).toBe("Receiver");
   });
 
-  it("puts one end's address, place and note on one line, leaving out blanks", () => {
-    expect(endLine("Hitec City", { building: " Green Villas ", unit: "", instructions: " Ring twice " })).toBe(
-      "Hitec City · Green Villas · Ring twice",
+  it("puts one end's place and note on one line, leaving out blanks", () => {
+    expect(endExtras({ building: " Green Villas ", unit: "2nd floor", instructions: " Ring twice " })).toBe(
+      "Green Villas · 2nd floor · Ring twice",
     );
-    expect(endLine("Hitec City", { building: "", unit: "", instructions: "" })).toBe("Hitec City");
+    expect(endExtras({ building: "", unit: "", instructions: "" })).toBe("");
   });
 });
 

@@ -4,7 +4,7 @@ import { Button, COLOR_TOKENS, Text, cn, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronRight, Package } from "lucide-react-native";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Package, Pencil, Plus, ShieldCheck } from "lucide-react-native";
 import { useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,10 +14,11 @@ import { bookParcel, findOpenRide, useAvailability, useFareQuotes } from "../que
 import { tripFrom } from "../trip-params";
 import { VEHICLES } from "../vehicles";
 import { useParcelDraft } from "./draft";
+import { EndMark } from "./EndMark";
 import { GuidelinesSheet } from "./GuidelinesSheet";
 import {
   canConfirm,
-  endLine,
+  endExtras,
   isEndComplete,
   limitsText,
   meetLabel,
@@ -31,7 +32,7 @@ import { Toggle } from "./toggle";
 
 /** What agreeing means, said once above the button (D6): there is no tick box. */
 const AGREEMENT =
-  "By confirming, you agree your package follows these guidelines and is not on the prohibited list. Items are not insured.";
+  "By confirming, you agree your package follows the guidelines and contains no prohibited items. Items are not insured.";
 
 function errorText(error: unknown): string {
   const code = isApiRequestError(error) ? error.code : null;
@@ -41,64 +42,83 @@ function errorText(error: unknown): string {
   return describeError(error, "mutation").message;
 }
 
-/** The preview's white card. */
-function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <View className={cn("rounded-2xl border border-line bg-surface p-4", className)}>{children}</View>;
+/** The preview's white panel. */
+function Panel({ children, className }: { children: ReactNode; className?: string }) {
+  return <View className={cn("rounded-[20px] border border-line bg-surface p-4 shadow-sm", className)}>{children}</View>;
 }
 
-/** The pickup's green dot or the drop's orange square, as on the search and tracking screens. */
-function EndMark({ side }: { side: Side }) {
-  return side === "pickup" ? (
-    <View className="h-3 w-3 rounded-full border-2 border-success bg-success-surface" />
-  ) : (
-    <View className="h-3 w-3 rounded-sm bg-action" />
+/** A panel's title, with a link or a value at the right. */
+function PanelTitle({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <View className="flex-row items-center justify-between gap-2">
+      <Text accessibilityRole="header" className="flex-1 text-lg font-extrabold text-text">
+        {title}
+      </Text>
+      {children}
+    </View>
   );
 }
 
 /**
- * One end of the trip as one tap target, as in the preview: Sender or Receiver and how to meet,
- * the name (or Add contact), the phone, then the address, building, unit and note on one line.
+ * One end of the trip as one tap target, as in the preview: Sender or Receiver and where to meet,
+ * the address, then the saved name and number and the building, unit and note, with Edit or Add.
  */
 function EndRow({ side, end, address, onPress }: { side: Side; end: ParcelEnd; address: string; onPress: () => void }) {
   const complete = isEndComplete(end);
   const role = sideRole(side);
+  const meet = meetLabel(end.meet_at);
   const name = end.name.trim();
-  const details = endLine(address, end);
+  const extras = endExtras(end);
+  const action = `${complete ? "Edit" : "Add"} ${role.toLowerCase()} details`;
+  const said = [meet, address, complete ? `${name}, +91 ${end.phone}` : null, extras || null].filter(Boolean).join(", ");
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${role}: ${name || "Add contact"}, ${details}. ${complete ? "Edit" : "Add"}`}
+      accessibilityLabel={`${action}. ${said}`}
       onPress={onPress}
-      className="min-h-touch flex-row items-center gap-3 py-1 active:opacity-70"
+      className="min-h-touch flex-row gap-3 active:opacity-70"
     >
-      <View className="w-3 items-center self-start pt-1.5">
+      {/* The dashed line runs from the pickup's mark down to the drop's, as in the preview. */}
+      <View className="w-3 items-center">
+        <View className={side === "drop" ? "h-3.5 border-l border-dashed border-line-strong" : "h-3.5"} />
         <EndMark side={side} />
+        {side === "pickup" ? <View className="flex-1 border-l border-dashed border-line-strong" /> : null}
       </View>
-      <View className="flex-1 gap-0.5">
-        <Text className="text-sm text-text-muted">{`${role} · ${meetLabel(end.meet_at)}`}</Text>
-        <Text className={name ? "text-base font-bold text-text" : "text-base font-bold text-text-muted"}>
-          {name || "Add contact"}
+      <View className="flex-1 gap-1 py-3">
+        <Text className={side === "pickup" ? "text-xs font-bold text-success" : "text-xs font-bold text-action-strong"}>
+          {role}
+          <Text className="font-normal text-text-muted">{` · ${meet}`}</Text>
         </Text>
-        {end.phone ? <Text className="text-sm text-text-muted">{`+91 ${end.phone}`}</Text> : null}
-        <Text className="text-sm text-text-muted">{details}</Text>
+        <Text className="text-base font-bold text-text">{address}</Text>
+        {complete ? (
+          <Text className="text-xs font-semibold text-text-secondary">
+            {name}
+            <Text className="font-normal text-text-muted">{` · +91 ${end.phone}`}</Text>
+          </Text>
+        ) : null}
+        {extras ? <Text className="text-xs text-text-muted">{extras}</Text> : null}
       </View>
-      {complete ? (
-        <View className="rounded-full bg-info-surface px-3 py-1.5">
-          <Text className="text-xs font-bold text-text-link">Edit</Text>
-        </View>
-      ) : (
-        <View className="rounded-full bg-action-surface px-3.5 py-2">
-          <Text className="text-sm font-bold text-text">Add</Text>
-        </View>
-      )}
+      <View className="py-3">
+        {complete ? (
+          <View className="mt-2 min-h-8 flex-row items-center gap-1 rounded-xl bg-info-surface px-2.5">
+            <Pencil size={13} color={COLOR_TOKENS.textLink} />
+            <Text className="text-xs font-bold text-text-link">Edit</Text>
+          </View>
+        ) : (
+          <View className="mt-2 min-h-8 flex-row items-center gap-1 rounded-xl bg-action-surface px-2.5">
+            <Plus size={13} color={COLOR_TOKENS.actionStrong} />
+            <Text className="text-xs font-bold text-action-strong">Add</Text>
+          </View>
+        )}
+      </View>
     </Pressable>
   );
 }
 
 /**
- * Review parcel (V3 preview): sending or receiving, both ends, the vehicle, who pays, PIN
- * confirmation and the package guidelines, then Confirm with the server's fare on the button
- * (§5.2, item 4). The prices, the limits and the prohibited list all come from the server.
+ * Review parcel (V3 preview): sending or receiving, the trip with both ends and the vehicle, who
+ * pays and the delivery PIN, the package guidelines, then Confirm with the server's fare on the
+ * button (§5.2, item 4). The prices, the limits and the prohibited list all come from the server.
  */
 export function ParcelReviewScreen() {
   const router = useRouter();
@@ -197,44 +217,47 @@ export function ParcelReviewScreen() {
           label="Sending or receiving"
           value={draft.mode}
           options={[
-            { value: "SEND", label: "I'm sending" },
-            { value: "RECEIVE", label: "I'm receiving" },
+            { value: "SEND", label: "I'm sending", icon: ArrowUpRight },
+            { value: "RECEIVE", label: "I'm receiving", icon: ArrowDownLeft },
           ]}
           onChange={setMode}
         />
 
-        <Card className="gap-3">
-          <View className="flex-row items-center justify-between gap-3">
-            <Text className="text-base font-extrabold text-text">Trip details</Text>
+        <Panel className="pb-0">
+          <PanelTitle title="Trip details">
             <Pressable
               accessibilityRole="link"
               onPress={editRoute}
-              className="min-h-touch justify-center px-1 active:opacity-70"
+              className="min-h-touch flex-row items-center gap-1.5 px-1 active:opacity-70"
             >
+              <Pencil size={15} color={COLOR_TOKENS.textLink} />
               <Text className="text-sm font-bold text-text-link">Edit route</Text>
             </Pressable>
+          </PanelTitle>
+          <View className="mb-1.5 mt-1">
+            <EndRow side="pickup" end={draft.pickup} address={trip.pickup.address} onPress={() => edit("pickup")} />
+            <View className="ml-6 h-px bg-line" />
+            <EndRow side="drop" end={draft.drop} address={trip.drop.address} onPress={() => edit("drop")} />
           </View>
-          <EndRow side="pickup" end={draft.pickup} address={trip.pickup.address} onPress={() => edit("pickup")} />
-          <View className="h-px bg-line" />
-          <EndRow side="drop" end={draft.drop} address={trip.drop.address} onPress={() => edit("drop")} />
-          <View className="h-px bg-line" />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${vehicleName}, ${limits}. Change vehicle`}
+            accessibilityLabel={`Change vehicle. ${vehicleName}, ${limits}`}
             onPress={() => router.back()}
-            className="min-h-touch flex-row items-center gap-3 active:opacity-70"
+            className="-mx-4 min-h-16 flex-row items-center gap-3 rounded-b-[19px] border-t border-line bg-canvas px-4 py-2.5 active:opacity-70"
           >
-            <Image source={VEHICLE_ART[quote.vehicle_type]} contentFit="contain" style={{ width: 56, aspectRatio: ART_RATIO }} />
+            <Image source={VEHICLE_ART[quote.vehicle_type]} contentFit="contain" style={{ width: 53, aspectRatio: ART_RATIO }} />
             <View className="flex-1">
               <Text className="text-base font-bold text-text">{vehicleName}</Text>
-              <Text className="text-sm text-text-muted">{limits}</Text>
+              <Text className="text-xs text-text-muted">{limits}</Text>
             </View>
-            <ChevronRight size={20} color={COLOR_TOKENS.textMuted} />
+            <ChevronRight size={17} color={COLOR_TOKENS.textMuted} />
           </Pressable>
-        </Card>
+        </Panel>
 
-        <Card className="gap-3">
-          <Text className="text-base font-extrabold text-text">Who pays?</Text>
+        <Panel className="gap-2.5">
+          <PanelTitle title="Who pays?">
+            <Text className="text-lg font-extrabold text-text">{fare}</Text>
+          </PanelTitle>
           <Toggle
             label="Who pays"
             value={draft.payer}
@@ -244,49 +267,48 @@ export function ParcelReviewScreen() {
             ]}
             onChange={setPayer}
           />
-          <Text className="text-sm text-text-muted">{payerLine(draft.payer, fare)}</Text>
-        </Card>
-
-        <Card className="flex-row items-center gap-3">
-          <View className="flex-1 gap-0.5">
-            <Text className="text-base font-extrabold text-text">PIN confirmation</Text>
-            <Text className="text-sm text-text-muted">Verify delivery with a 4-digit PIN.</Text>
-          </View>
-          <Switch
-            accessibilityLabel="PIN confirmation"
-            value={draft.pinRequired}
-            onValueChange={setPinRequired}
-            trackColor={{ false: COLOR_TOKENS.line, true: COLOR_TOKENS.action }}
-            thumbColor={COLOR_TOKENS.white}
-            ios_backgroundColor={COLOR_TOKENS.line}
-          />
-        </Card>
-
-        <Card className="py-2">
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setGuideOpen(true)}
-            className="min-h-touch flex-row items-center gap-3 active:opacity-70"
-          >
-            <View className="h-9 w-9 items-center justify-center rounded-full bg-surface-sunken">
-              <Package size={19} color={COLOR_TOKENS.textMuted} />
-            </View>
-            <View className="flex-1">
-              <Text className="text-base font-bold text-text">Package guidelines</Text>
-              <Text className="text-sm text-text-muted">
-                {["Sealed", valueCap !== undefined ? `Up to ${formatMoney(valueCap)}` : null, "Prohibited items"]
-                  .filter(Boolean)
-                  .join(" · ")}
+          <Text className="text-xs text-text-muted">{payerLine(draft.payer)}</Text>
+          <View className="my-1 h-px bg-line" />
+          <View className="flex-row items-center gap-3">
+            <ShieldCheck size={20} color={COLOR_TOKENS.textSecondary} />
+            <View className="flex-1 gap-0.5">
+              <Text className="text-base font-bold text-text">Delivery PIN</Text>
+              <Text className="text-xs text-text-muted">
+                {draft.pinRequired ? "Receiver confirms with a 4-digit PIN" : "No PIN needed at delivery"}
               </Text>
             </View>
-            <ChevronRight size={20} color={COLOR_TOKENS.textMuted} />
-          </Pressable>
-        </Card>
+            <Switch
+              accessibilityLabel="Delivery PIN"
+              value={draft.pinRequired}
+              onValueChange={setPinRequired}
+              trackColor={{ false: COLOR_TOKENS.line, true: COLOR_TOKENS.action }}
+              thumbColor={COLOR_TOKENS.white}
+              ios_backgroundColor={COLOR_TOKENS.line}
+            />
+          </View>
+        </Panel>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setGuideOpen(true)}
+          className="min-h-touch flex-row items-center gap-2.5 rounded-[20px] border border-line bg-surface p-4 shadow-sm active:opacity-70"
+        >
+          <Package size={20} color={COLOR_TOKENS.textSecondary} />
+          <View className="flex-1 gap-0.5">
+            <Text className="text-base font-bold text-text">Package guidelines</Text>
+            <Text className="text-xs text-text-muted">
+              {[valueCap !== undefined ? `Value limit ${formatMoney(valueCap)}` : null, "Prohibited items"]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+          </View>
+          <ChevronRight size={17} color={COLOR_TOKENS.textMuted} />
+        </Pressable>
       </ScrollView>
 
       <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="gap-2 border-t border-line bg-surface px-4 pt-3">
         <Text className="text-center text-xs text-text-muted">
-          {ready ? AGREEMENT : "Add a valid name and phone for both contacts."}
+          {ready ? AGREEMENT : `Add ${isEndComplete(draft.pickup) ? "receiver" : "sender"} details to continue.`}
         </Text>
         {book.isError ? (
           <Text accessibilityRole="alert" className="text-center text-sm text-danger-text">

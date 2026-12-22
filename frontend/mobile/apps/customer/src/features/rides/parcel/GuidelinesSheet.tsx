@@ -30,7 +30,7 @@ export function GuidelinesSheet({
   onRetry?: () => void;
 }) {
   const [listOpen, setListOpen] = useState(false);
-  const ready = availability !== undefined && availability.parcel.length > 0;
+  const ready = availability !== undefined;
 
   return (
     <Sheet
@@ -45,19 +45,25 @@ export function GuidelinesSheet({
     >
       {ready ? (
         <View className="gap-3 py-2">
-          <View className="rounded-2xl border border-line bg-surface px-4">
-            {guidelineRows(availability.parcel, (type) => VEHICLES[type as keyof typeof VEHICLES]?.name ?? type).map(
-              (row, index) => (
-                <View
-                  key={row.vehicle}
-                  className={cn("flex-row items-center justify-between gap-3 py-3", index > 0 && "border-t border-line")}
-                >
-                  <Text className="text-base text-text">{row.vehicle}</Text>
-                  <Text className="flex-shrink text-right text-base font-bold text-text">{row.limits}</Text>
-                </View>
-              ),
-            )}
-          </View>
+          {availability.parcel.length > 0 ? (
+            <View className="rounded-2xl border border-line bg-surface px-4">
+              {guidelineRows(availability.parcel, (type) => VEHICLES[type as keyof typeof VEHICLES]?.name ?? type).map(
+                (row, index) => (
+                  <View
+                    key={row.vehicle}
+                    className={cn("flex-row items-center justify-between gap-3 py-3", index > 0 && "border-t border-line")}
+                  >
+                    <Text className="text-base text-text">{row.vehicle}</Text>
+                    <Text className="flex-shrink text-right text-base font-bold text-text">{row.limits}</Text>
+                  </View>
+                ),
+              )}
+            </View>
+          ) : (
+            <View className="rounded-2xl bg-surface-sunken px-4 py-3">
+              <Text className="text-sm text-text-secondary">No parcel vehicles are available at this pickup.</Text>
+            </View>
+          )}
           <Text className="text-base text-text">
             {`Seal the package securely and have it ready at pickup. Its value must be ${formatMoney(availability.parcel_rules.value_cap_paise)} or less.`}
           </Text>

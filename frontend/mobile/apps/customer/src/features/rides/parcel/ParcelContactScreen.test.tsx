@@ -56,14 +56,14 @@ beforeEach(() => {
 });
 
 describe("the heading and the address", () => {
-  it("asks who is receiving at the drop, and shows the address", async () => {
+  it("is the receiver's page at the drop, with the delivery address", async () => {
     const view = await renderContact();
 
     expect(mockTitles.at(-1)).toBe("Receiver details");
-    expect(view.getByText("Who's receiving the parcel?")).toBeTruthy();
-    expect(view.getByText("Address")).toBeTruthy();
+    expect(view.getByText("Contact")).toBeTruthy();
+    expect(view.getByText("Delivery address")).toBeTruthy();
     expect(view.getByText("Hitec City")).toBeTruthy();
-    expect(view.getByText("How to meet")).toBeTruthy();
+    expect(view.getByText("Where to meet")).toBeTruthy();
   });
 
   it("asks who is sending at the pickup, with the booker already filled in", async () => {
@@ -71,7 +71,8 @@ describe("the heading and the address", () => {
     const view = await renderContact();
 
     expect(mockTitles.at(-1)).toBe("Sender details");
-    expect(view.getByText("Who's sending the parcel?")).toBeTruthy();
+    expect(view.getByText("Pickup address")).toBeTruthy();
+    expect(view.getByLabelText("Full name").props.placeholder).toBe("Sender's name");
     expect(view.getByLabelText("Full name").props.value).toBe("Priya Sharma");
     expect(view.getByLabelText("Mobile number").props.value).toBe("9123456780");
     expect(view.getByText("+91")).toBeTruthy(); // inside the mobile number field
@@ -80,11 +81,13 @@ describe("the heading and the address", () => {
   it("marks the building, unit and instructions optional, and not the name or number", async () => {
     const view = await renderContact();
 
-    expect(view.getByLabelText("Store or building (optional)")).toBeTruthy();
-    expect(view.getByLabelText("Unit or floor (optional)")).toBeTruthy();
-    expect(view.getByLabelText("Instructions for captain (optional)")).toBeTruthy();
-    expect(view.getByLabelText("Full name")).toBeTruthy();
-    expect(view.getByLabelText("Mobile number")).toBeTruthy();
+    expect(view.getByLabelText("Building or store").props.placeholder).toBe("Optional");
+    expect(view.getByLabelText("Unit or floor").props.placeholder).toBe("Optional");
+    expect(view.getByLabelText("Instructions for captain").props.placeholder).toBe(
+      "Gate number, landmark or directions (optional)",
+    );
+    expect(view.getByLabelText("Full name").props.placeholder).toBe("Receiver's name");
+    expect(view.getByLabelText("Mobile number").props.placeholder).toBe("10-digit number");
   });
 });
 
@@ -109,7 +112,7 @@ describe("Save and continue (D8)", () => {
     await fireEvent.changeText(view.getByLabelText("Mobile number"), "98a76 5");
 
     expect(view.getByLabelText("Mobile number").props.value).toBe("98765");
-    expect(view.getByText("Enter a valid 10-digit mobile number.")).toBeTruthy();
+    expect(view.getByText("Enter a 10-digit number starting with 6, 7, 8 or 9.")).toBeTruthy();
   });
 
   it("never lets the phone run past 10 digits", async () => {
@@ -125,10 +128,10 @@ describe("Save and continue (D8)", () => {
 
     await fireEvent.changeText(view.getByLabelText("Full name"), "  Asha Rao ");
     await fireEvent.changeText(view.getByLabelText("Mobile number"), "9876543210");
-    await fireEvent.changeText(view.getByLabelText("Store or building (optional)"), " Green Villas ");
-    await fireEvent.changeText(view.getByLabelText("Unit or floor (optional)"), "2nd floor");
+    await fireEvent.changeText(view.getByLabelText("Building or store"), " Green Villas ");
+    await fireEvent.changeText(view.getByLabelText("Unit or floor"), "2nd floor");
     await fireEvent.press(view.getByLabelText("At curb"));
-    await fireEvent.changeText(view.getByLabelText("Instructions for captain (optional)"), " Ring twice ");
+    await fireEvent.changeText(view.getByLabelText("Instructions for captain"), " Ring twice ");
     await fireEvent.press(view.getByText("Save and continue"));
 
     expect(mockBack).toHaveBeenCalled();
@@ -154,9 +157,9 @@ describe("Save and continue (D8)", () => {
   it("stops the instructions at 120 characters and counts them", async () => {
     const view = await renderContact();
 
-    expect(view.getByLabelText("Instructions for captain (optional)").props.maxLength).toBe(120);
+    expect(view.getByLabelText("Instructions for captain").props.maxLength).toBe(120);
     expect(view.getByText("0/120")).toBeTruthy();
-    await fireEvent.changeText(view.getByLabelText("Instructions for captain (optional)"), "Ring twice");
+    await fireEvent.changeText(view.getByLabelText("Instructions for captain"), "Ring twice");
 
     expect(view.getByText("10/120")).toBeTruthy();
   });

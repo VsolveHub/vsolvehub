@@ -143,11 +143,9 @@ export function toRequest(draft: ParcelDraft): Schemas["ParcelRequestRequest"] {
   };
 }
 
-/** The line under Who pays?, with the fare the server priced (§5.2, item 4; the V3 preview's words). */
-export function payerLine(payer: Payer, fare: string): string {
-  return payer === "SENDER"
-    ? `Sender pays at pickup · ${fare} by cash or UPI to the captain.`
-    : `Receiver pays at drop · ${fare} by cash or UPI to the captain.`;
+/** The line under Who pays? (§5.2, item 4; the V3 preview's words). The fare is beside the title. */
+export function payerLine(payer: Payer): string {
+  return payer === "SENDER" ? "Sender pays at pickup · Cash or UPI" : "Receiver pays at drop · Cash or UPI";
 }
 
 /** "Up to 10 kg · 40 x 30 x 20 cm": the limits are the server's, shown as the server sends them. */
@@ -166,8 +164,9 @@ export function guidelineRows(
   return vehicles.map((item) => ({ vehicle: name(item.vehicle_type), limits: limitsText(item) }));
 }
 
+/** Where the captain meets this end, in the preview's words. */
 export function meetLabel(meetAt: string): string {
-  return meetAt === "DOOR" ? "Meet at door" : "Meet at curb";
+  return meetAt === "DOOR" ? "At door" : "At curb";
 }
 
 /** The building and unit on one line, leaving out whichever is blank. */
@@ -175,9 +174,9 @@ export function placeLine(end: Pick<ParcelEnd, "building" | "unit">): string {
   return [end.building.trim(), end.unit.trim()].filter(Boolean).join(" · ");
 }
 
-/** One end's address, building, unit and note for the captain on one line, as Review lists it. */
-export function endLine(address: string, end: Pick<ParcelEnd, "building" | "unit" | "instructions">): string {
-  return [address.trim(), placeLine(end), end.instructions.trim()].filter(Boolean).join(" · ");
+/** One end's building, unit and note for the captain on one line, under its address on Review. */
+export function endExtras(end: Pick<ParcelEnd, "building" | "unit" | "instructions">): string {
+  return [placeLine(end), end.instructions.trim()].filter(Boolean).join(" · ");
 }
 
 /** "Sender" at the pickup, "Receiver" at the drop: whoever booked it. */

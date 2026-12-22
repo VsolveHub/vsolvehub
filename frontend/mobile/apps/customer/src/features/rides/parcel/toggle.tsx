@@ -1,7 +1,11 @@
-import { SegmentedTrack, Text, segmentStyles } from "@vsolve/mobile-ui";
-import { Pressable } from "react-native";
+import { COLOR_TOKENS, SegmentedTrack, Text, segmentStyles } from "@vsolve/mobile-ui";
+import type { LucideIcon } from "lucide-react-native";
+import { Pressable, View } from "react-native";
 
-/** Two or three choices side by side, one selected: "I'm sending | I'm receiving", "Sender | Receiver". */
+/**
+ * Two or three choices side by side, one selected: "I'm sending | I'm receiving", "Sender |
+ * Receiver". An option may carry the preview's icon before its words.
+ */
 export function Toggle<T extends string>({
   label,
   value,
@@ -10,13 +14,14 @@ export function Toggle<T extends string>({
 }: {
   label: string;
   value: T;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; icon?: LucideIcon }[];
   onChange: (value: T) => void;
 }) {
   return (
     <SegmentedTrack label={label}>
       {options.map((option) => {
         const selected = option.value === value;
+        const Icon = option.icon;
         return (
           <Pressable
             key={option.value}
@@ -26,9 +31,12 @@ export function Toggle<T extends string>({
             onPress={() => onChange(option.value)}
             className={segmentStyles({ selected })}
           >
-            <Text className={selected ? "text-sm font-bold text-text" : "text-sm font-medium text-text-muted"}>
-              {option.label}
-            </Text>
+            <View className="flex-row items-center justify-center gap-1.5">
+              {Icon ? <Icon size={16} color={selected ? COLOR_TOKENS.text : COLOR_TOKENS.textMuted} /> : null}
+              <Text className={selected ? "shrink text-sm font-bold text-text" : "shrink text-sm font-medium text-text-muted"}>
+                {option.label}
+              </Text>
+            </View>
           </Pressable>
         );
       })}
