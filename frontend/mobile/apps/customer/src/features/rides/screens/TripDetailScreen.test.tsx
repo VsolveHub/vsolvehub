@@ -146,6 +146,6 @@ test("a cancelled ride has no rating and says who cancelled", async () => {
   mockRide = ride({ state: "CANCELLED", cancelled_by: "RIDER", captain: null });
   const view = await renderDetail();
 
-  expect(view.getByText("Cancelled")).toBeTruthy();
+  expect(view.getByText("Booking cancelled")).toBeTruthy();
   expect(view.queryByText(/Rate .* now/)).toBeNull();
 });

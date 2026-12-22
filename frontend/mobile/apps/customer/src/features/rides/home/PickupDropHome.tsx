@@ -67,6 +67,13 @@ export function PickupDropHome() {
   const availability = useAvailability(pickup);
   const tabs = serviceTabs(homeAvailability(availability.data));
   const [wanted, setWanted] = useState<ServiceTab>(() => tabFromParam(params.tab));
+  // A screen that sends the rider back here with a tab (Rides history's Plan a ride) opens it,
+  // even though this page is already open.
+  const [tabParam, setTabParam] = useState(params.tab);
+  if (params.tab !== tabParam) {
+    setTabParam(params.tab);
+    if (params.tab) setWanted(tabFromParam(params.tab));
+  }
   const tab = shownTab(wanted, tabs);
   // Both kept while the rider moves between tabs (V6 and the parcel draft decision).
   const [pickupAt, setPickupAt] = useState<Date | null>(null);

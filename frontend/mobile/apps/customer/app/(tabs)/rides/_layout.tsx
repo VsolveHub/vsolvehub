@@ -38,7 +38,7 @@ export default function RidesLayout() {
       <Stack.Screen
         name="history"
         options={{
-          headerTitle: "Your rides",
+          headerTitle: "Your bookings",
         }}
       />
       <Stack.Screen

@@ -179,6 +179,18 @@ test("Rental and Outstation keep today's booking screen under the tabs (V4)", as
   expect(mockWhereTo).toHaveBeenLastCalledWith(expect.objectContaining({ embedded: true, initialTab: "OUTSTATION" }));
 });
 
+test("opens the tab a screen sends it back with, though it is already open", async () => {
+  mockParams = { tab: "PARCEL" };
+  const view = await renderHome();
+  expect(view.getByLabelText("Parcel").props.accessibilityState).toEqual({ selected: true });
+
+  // Rides history's Plan a ride goes back here with the Rides tab.
+  mockParams = { tab: "RIDE" };
+  await view.rerender(<PickupDropHome />);
+
+  expect(view.getByLabelText("Rides").props.accessibilityState).toEqual({ selected: true });
+});
+
 test("a trip still going can be resumed, and the header opens notifications and rides", async () => {
   mockHistory = [{ id: "ride-7", state: "IN_TRIP", kind: "RIDE" }];
 
