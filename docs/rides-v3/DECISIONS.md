@@ -28,6 +28,7 @@ Do not change them back without the owner.
 | V13 | **JavaScript only.** No new native package: the Customer app reaches riders by update. | — |
 | V14 | **Long text wraps** (the app's rule, `ui-guard.mjs` `line-limit`), where the preview cuts it with "…". | — |
 | V15 | **One search screen.** Rides, Parcel, Rental and Outstation share `WhereToScreen`, so its new look (field card, map pin with **Confirm location**, Use current location, Swap locations, a **Continue** that stays on screen but is off until the trip is complete) also reaches the Rental and Outstation search. Their own parts (packages, one way / round trip, return time) keep working as today. "Choose a different drop location." shows when the drop is the pickup, as in the preview; the server's own checks are unchanged. | Refines V4 for the search screen. |
+| V16 | **One choose-ride screen.** Rental and Outstation prices use the same `ChooseRideScreen`, so they get the new rows and Book button too; their own lines (package, extra km, fixed price, km a day) stay as today. Rows show only what the server sends (time, distance, fare, parcel limits): the preview's seat lines ("4 seats · AC") are not shown, as the quote has no such field (V5). The Tempo Traveller keeps its drawn icon until it has a picture (V10). | Refines V4 for the choose-ride screen. |
 
 ## Booked trips: the search line
 
