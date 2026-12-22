@@ -7,8 +7,8 @@ import { Linking, Pressable, ScrollView, View } from "react-native";
 
 import { HOW_DAY_HIRE_WORKS_HREF } from "@/features/crew-offer/model/offer-state";
 import {
-  PROJECT_WORDING,
-  WORKFORCE_WORDING,
+  getProjectWording,
+  getWorkforceWording,
   describeEngagementStatus,
   describeStageStatus,
   stageTitle,
@@ -73,7 +73,7 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
   const t = useT();
   const router = useRouter();
   const [problemOpen, setProblemOpen] = useState(false);
-  const status = describeEngagementStatus(engagement, WORKFORCE_WORDING);
+  const status = describeEngagementStatus(engagement, getWorkforceWording(t), t);
   // Only the days that were booked: overtime and add-ons live inside their day, and a stage the
   // server has cancelled (an extra an older build turned into a "day") is not one to name crew for.
   const stages = realDays(orderedStages(engagement).filter((stage) => stage.shift_summary !== null));
@@ -267,8 +267,8 @@ function CrewJobSummary({ engagement }: { readonly engagement: Engagement }) {
 function ProjectJobView({ engagement }: { readonly engagement: Engagement }) {
   const t = useT();
   const router = useRouter();
-  const wording: StageWording = PROJECT_WORDING;
-  const status = describeEngagementStatus(engagement, wording);
+  const wording: StageWording = getProjectWording(t);
+  const status = describeEngagementStatus(engagement, wording, t);
   const stages = orderedStages(engagement);
 
   return (
@@ -297,10 +297,11 @@ function ProjectJobView({ engagement }: { readonly engagement: Engagement }) {
 }
 
 function StageRow({ stage, wording, href }: { readonly stage: EngagementStage; readonly wording: StageWording; readonly href: string | null }) {
+  const t = useT();
   const router = useRouter();
-  const status = describeStageStatus(stage, wording);
+  const status = describeStageStatus(stage, wording, t);
   const scheduled = stage.scheduled_on;
-  const label = [stageTitle(stage, wording), status?.label, scheduled ? shortDate(scheduled) : null, formatMoney(stage.amount_paise)]
+  const label = [stageTitle(stage, wording, t), status?.label, scheduled ? shortDate(scheduled) : null, formatMoney(stage.amount_paise)]
     .filter((part): part is string => part !== null && part !== undefined)
     .join(", ");
   const body = (
@@ -309,7 +310,7 @@ function StageRow({ stage, wording, href }: { readonly stage: EngagementStage; r
         <Pictogram name={isMaterialAdvance(stage) ? "price" : STAGE_PICTOGRAM[stage.status]} size="lg" />
       </View>
       <View className="min-w-0 flex-1 flex-col gap-0.5">
-        <Text className="text-[0.9375rem] font-semibold leading-snug text-text">{stageTitle(stage, wording)}</Text>
+        <Text className="text-[0.9375rem] font-semibold leading-snug text-text">{stageTitle(stage, wording, t)}</Text>
         <Text className="text-xl font-extrabold leading-none tracking-[-0.02em] text-text">{formatMoney(stage.amount_paise)}</Text>
         <View className="min-w-0 flex-row items-center gap-3">
           {status ? <Text className="text-xs font-bold uppercase tracking-[0.04em] text-text-muted">{status.label}</Text> : null}
