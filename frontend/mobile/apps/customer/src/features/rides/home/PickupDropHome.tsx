@@ -2,7 +2,7 @@
 // where the server says it runs. Rides and Parcel are the preview's screens; Rental and Outstation
 // show today's booking screen until their own phase.
 import { getCurrentPosition, useAuthStore, useReverseGeocode } from "@vsolve/mobile-core";
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, useKeyboardHeight } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, Bell, History, MapPin } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -88,10 +88,14 @@ export function PickupDropHome() {
   const open = history.data?.results.find((ride) => isOpenRide(ride.state)) ?? null;
   const unread = useUnreadNotificationCount(signedIn);
   const badge = unreadBadgeDisplay(unread.data?.unread ?? null);
+  // Typing a Rental or Outstation place, the search takes the whole screen, as its own page does:
+  // the header and the tabs fold away until the keyboard closes, so the matches are not pushed off.
+  const keyboardOpen = useKeyboardHeight() > 0;
+  const searching = keyboardOpen && tab !== null && tab !== "RIDE" && tab !== "PARCEL";
 
   return (
     <View style={{ paddingTop: insets.top }} className="flex-1 bg-surface">
-      <View className="flex-row items-center gap-1 px-4 py-2">
+      <View style={searching ? { display: "none" } : undefined} className="flex-row items-center gap-1 px-4 py-2">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back to home"
@@ -132,7 +136,7 @@ export function PickupDropHome() {
         </Pressable>
       </View>
 
-      {tabs.length > 1 && tab ? <ServiceTabBar tabs={tabs} selected={tab} onSelect={setWanted} /> : null}
+      {!searching && tabs.length > 1 && tab ? <ServiceTabBar tabs={tabs} selected={tab} onSelect={setWanted} /> : null}
 
       {tab === null ? (
         <View className="flex-1 items-center justify-center gap-3 px-6">

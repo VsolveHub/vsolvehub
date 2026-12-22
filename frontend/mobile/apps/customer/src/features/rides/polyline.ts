@@ -48,3 +48,33 @@ export function routeRegion(route: LatLng[]): {
     longitudeDelta: Math.max((maxLng - minLng) * 1.5, 0.01),
   };
 }
+
+/**
+ * A route drawn into a `width` x `height` box, as points in that box: a list row's picture of the
+ * trip with no map under it. East-west distances shrink by the latitude, as on a map, the route
+ * keeps its shape and sits in the middle with `pad` around it, and a route with no length is a dot.
+ */
+export function sketchRoute(
+  route: LatLng[],
+  width: number,
+  height: number,
+  pad: number,
+): { x: number; y: number }[] {
+  if (route.length === 0 || width <= 2 * pad || height <= 2 * pad) return [];
+  const midLat = (Math.min(...route.map((p) => p.latitude)) + Math.max(...route.map((p) => p.latitude))) / 2;
+  const squeeze = Math.cos((midLat * Math.PI) / 180);
+  const flat = route.map((p) => ({ x: p.longitude * squeeze, y: -p.latitude }));
+  const xs = flat.map((p) => p.x);
+  const ys = flat.map((p) => p.y);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const spanX = maxX - minX;
+  const spanY = maxY - minY;
+  const room = Math.min(
+    spanX > 0 ? (width - 2 * pad) / spanX : Infinity,
+    spanY > 0 ? (height - 2 * pad) / spanY : Infinity,
+  );
+  const scale = Number.isFinite(room) ? room : 0;
+  const offsetX = (width - spanX * scale) / 2;
+  const offsetY = (height - spanY * scale) / 2;
+  return flat.map((p) => ({ x: offsetX + (p.x - minX) * scale, y: offsetY + (p.y - minY) * scale }));
+}

@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/session/view/site-header.tsx (header and bottom bar).
 import { useAuthStore, useMobileLogout } from "@vsolve/mobile-core";
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, useKeyboardHeight } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useGlobalSearchParams, usePathname, useRouter, useSegments, Slot } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -46,6 +46,9 @@ const ASSISTANT_HIDDEN_PREFIXES = ["/cart", "/checkout", "/login", "/signup", "/
 export default function TabsLayout() {
   const isDesktop = useIsDesktop();
   const insets = useSafeAreaInsets();
+  // While the keyboard is open the bottom bar steps aside, as a phone's tab bar does, so a page's
+  // search results and fields keep the room above the keyboard.
+  const keyboardOpen = useKeyboardHeight() > 0;
   const rawPathname = usePathname();
   const pathname = rawPathname.replace(/\/\([^)]+\)/g, "");
   const segments = useSegments();
@@ -438,7 +441,7 @@ export default function TabsLayout() {
       ) : null}
 
       {/* Bottom Tab Bar (Mobile Only) */}
-      {!isDesktop && !chrome.hideMobileFooter ? (
+      {!isDesktop && !chrome.hideMobileFooter && !keyboardOpen ? (
         <View
           className="select-none overflow-visible border-t border-line/80 bg-site-page shadow-lg"
           style={{ paddingBottom: insets.bottom, overflow: "visible" }}

@@ -2,7 +2,7 @@ import { Badge, Button, COLOR_TOKENS, ErrorState, SegmentedTrack, Text, formatMo
 import { describeError } from "@vsolve/query/native";
 import { Image } from "expo-image";
 import { Stack, useRouter } from "expo-router";
-import { CalendarDays, ChevronRight, History } from "lucide-react-native";
+import { CalendarDays, ChevronRight, RotateCw } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from "react-native";
 
@@ -158,7 +158,7 @@ export function RideHistoryScreen() {
             onPress={refresh}
             className="min-h-touch min-w-touch items-center justify-center active:opacity-70"
           >
-            <History size={22} color={COLOR_TOKENS.text} />
+            <RotateCw size={21} color={COLOR_TOKENS.text} />
           </Pressable>
         ),
       }}

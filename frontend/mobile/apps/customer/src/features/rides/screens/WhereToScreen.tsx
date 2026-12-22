@@ -8,7 +8,7 @@ import {
   type PlacePrediction,
   type PlaceSuggestion,
 } from "@vsolve/mobile-core";
-import { Button, COLOR_TOKENS, Text, fluidTextStyle, useFluidType } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Text, fluidTextStyle, useFluidType, useKeyboardHeight } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import * as Crypto from "expo-crypto";
@@ -144,9 +144,26 @@ export function WhereToScreen({
   const question = parcel ? "Where should it go?" : "Where to?";
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardHeight() > 0;
   // The field's text follows the screen's width, as the labels around it do (V24).
   const fieldSize = fluidTextStyle("text-base", undefined, useFluidType())?.fontSize;
   const mapRef = useRef<MapView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Android scrolls the page to keep a focused field above the keyboard and leaves it there when the
+  // keyboard closes, so the fields stayed up under the header until the rider dragged the page down.
+  // With the keyboard gone the page goes back to its top: the fields, with what was just picked.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // After the footer is back and the page has its full height, or the scroll is undone by the resize.
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 150);
+    });
+    return () => {
+      clearTimeout(timer);
+      hide.remove();
+    };
+  }, []);
   const reverse = useReverseGeocode();
 
   const [pickup, setPickup] = useState<Place | null>(initialPickup);
@@ -601,6 +618,36 @@ export function WhereToScreen({
 
   const activeName = active === "pickup" ? "pickup" : "drop-off";
 
+  const typed = active !== null && query.trim() !== "";
+  const shortcuts = (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Set location on map"
+        onPress={openMap}
+        className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+      >
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-action-surface">
+          <MapIcon size={20} color={SIGNAL} />
+        </View>
+        <Text className="flex-1 text-base font-semibold text-text">Set location on map</Text>
+        <ChevronRight size={18} color={MUTED} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Use current location"
+        onPress={() => void locateMe()}
+        className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+      >
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-action-surface">
+          <LocateFixed size={20} color={SIGNAL} />
+        </View>
+        <Text className="flex-1 text-base font-semibold text-text">Use current location</Text>
+        <ChevronRight size={18} color={MUTED} />
+      </Pressable>
+    </>
+  );
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -627,6 +674,7 @@ export function WhereToScreen({
       {/* Everything under the header scrolls, as the preview's search page, so a short phone or
           large text never pushes Continue off the screen; only the footer stays. */}
       <ScrollView
+        ref={scrollRef}
         className="flex-1"
         // Inside the home's tab, the space above the card is the scroller's, so its shadow shows.
         contentContainerClassName={embedded ? "pb-2 pt-2" : "pb-2"}
@@ -815,30 +863,7 @@ export function WhereToScreen({
             </View>
           ) : null}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Set location on map"
-            onPress={openMap}
-            className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
-          >
-            <View className="h-10 w-10 items-center justify-center rounded-full bg-action-surface">
-              <MapIcon size={20} color={SIGNAL} />
-            </View>
-            <Text className="flex-1 text-base font-semibold text-text">Set location on map</Text>
-            <ChevronRight size={18} color={MUTED} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Use current location"
-            onPress={() => void locateMe()}
-            className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
-          >
-            <View className="h-10 w-10 items-center justify-center rounded-full bg-action-surface">
-              <LocateFixed size={20} color={SIGNAL} />
-            </View>
-            <Text className="flex-1 text-base font-semibold text-text">Use current location</Text>
-            <ChevronRight size={18} color={MUTED} />
-          </Pressable>
+          {typed ? null : shortcuts}
 
           {active && !showResults && query.trim() !== "" ? (
             <Text className="px-4 py-3 text-sm text-text-muted">
@@ -958,38 +983,44 @@ export function WhereToScreen({
               </View>
             )
           ) : null}
+
+          {/* With a place typed, the matches come first and these two follow them. */}
+          {typed ? shortcuts : null}
         </View>
       </ScrollView>
 
-      <View
-        // The app's bottom bar sits under the home's tabs and takes the safe area there.
-        style={{ paddingBottom: embedded ? 12 : insets.bottom + 12 }}
-        className="gap-1 border-t border-line bg-surface px-4 pt-3"
-      >
-        <Button
-          variant="secondary"
-          size="xl"
-          labelSize="lg"
-          block
-          disabled={!ready}
-          onPress={next}
-          accessibilityLabel="Continue"
-          icon={null}
-          className="rounded-2xl"
+      {/* While the keyboard is open the matches take the room: Continue comes back with a place. */}
+      {keyboardOpen ? null : (
+        <View
+          // The app's bottom bar sits under the home's tabs and takes the safe area there.
+          style={{ paddingBottom: embedded ? 12 : insets.bottom + 12 }}
+          className="gap-1 border-t border-line bg-surface px-4 pt-3"
         >
-          Continue
-        </Button>
-        {embedded ? null : (
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push("/rides/history" as never)}
-            className="min-h-touch flex-row items-center justify-center gap-2 active:opacity-70"
+          <Button
+            variant="secondary"
+            size="xl"
+            labelSize="lg"
+            block
+            disabled={!ready}
+            onPress={next}
+            accessibilityLabel="Continue"
+            icon={null}
+            className="rounded-2xl"
           >
-            <History size={16} color={COLOR_TOKENS.textLink} />
-            <Text className="text-sm font-bold text-text-link">Your rides</Text>
-          </Pressable>
-        )}
-      </View>
+            Continue
+          </Button>
+          {embedded ? null : (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => router.push("/rides/history" as never)}
+              className="min-h-touch flex-row items-center justify-center gap-2 active:opacity-70"
+            >
+              <History size={16} color={COLOR_TOKENS.textLink} />
+              <Text className="text-sm font-bold text-text-link">Your rides</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
 
       {limits ? (
         <LaterSheet

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { Keyboard } from "react-native";
 
 import { WhereToScreen } from "./WhereToScreen";
 
@@ -499,5 +500,57 @@ describe("the preview's search page", () => {
     await fireEvent.press(view.getByLabelText("Continue"));
     const [target] = mockPush.mock.calls[0] ?? [];
     expect(target.params.dropLat).toBe("17.9");
+  });
+});
+
+describe("with the keyboard open", () => {
+  /** Keyboard events the test sends itself, to every listener (the page and the kit both listen). */
+  function fakeKeyboard() {
+    const handlers: Record<string, ((event?: unknown) => void)[]> = {};
+    const spy = jest.spyOn(Keyboard, "addListener").mockImplementation(((event: string, handler: (event?: unknown) => void) => {
+      (handlers[event] ??= []).push(handler);
+      return {
+        remove: () => {
+          handlers[event] = (handlers[event] ?? []).filter((each) => each !== handler);
+        },
+      };
+    }) as unknown as typeof Keyboard.addListener);
+    const send = (names: string[], event?: unknown) =>
+      act(async () => {
+        for (const name of names) for (const handler of handlers[name] ?? []) handler(event);
+      });
+    return {
+      spy,
+      open: () => send(["keyboardWillShow", "keyboardDidShow"], { endCoordinates: { height: 300 } }),
+      close: () => send(["keyboardWillHide", "keyboardDidHide"]),
+    };
+  }
+
+  it("puts Continue away so the matches have the room, and brings it back when the keyboard closes", async () => {
+    const keyboard = fakeKeyboard();
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
+
+    await keyboard.open();
+    expect(view.queryByLabelText("Continue")).toBeNull();
+    expect(view.queryByLabelText("Your rides")).toBeNull();
+
+    await keyboard.close();
+    expect(view.getByLabelText("Continue")).toBeTruthy();
+    keyboard.spy.mockRestore();
+  });
+
+  it("lists the matches straight under the fields once a place is typed", async () => {
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+    const page = () => JSON.stringify(view.toJSON());
+    // Before typing, the two shortcuts come first.
+    expect(page().indexOf("Set location on map")).toBeGreaterThan(-1);
+
+    await fireEvent.press(view.getByLabelText("Where to?"));
+    await fireEvent.changeText(view.getByLabelText("Where to?"), "Kapil");
+    await waitFor(() => expect(view.getByText("Kapil Towers")).toBeTruthy());
+
+    expect(page().indexOf("Kapil Towers")).toBeLessThan(page().indexOf("Set location on map"));
   });
 });
