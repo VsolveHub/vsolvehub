@@ -1,12 +1,12 @@
 // Ported from frontend/apps/partner/features/application/view/about-step.tsx
-import { useTranslator, Text, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
+import { FluidTextInput, MAX_FONT_SCALE, Text, useT, useTranslator } from "@vsolve/mobile-ui";
 import { useQuery } from "@tanstack/react-query";
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
 import { bandForYears, bands, experienceLabel } from "@vsolve/query/partner-preferences";
 import { Choice } from "./choice";
 import { useEffect, useRef } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { useApplyDock } from "../model/dock-context";
 import { isListingTrack } from "../model/steps";
@@ -68,7 +68,7 @@ export function AboutStep() {
         <Text style={styles.label}>
           {t("apply.about.fullName.label")}{" "}<Text style={styles.requiredAsterisk}>*</Text>
         </Text>
-        <TextInput
+        <FluidTextInput
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           onFocus={scrollFieldIntoView}
           autoComplete="name"
@@ -106,7 +106,7 @@ export function AboutStep() {
           {isListing ? "About you (optional)" : "About Your Work (Bio)"}{" "}
           <Text style={styles.optionalText}>{t("ui.serviceRating.optional")}</Text>
         </Text>
-        <TextInput
+        <FluidTextInput
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           onFocus={scrollFieldIntoView}
           multiline

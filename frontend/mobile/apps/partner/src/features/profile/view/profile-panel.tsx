@@ -3,19 +3,20 @@ import { ServicePreferences } from "./service-preferences";
 import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { describeError } from "@vsolve/query/native";
 import {
-  useTranslator,
   Button,
   Card,
+  cn,
   COLOR_TOKENS,
   ErrorState,
+  FluidTextInput,
   FontScaleCap,
   PALETTE,
   Skeleton,
   Text,
-  cn,
+  type Translator,
   useMaxFontScale,
   useT,
-  type Translator,
+  useTranslator,
 } from "@vsolve/mobile-ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -46,7 +47,7 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import { useMemo, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { BANK_ACCOUNT_ROUTE } from "@/features/earnings/view/payout-account-card";
 import {
@@ -824,7 +825,7 @@ function SearchBox({
       <View pointerEvents="none" className="absolute left-3 z-10">
         <Search size={15} color={COLOR_TOKENS.textMuted} />
       </View>
-      <TextInput
+      <FluidTextInput
         value={value}
         onChangeText={onChange}
         onFocus={() => setFocused(true)}

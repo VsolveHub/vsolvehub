@@ -3,19 +3,20 @@ import {
   Button,
   COLOR_TOKENS,
   Dialog,
-  QuantityStepper,
-  Text,
-  MAX_FONT_SCALE,
-  useT,
   ErrorAnchor,
   ErrorScrollScope,
+  FluidTextInput,
+  MAX_FONT_SCALE,
+  QuantityStepper,
+  Text,
   useScrollToError,
+  useT,
 } from "@vsolve/mobile-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { Camera, MapPin, Trash2, X } from "lucide-react-native";
 import { useEffect, useState, useRef, type ComponentRef } from "react";
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, View } from "react-native";
 
 import { isApiRequestError } from "@vsolve/api-client";
 import { getCurrentPosition, PlaceSearch, useReverseGeocode } from "@vsolve/mobile-core";
@@ -605,7 +606,7 @@ export function RentalAdSheet({
         {/* Title */}
         <View className="gap-1">
           <Text className="text-xs font-bold text-navy-900">{t("screens.adTitle")}</Text>
-          <TextInput
+          <FluidTextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             placeholder={t("screens.eGBoschGbh226")}
             placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -619,7 +620,7 @@ export function RentalAdSheet({
         <View className="flex-row gap-3">
           <View className="flex-1 gap-1">
             <Text className="text-xs font-bold text-navy-900">{t("screens.dailyRate")}</Text>
-            <TextInput
+            <FluidTextInput
               maxFontSizeMultiplier={MAX_FONT_SCALE}
               placeholder="e.g. 350"
               placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -632,7 +633,7 @@ export function RentalAdSheet({
 
           <View className="flex-1 gap-1">
             <Text className="text-xs font-bold text-navy-900">{t("screens.deposit2")}</Text>
-            <TextInput
+            <FluidTextInput
               maxFontSizeMultiplier={MAX_FONT_SCALE}
               placeholder="e.g. 1500"
               placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -726,7 +727,7 @@ export function RentalAdSheet({
           <View className="gap-2">
             <View className="gap-1">
               <Text className="text-xs font-semibold text-navy-900">{t("screens.shopBuildingStreetLine")}</Text>
-              <TextInput
+              <FluidTextInput
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 placeholder={t("screens.eGShop12AmeerpetCommercial")}
                 placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -739,7 +740,7 @@ export function RentalAdSheet({
             <View className="flex-row gap-2">
               <View className="flex-1 gap-1">
                 <Text className="text-xs font-semibold text-navy-900">{t("screens.localityArea")}</Text>
-                <TextInput
+                <FluidTextInput
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
                   placeholder={t("screens.eGAmeerpet")}
                   placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -750,7 +751,7 @@ export function RentalAdSheet({
               </View>
               <View className="flex-1 gap-1">
                 <Text className="text-xs font-semibold text-navy-900">{t("apply.employer.field.city.label")}</Text>
-                <TextInput
+                <FluidTextInput
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
                   placeholder={t("rentals.ads.cityPlaceholder")}
                   placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -763,7 +764,7 @@ export function RentalAdSheet({
 
             <View className="gap-1">
               <Text className="text-xs font-semibold text-navy-900">{t("rentals.ads.pincode")}</Text>
-              <TextInput
+              <FluidTextInput
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 placeholder={t("screens.6DigitPincode")}
                 placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -862,7 +863,7 @@ export function RentalAdSheet({
                     </ScrollView>
 
                     {otherSelected ? (
-                      <TextInput
+                      <FluidTextInput
                         maxFontSizeMultiplier={MAX_FONT_SCALE}
                         placeholder={`Type ${label.toLowerCase()}`}
                         placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -882,7 +883,7 @@ export function RentalAdSheet({
                   <Text className="text-xs font-bold capitalize text-navy-900">
                     {label} {isRequired ? "*" : ""}
                   </Text>
-                  <TextInput
+                  <FluidTextInput
                     maxFontSizeMultiplier={MAX_FONT_SCALE}
                     value={val}
                     onChangeText={(txt) => setStructuredFields((prev) => ({ ...prev, [key]: txt }))}
@@ -944,7 +945,7 @@ export function RentalAdSheet({
         {/* Description */}
         <View className="gap-1">
           <Text className="text-xs font-bold text-navy-900">{t("rentals.ads.description")}</Text>
-          <TextInput
+          <FluidTextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={description}
             onChangeText={setDescription}

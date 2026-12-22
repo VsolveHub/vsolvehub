@@ -34,7 +34,7 @@ import {
   useAuthStore,
   VersionGate,
 } from "@vsolve/mobile-core";
-import { ConfirmProvider, ErrorState, I18nProvider, ToastProvider, useT } from "@vsolve/mobile-ui";
+import { ConfirmProvider, ErrorState, I18nProvider, ScreenType, ToastProvider, useT } from "@vsolve/mobile-ui";
 import { queryKeys } from "@vsolve/query/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter, type ErrorBoundaryProps } from "expo-router";
@@ -136,6 +136,9 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      {/* Every kit Text and field follows the screen's width, 88% to 115% on phones and tablets,
+          the sizes the screens set in their styles too; the desktop layout keeps its own. */}
+      <ScreenType ownSizes>
       <MobileQueryProvider>
         <I18nProvider locale={locale} catalog={catalogs[locale] ?? catalogs["en-IN"]} source={catalogs["en-IN"]}>
           <ToastProvider>
@@ -155,6 +158,7 @@ export default function RootLayout() {
           </ToastProvider>
         </I18nProvider>
       </MobileQueryProvider>
+      </ScreenType>
     </SafeAreaProvider>
   );
 }

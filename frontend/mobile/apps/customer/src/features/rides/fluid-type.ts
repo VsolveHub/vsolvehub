@@ -3,20 +3,16 @@
 // smaller one and grows on a larger one, within about 88% and 115% of that. Every kit Text on the
 // Rides screens does the same (`FluidType` in the Rides layout); the phone's own text-size setting
 // still applies on top.
-import { fitScale } from "@vsolve/mobile-ui";
-
-/** The preview's phone: at this width every size is the design's own. */
-const DESIGN_WIDTH = 390;
+// The app's own rule (the kit's `ScreenType`) is the same, except that its desktop layout keeps
+// its sizes; Rides follows the preview's phone at every width.
+import { fitScale, phoneTextScale, scaledTextSize } from "@vsolve/mobile-ui";
 
 /** How much this screen's width scales the type: the design's at 390 points, from 88% to 115%. */
-export function widthScale(screenWidth: number): number {
-  return Math.min(1.15, Math.max(0.88, screenWidth / DESIGN_WIDTH));
-}
+export const widthScale = phoneTextScale;
 
 /** A Rides text size on this screen, to a tenth of a point, and never under the app's smallest, 12. */
 export function rideTextSize(points: number, screenWidth: number): number {
-  const scaled = Math.round(points * widthScale(screenWidth) * 10) / 10;
-  return Math.max(Math.min(points, 12), scaled);
+  return scaledTextSize(points, phoneTextScale(screenWidth));
 }
 
 /** `clamp(min, value, max)`, to a tenth of a point. */

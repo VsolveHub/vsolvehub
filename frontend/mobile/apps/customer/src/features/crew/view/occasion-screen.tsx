@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/crew/view/occasion-screen.tsx (its phone layout)
-import { COLOR_TOKENS, Button, Field, Input, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Field, FluidTextInput, Input, MAX_FONT_SCALE, Text } from "@vsolve/mobile-ui";
 import { useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { FieldLabel, MobileScreen, ScreenHeading } from "@/features/booking/view/mobile-screen";
@@ -183,7 +183,7 @@ function ExactGuestCount({ value, onChange }: { value: unknown; onChange: (value
 
   return (
     <View className="mt-3 flex-row flex-wrap items-center gap-2">
-      <TextInput
+      <FluidTextInput
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         autoFocus
         keyboardType="number-pad"

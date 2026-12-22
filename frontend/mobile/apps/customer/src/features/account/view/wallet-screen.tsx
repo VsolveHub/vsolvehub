@@ -2,12 +2,13 @@ import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
 import { describeError, walletTransactionStatus } from "@vsolve/query/native";
 import {
   Badge,
-  COLOR_TOKENS,
   Button,
+  COLOR_TOKENS,
   ErrorState,
+  FluidTextInput,
+  formatMoney,
   Spinner,
   Text,
-  formatMoney,
   useToast,
 } from "@vsolve/mobile-ui";
 import {
@@ -22,7 +23,7 @@ import {
   Wallet as WalletIcon,
 } from "lucide-react-native";
 import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 
 import {
   useInitiateWalletTopUp,
@@ -286,7 +287,7 @@ function WalletTopUpForm({ wallet, onToppedUp }: { wallet: WalletAccount; onTopp
             <Text className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">Amount (₹)</Text>
             <View className="justify-center">
               <Text className="absolute left-3.5 z-10 text-base font-bold text-navy-900">₹</Text>
-              <TextInput
+              <FluidTextInput
                 value={customInput}
                 onChangeText={handleCustomChange}
                 keyboardType="numeric"

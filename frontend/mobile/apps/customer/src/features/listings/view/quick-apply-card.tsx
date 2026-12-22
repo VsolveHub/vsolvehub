@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Button, COLOR_TOKENS, Text, MAX_FONT_SCALE, cn } from "@vsolve/mobile-ui";
+import { Button, cn, COLOR_TOKENS, FluidTextInput, MAX_FONT_SCALE, Text } from "@vsolve/mobile-ui";
 import { AlertCircle, Check, CheckCircle2, FileText, UserCheck } from "lucide-react-native";
 import { isApiRequestError } from "@vsolve/api-client";
 
@@ -202,7 +202,7 @@ export function QuickApplyCard({
             </Pressable>
           ))}
         </View>
-        <TextInput
+        <FluidTextInput
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           multiline
           numberOfLines={2}

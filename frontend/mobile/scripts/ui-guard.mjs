@@ -170,11 +170,11 @@ const RULES = {
   },
 };
 
-/** "input" when the element open at the end of `source` is a TextInput, Textarea or Input. */
+/** "input" when the element open at the end of `source` is a TextInput (the kit's FluidTextInput too), Textarea or Input. */
 function lastTag(source) {
   const tags = [...source.matchAll(/<([A-Z][\w.]*)/g)];
   const last = tags.at(-1)?.[1] ?? "";
-  return /^(TextInput|Textarea|Input)$/.test(last) ? "input" : last;
+  return /^(TextInput|FluidTextInput|Textarea|Input)$/.test(last) ? "input" : last;
 }
 
 function isComment(line) {

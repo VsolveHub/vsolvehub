@@ -138,19 +138,32 @@ export type FluidSize = (points: number) => number;
 
 const FluidTypeContext = createContext<FluidSize | null>(null);
 
+/** Whether the FluidType in force also turns the sizes screens set in a style. */
+const FluidOwnSizesContext = createContext(false);
+
 /**
  * Type that follows the screen. Inside it, every kit Text, Input and Textarea shows its `text-*`
  * size as `size` turns it, so a screen's text grows and shrinks with the screen (Rides:
  * docs/rides-v3/DECISIONS.md V24). The phone's own text-size setting still applies on top, up to
- * the cap. A Text whose style sets its own `fontSize` keeps it: its screen has sized it already.
+ * the cap. A Text whose style sets its own `fontSize` keeps it, as its screen has sized it
+ * already, unless `ownSizes` says that screens set their sizes in styles and these follow too.
  */
-export function FluidType({ size, children }: { size: FluidSize; children: ReactNode }) {
-  return <FluidTypeContext.Provider value={size}>{children}</FluidTypeContext.Provider>;
+export function FluidType({ size, ownSizes = false, children }: { size: FluidSize; ownSizes?: boolean; children: ReactNode }) {
+  return (
+    <FluidTypeContext.Provider value={size}>
+      <FluidOwnSizesContext.Provider value={ownSizes}>{children}</FluidOwnSizesContext.Provider>
+    </FluidTypeContext.Provider>
+  );
 }
 
 /** The size rule in force here, or null outside a FluidType. */
 export function useFluidType(): FluidSize | null {
   return useContext(FluidTypeContext);
+}
+
+/** Whether the FluidType in force turns a size a style sets, too. */
+export function useFluidOwnSizes(): boolean {
+  return useContext(FluidOwnSizesContext);
 }
 
 /** A letter of a short bold label, in em: bold Plus Jakarta Sans runs about 0.53 ("Outstation" measures 5.29em). */
@@ -166,31 +179,62 @@ export function fitScale(room: number, fontSize: number, label: string, cap: num
   return Math.max(1, Math.min(cap, fits));
 }
 
+/** An arbitrary size or line height, a `text-` or `leading-` class with a value in brackets (px or rem), in points (1rem is 16). */
+function arbitraryPoints(token: string, prefix: "text" | "leading"): number | null {
+  const match = new RegExp(`^${prefix}-\\[(\\d*\\.?\\d+)(px|rem)\\]$`).exec(token);
+  if (!match) return null;
+  const value = Number(match[1]);
+  return match[2] === "rem" ? value * 16 : value;
+}
+
 /**
  * The font size and line height a text shows under `size`, read from its `text-*` and `leading-*`
- * classes; null where it keeps its own (no rule here, a size of its own in `style`, or no class).
+ * classes, the scale's (`text-sm`) or an arbitrary one (15px in brackets); null where it keeps its own
+ * (no rule here, a size of its own in `style`, or no size class). An arbitrary size has no line
+ * height of its own, so it gets one only from a `leading-*` class or its style.
  */
 export function fluidTextStyle(
   className: string | undefined,
   style: Readonly<Partial<TextStyle>> | null | undefined,
   size: FluidSize | null,
+  ownSizes = false,
 ): TextStyle | null {
-  if (!size || typeof style?.fontSize === "number") return null;
-  const tokens = new Set((className ?? "").split(/\s+/));
-  let base: readonly [string, number, number] | undefined;
-  for (const entry of TEXT_SIZES) {
-    if (tokens.has(entry[0])) base = entry;
+  if (!size) return null;
+  if (typeof style?.fontSize === "number") {
+    if (!ownSizes) return null;
+    const shown = size(style.fontSize);
+    const ratio = shown / style.fontSize;
+    return typeof style.lineHeight === "number"
+      ? { fontSize: shown, lineHeight: Math.round(style.lineHeight * ratio * 10) / 10 }
+      : { fontSize: shown };
   }
-  if (!base) return null;
-  const [, points, line] = base;
+  const tokens = [...new Set((className ?? "").split(/\s+/))];
+  let points: number | undefined;
+  let line: number | undefined;
+  for (const [token, own, height] of TEXT_SIZES) {
+    if (tokens.includes(token)) {
+      points = own;
+      line = height;
+    }
+  }
+  // Tailwind writes arbitrary values after the scale's, so one wins over a scale class.
+  for (const token of tokens) {
+    const own = arbitraryPoints(token, "text");
+    if (own !== null) {
+      points = own;
+      line = undefined;
+    }
+  }
+  if (points === undefined) return null;
   const shown = size(points);
   const ratio = shown / points;
   let leading: number | undefined;
   for (const [token, share] of Object.entries(LEADING)) {
-    if (tokens.has(token)) leading = share;
+    if (tokens.includes(token)) leading = share;
   }
-  // `leading-5` is 1.25rem: 20 points at the class's own size.
-  const fixed = [...tokens].map((token) => /^leading-(\d+)$/.exec(token)).find((match) => match !== null);
+  // `leading-5` is 1.25rem: 20 points at the class's own size; `leading-[22px]` is 22.
+  const fixed = tokens.map((token) => /^leading-(\d+)$/.exec(token)).find((match) => match !== null);
+  const arbitraryLeading = tokens.map((token) => arbitraryPoints(token, "leading")).find((value) => value !== null);
   const lineHeight =
     typeof style?.lineHeight === "number"
       ? style.lineHeight * ratio
@@ -198,8 +242,12 @@ export function fluidTextStyle(
         ? shown * leading
         : fixed
           ? Number(fixed[1]) * 4 * ratio
-          : line * ratio;
-  return { fontSize: shown, lineHeight: Math.round(lineHeight * 10) / 10 };
+          : arbitraryLeading !== undefined && arbitraryLeading !== null
+            ? arbitraryLeading * ratio
+            : line !== undefined
+              ? line * ratio
+              : undefined;
+  return lineHeight === undefined ? { fontSize: shown } : { fontSize: shown, lineHeight: Math.round(lineHeight * 10) / 10 };
 }
 
 /** English text from a model or a variable, in the partner's language when the catalog has it. */
@@ -251,6 +299,7 @@ export function Text({ className, style, maxFontSizeMultiplier, children, ...pro
   const cap = useMaxFontScale();
   const shrinkLongText = useContext(ShrinkLongTextContext);
   const fluidSize = useContext(FluidTypeContext);
+  const ownSizes = useContext(FluidOwnSizesContext);
   const translator = useTranslator();
   const locale = translator?.locale;
   const flat = StyleSheet.flatten(style);
@@ -282,7 +331,7 @@ export function Text({ className, style, maxFontSizeMultiplier, children, ...pro
         shrinkLongText && !isWeb && shouldShrink(className, content) ? SHRINK : null,
         style,
         textStyle,
-        fluidTextStyle(className, flat, fluidSize),
+        fluidTextStyle(className, flat, fluidSize, ownSizes),
       ]}
       maxFontSizeMultiplier={maxFontSizeMultiplier ?? cap}
       {...props}

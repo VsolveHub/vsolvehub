@@ -1,5 +1,5 @@
 import { describeError } from "@vsolve/query/native";
-import { COLOR_TOKENS, Button, ErrorState, Spinner, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, ErrorState, FluidTextInput, formatMoney, Spinner, Text } from "@vsolve/mobile-ui";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from "lucide-react-native";
 import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 
 import {
   useCoinBurnPreview,
@@ -266,7 +266,7 @@ function CoinsBurnExplainer({ summary }: { summary: CustomerCoinsSummary }) {
             </Text>
             <View className="justify-center">
               <Text className="absolute left-3 z-10 text-sm font-bold text-navy-900">₹</Text>
-              <TextInput
+              <FluidTextInput
                 value={orderAmountRupees}
                 onChangeText={setOrderAmountRupees}
                 keyboardType="numeric"

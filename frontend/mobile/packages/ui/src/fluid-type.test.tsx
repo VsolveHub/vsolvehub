@@ -2,7 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import { Button } from "./button";
-import { Input } from "./input";
+import { Input, useFluidFieldStyle } from "./input";
 import { FluidType, Text, fitScale, fluidTextStyle } from "./text";
 
 const HALF = (points: number) => points / 2;
@@ -19,6 +19,32 @@ test("the line height follows a leading class", () => {
 
 test("of two size classes, the one CSS would use counts", () => {
   expect(fluidTextStyle("text-lg text-sm", undefined, HALF)?.fontSize).toBe(9);
+});
+
+test("an arbitrary size follows the rule too, with no line height unless one is set", () => {
+  expect(fluidTextStyle("text-[15px] font-bold", undefined, HALF)).toEqual({ fontSize: 7.5 });
+  expect(fluidTextStyle("text-[1.25rem]", undefined, HALF)).toEqual({ fontSize: 10 });
+  expect(fluidTextStyle("text-[13px] leading-[18px]", undefined, HALF)).toEqual({ fontSize: 6.5, lineHeight: 9 });
+  expect(fluidTextStyle("text-[13px] leading-tight", undefined, HALF)).toEqual({ fontSize: 6.5, lineHeight: 8.1 });
+  expect(fluidTextStyle("text-[13px]", { lineHeight: 20 }, HALF)).toEqual({ fontSize: 6.5, lineHeight: 10 });
+});
+
+test("an arbitrary size wins over a scale class, as Tailwind writes it later", () => {
+  expect(fluidTextStyle("text-sm text-[15px]", undefined, HALF)).toEqual({ fontSize: 7.5 });
+});
+
+test("a screen's own field takes the rule's size from its class", async () => {
+  const { TextInput } = jest.requireActual("react-native");
+  function Search() {
+    const fluid = useFluidFieldStyle("text-[15px] text-text");
+    return <TextInput accessibilityLabel="Search" style={[{ color: "black" }, fluid]} />;
+  }
+  const view = await render(
+    <FluidType size={HALF}>
+      <Search />
+    </FluidType>,
+  );
+  expect(StyleSheet.flatten(view.getByLabelText("Search").props.style).fontSize).toBe(7.5);
 });
 
 test("text with no rule, no size class or a size of its own keeps it", () => {

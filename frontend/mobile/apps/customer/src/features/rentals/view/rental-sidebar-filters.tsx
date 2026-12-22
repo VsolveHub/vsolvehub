@@ -1,6 +1,6 @@
-import { COLOR_TOKENS, Text, useMaxFontScale } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, FluidTextInput, Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { RotateCcw, Search, X } from "lucide-react-native";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import type { PlaceFilterValue } from "@/features/browse/nearby";
 import { PlaceFilter } from "@/features/browse/place-filter";
@@ -62,7 +62,7 @@ export function RentalSidebarFilters({
         <Text className="text-xs font-bold text-navy-900">Search equipment</Text>
         <View className="flex-row items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2">
           <Search size={15} color={COLOR_TOKENS.textMuted} />
-          <TextInput
+          <FluidTextInput
             maxFontSizeMultiplier={maxFontScale}
             value={draftQuery}
             onChangeText={onDraftQueryChange}
