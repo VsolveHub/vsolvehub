@@ -1,4 +1,4 @@
-import { aheadText, bookableDays, bookableTimes, dayLabel, timeLabel, timeOnDay, weekdayLabel, whenLabel } from "./later";
+import { aheadText, bookableDays, bookableTimes, dayLabel, timeLabel, timeOnDay, tripTime, weekdayLabel, whenLabel } from "./later";
 import { rideTabs } from "./ride-tabs";
 
 const LIMITS = { min_minutes: 60, max_days: 7, step_minutes: 15 };
@@ -50,6 +50,11 @@ describe("how a time is written", () => {
     expect(timeLabel(new Date(2026, 10, 29, 0, 0))).toBe("12:00 AM");
     expect(timeLabel(new Date(2026, 10, 29, 12, 5))).toBe("12:05 PM");
     expect(whenLabel(new Date(2026, 10, 29, 5, 45))).toBe("Sun 29 · 5:45 AM");
+  });
+
+  it("writes a trip's time with its date, and the year only for another year", () => {
+    expect(tripTime(new Date(2026, 10, 11, 15, 30), NOW)).toBe("11 Nov, 3:30 PM");
+    expect(tripTime(new Date(2025, 11, 20, 9, 5), NOW)).toBe("20 Dec 2025, 9:05 AM");
   });
 
   it("tops each day card with Today or the weekday", () => {

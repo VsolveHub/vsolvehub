@@ -7,6 +7,7 @@ export type BookAhead = Schemas["BookAhead"];
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -95,4 +96,14 @@ export function timeLabel(time: Date): string {
 /** "Sun 29 · 5:45 AM". */
 export function whenLabel(time: Date): string {
   return `${WEEKDAYS[time.getDay()]} ${time.getDate()} · ${timeLabel(time)}`;
+}
+
+/**
+ * When a trip was booked, began or ended, as the V3 preview writes it: "11 Nov, 3:30 PM". A trip
+ * from another year also gets its year ("20 Dec 2025, 3:30 PM"), so an old trip is never mistaken
+ * for this year's.
+ */
+export function tripTime(time: Date, now: Date): string {
+  const year = time.getFullYear() === now.getFullYear() ? "" : ` ${time.getFullYear()}`;
+  return `${time.getDate()} ${MONTHS[time.getMonth()]}${year}, ${timeLabel(time)}`;
 }

@@ -79,6 +79,15 @@ export function CaptainCard({ ride }: { ride: Ride }) {
   );
 }
 
+/** The preview's text links under a finished trip. */
+export function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} className="min-h-touch items-center justify-center active:opacity-70">
+      <Text className="text-sm font-bold text-text-link">{label}</Text>
+    </Pressable>
+  );
+}
+
 /** The bill line by line (Taxi brief §5.6), when there is more than the fare: from the server. */
 export function FareLines({ ride }: { ride: Ride }) {
   const lines = ride.fare_lines ?? [];

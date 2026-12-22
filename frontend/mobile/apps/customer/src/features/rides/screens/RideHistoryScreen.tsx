@@ -7,7 +7,7 @@ import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from "react-native";
 
 import { ART_RATIO, PARCEL_ART, VEHICLE_ART } from "../art";
-import { whenLabel } from "../later";
+import { tripTime, whenLabel } from "../later";
 import { isOpenRide, useBookedRides, useRideHistory, type RideHistoryRow } from "../queries";
 import { FINISHED_STATES, rideStatus } from "../ride-status";
 import { VEHICLES } from "../vehicles";
@@ -58,10 +58,7 @@ function TripCard({ ride, onPress }: { ride: RideHistoryRow; onPress: () => void
   const when =
     ride.state === "BOOKED" && ride.pickup_at
       ? whenLabel(new Date(ride.pickup_at))
-      : new Date(ride.completed_at ?? ride.created_at).toLocaleString("en-IN", {
-          dateStyle: "medium",
-          timeStyle: "short",
-        });
+      : tripTime(new Date(ride.completed_at ?? ride.created_at), new Date());
   return (
     <Pressable
       accessibilityRole="button"

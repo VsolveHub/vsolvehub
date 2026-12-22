@@ -50,6 +50,9 @@ export const RIDER_CANCEL_REASONS: readonly { code: string; label: string }[] = 
   { code: "OTHER", label: "Other" },
 ];
 
+/** What a trip that found no captain says, under its headline and on its trip page. */
+export const NO_CAPTAIN_TEXT = "Every captain near you is busy right now.";
+
 export function cancelledText(cancelledBy: string): string {
   if (cancelledBy === "RIDER") return "You cancelled this ride.";
   if (cancelledBy === "OPERATIONS") return "VSolve support cancelled this ride.";

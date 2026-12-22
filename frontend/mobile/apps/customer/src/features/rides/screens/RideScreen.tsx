@@ -6,7 +6,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import LottieView from "lottie-react-native";
 import { CalendarDays, CheckCircle2, SearchX, Undo2, XCircle } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Linking, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import paidCheckAnimation from "@/features/bookings/view/paid-check-lottie.json";
@@ -19,12 +19,12 @@ import { rentalUsageText } from "../rental";
 import { handoverCode, parcelCopy, parcelStageLabel } from "../parcel/model";
 import { cancelRide, rideKey, useAvailability, useRide, type Ride } from "../queries";
 import { sameTripParams } from "../trip-params";
-import { canRiderCancel, cancelledText, etaText, rideStage } from "../ride-stage";
+import { NO_CAPTAIN_TEXT, canRiderCancel, cancelledText, etaText, rideStage } from "../ride-stage";
 import { useReduceMotion } from "../use-reduce-motion";
 import { VEHICLES } from "../vehicles";
 import { CodeCard, type CodeItem } from "./CodeCard";
 import { RideMap } from "./RideMap";
-import { CancelSheet, CaptainCard, RatedStars, ReviewSheet, TripActions, TripSummary } from "./ride-parts";
+import { CancelSheet, CaptainCard, RatedStars, ReviewSheet, TextLink, TripActions, TripSummary } from "./ride-parts";
 
 type Result = "booked" | "pay" | "cancelled" | "no_captain" | "returned";
 
@@ -51,15 +51,6 @@ function ResultIcon({ stage, reduceMotion }: { stage: Result; reduceMotion: bool
         <look.Icon size={32} color={look.color} />
       </View>
     </View>
-  );
-}
-
-/** The preview's text links under a finished trip. */
-function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="link" onPress={onPress} className="min-h-touch items-center justify-center active:opacity-70">
-      <Text className="text-sm font-bold text-text-link">{label}</Text>
-    </Pressable>
   );
 }
 
@@ -158,7 +149,7 @@ export function RideScreen() {
       : "We're still looking. You can cancel at any time.";
   } else if (stage === "no_captain") {
     headline = "No captain nearby";
-    detail = "Every captain near you is busy right now.";
+    detail = NO_CAPTAIN_TEXT;
   } else if (stage === "coming") {
     headline = `${captainName} is on the way`;
     detail = etaText(data.captain?.eta_s);

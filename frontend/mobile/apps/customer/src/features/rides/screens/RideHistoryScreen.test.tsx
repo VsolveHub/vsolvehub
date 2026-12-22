@@ -1,6 +1,7 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
+import { tripTime } from "../later";
 import { RideHistoryScreen } from "./RideHistoryScreen";
 
 const mockPush = jest.fn();
@@ -77,6 +78,8 @@ describe("Past", () => {
     expect(view.getByLabelText("Past").props.accessibilityState.selected).toBe(true);
     expect(view.getByText("Bike")).toBeTruthy();
     expect(view.getByText(/· Ravi$/)).toBeTruthy();
+    // When it ended, as the trip page writes it.
+    expect(view.getByText(`${tripTime(new Date("2026-11-11T10:20:00Z"), new Date())} · Ravi`)).toBeTruthy();
     expect(view.getByText("₹43")).toBeTruthy();
     expect(view.getByText("Alappuzha beach")).toBeTruthy();
     expect(view.getByText("Boat jetty")).toBeTruthy();
