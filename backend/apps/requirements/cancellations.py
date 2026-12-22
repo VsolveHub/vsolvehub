@@ -27,6 +27,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.cases.models import OperationsCase
@@ -669,15 +670,28 @@ def _executed_payload(cancellation: RequirementCancellation) -> dict[str, Any]:
     if cancellation.engagement_id is not None:
         payload["engagement_id"] = str(cancellation.engagement_id)
         return payload
-    # No engagement yet: the Partner is the one whose visit was booked or done.
-    visit = (
+    # No engagement yet: the Partners are the ones whose visit was booked or done. A Customer
+    # who booked two visits has two professionals to tell, not only the latest one. By now this
+    # cancellation has already cancelled the visits that had not happened (`_execute_a5`), so a
+    # visit cancelled earlier for another reason, or one the Partner missed, is left out.
+    visits = (
         SiteVisit.objects.filter(requirement_id=cancellation.requirement_id)
-        .exclude(status__in=(SiteVisit.Status.VENDOR_NO_SHOW, SiteVisit.Status.REQUESTED))
+        .filter(
+            Q(
+                status__in=(
+                    SiteVisit.Status.IN_PROGRESS,
+                    SiteVisit.Status.COMPLETED,
+                    SiteVisit.Status.CUSTOMER_NO_SHOW,
+                )
+            )
+            | Q(status=SiteVisit.Status.CANCELLED, cancellation_reason_code=CUSTOMER_CANCEL_REASON)
+        )
         .order_by("-created_at")
-        .first()
     )
-    if visit is not None:
-        payload["vendor_invitation_id"] = str(visit.invitation_id)
+    invitation_ids = list(dict.fromkeys(str(visit.invitation_id) for visit in visits))
+    if invitation_ids:
+        payload["vendor_invitation_id"] = invitation_ids[0]
+        payload["partner_invitation_ids"] = invitation_ids
     return payload
 
 
@@ -782,7 +796,7 @@ def _cancel_open_site_visits(requirement: CustomerRequirement) -> None:
         status__in=(SiteVisit.Status.REQUESTED, SiteVisit.Status.SCHEDULED),
     ):
         visit.status = SiteVisit.Status.CANCELLED
-        visit.cancellation_reason_code = "customer_cancelled"
+        visit.cancellation_reason_code = CUSTOMER_CANCEL_REASON
         visit.save(update_fields=("status", "cancellation_reason_code", "updated_at"))
         access._release_grid_slot(visit)
 

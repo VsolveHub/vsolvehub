@@ -42,7 +42,12 @@ from apps.catalog.models import ServiceVariant
 from apps.foundation.models import OutboxEvent
 from apps.notifications.models import NotificationIntent
 from apps.notifications.services import request_notification
-from apps.requirements.models import CustomerRequirement, Engagement, VendorInvitation
+from apps.requirements.models import (
+    CustomerRequirement,
+    Engagement,
+    RequirementCancellation,
+    VendorInvitation,
+)
 from apps.requirements.selectors import requirement_area_label
 
 __all__ = [
@@ -78,6 +83,10 @@ class NotificationRoute:
     #: copy would be a lie — "the customer chose your quote" on a job that never had a quote, or
     #: "its payment is on hold" on money the platform never held. Empty means no distinction.
     lead_only_partner_template: str = ""
+    #: What the vendor is told when the event's `actor_role` is not `CUSTOMER` (Operations or the
+    #: vendor acted), where `partner_template` names the Customer as the one who acted. Empty
+    #: means no distinction.
+    other_actor_partner_template: str = ""
 
 
 #: Read this as the list of moments the platform breaks its silence.
@@ -360,6 +369,9 @@ NOTIFICATION_ROUTES: tuple[NotificationRoute, ...] = (
         audience=Audience.BOTH,
         customer_template="m2_cancellation_executed",
         partner_template="m2_cancellation_executed_partner",
+        # "Customer cancelled" is only true when the Customer did; an Operations or Partner
+        # cancellation keeps the plain "the cancellation went through".
+        other_actor_partner_template="m2_cancellation_executed",
     ),
     NotificationRoute(
         event_type="m2.cancellation.disputed",
@@ -410,6 +422,9 @@ class _Recipients:
     context: dict[str, Any]
     #: The engagement's `commercial_mode` when the event resolved to one; blank otherwise.
     commercial_mode: str = ""
+    #: Further vendors the event concerns (`partner_invitation_ids`), besides `partner_user_id`:
+    #: a Customer who booked two visits and cancels is news to both professionals.
+    other_partner_user_ids: tuple[uuid.UUID, ...] = ()
 
 
 def notified_event_types() -> tuple[str, ...]:
@@ -553,6 +568,30 @@ def _resolve(event: OutboxEvent) -> _Recipients:
         partner_user_id=partner_user_id,
         context=context,
         commercial_mode=engagement.commercial_mode if engagement is not None else "",
+        other_partner_user_ids=_other_partner_user_ids(payload, besides=partner_user_id),
+    )
+
+
+def _other_partner_user_ids(
+    payload: dict[str, Any], *, besides: uuid.UUID | None
+) -> tuple[uuid.UUID, ...]:
+    """The vendors behind `partner_invitation_ids`, each once, leaving out `besides`."""
+
+    raw = payload.get("partner_invitation_ids")
+    if not isinstance(raw, list):
+        return ()
+    invitation_ids = [
+        invitation_id
+        for invitation_id in (_uuid_from({"id": value}, "id") for value in raw)
+        if invitation_id is not None
+    ]
+    if not invitation_ids:
+        return ()
+    user_ids = VendorInvitation.objects.filter(id__in=invitation_ids).values_list(
+        "partner__user_id", flat=True
+    )
+    return tuple(
+        dict.fromkeys(user_id for user_id in user_ids if user_id is not None and user_id != besides)
     )
 
 
@@ -774,16 +813,27 @@ def notify_for_outbox_event(event: OutboxEvent) -> list[NotificationIntent]:
         and recipients.commercial_mode == Engagement.CommercialMode.LEAD_ONLY
     ):
         partner_template = route.lead_only_partner_template
-    if wants_partner and recipients.partner_user_id is not None and partner_template:
-        intents.append(
+    if (
+        route.other_actor_partner_template
+        and event.payload.get("actor_role") != RequirementCancellation.ActorRole.CUSTOMER
+    ):
+        partner_template = route.other_actor_partner_template
+    partner_ids = (
+        (recipients.partner_user_id, *recipients.other_partner_user_ids)
+        if recipients.partner_user_id is not None
+        else recipients.other_partner_user_ids
+    )
+    if wants_partner and partner_template:
+        intents.extend(
             _notify(
-                recipient_id=recipients.partner_user_id,
+                recipient_id=partner_id,
                 audience=NotificationIntent.Audience.PARTNER,
                 route=route,
                 template_code=partner_template,
                 event=event,
                 context=_context_for_route(route, recipients.context),
             )
+            for partner_id in partner_ids
         )
 
     return intents

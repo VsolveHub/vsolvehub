@@ -7,6 +7,8 @@ Owner decision, 21 Dec 2026 (docs/quote-flow-app-sync/owner-decisions.md, sectio
 - a project that has started keeps the Partner's Confirm or Dispute.
 """
 
+import uuid
+
 import pytest
 from django.utils import timezone
 
@@ -22,15 +24,16 @@ from apps.requirements.models import (
     VisitPlan,
     VisitPlanShare,
 )
-from apps.requirements.notifications import NOTIFICATION_ROUTES
+from apps.requirements.notifications import NOTIFICATION_ROUTES, notify_for_outbox_event
 
-from .conftest import M2World
+from .conftest import M2World, invitation_for, submitted_requirement
 from .test_customer_booked_visits import _choose_and_submit
 
 pytestmark = pytest.mark.django_db
 
 CUSTOMER = RequirementCancellation.ActorRole.CUSTOMER
 PARTNER = RequirementCancellation.ActorRole.PARTNER
+OPERATIONS = RequirementCancellation.ActorRole.OPERATIONS
 
 
 def _paid_booked_visit(world: M2World) -> tuple[CustomerRequirement, VisitPlanShare, SiteVisit]:
@@ -191,3 +194,90 @@ def test_a_partner_who_cancels_after_the_visit_is_booked_still_needs_the_custome
     cancellation = _cancel(world, requirement, role=PARTNER)
 
     assert cancellation.status == RequirementCancellation.Status.AWAITING_CONFIRMATION
+
+
+def _executed_event(requirement: CustomerRequirement, **payload: object) -> OutboxEvent:
+    return OutboxEvent.objects.create(
+        aggregate_type="customer_requirement",
+        aggregate_id=requirement.id,
+        event_type="m2.cancellation.executed",
+        idempotency_key=f"test:{uuid.uuid4()}",
+        payload={
+            "requirement_id": str(requirement.id),
+            "cancellation_id": str(uuid.uuid4()),
+            "remedy_code": "",
+            **payload,
+        },
+    )
+
+
+def _partner_templates(intents: list) -> dict:
+    return {
+        intent.recipient_id: intent.template_code
+        for intent in intents
+        if intent.audience == "PARTNER"
+    }
+
+
+def test_only_a_customer_cancel_tells_the_partner_the_customer_cancelled(world: M2World) -> None:
+    requirement = submitted_requirement(world=world)
+    invitation = invitation_for(requirement=requirement, partner=world.vendor, accepted=True)
+
+    by_customer = notify_for_outbox_event(
+        _executed_event(requirement, actor_role=CUSTOMER, vendor_invitation_id=str(invitation.id))
+    )
+    by_operations = notify_for_outbox_event(
+        _executed_event(requirement, actor_role=OPERATIONS, vendor_invitation_id=str(invitation.id))
+    )
+
+    partner_user = world.vendor.user_id
+    assert _partner_templates(by_customer) == {partner_user: "m2_cancellation_executed_partner"}
+    assert _partner_templates(by_operations) == {partner_user: "m2_cancellation_executed"}
+
+
+def test_every_partner_with_a_visit_is_told_not_only_the_latest(world: M2World) -> None:
+    requirement = submitted_requirement(world=world)
+    first = invitation_for(requirement=requirement, partner=world.vendor, accepted=True)
+    second = invitation_for(requirement=requirement, partner=world.other_vendor, accepted=True)
+
+    intents = notify_for_outbox_event(
+        _executed_event(
+            requirement,
+            actor_role=CUSTOMER,
+            vendor_invitation_id=str(second.id),
+            partner_invitation_ids=[str(second.id), str(first.id), str(second.id)],
+        )
+    )
+
+    assert _partner_templates(intents) == {
+        world.other_vendor.user_id: "m2_cancellation_executed_partner",
+        world.vendor.user_id: "m2_cancellation_executed_partner",
+    }
+
+
+def test_the_cancel_names_every_partner_it_concerns(world: M2World) -> None:
+    requirement, _share, _visit = _paid_booked_visit(world)
+
+    cancellation = _cancel(world, requirement)
+
+    event = OutboxEvent.objects.get(
+        event_type="m2.cancellation.executed",
+        idempotency_key=f"cancellation-executed:{cancellation.id}",
+    )
+    invitation = VendorInvitation.objects.get(requirement=requirement, partner=world.vendor)
+    assert event.payload["partner_invitation_ids"] == [str(invitation.id)]
+
+
+def test_a_visit_cancelled_earlier_for_another_reason_is_not_told_again(world: M2World) -> None:
+    requirement, _share, visit = _paid_booked_visit(world)
+    SiteVisit.objects.filter(pk=visit.pk).update(
+        status=SiteVisit.Status.CANCELLED, cancellation_reason_code="partner_cancelled"
+    )
+
+    cancellation = _cancel(world, requirement)
+
+    event = OutboxEvent.objects.get(
+        event_type="m2.cancellation.executed",
+        idempotency_key=f"cancellation-executed:{cancellation.id}",
+    )
+    assert "partner_invitation_ids" not in event.payload

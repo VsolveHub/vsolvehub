@@ -313,9 +313,7 @@ def test_an_enquiry_without_a_deadline_is_an_ordinary_notice(purpose: str) -> No
 def test_the_fixed_visit_title_names_the_earning() -> None:
     user = _user("+919800000014")
     with patch(SEND, side_effect=_accepted) as send:
-        _enquiry_notice(
-            user, "m2.fixed_visit_offer.received", expires_in=timedelta(minutes=10)
-        )
+        _enquiry_notice(user, "m2.fixed_visit_offer.received", expires_in=timedelta(minutes=10))
 
     assert send.call_args.kwargs["heading"] == "New visit offer: ₹1,200 to you"
 
