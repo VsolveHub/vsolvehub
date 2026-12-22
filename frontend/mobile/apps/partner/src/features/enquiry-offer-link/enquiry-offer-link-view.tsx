@@ -33,7 +33,7 @@ export function EnquiryOfferLinkView({ invitationId, action }: { invitationId?: 
   }
 
   return (
-    <View accessibilityRole="progressbar" className="flex-1 items-center justify-center bg-canvas">
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={t("common.loading")} className="flex-1 items-center justify-center bg-canvas">
       <Spinner size="lg" />
     </View>
   );

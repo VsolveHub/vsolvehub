@@ -211,7 +211,7 @@ export function VisitProgress({ status }: { readonly status: SiteVisitStatus }) 
                 className={complete ? "text-success-text" : active ? "text-action-secondary" : "text-text-muted"}
               />
             </View>
-            <Text numberOfLines={1} className={active ? "text-xs font-bold text-text" : "text-xs font-bold text-text-muted"}>
+            <Text className={active ? "text-center text-xs font-bold text-text" : "text-center text-xs font-bold text-text-muted"}>
               {t(step.label)}
             </Text>
           </View>

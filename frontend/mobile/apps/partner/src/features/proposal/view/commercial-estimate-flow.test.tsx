@@ -141,7 +141,7 @@ describe("CommercialEstimateFlow guards", () => {
   });
 
   it("tells the vendor which revision they are replacing", async () => {
-    const view = await show({ visit: visit("COMPLETED"), currentProposal: { revision: 2, estimate_type: "ITEM_WISE", item_lines: [], labour_lines: [], material_lines: [], other_charges: [], stages: [], inclusions: [], exclusions: [], warranty_terms: "", scope_summary: "", completion_days: null, valid_until: null } });
+    const view = await show({ visit: visit("COMPLETED"), currentProposal: { revision: 2, estimate_type: "ITEM_WISE", item_lines: [], labour_lines: [], material_lines: [], other_charges: [], stages: [], inclusions: [], exclusions: [], warranty_terms: "", scope_summary: "", completion_days: null, valid_until: null, material_list: [], included_supply_list: [] } });
     expect(view.getByText("Revising estimate 2")).toBeTruthy();
     expect(view.getByText("This becomes estimate 3.")).toBeTruthy();
   });

@@ -2311,8 +2311,8 @@ def public_properties(  # noqa: PLR0912, PLR0915
     # A listing that has not answered a rule yet is left out: it may not keep it.
     for rule in rules:
         if rule in _RULE_FILTERS:
-            key, wanted = _RULE_FILTERS[rule]
-            qs = qs.filter(**{f"structured_fields__{key}": wanted})
+            key, rule_value = _RULE_FILTERS[rule]
+            qs = qs.filter(**{f"structured_fields__{key}": rule_value})
     qs = with_priority(with_featured(with_starting_price(qs)))
     length = stay_length.strip().upper()
     days = _STAY_LENGTH_DAYS.get(length)

@@ -141,7 +141,7 @@ function AddToCalendar({
           .filter((part) => part.trim() !== "")
           .join(", ");
 
-  const body = visitCalendarFile(controls.visit, { serviceName: enquiry.serviceName, destination });
+  const body = visitCalendarFile(controls.visit, { serviceName: enquiry.serviceName, destination }, t);
   if (body === null) return null;
   const label = t("visit.actionBar.addToCalendar");
 

@@ -60,9 +60,12 @@ describe("fund a stage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pay ₹5,118" }));
 
     await waitFor(() => expect(mocks.checkout).toHaveBeenCalledWith("attempt-1", expect.anything()));
-    expect(screen.queryByText("Fund this stage?")).not.toBeInTheDocument();
+    // The native <dialog> keeps its text in the page when closed; what matters is that it is shut.
+    const box = screen.getByText("Fund this stage?").closest("dialog");
+    expect(box).not.toHaveAttribute("open");
 
     mocks.release.current();
     await waitFor(() => expect(screen.getByText(/with the payment provider/)).toBeInTheDocument());
+    expect(box).toHaveAttribute("open");
   });
 });

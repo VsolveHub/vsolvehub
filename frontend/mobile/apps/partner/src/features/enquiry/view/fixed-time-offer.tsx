@@ -4,7 +4,7 @@ import { describeError, useServerCountdown } from "@vsolve/query/native";
 import { Button, COLOR_TOKENS, ErrorState, Sheet, Text, formatMoney, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { BellOff, MessageCircle } from "lucide-react-native";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
@@ -96,10 +96,12 @@ export function PassReasonsSheet({
 export function OfferCountdownRing({ deadlineIso, size = 104 }: { readonly deadlineIso: string | null; readonly size?: number }) {
   const t = useT();
   const countdown = useServerCountdown(deadlineIso, 1000);
-  const total = useRef<number | null>(null);
+  const [total, setTotal] = useState<number | null>(null);
+  const remainingMs = countdown?.remainingMs ?? null;
+  if (remainingMs !== null && (total === null || remainingMs > total)) setTotal(Math.max(remainingMs, 1));
   if (countdown === null) return null;
-  if (total.current === null || countdown.remainingMs > total.current) total.current = Math.max(countdown.remainingMs, 1);
-  const progress = countdown.isExpired ? 0 : Math.min(1, countdown.remainingMs / total.current);
+  const totalMs = Math.max(total ?? countdown.remainingMs, 1);
+  const progress = countdown.isExpired ? 0 : Math.min(1, countdown.remainingMs / totalMs);
   const urgent = !countdown.isExpired && countdown.remainingMs <= 30_000;
   const stroke = 8;
   const radius = (size - stroke) / 2;
