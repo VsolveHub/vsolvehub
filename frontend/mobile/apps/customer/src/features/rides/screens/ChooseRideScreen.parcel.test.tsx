@@ -45,6 +45,7 @@ jest.mock("@/features/session/customer-login-sheet", () => ({ CustomerLoginSheet
 jest.mock("../queries", () => ({
   bookRide: jest.fn(),
   findOpenRide: jest.fn(),
+  useAvailability: () => ({ data: undefined }),
   useFareQuotes: (...args: unknown[]) => {
     mockUseFareQuotes(...args);
     return mockQuotes;
@@ -117,6 +118,14 @@ describe("Choose vehicle for a parcel (§5.2, item 3)", () => {
       pathname: "/rides/parcel/review",
       params: expect.objectContaining({ vehicle: "AUTO", dropLabel: "Hitec City", pickupLabel: "Gachibowli Stadium" }),
     });
+  });
+
+  it("names the vehicles to pick from, and links to the package guidelines", async () => {
+    const view = await render(<ChooseRideScreen kind="PARCEL" />);
+
+    expect(view.getByText("Select Bike or Auto to review your parcel.")).toBeTruthy();
+    expect(view.getByText("Package guidelines")).toBeTruthy();
+    expect(view.queryByText("Tolls, parking and airport entry are paid by you.")).toBeNull();
   });
 });
 

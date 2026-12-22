@@ -2,7 +2,7 @@
 // (docs/rides-v3/DECISIONS.md V1, V5, V6). It only gathers where and when: the next screens price
 // and book with the server, exactly as before.
 import type { Schemas } from "@vsolve/api-client";
-import { COLOR_TOKENS, PALETTE, Sheet, Text, formatMoney } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, PALETTE, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -13,7 +13,7 @@ import { Pressable, View } from "react-native";
 import { PARCEL_ART, PLAN_AHEAD_ART, VEHICLE_ART, ART_RATIO } from "../art";
 import { LaterSheet } from "../LaterSheet";
 import { whenLabel } from "../later";
-import { guidelineLimits } from "../parcel/model";
+import { GuidelinesSheet } from "../parcel/GuidelinesSheet";
 import type { ParcelMode } from "../parcel/model";
 import { useRecentPlaces } from "../queries";
 import { VEHICLES } from "../vehicles";
@@ -299,29 +299,7 @@ export function QuickBook({
         <LaterSheet open={whenOpen} onOpenChange={setWhenOpen} limits={limits} value={time} onChange={onPickupAt} />
       ) : null}
 
-      <Sheet open={guideOpen} onOpenChange={setGuideOpen} title="Package guidelines">
-        {availability && availability.parcel.length > 0 ? (
-          <View className="gap-2 py-2">
-            {guidelineLimits(availability.parcel, (type) => VEHICLES[type as keyof typeof VEHICLES]?.name ?? type).map((line) => (
-              <Text key={line} className="text-base text-text">
-                {line}
-              </Text>
-            ))}
-            <Text className="text-base text-text">{`${formatMoney(availability.parcel_rules.value_cap_paise)} or less in value`}</Text>
-            <Text className="text-base text-text">Securely sealed and ready for pickup</Text>
-            <Text className="pt-2 text-base font-bold text-text">Prohibited items</Text>
-            {availability.parcel_rules.prohibited_items.map((item) => (
-              <Text key={item} className="text-base text-text">
-                {`• ${item}`}
-              </Text>
-            ))}
-          </View>
-        ) : (
-          <Text className="py-2 text-base text-text-muted">
-            The guidelines depend on where it is picked up. Choose your pickup to see them.
-          </Text>
-        )}
-      </Sheet>
+      <GuidelinesSheet open={guideOpen} onOpenChange={setGuideOpen} availability={availability} />
     </View>
   );
 }

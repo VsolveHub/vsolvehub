@@ -25,7 +25,7 @@ export default function RidesLayout() {
       <Stack.Screen
         name="choose-ride"
         options={{
-          headerTitle: "Choose ride",
+          headerTitle: "Choose your ride",
           headerBackTitle: "Back",
         }}
       />

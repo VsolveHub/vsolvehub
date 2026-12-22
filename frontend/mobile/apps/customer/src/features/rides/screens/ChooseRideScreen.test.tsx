@@ -59,6 +59,7 @@ jest.mock("@/features/session/customer-login-sheet", () => ({ CustomerLoginSheet
 jest.mock("../queries", () => ({
   bookRide: jest.fn(),
   findOpenRide: jest.fn(),
+  useAvailability: () => ({ data: undefined }),
   useFareQuotes: (...args: unknown[]) => {
     mockAskedFor(...args);
     return mockQuotes;
@@ -326,5 +327,62 @@ describe("an outstation trip", () => {
     const view = await render(<ChooseRideScreen />);
 
     expect(view.getByText("For trips under 40 km, use Ride.")).toBeTruthy();
+  });
+});
+
+describe("the preview's sheet", () => {
+  /** Five vehicles, cheapest first, as the server sends them. */
+  function fiveQuotes() {
+    const base = quotes("");
+    const types: [string, number][] = [
+      ["BIKE", 4300],
+      ["AUTO", 6800],
+      ["CAB", 12000],
+      ["SUV", 18000],
+      ["PREMIUM", 21000],
+    ];
+    return {
+      ...base,
+      data: {
+        quotes: types.map(([type, fare]) => ({
+          id: `q-${type}`,
+          vehicle_type: type,
+          fare_paise: fare,
+          distance_m: 2200,
+          duration_s: 600,
+          route_polyline: "",
+          expires_at: new Date(Date.now() + 300_000).toISOString(),
+        })),
+      },
+    };
+  }
+
+  it("names the route and when, and goes back to change it", async () => {
+    const view = await render(<ChooseRideScreen />);
+
+    expect(view.getByText("Alappuzha beach → Boat jetty")).toBeTruthy();
+    expect(view.getByText("Pickup now")).toBeTruthy();
+    expect(view.getByLabelText("Change route")).toBeTruthy();
+  });
+
+  it("shows three vehicles, then the rest on Show more", async () => {
+    mockQuotes = fiveQuotes();
+    const view = await render(<ChooseRideScreen />);
+
+    expect(view.getAllByRole("radio")).toHaveLength(3);
+    await fireEvent.press(view.getByText("Show 2 more vehicles"));
+    expect(view.getAllByRole("radio")).toHaveLength(5);
+    await fireEvent.press(view.getByText("Fewer vehicles"));
+    expect(view.getAllByRole("radio")).toHaveLength(3);
+  });
+
+  it("shows every vehicle when the one chosen on the home is further down", async () => {
+    mockQuotes = fiveQuotes();
+    mockOutstation = { vehicle: "PREMIUM" };
+    const view = await render(<ChooseRideScreen />);
+
+    expect(view.getAllByRole("radio")).toHaveLength(5);
+    expect(view.queryByText(/more vehicles/)).toBeNull();
+    expect(view.getByText("Book Premium · ₹210")).toBeTruthy();
   });
 });
