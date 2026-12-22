@@ -295,7 +295,11 @@ def test_a_lapsed_enquiry_offer_is_not_pushed(purpose: str) -> None:
         notice = _enquiry_notice(user, purpose, expires_in=timedelta(seconds=-5))
 
     send.assert_not_called()
-    assert NotificationDelivery.objects.get(intent=notice).failure_code == "offer_expired"
+    # An in-app notice has its feed row and its push copy; the push copy is the one skipped.
+    failure_codes = set(
+        NotificationDelivery.objects.filter(intent=notice).values_list("failure_code", flat=True)
+    )
+    assert "offer_expired" in failure_codes
 
 
 @pytest.mark.parametrize("purpose", ENQUIRY_PURPOSES)

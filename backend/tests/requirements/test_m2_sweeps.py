@@ -265,7 +265,9 @@ def test_expiry_invites_nobody_when_the_requirement_has_closed(world: M2World) -
     tasks.sweep_expired_invitations()
 
     invitation.refresh_from_db()
-    assert invitation.status == VendorInvitation.Status.EXPIRED
+    # Closing the request already took the open invitation off the Partner's list (owner
+    # decision, 21 Dec 2026); the expiry sweep then leaves it alone and invites nobody new.
+    assert invitation.status == VendorInvitation.Status.WITHDRAWN
     assert VendorInvitation.objects.filter(requirement=requirement).count() == ONE_RECORD
 
 
