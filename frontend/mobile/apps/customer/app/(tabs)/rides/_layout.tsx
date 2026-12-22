@@ -17,9 +17,9 @@ export default function RidesLayout() {
       />
       <Stack.Screen
         name="start"
+        // The Pick up & Drop home draws its own header, as the preview does.
         options={{
-          headerTitle: "Pick up & Drop",
-          headerBackTitle: "Back",
+          headerShown: false,
         }}
       />
       <Stack.Screen

@@ -24,7 +24,7 @@ import { subscribeOpenNotifications } from "@/features/notifications/alerts-bus"
 import { unreadBadgeDisplay, unreadBadgeLabel } from "@/features/notifications/model/feed";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
 import { NotificationSheet } from "@/features/notifications/view/notification-sheet";
-import { appChromeLayout } from "@/features/session/app-chrome-layout";
+import { appChromeLayout, isRidesHubPath } from "@/features/session/app-chrome-layout";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 import { currentHref, isCustomerTabActive, requiresCustomerSignIn } from "@/features/session/navigation";
 import { profileInitials } from "@/features/session/profile-initials";
@@ -246,7 +246,8 @@ export default function TabsLayout() {
       pathname === "/stays" ||
       pathname.startsWith("/account") ||
       pathname.startsWith("/ai-chat") ||
-      pathname.startsWith("/listings"));
+      pathname.startsWith("/listings") ||
+      isRidesHubPath(pathname));
 
   const desktopNavLinks = [
     { label: "Services", href: "/catalog" },

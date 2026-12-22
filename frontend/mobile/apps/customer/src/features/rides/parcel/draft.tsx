@@ -29,8 +29,10 @@ interface DraftApi {
 
 const DraftContext = createContext<DraftApi | null>(null);
 
-function Draft({ booker, children }: { booker: Booker; children: ReactNode }) {
-  const [draft, setDraft] = useState(() => initialDraft(booker));
+function Draft({ booker, initialMode, children }: { booker: Booker; initialMode: ParcelMode; children: ReactNode }) {
+  const [draft, setDraft] = useState(() =>
+    initialMode === "SEND" ? initialDraft(booker) : withMode(initialDraft(booker), initialMode, booker),
+  );
   // The setters never change while the booker does not, so a screen can depend on them freely.
   const actions = useMemo(
     () => ({
@@ -51,7 +53,14 @@ function Draft({ booker, children }: { booker: Booker; children: ReactNode }) {
  * what the screens are filling in, not data from the server, so it is plain state, not a query.
  * The booker's own name and phone come from their account (D7), which Home has already loaded.
  */
-export function ParcelDraftProvider({ children }: { children: ReactNode }) {
+export function ParcelDraftProvider({
+  children,
+  initialMode = "SEND",
+}: {
+  children: ReactNode;
+  /** "I'm sending" or "I'm receiving", as chosen on the Pick up & Drop home. */
+  initialMode?: ParcelMode;
+}) {
   const profile = useCustomerProfile(true);
   const booker = useMemo<Booker | null>(
     () =>
@@ -78,7 +87,11 @@ export function ParcelDraftProvider({ children }: { children: ReactNode }) {
       </View>
     );
   }
-  return <Draft booker={booker}>{children}</Draft>;
+  return (
+    <Draft booker={booker} initialMode={initialMode}>
+      {children}
+    </Draft>
+  );
 }
 
 export function useParcelDraft(): DraftApi {

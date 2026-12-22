@@ -93,10 +93,37 @@ function SavedIcon({ label }: { label: string }) {
  * ("Set location on map") and only used to drop a pin. For Pick up & Drop it is the same screen,
  * destination first, asking "Where should it go?" and going on to the parcel's vehicle choice.
  */
+export interface WhereToProps {
+  kind?: RideKind;
+  initialTab?: RideTab;
+  /**
+   * Inside a tab of the Pick up & Drop home (docs/rides-v3/DECISIONS.md V4): no header of its
+   * own, no Ride · Rental · Outstation chips (the home's tabs are those), and no field is opened
+   * until the rider taps one, so changing tab never brings the keyboard up.
+   */
+  embedded?: boolean;
+  /** The pickup the home already found or the rider chose there. */
+  initialPickup?: Place | null;
+  /** Which field to open first; the drop when not given. */
+  focus?: Field;
+  /** A later pickup time chosen on the home. */
+  initialPickupAt?: Date | null;
+  /** A vehicle tapped on the home, to select first on the next screen. */
+  vehicle?: string;
+  /** The home's microphone: start listening as soon as the field is open. */
+  startVoice?: boolean;
+}
+
 export function WhereToScreen({
   kind = "RIDE",
   initialTab = "RIDE",
-}: { kind?: RideKind; initialTab?: RideTab } = {}) {
+  embedded = false,
+  initialPickup = null,
+  focus,
+  initialPickupAt = null,
+  vehicle,
+  startVoice = false,
+}: WhereToProps = {}) {
   const parcel = kind === "PARCEL";
   const question = parcel ? "Where should it go?" : "Where to?";
   const router = useRouter();
@@ -104,20 +131,22 @@ export function WhereToScreen({
   const mapRef = useRef<MapView>(null);
   const reverse = useReverseGeocode();
 
-  const [pickup, setPickup] = useState<Place | null>(null);
+  const [pickup, setPickup] = useState<Place | null>(initialPickup);
   const [drop, setDrop] = useState<Place | null>(null);
   const [deviceCoords, setDeviceCoords] = useState<Coords | null>(null);
-  const [pickupStatus, setPickupStatus] = useState<PickupStatus>("locating");
+  const [pickupStatus, setPickupStatus] = useState<PickupStatus>(initialPickup ? "ready" : "locating");
   // The field being typed into. Drop first: that is what the rider came to do. A rental has no drop.
-  const [active, setActive] = useState<Field | null>(initialTab === "RENTAL" ? null : "drop");
+  const [active, setActive] = useState<Field | null>(
+    embedded ? null : focus ?? (initialTab === "RENTAL" ? null : "drop"),
+  );
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [mapMode, setMapMode] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const centeredRef = useRef(false);
   const hadInitialRegionRef = useRef(false);
-  const pickupChosenRef = useRef(false);
-  const [pickupAt, setPickupAt] = useState<Date | null>(null);
+  const pickupChosenRef = useRef(initialPickup !== null);
+  const [pickupAt, setPickupAt] = useState<Date | null>(initialPickupAt);
   const [whenOpen, setWhenOpen] = useState(false);
   // Rides only: how far ahead this pickup can be booked. Pick up & Drop is always now.
   const availability = useAvailability(parcel ? null : pickup);
@@ -125,9 +154,15 @@ export function WhereToScreen({
   // Ride · Rental · Outstation, each only where it runs (Taxi brief D1, D19).
   const tabs = rideTabs(availability.data, kind);
   // Home's Rental and Outstation tiles open on their tab; one that does not run here shows Ride.
+  // Inside the home's tab, the tab is the home's (V4): it never turns into a Ride.
   const [tab, setTab] = useState<RideTab>(initialTab);
-  const rental = tab === "RENTAL" && tabs.includes("RENTAL");
-  const outstation = tab === "OUTSTATION" && tabs.includes("OUTSTATION");
+  const rental = tab === "RENTAL" && (embedded || tabs.includes("RENTAL"));
+  const outstation = tab === "OUTSTATION" && (embedded || tabs.includes("OUTSTATION"));
+  // The home showed this tab before it knew the place (V3); the server has now said it does not run here.
+  const notHere =
+    embedded &&
+    availability.data !== undefined &&
+    (rental ? availability.data.rental.length === 0 : outstation ? availability.data.outstation.length === 0 : false);
   const [roundTrip, setRoundTrip] = useState(false);
   const [returnAt, setReturnAt] = useState<Date | null>(null);
   const [returnOpen, setReturnOpen] = useState(false);
@@ -173,6 +208,12 @@ export function WhereToScreen({
   // A spoken place fills the field being typed into and lists the same matches; the rider picks one.
   const fieldRef = useRef<ComponentRef<typeof TextInput>>(null);
   const voice = useVoiceInput({ inputRef: fieldRef, onPartial: setQuery, onFinal: setQuery });
+  // The home's microphone: listen for the open field at once, as if its mic was tapped.
+  useEffect(() => {
+    if (startVoice && active !== null) voice.toggle();
+    // Once, on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function activate(field: Field | null) {
     // Words meant for one field never land in the other.
@@ -310,7 +351,10 @@ export function WhereToScreen({
   }
 
   function next() {
-    const later = limits && pickupAt ? { pickupAt: pickupAt.toISOString() } : {};
+    const later = {
+      ...(limits && pickupAt ? { pickupAt: pickupAt.toISOString() } : {}),
+      ...(vehicle ? { vehicle } : {}),
+    };
     if (rental && pickup && chosenHours !== null) {
       router.push({
         pathname: "/rides/choose-ride",
@@ -438,22 +482,30 @@ export function WhereToScreen({
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ paddingTop: insets.top }}
+      style={{ paddingTop: embedded ? 8 : insets.top }}
       className="flex-1 bg-canvas"
     >
-      <View className="flex-row items-center gap-3 px-4 py-3">
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()}>
-          <ArrowLeft size={24} color={NAVY} />
-        </Pressable>
-        <Text className="flex-1 text-xl font-extrabold text-text">
-          {rental ? "Rental" : outstation ? "Outstation" : question}
-        </Text>
-        <Pressable accessibilityRole="link" hitSlop={10} onPress={() => router.push("/rides/history" as never)}>
-          <Text className="text-sm font-semibold text-text-link">Your rides</Text>
-        </Pressable>
-      </View>
+      {embedded ? null : (
+        <View className="flex-row items-center gap-3 px-4 py-3">
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()}>
+            <ArrowLeft size={24} color={NAVY} />
+          </Pressable>
+          <Text className="flex-1 text-xl font-extrabold text-text">
+            {rental ? "Rental" : outstation ? "Outstation" : question}
+          </Text>
+          <Pressable accessibilityRole="link" hitSlop={10} onPress={() => router.push("/rides/history" as never)}>
+            <Text className="text-sm font-semibold text-text-link">Your rides</Text>
+          </Pressable>
+        </View>
+      )}
 
-      {tabs.length > 0 ? (
+      {notHere ? (
+        <Text accessibilityRole="alert" className="mx-4 mb-2 text-sm text-danger-text">
+          {`${rental ? "Rental" : "Outstation"} isn't available at this pickup yet. Choose a different pickup.`}
+        </Text>
+      ) : null}
+
+      {tabs.length > 0 && !embedded ? (
         <View accessibilityRole="tablist" className="mx-4 mb-2 flex-row gap-2">
           {tabs.map((name) => {
             const selected = name === tab;
@@ -733,8 +785,12 @@ export function WhereToScreen({
         </Pressable>
       </ScrollView>
 
-      {pickup && (rental ? chosenHours !== null : drop && (!outstation || !roundTrip || returnTime)) ? (
-        <View style={{ paddingBottom: insets.bottom + 12 }} className="border-t border-line bg-surface px-4 pt-3">
+      {pickup && !notHere && (rental ? chosenHours !== null : drop && (!outstation || !roundTrip || returnTime)) ? (
+        <View
+          // The app's bottom bar sits under the home's tabs and takes the safe area there.
+          style={{ paddingBottom: embedded ? 12 : insets.bottom + 12 }}
+          className="border-t border-line bg-surface px-4 pt-3"
+        >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Continue"

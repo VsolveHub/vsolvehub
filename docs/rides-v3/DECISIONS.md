@@ -1,0 +1,35 @@
+# Pick up & Drop V3: the new look for Rides and Parcel. Owner decisions
+
+- Date: 22 December 2026
+- Branch: `rides/v3-ui`
+- Design: `Pickup-Drop-Premium-V3.html` (the owner's approved preview, kept outside the repository)
+- Scope: **how Rides and Parcel look in the Customer app.** The server, its prices, states and
+  rules do not change. Rental and Outstation keep their current screens until their own phase.
+
+These are owner decisions. They override the earlier briefs where they disagree (named below).
+Do not change them back without the owner.
+
+## Decisions
+
+| # | Decision | Overrides |
+|---|---|---|
+| V1 | **Four top tabs on the Pick up & Drop home: Rides, Parcel, Outstation, Rental**, in that order, with the preview's artwork and a sliding orange underline. They replace the tile page that listed Ride, Parcel, Rental and Outstation. | — |
+| V2 | **Parcel is a tab beside Rides.** | Parcel brief: "Pick up & Drop never has tabs" (`ride-tabs.ts`). |
+| V3 | **The tabs follow availability.** A tab shows only where the server's `GET /rides/availability/` lists that service for the pickup. While the place is not known yet (no location, still loading, an error), all four show and the next screen says "isn't available here". The underline is as wide as one tab, so it fits 2, 3 or 4 tabs. With one tab there is no tab bar. With none, the "Pick up & Drop isn't available here yet" page shows, with **Change pickup**. | — |
+| V4 | **Rental and Outstation keep today's screens (option A).** Their tabs show the current Rental and Outstation booking screen under the new tab bar, without its own Ride · Rental · Outstation chips. They get the new look in their own phase. | — |
+| V5 | **Every value comes from the server, as today:** fares, ETAs, distances, codes, PINs, waiting charges, fare lines, parcel limits, prohibited items, captain details. The preview's sample numbers are layout only. | — |
+| V6 | **Book for later** works as today: Rides (the preview's Later sheet), Rental and Outstation. Never Parcel. | — |
+| V7 | **Tolls line:** "Tolls, parking and airport entry are paid by you." The preview's "paid separately" is replaced. | — |
+| V8 | **Rides history:** a pinned **Active** card on top while a trip is going, then two tabs, **Upcoming** and **Past**. A booked trip moves from Upcoming to Active when its captain search starts. | Taxi and Rides v2 briefs (two lists, the trip going sat in Past). |
+| V9 | **The app's own bottom bar** (Home, Services, Chat, Bookings, Profile) shows on the Pick up & Drop home and Rides history, as in the preview. **Bookings** keeps opening Activity; the history button in the Pick up & Drop header opens Rides history. | — |
+| V10 | **Artwork** is cut from the preview's one picture into `assets/rides/` (PNG with a clear background, the banner as JPEG) until the owner supplies the originals. No captain photo is bundled: the captain's photo is the server's or none. | — |
+| V11 | **Not built from the preview:** in-app chat with the captain, the email support fallback (support stays WhatsApp), the Preview controls. The header bell opens the app's existing notifications; Chat is the app's existing assistant. | — |
+| V12 | **The real map stays** (`react-native-maps`, the shared map style). Only its route line, markers, legend and buttons follow the preview. | — |
+| V13 | **JavaScript only.** No new native package: the Customer app reaches riders by update. | — |
+| V14 | **Long text wraps** (the app's rule, `ui-guard.mjs` `line-limit`), where the preview cuts it with "…". | — |
+
+## Booked trips: the search line
+
+The server sends `search_starts_at` and `pickup_at` for a booked trip, not an attempt number or
+the next retry time. While a booked trip searches, the screen says it is still looking and that the
+rider can cancel; it shows no "Search 2 · retrying in 45 s" counter.

@@ -1,15 +1,20 @@
-import { Stack } from "expo-router";
+import { Stack, useGlobalSearchParams } from "expo-router";
+import { useState } from "react";
 
 import { ParcelDraftProvider } from "@/features/rides/parcel/draft";
+import type { ParcelMode } from "@/features/rides/parcel/model";
 
 /**
  * Pick up & Drop: Where should it go → Choose vehicle → Review → details. The provider keeps what
  * the customer has typed while they move between Review and the details screens, and forgets it
- * when they leave.
+ * when they leave. It starts on "I'm receiving" when the Pick up & Drop home says so (`?mode=`).
  */
 export default function ParcelLayout() {
+  const { mode } = useGlobalSearchParams<{ mode?: string }>();
+  // Read once: the parcel's own toggle on Review decides after that.
+  const [initialMode] = useState<ParcelMode>(() => (mode === "RECEIVE" ? "RECEIVE" : "SEND"));
   return (
-    <ParcelDraftProvider>
+    <ParcelDraftProvider initialMode={initialMode}>
       <Stack screenOptions={{ headerShown: true, headerTitle: "Pick up & Drop", headerBackTitle: "Back" }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="choose" options={{ headerTitle: "Choose vehicle" }} />

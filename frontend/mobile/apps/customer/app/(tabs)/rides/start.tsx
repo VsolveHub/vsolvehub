@@ -1,3 +1,4 @@
-import { RideOrParcelScreen } from "@/features/rides/screens/RideOrParcelScreen";
+import { PickupDropHome } from "@/features/rides/home/PickupDropHome";
 
-export default RideOrParcelScreen;
+/** Pick up & Drop, from its tile on Home: `?tab=PARCEL`, `RENTAL` or `OUTSTATION` opens that tab. */
+export default PickupDropHome;
