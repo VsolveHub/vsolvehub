@@ -10,7 +10,7 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn(), replace: 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock("@/features/job-alerts/native", () => ({ cancelJobAlert: jest.fn(), hasNativeJobAlerts: () => true }));
+jest.mock("@/features/job-alerts/native", () => ({ cancelJobAlert: jest.fn(), ringsEveryJobOffer: () => true }));
 jest.mock("@/features/notifications/use-offer-ringtone", () => ({
   useOfferRingtone: () => ({ silenced: false, silence: jest.fn() }),
 }));

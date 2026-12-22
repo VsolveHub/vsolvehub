@@ -40,6 +40,8 @@ interface NativeJobAlerts {
   openSettings(kind: JobAlertSettingsPage): boolean;
   takeReceipts(): JobAlertReceipt[];
   cancelAlert(key: string): void;
+  /** 1.5.2 and later: rings for every push the server marks `ring`. Missing on older builds. */
+  ringsMarkedAlerts?(): boolean;
 }
 
 export const jobAlertsNative: NativeJobAlerts | null =
@@ -48,6 +50,19 @@ export const jobAlertsNative: NativeJobAlerts | null =
 /** Whether this build rings by itself (alarm sound, full-screen alert, ring receipts). */
 export function hasNativeJobAlerts(): boolean {
   return jobAlertsNative !== null;
+}
+
+/**
+ * Whether this build rings by itself for **every** kind of job offer (1.5.2 and later), so a
+ * screen's own ring would only ring twice. Older builds ring for visit and ride offers only:
+ * there an enquiry or crew offer screen rings itself while it is open.
+ */
+export function ringsEveryJobOffer(): boolean {
+  try {
+    return jobAlertsNative?.ringsMarkedAlerts?.() === true;
+  } catch {
+    return false;
+  }
 }
 
 export function readPhoneStatus(): JobAlertPhoneStatus | null {

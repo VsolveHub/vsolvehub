@@ -44,7 +44,12 @@ class IncomingJobActivity : Activity() {
         return
       }
       val seconds = (left / 1000).toInt()
-      countdown.text = String.format("%d:%02d left", seconds / 60, seconds % 60)
+      // A quote invitation can stay open for hours: "2h 05m left" rather than "125:00 left".
+      countdown.text = if (seconds >= 3600) {
+        String.format("%dh %02dm left", seconds / 3600, (seconds % 3600) / 60)
+      } else {
+        String.format("%d:%02d left", seconds / 60, seconds % 60)
+      }
       handler.postDelayed(this, 500)
     }
   }
@@ -70,15 +75,11 @@ class IncomingJobActivity : Activity() {
   private fun bind(intent: Intent) {
     key = intent.getStringExtra(EXTRA_KEY)
     expiresAt = intent.getLongExtra(EXTRA_EXPIRES_AT, 0L)
-    val kind = intent.getStringExtra(EXTRA_KIND)
-    val isOffer = kind != JobAlert.Kind.TEST.name
-    val heading = when (kind) {
-      JobAlert.Kind.TEST.name -> "TEST JOB ALERT"
-      JobAlert.Kind.RIDE_OFFER.name -> "NEW RIDE REQUEST"
-      JobAlert.Kind.ENQUIRY_VISIT_OFFER.name -> "NEW VISIT OFFER"
-      JobAlert.Kind.ENQUIRY_INVITATION.name -> "NEW ENQUIRY"
-      else -> "NEW JOB"
-    }
+    val isTest = intent.getBooleanExtra(EXTRA_TEST, false)
+    val answerable = intent.getBooleanExtra(EXTRA_ANSWERABLE, false)
+    // The server names the kind ("New enquiry"); this screen keeps no list of its own.
+    val heading = (intent.getStringExtra(EXTRA_LABEL)?.takeIf { it.isNotBlank() } ?: "New job")
+      .uppercase(java.util.Locale.ROOT)
     val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
     val body = intent.getStringExtra(EXTRA_BODY).orEmpty()
     val openLink = intent.getStringExtra(EXTRA_OPEN_LINK)?.let(Uri::parse)
@@ -98,7 +99,7 @@ class IncomingJobActivity : Activity() {
     root.addView(countdown)
     root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
 
-    if (isOffer && acceptLink != null) {
+    if (!isTest && answerable && acceptLink != null) {
       root.addView(button("Accept", ORANGE, NAVY) { answer(acceptLink) }, buttonParams(dp(64)))
       if (declineLink != null) {
         root.addView(
@@ -107,7 +108,9 @@ class IncomingJobActivity : Activity() {
         )
       }
     } else if (openLink != null) {
-      root.addView(button("I heard it", ORANGE, NAVY) { answer(openLink) }, buttonParams(dp(64)))
+      // The test's "I heard it"; or a crew offer, answered on its own screen once the roster is
+      // checked, so the alert only opens it.
+      root.addView(button(if (isTest) "I heard it" else "Open", ORANGE, NAVY) { answer(openLink) }, buttonParams(dp(64)))
     }
     root.addView(
       button("Silence", Color.TRANSPARENT, MUTED, outline = false) { silence() },
@@ -197,7 +200,9 @@ class IncomingJobActivity : Activity() {
 
   companion object {
     private const val EXTRA_KEY = "com.vsolve.jobalerts.KEY"
-    private const val EXTRA_KIND = "com.vsolve.jobalerts.KIND"
+    private const val EXTRA_TEST = "com.vsolve.jobalerts.TEST"
+    private const val EXTRA_LABEL = "com.vsolve.jobalerts.LABEL"
+    private const val EXTRA_ANSWERABLE = "com.vsolve.jobalerts.ANSWERABLE"
     private const val EXTRA_TITLE = "com.vsolve.jobalerts.TITLE"
     private const val EXTRA_BODY = "com.vsolve.jobalerts.BODY"
     private const val EXTRA_EXPIRES_AT = "com.vsolve.jobalerts.EXPIRES_AT"
@@ -215,7 +220,9 @@ class IncomingJobActivity : Activity() {
       Intent(context, IncomingJobActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
         .putExtra(EXTRA_KEY, alert.key)
-        .putExtra(EXTRA_KIND, alert.kind.name)
+        .putExtra(EXTRA_TEST, alert.isTest)
+        .putExtra(EXTRA_LABEL, alert.label)
+        .putExtra(EXTRA_ANSWERABLE, alert.answerable)
         .putExtra(EXTRA_TITLE, alert.title)
         .putExtra(EXTRA_BODY, alert.body)
         .putExtra(EXTRA_EXPIRES_AT, alert.expiresAtMillis)

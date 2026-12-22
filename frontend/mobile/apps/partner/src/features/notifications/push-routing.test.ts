@@ -1,4 +1,11 @@
-import { enquiryOfferHref, isOfferCreatedPush, isOfferPush, resolvePartnerPush, resolvePartnerPushData } from "./push-routing";
+import {
+  enquiryOfferHref,
+  isOfferCreatedPush,
+  isOfferPush,
+  jobAlertHref,
+  resolvePartnerPush,
+  resolvePartnerPushData,
+} from "./push-routing";
 
 describe("resolvePartnerPush", () => {
   it("sends an offer notice to the offers list", () => {
@@ -133,5 +140,53 @@ describe("resolvePartnerPushData (OneSignal)", () => {
     expect(isOfferPush({ purpose: "partner.offer" })).toBe(true);
     expect(isOfferPush({ purpose: "partner.offer_created" })).toBe(true);
     expect(isOfferPush({ purpose: "partner.payout_sent" })).toBe(false);
+  });
+});
+
+// The phone's own job alert (1.5.2) keeps no list of job types: it hands the push's data back,
+// and the app routes it exactly as it routes a tapped notification.
+describe("jobAlertHref", () => {
+  const visit = JSON.stringify({ purpose: "partner.offer_created", offer_id: "off-1", ring: true });
+
+  it("opens a visit offer, carrying the button the partner pressed", () => {
+    expect(jobAlertHref(visit, undefined)).toBe("/work/offers?offer=off-1");
+    expect(jobAlertHref(visit, "accept")).toBe("/work/offers?offer=off-1&action=accept");
+    expect(jobAlertHref(visit, "decline")).toBe("/work/offers?offer=off-1&action=decline");
+  });
+
+  it("opens an enquiry offer on its link screen", () => {
+    const enquiry = JSON.stringify({ purpose: "m2.invitation.received", offer_id: "inv-1", ring: true });
+    expect(jobAlertHref(enquiry, "accept")).toBe("/enquiry-offer?invitation=inv-1&action=accept");
+  });
+
+  it("opens a ride offer on its own screen", () => {
+    const ride = JSON.stringify({
+      purpose: "rides.rides_offer_new",
+      offer_id: "ro-1",
+      target: { kind: "RIDE_OFFER", id: "ro-1" },
+      ring: true,
+    });
+    expect(jobAlertHref(ride, "accept")).toBe("/rides/offer/ro-1?action=accept");
+  });
+
+  it("opens a crew offer, which is answered on its own screen", () => {
+    const crew = JSON.stringify({
+      purpose: "m2.crew_offer.invited",
+      offer_id: "inv-9",
+      target: { kind: "CREW_OFFER", id: "inv-9" },
+      ring: true,
+    });
+    expect(jobAlertHref(crew, undefined)).toBe("/work/offers/inv-9");
+  });
+
+  it("ignores an answer that is not accept or decline", () => {
+    expect(jobAlertHref(visit, "delete")).toBe("/work/offers?offer=off-1");
+  });
+
+  it("opens home for the release check, or data it cannot read", () => {
+    expect(jobAlertHref(JSON.stringify({ purpose: "partner.ring_check", ring: true }), undefined)).toBe("/home");
+    expect(jobAlertHref("{not json", "accept")).toBe("/home");
+    expect(jobAlertHref(undefined, undefined)).toBe("/home");
+    expect(jobAlertHref("[1,2]", undefined)).toBe("/home");
   });
 });

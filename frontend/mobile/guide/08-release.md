@@ -53,6 +53,25 @@ eas submit --profile production --platform ios --latest       # → TestFlight
 Promote Play internal → production and submit iOS for review only when the owner says so. Both
 apps go live together.
 
+### Partner app: the ring check (every release, about 10 minutes)
+
+Before promoting a partner build, install it from the internal track on 2–3 real phones: one
+budget Infinix, Tecno or Redmi, one Samsung, and one on Android 14 or later. Sign each in as a
+partner, close the app, lock the phone and put it on silent. Then, on the server:
+
+```bash
+docker compose -f infra/compose.production.yaml --env-file infra/.env.production exec -T api \
+  python manage.py send_ring_check --phone <that partner's number>
+```
+
+It sends one alert of each kind of job offer, 40 seconds apart: job, ride, parcel, visit offer,
+enquiry, crew. **Every one must ring like a call** (alarm sound, full screen on the locked phone)
+and name its kind. A single beep, or nothing, blocks the release. They are test alerts, not real
+jobs: there are no Accept buttons, and a tap only opens the app.
+
+The app rings for any push the server marks `ring` (`apps/mobile/onesignal_delivery.py`,
+`_OFFER_PURPOSES`), so a new kind of offer is added there, not in the app.
+
 ## After release
 
 - JS-only fix: `eas update --channel production --environment production --message "<what changed>"`.

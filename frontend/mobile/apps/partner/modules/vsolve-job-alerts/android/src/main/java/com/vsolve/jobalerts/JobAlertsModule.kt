@@ -35,5 +35,11 @@ class JobAlertsModule : Module() {
       JobAlertNotifier.cancel(context, key)
       IncomingJobActivity.closeFor(key)
     }
+
+    // 1.5.2: rings for every push the server marks `ring`, whatever the kind of offer. The app's
+    // own in-screen ring stays off only on a build that answers true here.
+    Function("ringsMarkedAlerts") {
+      true
+    }
   }
 }

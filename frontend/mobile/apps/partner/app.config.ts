@@ -70,7 +70,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // 1.5.1: ride and parcel offers ring through the native job alert too (full screen, alarm
   // stream, Accept / Not for me), the Rides v2 `RIDE_OFFER` kind in `modules/vsolve-job-alerts`.
   // No new permission: the 1.3.0 full-screen intent declaration covers it.
-  version: "1.5.1",
+  // 1.5.2: the native job alert rings for every push the server marks `ring` (enquiry and crew
+  // offers too, and any kind added later) instead of keeping its own list, for the seconds the
+  // server says are left rather than by the phone's clock. Deploy the backend first: this build
+  // rings only for pushes that carry the mark. Make it the minimum (MOBILE_PARTNER_MIN_VERSION).
+  version: "1.5.2",
   orientation: "portrait",
   userInterfaceStyle: "light",
   // The window behind every screen. Without it Android paints its own dark-theme grey on a phone

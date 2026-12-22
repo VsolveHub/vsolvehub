@@ -16,7 +16,7 @@ jest.mock("react-native-safe-area-context", () => ({
 const mockCancelAlert = jest.fn();
 jest.mock("@/features/job-alerts/native", () => ({
   cancelJobAlert: (key: string) => mockCancelAlert(key),
-  hasNativeJobAlerts: () => true,
+  ringsEveryJobOffer: () => true,
 }));
 jest.mock("@/features/notifications/use-offer-ringtone", () => ({
   useOfferRingtone: () => ({ silenced: false, silence: jest.fn() }),

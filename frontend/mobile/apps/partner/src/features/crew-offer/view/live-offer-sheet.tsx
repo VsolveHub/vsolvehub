@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
+import { cancelJobAlert, ringsEveryJobOffer } from "@/features/job-alerts/native";
 import { OfferAlertSheet } from "@/features/notifications/view/offer-alert-sheet";
 import { useOfferRingtone } from "@/features/notifications/use-offer-ringtone";
 
@@ -73,8 +74,13 @@ function OfferSheet({
   const [confirming, setConfirming] = useState(false);
   const [declining, setDeclining] = useState(false);
   const countdown = useServerCountdown(offer.responds_by, 1000);
-  // Rings until answered or the server's countdown ends; any tap in the pop-up silences it.
-  const ring = useOfferRingtone(countdown === null || !countdown.isExpired);
+  // Rings until answered or the server's countdown ends; any tap in the pop-up silences it. From
+  // 1.5.2 the phone's own alert rings for crew offers too, so the screen stays quiet there.
+  const ring = useOfferRingtone((countdown === null || !countdown.isExpired) && !ringsEveryJobOffer());
+  const silence = () => {
+    ring.silence();
+    cancelJobAlert(offer.invitation_id);
+  };
   const accept = useAcceptCrewOffer(offer.invitation_id, {
     onAccepted: (booking) => {
       setConfirming(false);
@@ -123,7 +129,7 @@ function OfferSheet({
         label: t("work.crewOfferLiveSheet.pass"),
         disabled: busy,
         onPress: () => {
-          ring.silence();
+          silence();
           setDeclining(true);
         },
       }}
@@ -133,7 +139,7 @@ function OfferSheet({
         loading: accept.isPending,
         disabled: busy,
         onPress: () => {
-          ring.silence();
+          silence();
           setConfirming(true);
         },
       }}
@@ -184,7 +190,7 @@ function OfferSheet({
       <Pressable
         accessibilityRole="link"
         onPress={() => {
-          ring.silence();
+          silence();
           router.push(`/work/offers/${offer.invitation_id}` as never);
         }}
       >

@@ -39,9 +39,11 @@ from apps.notifications.transport import push_category_for
 
 __all__ = [
     "PROVIDER",
+    "RING_LABELS",
     "deliver_push_intent_by_onesignal",
     "is_onesignal_channel",
     "mirror_in_app_notice_by_onesignal",
+    "ring_data",
 ]
 
 logger = logging.getLogger(__name__)
@@ -80,6 +82,39 @@ OFFER_BUTTONS: tuple[dict[str, str], ...] = (
     {"id": "accept", "text": "Accept"},
     {"id": "decline", "text": "Not for me"},
 )
+
+#: The heading of the phone's full-screen alert, for each kind of offer that rings. A test checks
+#: that every purpose in `_OFFER_PURPOSES` has one; anything missing would say "New job" and still
+#: ring. `manage.py send_ring_check` sends one of each to a phone before a release.
+RING_LABELS: dict[str, str] = {
+    "partner.offer_created": "New job",
+    "rides.rides_offer_new": "New ride request",
+    "rides.parcel_offer_new": "New parcel request",
+    "m2.fixed_visit_offer.received": "New visit offer",
+    "m2.invitation.received": "New enquiry",
+    CREW_OFFER_PURPOSE: "New crew request",
+}
+
+
+def ring_data(purpose: str, *, ring_seconds: int | None, answerable: bool) -> dict[str, Any]:
+    """The keys that make the partner app ring for a push (app 1.5.2 and later).
+
+    The app keeps no list of job types: it rings for any push that carries `ring`, for
+    `ring_seconds` counted from the moment the push arrives (never from the phone's own clock,
+    which can be wrong), with Accept and Not for me only when `ring_buttons` is set. So the one
+    list of what rings is `_OFFER_PURPOSES`, here, and a new kind of offer added to it rings on
+    phones already in use. Builds before 1.5.2 ignore these keys and go by `purpose`.
+    """
+
+    data: dict[str, Any] = {
+        "ring": True,
+        "ring_buttons": answerable,
+        "ring_label": RING_LABELS.get(purpose, "New job"),
+    }
+    if ring_seconds is not None and ring_seconds > 0:
+        data["ring_seconds"] = ring_seconds
+    return data
+
 
 #: Keys of an offer's context copied into the push `data`. The last three are what the phone's
 #: full-screen job alert shows.
@@ -226,6 +261,13 @@ def _send(
     )
     if options is None:
         return _Outcome(NotificationDelivery.Status.SKIPPED, "offer_expired")
+    if is_offer:
+        data = {
+            **data,
+            **ring_data(
+                intent.purpose, ring_seconds=options.get("ttl"), answerable="buttons" in options
+            ),
+        }
     if not app_id or not rest_key:
         return _Outcome(NotificationDelivery.Status.FAILED, "onesignal_not_configured")
 

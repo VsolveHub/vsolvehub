@@ -21,13 +21,14 @@ import androidx.core.app.NotificationManagerCompat
  *
  * The channel's sound plays on the **alarm** stream (`USAGE_ALARM`). Silent and vibrate mode mute
  * the ringer and notification streams, not the alarm stream, and Do Not Disturb lets alarms through
- * unless the Partner turned that off. `FLAG_INSISTENT` repeats the sound until the alert is
- * answered, opened from the shade, or cancelled; `setTimeoutAfter` cancels it the moment the
- * offer's answer window closes, so it never rings for a job that is gone. No background service is
+ * unless the Partner turned that off. For an offer open two minutes or less, `FLAG_INSISTENT`
+ * repeats the sound until the alert is answered, opened from the shade, or cancelled; a longer
+ * one plays the 24-second ring once. `setTimeoutAfter` removes the alert the moment the offer's
+ * answer window closes, so it never rings for a job that is gone. No background service is
  * needed: the system plays the sound.
  *
- * Only job offers and the setup's test alert come here, and only while the Partner is online (an
- * offline Partner is sent no offers). Every other notification stays an ordinary one.
+ * Only pushes the server marks `ring` (job offers) and the setup's test alert come here
+ * (`JobAlert.from`). Every other notification stays an ordinary one.
  */
 object JobAlertNotifier {
   /** A new channel id, because a channel's sound and audio usage cannot change after creation. */
@@ -35,6 +36,9 @@ object JobAlertNotifier {
   private const val TAG = "vsolve-job-alert"
   private const val SOUND_NAME = "booking_alert"
   private val VIBRATION = longArrayOf(0, 600, 400, 600, 400, 600)
+
+  /** Offers open this long or less ring until answered; longer ones ring once (24 seconds). */
+  private const val REPEAT_RING_UP_TO_MILLIS = 120_000L
 
   fun ensureChannel(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -87,18 +91,20 @@ object JobAlertNotifier {
       .setContentIntent(actionIntent(context, alert, open, requestCode = 0))
       .setFullScreenIntent(fullScreenIntent(context, alert), true)
 
-    when (alert.kind) {
-      JobAlert.Kind.OFFER, JobAlert.Kind.RIDE_OFFER, JobAlert.Kind.ENQUIRY_VISIT_OFFER, JobAlert.Kind.ENQUIRY_INVITATION -> {
-        builder.addAction(0, "Accept", actionIntent(context, alert, alertLink(alert, "accept"), requestCode = 1))
-        builder.addAction(0, "Not for me", actionIntent(context, alert, alertLink(alert, "decline"), requestCode = 2))
-      }
-      JobAlert.Kind.TEST -> {
-        builder.addAction(0, "I heard it", actionIntent(context, alert, open, requestCode = 1))
-      }
+    if (alert.isTest) {
+      builder.addAction(0, "I heard it", actionIntent(context, alert, open, requestCode = 1))
+    } else if (alert.answerable) {
+      builder.addAction(0, "Accept", actionIntent(context, alert, alertLink(alert, "accept"), requestCode = 1))
+      builder.addAction(0, "Not for me", actionIntent(context, alert, alertLink(alert, "decline"), requestCode = 2))
     }
 
     val notification = builder.build()
-    notification.flags = notification.flags or Notification.FLAG_INSISTENT
+    if (ringFor <= REPEAT_RING_UP_TO_MILLIS) {
+      // A short offer rings until it is answered or gone. A long one (a quote invitation can stay
+      // open for hours) plays the 24-second ring once and then waits quietly in the shade until
+      // it closes, rather than ringing for hours.
+      notification.flags = notification.flags or Notification.FLAG_INSISTENT
+    }
     try {
       NotificationManagerCompat.from(context).notify(TAG, alert.notificationId, notification)
     } catch (_: SecurityException) {
@@ -113,28 +119,23 @@ object JobAlertNotifier {
     NotificationManagerCompat.from(context).cancel(TAG, key.hashCode())
   }
 
-  /** The app's own deep link for an alert: this offer (visit, ride or enquiry), or the setup screen. */
-  fun alertLink(alert: JobAlert, action: String?): Uri = when (alert.kind) {
-    JobAlert.Kind.OFFER -> offerLink("work", "offers", alert.key, action)
-    JobAlert.Kind.RIDE_OFFER -> offerLink("rides", "offer", alert.key, action)
-    JobAlert.Kind.ENQUIRY_VISIT_OFFER, JobAlert.Kind.ENQUIRY_INVITATION ->
+  /**
+   * The app's own deep link for an alert: the setup screen for the test, else
+   * `job-alert?data=<the push's data>&action=<answer>`. The app routes that exactly as it routes a
+   * tapped notification (`src/features/notifications/push-routing.ts`), so which screen each kind
+   * of offer opens lives in JavaScript, fixable over the air, and never in this module.
+   */
+  fun alertLink(alert: JobAlert, action: String?): Uri =
+    if (alert.isTest) {
+      Uri.parse("$SCHEME://job-alerts?heard=1")
+    } else {
       Uri.Builder()
         .scheme(SCHEME)
-        .authority("enquiry-offer")
-        .appendQueryParameter("invitation", alert.key)
+        .authority("job-alert")
+        .appendQueryParameter("data", alert.data)
         .apply { if (action != null) appendQueryParameter("action", action) }
         .build()
-    JobAlert.Kind.TEST -> Uri.parse("$SCHEME://job-alerts?heard=1")
-  }
-
-  private fun offerLink(authority: String, path: String, offerId: String, action: String?): Uri =
-    Uri.Builder()
-      .scheme(SCHEME)
-      .authority(authority)
-      .appendPath(path)
-      .appendQueryParameter("offer", offerId)
-      .apply { if (action != null) appendQueryParameter("action", action) }
-      .build()
+    }
 
   /** `scheme` in app.config.ts. */
   private const val SCHEME = "vsolvepartner"

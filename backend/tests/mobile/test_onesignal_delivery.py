@@ -344,3 +344,117 @@ def test_technician_and_crew_offers_keep_their_options() -> None:
     assert technician is not None
     assert [button["id"] for button in technician["buttons"]] == ["accept", "decline"]
     assert CREW_OFFER_PURPOSE == "m2.crew_offer.invited"
+
+
+# ---- The phone rings for what the server marks, not for a list of its own --------------------
+#
+# The defect: the app kept its own list of job types that ring, and it fell behind the server's.
+# Enquiry and crew offers went out as offers but reached 1.5.1 phones as a single beep.
+
+
+def test_every_kind_of_offer_that_rings_has_a_heading_and_is_in_the_release_check() -> None:
+    from apps.mobile.onesignal_delivery import _OFFER_PURPOSES, RING_LABELS  # noqa: PLC0415
+
+    assert set(RING_LABELS) == _OFFER_PURPOSES
+
+
+def test_a_job_offer_tells_the_phone_to_ring_and_for_how_long() -> None:
+    user = _user("+919800000021")
+    with patch(SEND, side_effect=_accepted) as send:
+        _offer_intent(user, expires_in=timedelta(seconds=45))
+
+    kwargs = send.call_args.kwargs
+    data = kwargs["data"]
+    assert data["ring"] is True
+    assert data["ring_buttons"] is True
+    assert data["ring_label"] == "New job"
+    # The seconds left when it was sent, the push's own lifetime: the phone counts them from the
+    # moment it arrives and never reads its own clock, which can be minutes out.
+    assert data["ring_seconds"] == kwargs["ttl"]
+    assert 0 < data["ring_seconds"] <= 45
+
+
+@pytest.mark.parametrize("purpose", ENQUIRY_PURPOSES)
+def test_an_enquiry_offer_tells_the_phone_to_ring(purpose: str) -> None:
+    user = _user("+919800000022")
+    with patch(SEND, side_effect=_accepted) as send:
+        _enquiry_notice(user, purpose, expires_in=timedelta(minutes=10))
+
+    data = send.call_args.kwargs["data"]
+    assert data["ring"] is True
+    assert data["ring_buttons"] is True
+    assert 0 < data["ring_seconds"] <= 600
+
+
+def test_a_crew_offer_rings_without_answer_buttons() -> None:
+    user = _user("+919800000023")
+    with patch(SEND, side_effect=_accepted) as send:
+        request_notification(
+            recipient_id=user.id,
+            purpose="m2.crew_offer.invited",
+            channel=NotificationIntent.Channel.IN_APP,
+            audience=NotificationIntent.Audience.PARTNER,
+            template_code="m2_crew_offer_invited",
+            context={
+                "crew_size": "4 helpers",
+                "days": 2,
+                "amount": "₹4,800",
+                "offer_id": OFFER_ID,
+                "expires_at": (timezone.now() + timedelta(minutes=5)).isoformat(),
+            },
+            idempotency_key=f"crew-ring:{user.id}",
+        )
+
+    data = send.call_args.kwargs["data"]
+    assert data["ring"] is True
+    # Answered on its own screen, where the roster and the mix are checked first.
+    assert data["ring_buttons"] is False
+    assert data["ring_label"] == "New crew request"
+    assert data["offer_id"] == OFFER_ID
+
+
+@pytest.mark.parametrize("purpose", ENQUIRY_PURPOSES)
+def test_an_ordinary_notice_never_rings(purpose: str) -> None:
+    user = _user("+919800000024")
+    with patch(SEND, side_effect=_accepted) as send:
+        _enquiry_notice(user, purpose, expires_in=None)
+
+    assert not {"ring", "ring_seconds", "ring_buttons"} & set(send.call_args.kwargs["data"])
+
+
+def test_a_push_onesignal_sent_with_a_stale_subscription_listed_counts_as_sent() -> None:
+    """OneSignal answers 200 with an id, and lists a stale subscription under `invalid_aliases`.
+
+    Production, 22 December 2026: two partners' offers were recorded "no subscribed device" while
+    one phone rang for both. The id is what says it went out.
+    """
+    import json  # noqa: PLC0415
+
+    from apps.notifications import onesignal  # noqa: PLC0415
+
+    user = _user("+919800000025")
+    reply = {
+        "id": "6655f3a0-60e0-4b13-84bf-ad167cdf5c28",
+        "errors": {"invalid_aliases": {"external_id": [str(user.id)]}},
+        "external_id": None,
+    }
+    # Outside the class: its `json` method would hide the module inside the class body.
+    raw = json.dumps(reply).encode()
+
+    class _Response:
+        status_code = 200
+        content = raw
+
+        @staticmethod
+        def json() -> dict[str, Any]:
+            return reply
+
+    with patch.object(onesignal, "_build_retry_session") as session:
+        session.return_value.post.return_value = _Response()
+        intent = _offer_intent(user, expires_in=timedelta(seconds=45))
+
+    intent.refresh_from_db()
+    assert intent.status == NotificationIntent.Status.SENT
+    delivery = NotificationDelivery.objects.get(intent=intent)
+    assert delivery.status == NotificationDelivery.Status.ACCEPTED
+    assert delivery.provider_message_id == reply["id"]

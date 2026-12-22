@@ -22,9 +22,16 @@ object JobAlertReceipts {
   private const val KEY = "receipts"
   private const val LIMIT = 50
 
+  /** An offer id the server can read. Anything else would fail the whole batch it is sent in. */
+  private val UUID_SHAPE = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+  /**
+   * Every offer that rang, whatever its kind. The server stamps the ones that are visit offers
+   * (`PartnerOffer.alerted_at`) and ignores the rest, so this module needs no list of kinds.
+   */
   @Synchronized
   fun record(context: Context, alert: JobAlert, nowMillis: Long) {
-    if (alert.kind != JobAlert.Kind.OFFER) return
+    if (alert.isTest || !UUID_SHAPE.matches(alert.key)) return
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val existing = JSONArray(prefs.getString(KEY, "[]") ?: "[]")
     for (index in 0 until existing.length()) {

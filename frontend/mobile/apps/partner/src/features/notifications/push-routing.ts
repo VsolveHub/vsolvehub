@@ -120,6 +120,26 @@ export function resolvePartnerPushData(data: PushPayload, actionId: string | nul
   return path === null ? { type: "alerts" } : { type: "route", href: path };
 }
 
+/**
+ * Where a tap on the phone's own job alert opens (`vsolvepartner://job-alert?data=…&action=…`,
+ * partner app 1.5.2 and later). The alert hands over the push's `data` as it arrived, and it is
+ * routed exactly like a tapped notification: the native alert keeps no list of job types, so a
+ * new kind of offer opens its own screen with an over-the-air update. Home when nothing matches
+ * (the release check's test rings).
+ */
+export function jobAlertHref(rawData: string | undefined, action: string | undefined): string {
+  let data: PushPayload = {};
+  try {
+    const parsed: unknown = rawData ? JSON.parse(rawData) : null;
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) data = parsed as PushPayload;
+  } catch {
+    // A link whose data cannot be read still opens the app.
+  }
+  const answer = action === "accept" || action === "decline" ? action : null;
+  const destination = resolvePartnerPushData(data, answer);
+  return destination.type === "route" ? destination.href : "/home";
+}
+
 /** Whether a push is a new job offer, so the open offer lists refresh at once. */
 export function isOfferPush(data: PushPayload): boolean {
   return isOfferCreatedPush(data) || offerIdOf(data) !== null || data.purpose === "partner.offer";

@@ -155,7 +155,11 @@ def send_push_to_external_ids(
     elif isinstance(errors, dict):
         errors = [f"{k}: {v}" for k, v in errors.items()]
 
-    success = response.status_code == HTTPStatus.OK and bool(notification_id) and not errors
+    # With an id, OneSignal created the push and sent it. `errors` then lists only the targets it
+    # could not reach, such as `invalid_aliases` for a stale or signed-out subscription of the same
+    # person: partners' phones rang for pushes answered that way. Only an empty id means nobody
+    # was reached ("All included players are not subscribed").
+    success = response.status_code == HTTPStatus.OK and bool(notification_id)
 
     if success:
         logger.info(

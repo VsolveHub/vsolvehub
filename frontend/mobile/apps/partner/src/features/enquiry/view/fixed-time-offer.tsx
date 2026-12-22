@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
-import { cancelJobAlert, hasNativeJobAlerts } from "@/features/job-alerts/native";
+import { cancelJobAlert, ringsEveryJobOffer } from "@/features/job-alerts/native";
 import { useOfferRingtone } from "@/features/notifications/use-offer-ringtone";
 import type { DeclineReasonCode } from "@/features/enquiry/model/decline-reasons";
 import type { EnquiryRecord } from "@/features/enquiry/model/wire";
@@ -173,7 +173,7 @@ export function FixedTimeOffer({ enquiry, onMessage }: { readonly enquiry: Enqui
   const taken = isSlotsExhausted(accept.error);
   const answerable = enquiry.status === "INVITED" && !expired && !taken;
   // Rings like the Technician offer. A build with the native job alert already rings, so no second sound.
-  const ring = useOfferRingtone(answerable && !hasNativeJobAlerts());
+  const ring = useOfferRingtone(answerable && !ringsEveryJobOffer());
 
   useEffect(() => {
     if (!taken) return undefined;
@@ -225,7 +225,7 @@ export function FixedTimeOffer({ enquiry, onMessage }: { readonly enquiry: Enqui
       <ScrollView className="flex-1" contentContainerClassName="gap-3 px-4 pb-4 pt-3">
         <View className="flex-row items-center justify-between gap-2">
           <Text className="min-w-0 flex-1 text-xs font-bold uppercase tracking-wide text-text-secondary">{t("enquiryOffer.label")}</Text>
-          {answerable && !ring.silenced && !hasNativeJobAlerts() ? (
+          {answerable && !ring.silenced && !ringsEveryJobOffer() ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("screens.silence")}

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { AppState, Vibration, View } from "react-native";
 
-import { cancelJobAlert, hasNativeJobAlerts } from "@/features/job-alerts/native";
+import { cancelJobAlert, ringsEveryJobOffer } from "@/features/job-alerts/native";
 import { useOfferRingtone } from "@/features/notifications/use-offer-ringtone";
 import { OfferAlertSheet } from "@/features/notifications/view/offer-alert-sheet";
 
@@ -97,7 +97,7 @@ function OfferSheet({ offer, onClose }: { readonly offer: EnquiryRow; readonly o
   const taken = isSlotsExhausted(accept.error);
   const live = (countdown === null || !countdown.isExpired) && !isEnquiryExpired(accept.error) && !taken;
   // The native job alert already rings; a second sound on top would be noise.
-  const ring = useOfferRingtone(live && !hasNativeJobAlerts());
+  const ring = useOfferRingtone(live && !ringsEveryJobOffer());
   const isVisit = offer.fixed_visit_start !== null;
 
   useEffect(() => {

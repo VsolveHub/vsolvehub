@@ -133,3 +133,8 @@ def test_a_ride_offer_rings_like_a_job_offer(code: str) -> None:
     assert kwargs["data"]["offer_id"] == OFFER_ID
     assert kwargs["data"]["expires_at"] == expires_at
     assert "15 seconds" not in kwargs["body"]
+    # What the partner app (1.5.2 and later) rings by: the server's mark, not a list of its own.
+    assert kwargs["data"]["ring"] is True
+    assert kwargs["data"]["ring_buttons"] is True
+    assert kwargs["data"]["ring_seconds"] == kwargs["ttl"]
+    assert kwargs["data"]["ring_label"] in ("New ride request", "New parcel request")
