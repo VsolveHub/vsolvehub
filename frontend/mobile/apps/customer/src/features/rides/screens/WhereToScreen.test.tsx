@@ -94,7 +94,7 @@ describe("the RECENT list", () => {
     await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
 
     await fireEvent.press(view.getByLabelText("Where to?"));
-    expect(view.getByText("Recent")).toBeTruthy();
+    expect(view.getByText("Recent destinations")).toBeTruthy();
     await fireEvent.press(view.getByLabelText(WARANGAL.label));
 
     await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
@@ -109,7 +109,7 @@ describe("the RECENT list", () => {
     await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
     await fireEvent.press(view.getByLabelText("Where to?"));
 
-    expect(view.queryByText("Recent")).toBeNull();
+    expect(view.queryByText("Recent destinations")).toBeNull();
   });
 });
 
@@ -202,7 +202,7 @@ describe("the Outstation tab", () => {
     await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
 
     await fireEvent.press(view.getByText("Round trip"));
-    expect(view.queryByLabelText("Continue")).toBeNull();
+    expect(view.getByLabelText("Continue").props.accessibilityState).toMatchObject({ disabled: true });
     expect(view.getByText("Return · Choose a time")).toBeTruthy();
 
     const back = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
@@ -335,7 +335,7 @@ describe("search like a ride app", () => {
         line1: "12 Road No 4",
         locality: "Gachibowli",
         city: "Hyderabad",
-        latitude: "17.440000",
+        latitude: "17.448000",
         longitude: "78.350000",
       },
     ];
@@ -361,7 +361,7 @@ describe("search like a ride app", () => {
         line1: "12 Road No 4",
         locality: "Gachibowli",
         city: "Hyderabad",
-        latitude: "17.440000",
+        latitude: "17.448000",
         longitude: "78.350000",
       },
     ];
@@ -369,12 +369,84 @@ describe("search like a ride app", () => {
     await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
     await fireEvent.press(view.getByLabelText("Where to?"));
 
-    expect(view.getByText("Saved")).toBeTruthy();
+    expect(view.getByText("Saved places")).toBeTruthy();
     await fireEvent.press(view.getByLabelText("Home, 12 Road No 4, Gachibowli, Hyderabad"));
 
     await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
     await fireEvent.press(view.getByLabelText("Continue"));
     const [target] = mockPush.mock.calls[0] ?? [];
     expect(target.params.dropLabel).toBe("12 Road No 4, Gachibowli, Hyderabad");
+  });
+});
+
+describe("the preview's search page", () => {
+  it("keeps Continue on screen but off until both places are set", async () => {
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
+
+    expect(view.getByLabelText("Continue").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(view.getByText("Plan your ride")).toBeTruthy();
+  });
+
+  it("is titled Parcel locations for Pick up & Drop", async () => {
+    const view = await render(<WhereToScreen kind="PARCEL" />);
+
+    expect(view.getByText("Parcel locations")).toBeTruthy();
+  });
+
+  it("asks for another drop when the drop is the pickup", async () => {
+    mockSaved = [
+      {
+        id: "a-1",
+        label: "Home",
+        line1: "12 Road No 4",
+        locality: "Gachibowli",
+        city: "Hyderabad",
+        latitude: "17.44",
+        longitude: "78.35",
+      },
+    ];
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("Where to?"));
+    await fireEvent.press(view.getByLabelText("Home, 12 Road No 4, Gachibowli, Hyderabad"));
+
+    await waitFor(() => expect(view.getByText("Choose a different drop location.")).toBeTruthy());
+    expect(view.getByLabelText("Continue").props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it("swaps the pickup and the drop", async () => {
+    mockRecent = [WARANGAL];
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("Where to?"));
+    await fireEvent.press(view.getByLabelText(WARANGAL.label));
+
+    await fireEvent.press(view.getByLabelText("Swap locations"));
+    await fireEvent.press(view.getByLabelText("Continue"));
+    const [target] = mockPush.mock.calls[0] ?? [];
+    expect(target.params.pickupLabel).toBe(WARANGAL.label);
+    expect(target.params.dropLabel).toBe("Your location");
+  });
+
+  it("drops a pin on the map and confirms it as the drop", async () => {
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(mockGetCurrentPosition).toHaveBeenCalledTimes(1));
+    await fireEvent.press(view.getByLabelText("Set location on map"));
+    expect(view.getByText("Set destination")).toBeTruthy();
+
+    await act(async () => {
+      (mockMapProps?.onPress as ((e: unknown) => void) | undefined)?.({
+        nativeEvent: { coordinate: { latitude: 17.9, longitude: 79.5 } },
+      });
+    });
+    await fireEvent.press(view.getByText("Confirm location"));
+
+    await waitFor(() =>
+      expect(view.getByLabelText("Continue").props.accessibilityState).toMatchObject({ disabled: false }),
+    );
+    await fireEvent.press(view.getByLabelText("Continue"));
+    const [target] = mockPush.mock.calls[0] ?? [];
+    expect(target.params.dropLat).toBe("17.9");
   });
 });
