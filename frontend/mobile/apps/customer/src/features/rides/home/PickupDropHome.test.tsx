@@ -84,6 +84,16 @@ test("shows the four tabs in the preview's order, Rides first", async () => {
   expect(view.getByText("Madhapur, Hyderabad")).toBeTruthy();
 });
 
+test("shows the pickup on one line, all of it there for a screen reader (V25)", async () => {
+  const view = await renderHome();
+
+  expect(view.getByText("Madhapur, Hyderabad").props.numberOfLines).toBe(1);
+  expect(view.getByLabelText("Pickup, Madhapur, Hyderabad. Change pickup")).toBeTruthy();
+  // The title is measured by a copy nobody sees or hears: it shows once.
+  expect(view.getAllByText("Pick up & Drop")).toHaveLength(1);
+  expect(view.getByText("Pick up & Drop").props.numberOfLines).toBe(1);
+});
+
 test("shows only the services the server lists here (V3)", async () => {
   mockAvailability = { ...EVERYWHERE, parcel: [], rental: [] };
 

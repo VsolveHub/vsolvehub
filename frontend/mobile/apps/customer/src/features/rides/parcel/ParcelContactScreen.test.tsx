@@ -6,12 +6,14 @@ import { ParcelDraftProvider, useParcelDraft } from "./draft";
 import { ParcelContactScreen } from "./ParcelContactScreen";
 
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
+let mockCanGoBack = true;
 const mockTitles: string[] = [];
 let mockParams: Record<string, string>;
 let mockSaved: unknown;
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => mockCanGoBack, replace: mockReplace }),
   useLocalSearchParams: () => mockParams,
   Stack: {
     Screen: ({ options }: { options: { headerTitle: string } }) => {
@@ -50,6 +52,8 @@ async function renderContact() {
 
 beforeEach(() => {
   mockBack.mockClear();
+  mockReplace.mockClear();
+  mockCanGoBack = true;
   mockTitles.length = 0;
   mockParams = { side: "drop", address: "Hitec City" };
   mockSaved = null;
@@ -143,6 +147,19 @@ describe("Save and continue (D8)", () => {
       meet_at: "CURB",
       instructions: "Ring twice",
     });
+  });
+
+  it("opened by its address, with no Review before it, saves and opens the parcel search", async () => {
+    mockCanGoBack = false;
+    const view = await renderContact();
+
+    await fireEvent.changeText(view.getByLabelText("Full name"), "Asha Rao");
+    await fireEvent.changeText(view.getByLabelText("Mobile number"), "9876543210");
+    await fireEvent.press(view.getByText("Save and continue"));
+
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith("/rides/parcel");
+    expect((mockSaved as { drop: { name: string } }).drop.name).toBe("Asha Rao");
   });
 
   it("starts the drop meeting at the door, and the pickup at the curb", async () => {

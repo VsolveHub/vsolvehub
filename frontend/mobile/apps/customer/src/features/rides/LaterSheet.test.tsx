@@ -26,10 +26,18 @@ async function open(props: Partial<React.ComponentProps<typeof LaterSheet>> = {}
 }
 
 describe("the Later sheet", () => {
-  it("asks when, starting on Now, and books now", async () => {
-    const { view, onChange, onOpenChange } = await open();
+  it("asks when, starting on Later with the first time, as the preview does", async () => {
+    const { view } = await open();
 
     expect(view.getByText("When do you need a ride?")).toBeTruthy();
+    expect(view.getByRole("radio", { name: "Later" }).props.accessibilityState).toMatchObject({ checked: true });
+    expect(view.getByText("Set pickup · Sat 28 · 11:15 AM")).toBeTruthy();
+  });
+
+  it("books now from Now", async () => {
+    const { view, onChange, onOpenChange } = await open();
+    await fireEvent.press(view.getByText("Now"));
+
     expect(view.getByText("We'll start looking for a captain as soon as you book.")).toBeTruthy();
     await fireEvent.press(view.getByText("Ride now"));
 
@@ -39,7 +47,6 @@ describe("the Later sheet", () => {
 
   it("offers the server's days and the first time, and sets it", async () => {
     const { view, onChange } = await open();
-    await fireEvent.press(view.getByText("Later"));
 
     expect(view.getByLabelText("Today")).toBeTruthy();
     expect(view.getByLabelText("Sat 5")).toBeTruthy();

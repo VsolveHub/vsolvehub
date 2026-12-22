@@ -4,6 +4,9 @@ import { WhereToScreen } from "./WhereToScreen";
 
 let mockAvailability: Record<string, unknown> | undefined;
 const mockPush = jest.fn();
+const mockBack = jest.fn();
+const mockReplace = jest.fn();
+let mockCanGoBack = true;
 const mockSheets: { allowNow?: boolean; onChange: (value: Date | null) => void }[] = [];
 const mockGetCurrentPosition = jest.fn();
 const mockAnimateToRegion = jest.fn();
@@ -14,7 +17,9 @@ const mockAutocomplete = jest.fn();
 const mockPlaceDetails = jest.fn();
 let mockSaved: Record<string, unknown>[] = [];
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: mockPush }) }));
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ back: mockBack, canGoBack: () => mockCanGoBack, push: mockPush, replace: mockReplace }),
+}));
 jest.mock("react-native-maps", () => {
   const React = require("react");
   const MockMapView = React.forwardRef(function MockMap(props: Record<string, unknown>, ref: unknown) {
@@ -74,6 +79,9 @@ const pack = (hours: number) => ({ hours, km: hours * 10, price_paise: hours * 2
 
 beforeEach(() => {
   mockPush.mockClear();
+  mockBack.mockClear();
+  mockReplace.mockClear();
+  mockCanGoBack = true;
   mockSheets.length = 0;
   mockAnimateToRegion.mockClear();
   mockMapProps = null;
@@ -85,6 +93,36 @@ beforeEach(() => {
   mockAutocomplete.mockClear();
   mockPlaceDetails.mockClear();
   mockSessions = 0;
+});
+
+describe("Back", () => {
+  it("goes back to the page before", async () => {
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+
+    await fireEvent.press(view.getByLabelText("Back"));
+    expect(mockBack).toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("opened by its address, with no page before it, opens the Pick up & Drop home on Rides", async () => {
+    mockCanGoBack = false;
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+
+    await fireEvent.press(view.getByLabelText("Back"));
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: "/rides/start", params: { tab: "RIDE" } });
+  });
+
+  it("does the same on Pick up & Drop, opening the home on Parcel", async () => {
+    mockCanGoBack = false;
+    const view = await render(<WhereToScreen kind="PARCEL" />);
+    await waitFor(() => expect(view.getByLabelText("Where should it go?")).toBeTruthy());
+
+    await fireEvent.press(view.getByLabelText("Back"));
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: "/rides/start", params: { tab: "PARCEL" } });
+  });
 });
 
 describe("the RECENT list", () => {
@@ -427,6 +465,19 @@ describe("the preview's search page", () => {
     const [target] = mockPush.mock.calls[0] ?? [];
     expect(target.params.pickupLabel).toBe(WARANGAL.label);
     expect(target.params.dropLabel).toBe("Your location");
+  });
+
+  it("shows each chosen place on one line, the route read out whole (V25)", async () => {
+    mockRecent = [WARANGAL];
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("Where to?"));
+    await fireEvent.press(view.getByLabelText(WARANGAL.label));
+
+    expect(view.getByLabelText(`Pickup Your location. Drop ${WARANGAL.label}`)).toBeTruthy();
+    const lines = view.getAllByText(WARANGAL.label);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line.props.numberOfLines).toBe(1);
   });
 
   it("drops a pin on the map and confirms it as the drop", async () => {

@@ -14,7 +14,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 
 import { ART_RATIO, VEHICLE_ART } from "../art";
+import { goBackOr } from "../go-back";
 import { whenLabel } from "../later";
+import { LineClamp } from "../line-clamp";
 import mapStyle from "../map-style.json";
 import { GuidelinesSheet } from "../parcel/GuidelinesSheet";
 import { limitsText } from "../parcel/model";
@@ -93,6 +95,17 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   const [booked, setBooked] = useState(false);
 
   const pickupAt = parcel ? undefined : params.pickupAt;
+  // Back to the search. Opened by its address, with no search before it, it opens one with this
+  // pickup, on this kind of trip.
+  const changeRoute = () =>
+    goBackOr(router, {
+      pathname: parcel ? "/rides/parcel" : "/rides",
+      params: {
+        ...(pickupLat && pickupLng && pickupLabel ? { pickupLat, pickupLng, pickupLabel } : {}),
+        ...(rental ? { tab: "RENTAL" } : outstation ? { tab: "OUTSTATION" } : {}),
+        ...(pickupAt ? { pickupAt } : {}),
+      },
+    } as never);
   const quotes = useFareQuotes(trip, signedIn && !booked, rental ? "RENTAL" : outstation ? "OUTSTATION" : kind, {
     pickupAt,
     rentalHours: rentalHours as 2 | 4 | 8 | undefined,
@@ -173,7 +186,7 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   const vehicleNames = list.map((quote) => VEHICLES[quote.vehicle_type].name);
 
   const footer = !trip ? null : !signedIn ? (
-    <Button variant="secondary" size="xl" block className="rounded-2xl" onPress={() => setLoginOpen(true)}>
+    <Button variant="secondary" size="xl" labelSize="lg" block className="rounded-2xl" onPress={() => setLoginOpen(true)}>
       Log in to continue
     </Button>
   ) : !quotes.isPending && !quotes.isError ? (
@@ -212,6 +225,7 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         <Button
           variant="secondary"
           size="xl"
+          labelSize="lg"
           block
           className="mt-1 rounded-2xl"
           loading={book.isPending}
@@ -264,15 +278,15 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Change route"
-              onPress={() => router.back()}
+              onPress={changeRoute}
               className="min-h-touch flex-row items-center gap-3 pb-2 active:opacity-70"
             >
               <View className="flex-1">
-                <Text className="text-base font-bold text-text">
+                <LineClamp className="text-base font-bold text-text">
                   {rental
                     ? `${placeName(trip.pickup.address)} · ${rentalHours} h`
                     : `${placeName(trip.pickup.address)} → ${placeName(trip.drop?.address)}`}
-                </Text>
+                </LineClamp>
                 <Text className="text-sm text-text-muted">{pickupAt ? whenLabel(new Date(pickupAt)) : "Pickup now"}</Text>
               </View>
               <Pencil size={18} color={COLOR_TOKENS.textMuted} />
@@ -283,7 +297,7 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
 
         {trip === null ? (
           <Message text="Trip details are missing. Go back and choose your pickup and drop.">
-            <Button variant="secondary" onPress={() => router.back()}>
+            <Button variant="secondary" onPress={changeRoute}>
               Back
             </Button>
           </Message>
@@ -306,7 +320,7 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
             error={quotes.error}
             busy={quotes.isFetching}
             onRetry={() => void refetch()}
-            onChangePickup={() => router.back()}
+            onChangePickup={changeRoute}
             product={parcel ? "Pick up & Drop" : "Rides"}
           />
         ) : (

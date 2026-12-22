@@ -108,6 +108,15 @@ test("shows the route, captain, masked plate and the fare line by line", async (
   expect(view.getByText("Cash or UPI to your captain")).toBeTruthy();
 });
 
+test("is the one page that shows each address whole (V25)", async () => {
+  const pickup = "Alappuzha Beach Road, Near the Lighthouse, Alappuzha, Kerala 688001";
+  mockRide = ride({ pickup: { latitude: "9.48", longitude: "76.34", address: pickup } });
+  const view = await renderDetail();
+
+  expect(view.getByText(pickup).props.numberOfLines).toBeUndefined();
+  expect(view.getByText("Boat jetty").props.numberOfLines).toBeUndefined();
+});
+
 test("names the trip with its status, when it was booked and the reference support gets", async () => {
   const view = await renderDetail();
 

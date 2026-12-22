@@ -29,6 +29,8 @@ export function Toggle<T extends string>({
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
+            // The track's own padding: a 46-point target for a 38-point option.
+            hitSlop={{ top: 4, bottom: 4 }}
             className={segmentStyles({ selected })}
           >
             <View className="flex-row items-center justify-center gap-1.5">

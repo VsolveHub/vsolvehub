@@ -9,6 +9,7 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
 const mockDismissTo = jest.fn();
+let mockCanGoBack = true;
 const mockBook = jest.fn();
 const mockFindOpenRide = jest.fn();
 const mockQuoteRefetch = jest.fn();
@@ -27,7 +28,13 @@ class MockApiError extends Error {
 }
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: mockPush, back: mockBack, replace: mockReplace, dismissTo: mockDismissTo }),
+  useRouter: () => ({
+    push: mockPush,
+    back: mockBack,
+    canGoBack: () => mockCanGoBack,
+    replace: mockReplace,
+    dismissTo: mockDismissTo,
+  }),
   useLocalSearchParams: () => ({
     pickupLat: "17.440000",
     pickupLng: "78.350000",
@@ -96,6 +103,7 @@ beforeEach(() => {
   for (const fn of [mockPush, mockBack, mockReplace, mockDismissTo, mockBook, mockFindOpenRide, mockQuoteRefetch, mockRulesRefetch]) {
     fn.mockReset();
   }
+  mockCanGoBack = true;
   mockQuotes = { isPending: false, isError: false, refetch: mockQuoteRefetch, data: { quotes: QUOTES } };
   mockRules = { isPending: false, isError: false, refetch: mockRulesRefetch, data: AVAILABILITY };
 });
@@ -133,6 +141,25 @@ describe("what Review shows", () => {
     expect(view.getByText("Up to 10 kg · 40 x 30 x 20 cm")).toBeTruthy();
     await fireEvent.press(view.getByLabelText("Change vehicle. Bike, Up to 10 kg · 40 x 30 x 20 cm"));
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  it("opened by its address, with no vehicles before it, the row opens them for this trip", async () => {
+    mockCanGoBack = false;
+    const view = await renderReview();
+
+    await fireEvent.press(view.getByLabelText("Change vehicle. Bike, Up to 10 kg · 40 x 30 x 20 cm"));
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: "/rides/parcel/choose",
+      params: {
+        pickupLat: "17.440000",
+        pickupLng: "78.350000",
+        pickupLabel: "Gachibowli Stadium",
+        dropLat: "17.450000",
+        dropLng: "78.380000",
+        dropLabel: "Hitec City",
+      },
+    });
   });
 
   it("goes back to the parcel search to edit the route, with the pickup", async () => {

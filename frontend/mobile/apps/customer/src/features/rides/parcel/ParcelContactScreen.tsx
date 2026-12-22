@@ -1,4 +1,15 @@
-import { COLOR_TOKENS, Field, PALETTE, Text, buttonStyles, cn, useFieldContext, useMaxFontScale } from "@vsolve/mobile-ui";
+import {
+  COLOR_TOKENS,
+  Field,
+  PALETTE,
+  Text,
+  buttonStyles,
+  cn,
+  fluidTextStyle,
+  useFieldContext,
+  useFluidType,
+  useMaxFontScale,
+} from "@vsolve/mobile-ui";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowRight, Building2, DoorOpen } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
@@ -14,6 +25,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { goBackOr } from "../go-back";
+import { LineClamp } from "../line-clamp";
 import { useParcelDraft } from "./draft";
 import { EndMark } from "./EndMark";
 import { isEndComplete, isPhoneValid, sideRole, type MeetAt, type ParcelEnd, type Side } from "./model";
@@ -44,6 +57,8 @@ function ContactInput({
 }: Omit<TextInputProps, "style" | "className"> & { prefix?: string }) {
   const field = useFieldContext();
   const cap = useMaxFontScale();
+  // The typed text follows the screen's width, as the labels around it do (V24).
+  const fontSize = fluidTextStyle("text-base", undefined, useFluidType())?.fontSize;
   const labelId = field ? `${field.controlId}-label` : undefined;
   return (
     <View
@@ -60,7 +75,7 @@ function ContactInput({
         aria-labelledby={labelId}
         aria-describedby={field?.errorId}
         aria-invalid={field?.invalid || undefined}
-        style={{ fontFamily: "PlusJakartaSans_400Regular", textAlignVertical: multiline ? "top" : "center" }}
+        style={{ fontFamily: "PlusJakartaSans_400Regular", fontSize, textAlignVertical: multiline ? "top" : "center" }}
         className={cn("flex-1 py-2.5 text-base text-text", multiline ? "min-h-[72px]" : "min-h-[46px]")}
         placeholderTextColor={COLOR_TOKENS.textMuted}
         maxFontSizeMultiplier={cap}
@@ -94,7 +109,8 @@ export function ParcelContactScreen() {
   const placeSideBySide = width / Math.min(fontScale, cap) >= SIDE_BY_SIDE_MIN_WIDTH;
   const save = () => {
     setEnd(which, { ...end, name: end.name.trim(), building: end.building.trim(), unit: end.unit.trim(), instructions: end.instructions.trim() });
-    router.back();
+    // Opened by its address, with no Review before it: the parcel search, where the details are kept.
+    goBackOr(router, "/rides/parcel" as never);
   };
 
   return (
@@ -140,7 +156,9 @@ export function ParcelContactScreen() {
               </View>
               <View className="flex-1 gap-0.5">
                 <Text className="text-xs text-text-muted">{which === "pickup" ? "Pickup address" : "Delivery address"}</Text>
-                <Text className="text-base font-bold text-text">{address}</Text>
+                <LineClamp lines={2} className="text-base font-bold text-text">
+                  {address}
+                </LineClamp>
               </View>
             </View>
           ) : null}

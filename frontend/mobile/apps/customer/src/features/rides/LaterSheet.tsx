@@ -40,7 +40,8 @@ const TIME_ROW = 44;
 function WhenForm({ onOpenChange, limits, value, onChange, allowNow = true, from }: Omit<Props, "open" | "title">) {
   const [today] = useState(() => new Date());
   const now = from ?? today;
-  const [later, setLater] = useState(!allowNow || value !== null);
+  // It opens on Later with the first time, as the preview's sheet does (V17); Now is one tap away.
+  const [later, setLater] = useState(true);
   const [chosen, setChosen] = useState<Date | null>(value);
   const [listOpen, setListOpen] = useState(false);
   const daysRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -177,15 +178,17 @@ function WhenForm({ onOpenChange, limits, value, onChange, allowNow = true, from
         </>
       )}
 
+      {/* No-break spaces in the time: on a narrow phone it breaks after "Set pickup ·", never inside "1:30 AM" (V24). */}
       <Button
         variant="secondary"
         size="xl"
+        labelSize="lg"
         block
         className="rounded-2xl"
         disabled={later && time === null}
         onPress={done}
       >
-        {later ? (time ? `Set ${what} · ${whenLabel(time)}` : `Set ${what}`) : "Ride now"}
+        {later ? (time ? `Set ${what} · ${whenLabel(time).replace(/ /g, "\u00a0")}` : `Set ${what}`) : "Ride now"}
       </Button>
     </View>
   );

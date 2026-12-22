@@ -91,6 +91,10 @@ const WEB_PARITY_COLOUR_PATHS = new Set([
   "apps/customer/src/features/account/view/wallet-screen.tsx",
 ]);
 const WEB_PARITY_RULES = new Set(["small-text", "off-scale-text", "line-limit"]);
+// Owner directive, 23 December 2026: the Rides screens show a place on one line, cut with "…" as the
+// approved V3 preview does (docs/rides-v3/DECISIONS.md V25). Only through this one component, so
+// every cut stays in one place.
+const LINE_CLAMP_PATHS = new Set(["apps/customer/src/features/rides/line-clamp.tsx"]);
 const isWebParity = (file) =>
   WEB_PARITY_PATHS.some((path) => (path.endsWith("/") ? file.startsWith(path) : file === path));
 
@@ -205,6 +209,7 @@ function scan(scopes) {
             if (onlyIn && !file.startsWith(onlyIn)) continue;
             if (onlyExt && !file.endsWith(onlyExt)) continue;
             if (WEB_PARITY_RULES.has(rule) && isWebParity(file)) continue;
+            if (rule === "line-limit" && LINE_CLAMP_PATHS.has(file)) continue;
             if (rule === "off-theme-colour" && WEB_PARITY_COLOUR_PATHS.has(file)) continue;
             const prev = lines.slice(Math.max(0, index - before), index).join("\n");
             const n = count(line, lines.slice(index, index + window).join("\n"), prev);

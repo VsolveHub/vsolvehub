@@ -6,13 +6,14 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import LottieView from "lottie-react-native";
 import { CalendarDays, CheckCircle2, SearchX, Undo2, XCircle } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Linking, ScrollView, View } from "react-native";
+import { ActivityIndicator, Linking, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import paidCheckAnimation from "@/features/bookings/view/paid-check-lottie.json";
 import { talkToUsUrl } from "@/lib/support";
 
 import { ART_RATIO, VEHICLE_ART } from "../art";
+import { goBackOr } from "../go-back";
 import { timeLabel, whenLabel } from "../later";
 import { GuidelinesSheet } from "../parcel/GuidelinesSheet";
 import { rentalUsageText } from "../rental";
@@ -82,9 +83,12 @@ export function RideScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
+  // A short phone takes the preview's live page for its height (its `max-height: 690px`): a
+  // smaller map and headline, so the sheet shows more of the trip (V24).
+  const short = useWindowDimensions().height < 690;
   const { rideId, from } = useLocalSearchParams<{ rideId: string; from?: string }>();
   // Opened from Your rides: Done goes back to the list, not Home.
-  const done = () => (from === "history" ? router.back() : router.replace("/"));
+  const done = () => (from === "history" ? goBackOr(router, "/rides/history" as never) : router.replace("/"));
   const ride = useRide(rideId);
   const [choosingReason, setChoosingReason] = useState(false);
   // The rating sheet opens by itself when the trip ends; Skip for now closes it, Rate captain reopens it.
@@ -221,7 +225,13 @@ export function RideScreen() {
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
           <View className="items-center gap-2 py-3">
             <ResultIcon stage={result} reduceMotion={reduceMotion} />
-            <Text accessibilityRole="header" className="text-center text-2xl font-extrabold text-text">
+            {/* Balanced lines: a headline on two lines never leaves one word alone (V24). */}
+            <Text
+              accessibilityRole="header"
+              lineBreakStrategyIOS="standard"
+              textBreakStrategy="balanced"
+              className="text-center text-2xl font-extrabold text-text"
+            >
               {headline}
             </Text>
             {detail ? <Text className="max-w-[320px] text-center text-sm text-text-secondary">{detail}</Text> : null}
@@ -242,13 +252,14 @@ export function RideScreen() {
         <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="gap-1 border-t border-line bg-surface px-4 pt-3">
           {toRate && !rateOpen ? <TextLink label="Rate captain" onPress={() => setRateOpen(true)} /> : null}
           {stage === "no_captain" ? (
-            <Button variant="secondary" size="xl" block className="rounded-2xl" onPress={tryAgain}>
+            <Button variant="secondary" size="xl" labelSize="lg" block className="rounded-2xl" onPress={tryAgain}>
               Try again
             </Button>
           ) : null}
           <Button
             variant={stage === "no_captain" ? "outline" : "secondary"}
             size="xl"
+            labelSize="lg"
             block
             className="rounded-2xl"
             onPress={done}
@@ -281,14 +292,19 @@ export function RideScreen() {
   return (
     <View className="flex-1 bg-canvas">
       {title}
-      <View className="min-h-40 flex-1">
+      <View className={`${short ? "min-h-32" : "min-h-40"} flex-1`}>
         <RideMap ride={data} />
       </View>
-      <View className="-mt-5 max-h-[64%] rounded-t-3xl bg-surface shadow-lg">
+      <View style={{ maxHeight: short ? "72%" : "64%" }} className="-mt-5 rounded-t-3xl bg-surface shadow-lg">
         <ScrollView className="shrink" contentContainerStyle={{ padding: 16, paddingTop: 20, gap: 12 }}>
           <View className="gap-1">
             <View className="flex-row items-center gap-2">
-              <Text accessibilityRole="header" className="flex-1 text-2xl font-extrabold text-text">
+              <Text
+                accessibilityRole="header"
+                lineBreakStrategyIOS="standard"
+                textBreakStrategy="balanced"
+                className={`flex-1 font-extrabold text-text ${short ? "text-xl" : "text-2xl"}`}
+              >
                 {headline}
               </Text>
               {stage === "searching" ? <ActivityIndicator color={COLOR_TOKENS.action} /> : null}

@@ -8,6 +8,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from "re
 
 import { ART_RATIO, PARCEL_ART, VEHICLE_ART } from "../art";
 import { tripTime, whenLabel } from "../later";
+import { LineClamp } from "../line-clamp";
 import { isOpenRide, useBookedRides, useRideHistory, type RideHistoryRow } from "../queries";
 import { FINISHED_STATES, rideStatus } from "../ride-status";
 import { VEHICLES } from "../vehicles";
@@ -24,24 +25,30 @@ function vehicleName(ride: RideHistoryRow): string {
   return VEHICLES[ride.vehicle_type]?.name ?? ride.vehicle_type;
 }
 
-/** The pickup and the drop, one under the other with their marks; a rental has no drop. */
+/**
+ * The pickup and the drop, one under the other with their marks joined by a dashed line, as the
+ * preview's route; one line each (V25). A rental has no drop.
+ */
 function RouteLines({ ride }: { ride: RideHistoryRow }) {
   const drop = ride.kind === "RENTAL" ? `Pickup only · ${ride.rental_hours} h package` : ride.drop_address;
   return (
-    <View className="flex-1 gap-2">
-      <View className="flex-row items-start gap-2.5">
-        <View className="w-3 items-center pt-1">
+    <View className="flex-1">
+      <View className="flex-row items-center gap-2.5">
+        <View className="w-3 items-center">
           <View className="h-3 w-3 rounded-full border-2 border-success bg-success-surface" />
         </View>
-        <Text className="flex-1 text-sm text-text">{ride.pickup_address}</Text>
+        <LineClamp className="flex-1 text-sm text-text">{ride.pickup_address}</LineClamp>
       </View>
       {drop ? (
-        <View className="flex-row items-start gap-2.5">
-          <View className="w-3 items-center pt-1">
-            <View className="h-3 w-3 rounded-sm bg-action" />
+        <>
+          <View className="ml-[5px] h-2.5 border-l border-dashed border-line-strong" />
+          <View className="flex-row items-center gap-2.5">
+            <View className="w-3 items-center">
+              <View className="h-3 w-3 rounded-sm bg-action" />
+            </View>
+            <LineClamp className="flex-1 text-sm text-text">{drop}</LineClamp>
           </View>
-          <Text className="flex-1 text-sm text-text">{drop}</Text>
-        </View>
+        </>
       ) : null}
     </View>
   );
@@ -80,7 +87,10 @@ function TripCard({ ride, onPress }: { ride: RideHistoryRow; onPress: () => void
         )}
         <View className="flex-1 gap-0.5">
           <Text className="text-base font-bold text-text">{parcel ? `Parcel · ${vehicleName(ride)}` : vehicleName(ride)}</Text>
-          <Text className="text-xs text-text-muted">{ride.captain ? `${when} · ${ride.captain.name}` : when}</Text>
+          {/* Two lines at most: on a narrow phone the captain's name goes under the time, not into "…". */}
+          <LineClamp lines={2} className="text-xs text-text-muted">
+            {ride.captain ? `${when} · ${ride.captain.name}` : when}
+          </LineClamp>
         </View>
         <Text className="text-base font-extrabold text-text">{formatMoney(ride.final_fare_paise ?? ride.fare_paise)}</Text>
       </View>
@@ -208,6 +218,8 @@ export function RideHistoryScreen() {
                     accessibilityLabel={count === null ? label : `${label}, ${count}`}
                     accessibilityState={{ selected }}
                     onPress={() => setTab(id)}
+                    // The track's own padding: a 46-point target for a 38-point option.
+                    hitSlop={{ top: 4, bottom: 4 }}
                     className={segmentStyles({ selected })}
                   >
                     <View className="flex-row items-center justify-center gap-1.5">
@@ -244,7 +256,8 @@ export function RideHistoryScreen() {
               size="lg"
               block
               className="mt-2 rounded-2xl"
-              onPress={() => router.dismissTo({ pathname: "/rides", params: { tab: "RIDE" } } as never)}
+              // Back to the Pick up & Drop home (`/rides/start`) on its Rides tab, as the preview's home(0).
+              onPress={() => router.dismissTo({ pathname: "/rides/start", params: { tab: "RIDE" } } as never)}
             >
               Plan a ride
             </Button>

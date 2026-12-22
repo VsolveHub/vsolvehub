@@ -1,6 +1,18 @@
 // Ported from frontend/packages/ui/src/index.ts
 export { cn } from "./cn";
-export { Text, MONO_FONT_FAMILY, MAX_FONT_SCALE, FontScaleCap, ShrinkLongText, useMaxFontScale } from "./text";
+export {
+  Text,
+  MONO_FONT_FAMILY,
+  MAX_FONT_SCALE,
+  FontScaleCap,
+  FluidType,
+  ShrinkLongText,
+  fitScale,
+  fluidTextStyle,
+  useFluidType,
+  useMaxFontScale,
+  type FluidSize,
+} from "./text";
 export type { TextProps } from "./text";
 export { Screen } from "./screen";
 export type { ScreenProps } from "./screen";

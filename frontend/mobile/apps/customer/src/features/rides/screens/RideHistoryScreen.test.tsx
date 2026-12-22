@@ -138,7 +138,8 @@ describe("Past", () => {
     expect(view.getByText("Your finished trips will appear here.")).toBeTruthy();
     await fireEvent.press(view.getByText("Plan a ride"));
 
-    expect(mockDismissTo).toHaveBeenCalledWith({ pathname: "/rides", params: { tab: "RIDE" } });
+    // The Pick up & Drop home, not the search screen at /rides.
+    expect(mockDismissTo).toHaveBeenCalledWith({ pathname: "/rides/start", params: { tab: "RIDE" } });
   });
 });
 

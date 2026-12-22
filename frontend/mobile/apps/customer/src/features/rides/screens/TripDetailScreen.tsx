@@ -137,8 +137,8 @@ export function TripDetailScreen() {
             </View>
           ) : null}
 
-          <CaptainCard ride={data} />
-          <TripSummary ride={data} />
+          <CaptainCard ride={data} layout="details" />
+          <TripSummary ride={data} fullAddresses />
 
           {parcel && data.parcel ? (
             <Panel>
@@ -166,7 +166,7 @@ export function TripDetailScreen() {
       </ScrollView>
 
       <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="gap-1 border-t border-line bg-surface px-4 pt-3">
-        <Button variant="secondary" size="xl" block className="rounded-2xl" onPress={bookAgain}>
+        <Button variant="secondary" size="xl" labelSize="lg" block className="rounded-2xl" onPress={bookAgain}>
           Book again
         </Button>
         <TextLink label="Get help" onPress={help} />

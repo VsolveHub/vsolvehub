@@ -9,6 +9,9 @@ import { RideScreen } from "./RideScreen";
 
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
+const mockBack = jest.fn();
+let mockCanGoBack = true;
+let mockFrom: { from?: string } = {};
 const mockCancel = jest.fn();
 const mockRate = jest.fn();
 const mockSos = jest.fn();
@@ -19,8 +22,8 @@ jest.mock("lottie-react-native", () => {
   return { __esModule: true, default: () => <View testID="trip-tick" /> };
 });
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ replace: mockReplace, push: mockPush }),
-  useLocalSearchParams: () => ({ rideId: "ride-1" }),
+  useRouter: () => ({ replace: mockReplace, push: mockPush, back: mockBack, canGoBack: () => mockCanGoBack }),
+  useLocalSearchParams: () => ({ rideId: "ride-1", ...mockFrom }),
   Stack: { Screen: () => null },
 }));
 jest.mock("react-native-maps", () => {
@@ -95,6 +98,9 @@ beforeEach(() => {
   jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
   mockReplace.mockClear();
   mockPush.mockClear();
+  mockBack.mockClear();
+  mockCanGoBack = true;
+  mockFrom = {};
   mockCancel.mockReset();
   mockRate.mockReset();
   mockSos.mockReset();
@@ -160,7 +166,7 @@ test("in the trip, no code and no cancel", async () => {
   expect(view.getByText("Share trip")).toBeTruthy();
 });
 
-test("on the trip, the full addresses and vehicle are shown, never cut short, with the captain's photo", async () => {
+test("on the trip, each address takes one line, the vehicle is shown in full, with the captain's photo", async () => {
   const pickup = "Alappuzha Beach Road, Near the Lighthouse, Alappuzha, Kerala 688001";
   const drop = "Boat Jetty, Finishing Point Road, Alappuzha, Kerala 688012";
   mockRide = ride("IN_TRIP", {
@@ -170,9 +176,11 @@ test("on the trip, the full addresses and vehicle are shown, never cut short, wi
   });
   const view = await renderRide();
 
-  for (const text of [pickup, drop, /Honda Shine, White/]) {
-    expect(view.getByText(text).props.numberOfLines).toBeUndefined();
+  // The whole address is there, for a screen reader too, set on one line with "…" (V25).
+  for (const text of [pickup, drop]) {
+    expect(view.getByText(text).props.numberOfLines).toBe(1);
   }
+  expect(view.getByText(/Honda Shine, White/).props.numberOfLines).toBeUndefined();
   expect(view.getByLabelText("Photo of Ravi")).toBeTruthy();
 });
 
@@ -366,6 +374,27 @@ test("the summary opens the trip's details, and Done goes home", async () => {
 
   await fireEvent.press(view.getByText("Done"));
   expect(mockReplace).toHaveBeenCalledWith("/");
+});
+
+test("opened from Your bookings, Done goes back to the list", async () => {
+  mockRide = ride("COMPLETED", { captain: CAPTAIN, my_rating: 4 });
+  mockFrom = { from: "history" };
+  const view = await renderRide();
+
+  await fireEvent.press(view.getByText("Done"));
+  expect(mockBack).toHaveBeenCalledTimes(1);
+  expect(mockReplace).not.toHaveBeenCalled();
+});
+
+test("opened from Your bookings by its address, with no list before it, Done opens the list", async () => {
+  mockRide = ride("COMPLETED", { captain: CAPTAIN, my_rating: 4 });
+  mockFrom = { from: "history" };
+  mockCanGoBack = false;
+  const view = await renderRide();
+
+  await fireEvent.press(view.getByText("Done"));
+  expect(mockBack).not.toHaveBeenCalled();
+  expect(mockReplace).toHaveBeenCalledWith("/rides/history");
 });
 
 test("during the trip, when cancelling is over, Get help reaches support with the ride reference", async () => {

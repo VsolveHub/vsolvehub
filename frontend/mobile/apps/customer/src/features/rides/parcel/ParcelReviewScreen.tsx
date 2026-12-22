@@ -10,6 +10,8 @@ import { ActivityIndicator, Pressable, ScrollView, Switch, View } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ART_RATIO, VEHICLE_ART } from "../art";
+import { goBackOr } from "../go-back";
+import { LineClamp } from "../line-clamp";
 import { bookParcel, findOpenRide, useAvailability, useFareQuotes } from "../queries";
 import { tripFrom } from "../trip-params";
 import { VEHICLES } from "../vehicles";
@@ -89,11 +91,13 @@ function EndRow({ side, end, address, onPress }: { side: Side; end: ParcelEnd; a
           {role}
           <Text className="font-normal text-text-muted">{` · ${meet}`}</Text>
         </Text>
-        <Text className="text-base font-bold text-text">{address}</Text>
+        {/* One line (V25): the contact page shows the whole address. */}
+        <LineClamp className="text-base font-bold text-text">{address}</LineClamp>
         {complete ? (
           <Text className="text-xs font-semibold text-text-secondary">
             {name}
-            <Text className="font-normal text-text-muted">{` · +91 ${end.phone}`}</Text>
+            {/* A no-break space: the number never parts from its +91 when the line wraps (V24). */}
+            <Text className="font-normal text-text-muted">{` · +91\u00a0${end.phone}`}</Text>
           </Text>
         ) : null}
         {extras ? <Text className="text-xs text-text-muted">{extras}</Text> : null}
@@ -167,11 +171,17 @@ export function ParcelReviewScreen() {
   // otherwise it opens with this pickup. What was typed for the parcel is kept either way.
   const editRoute = () =>
     router.dismissTo({ pathname: "/rides/parcel", params: { pickupLat, pickupLng, pickupLabel } } as never);
+  // Back to the vehicles. Opened by its address, with no list before it, it opens one for this trip.
+  const changeVehicle = () =>
+    goBackOr(router, {
+      pathname: "/rides/parcel/choose",
+      params: { pickupLat, pickupLng, pickupLabel, dropLat, dropLng, dropLabel },
+    } as never);
 
   if (trip === null) {
     return (
       <Notice text="Trip details are missing. Go back and choose where it should go.">
-        <Button variant="secondary" onPress={() => router.back()}>
+        <Button variant="secondary" onPress={() => goBackOr(router, "/rides/parcel" as never)}>
           Back
         </Button>
       </Notice>
@@ -197,7 +207,7 @@ export function ParcelReviewScreen() {
   if (quote === null) {
     return (
       <Notice title="Vehicle unavailable" text="This vehicle isn't available for this trip. Go back and choose another.">
-        <Button variant="secondary" onPress={() => router.back()}>
+        <Button variant="secondary" onPress={changeVehicle}>
           Choose another
         </Button>
       </Notice>
@@ -242,7 +252,7 @@ export function ParcelReviewScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Change vehicle. ${vehicleName}, ${limits}`}
-            onPress={() => router.back()}
+            onPress={changeVehicle}
             className="-mx-4 min-h-16 flex-row items-center gap-3 rounded-b-[19px] border-t border-line bg-canvas px-4 py-2.5 active:opacity-70"
           >
             <Image source={VEHICLE_ART[quote.vehicle_type]} contentFit="contain" style={{ width: 53, aspectRatio: ART_RATIO }} />
@@ -318,6 +328,7 @@ export function ParcelReviewScreen() {
         <Button
           variant="secondary"
           size="xl"
+          labelSize="lg"
           block
           className="rounded-2xl"
           disabled={!ready}

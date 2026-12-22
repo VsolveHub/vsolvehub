@@ -10,9 +10,12 @@ let mockPickupAt: string | undefined;
 let mockRentalHours: string | undefined;
 let mockOutstation: Record<string, string> = {};
 const mockAskedFor = jest.fn();
+const mockBack = jest.fn();
+const mockReplace = jest.fn();
+let mockCanGoBack = true;
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => mockCanGoBack, replace: mockReplace }),
   // A new object on every call, like the real router on a re-render.
   useLocalSearchParams: () => ({
     pickupLat: "9.480000",
@@ -94,6 +97,9 @@ beforeEach(() => {
   mockFit.mockClear();
   mockRefetch.mockClear();
   mockAskedFor.mockClear();
+  mockBack.mockClear();
+  mockReplace.mockClear();
+  mockCanGoBack = true;
   mockPickupAt = undefined;
   mockRentalHours = undefined;
   mockOutstation = {};
@@ -362,7 +368,40 @@ describe("the preview's sheet", () => {
 
     expect(view.getByText("Alappuzha beach → Boat jetty")).toBeTruthy();
     expect(view.getByText("Pickup now")).toBeTruthy();
-    expect(view.getByLabelText("Change route")).toBeTruthy();
+    await fireEvent.press(view.getByLabelText("Change route"));
+    expect(mockBack).toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("opened by its address, with no search before it, Change route opens one with this pickup", async () => {
+    mockCanGoBack = false;
+    const view = await render(<ChooseRideScreen />);
+
+    await fireEvent.press(view.getByLabelText("Change route"));
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: "/rides",
+      params: { pickupLat: "9.480000", pickupLng: "76.340000", pickupLabel: "Alappuzha beach" },
+    });
+  });
+
+  it("for a later rental, that search opens on Rental at the same time", async () => {
+    mockCanGoBack = false;
+    mockRentalHours = "4";
+    mockPickupAt = "2026-12-24T09:30:00.000Z";
+    const view = await render(<ChooseRideScreen />);
+
+    await fireEvent.press(view.getByLabelText("Change route"));
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: "/rides",
+      params: {
+        pickupLat: "9.480000",
+        pickupLng: "76.340000",
+        pickupLabel: "Alappuzha beach",
+        tab: "RENTAL",
+        pickupAt: "2026-12-24T09:30:00.000Z",
+      },
+    });
   });
 
   it("shows three vehicles, then the rest on Show more", async () => {

@@ -1,13 +1,16 @@
 import { useMutation } from "@tanstack/react-query";
-import { Button, COLOR_TOKENS, PALETTE, Sheet, Text, formatMoney, useConfirm } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, PALETTE, Sheet, Text, fitScale, formatMoney, useConfirm, useMaxFontScale } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import * as Location from "expo-location";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { CheckCircle2, ChevronDown, ChevronUp, LifeBuoy, Phone, Share2, ShieldAlert, Star } from "lucide-react-native";
 import { useState } from "react";
-import { Linking, Pressable, Share, View } from "react-native";
+import { Linking, Pressable, Share, View, useWindowDimensions } from "react-native";
 
+import { captainFitsOneRow } from "../captain-card";
+import { rideTextSize } from "../fluid-type";
+import { LineClamp } from "../line-clamp";
 import { rateCaptain, raiseRiderSos, type Place, type Ride } from "../queries";
 import { paymentNote } from "../parcel/model";
 import { RIDER_CANCEL_REASONS, firstName, rideStage, shareTripText } from "../ride-stage";
@@ -34,14 +37,30 @@ export function CaptainAvatar({ name, photoUrl, size = 48 }: { name: string; pho
  * the right, and Call under them while the ride is live (brief §5.9). The server sends the full
  * plate only while the ride is live; after it, just the last 4 characters, which are shown as such.
  * Call shows only while the server sends the number. There is no in-app chat (DECISIONS.md V11).
+ * A plate never breaks over two lines: where the screen is too narrow for it beside the captain at
+ * the text size in use, and always on trip details (the preview's `driverInfo`), the vehicle and
+ * its plate take a row of their own under the captain (V24).
  */
-export function CaptainCard({ ride }: { ride: Ride }) {
+export function CaptainCard({ ride, layout = "live" }: { ride: Ride; layout?: "live" | "details" }) {
+  const { width, fontScale } = useWindowDimensions();
+  const textScale = Math.min(fontScale, useMaxFontScale());
   const captain = ride.captain;
   if (!captain) return null;
   const vehicle = captain.vehicle;
   const stage = rideStage(ride.state);
   const live = stage === "coming" || stage === "arrived" || stage === "in_trip" || stage === "returning";
   const phone = live ? captain.phone_number : null;
+  const plateText = live ? vehicle.registration_number : `•••• ${vehicle.registration_number}`;
+  const oneRow = layout === "live" && captainFitsOneRow(width, plateText, textScale);
+  const model = `${vehicle.make_model}, ${vehicle.colour}`;
+  const plate = (
+    <View
+      accessibilityLabel={`Number plate ${live ? "" : "ending "}${vehicle.registration_number.split("").join(" ")}`}
+      className="shrink-0 rounded-md border border-warning-line bg-warning-surface px-2 py-1"
+    >
+      <Text className="text-sm font-extrabold tracking-wider text-text">{plateText}</Text>
+    </View>
+  );
   return (
     <View className="gap-3 rounded-3xl border border-line bg-surface p-3.5 shadow-sm">
       <View className="flex-row items-center gap-3">
@@ -53,18 +72,19 @@ export function CaptainCard({ ride }: { ride: Ride }) {
             {` · ${VEHICLES[vehicle.vehicle_type]?.name ?? vehicle.vehicle_type}`}
           </Text>
         </View>
-        <View className="max-w-[45%] items-end gap-1">
-          <View
-            accessibilityLabel={`Number plate ${live ? "" : "ending "}${vehicle.registration_number.split("").join(" ")}`}
-            className="rounded-md border border-warning-line bg-warning-surface px-2 py-1"
-          >
-            <Text className="text-sm font-extrabold tracking-wider text-text">
-              {live ? vehicle.registration_number : `•••• ${vehicle.registration_number}`}
-            </Text>
+        {oneRow ? (
+          <View className="max-w-[45%] items-end gap-1">
+            {plate}
+            <Text className="text-right text-xs text-text-muted">{model}</Text>
           </View>
-          <Text className="text-right text-xs text-text-muted">{`${vehicle.make_model}, ${vehicle.colour}`}</Text>
-        </View>
+        ) : null}
       </View>
+      {oneRow ? null : (
+        <View className="flex-row items-center gap-3 border-t border-line pt-3">
+          <Text className="flex-1 text-sm text-text-secondary">{model}</Text>
+          {plate}
+        </View>
+      )}
       {phone ? (
         <Pressable
           accessibilityRole="button"
@@ -104,30 +124,44 @@ export function FareLines({ ride }: { ride: Ride }) {
   );
 }
 
+/** One end of the trip card: one line, or on trip details the whole address (V25). */
+function RoutePlace({ text, full }: { text: string; full: boolean }) {
+  return full ? (
+    <Text className="flex-1 text-sm text-text">{text}</Text>
+  ) : (
+    <LineClamp className="flex-1 text-sm text-text">{text}</LineClamp>
+  );
+}
+
 /**
  * The preview's trip card: pickup and drop joined by a dotted line, then what to pay. The fare is
- * paid to the captain, in cash or UPI; a parcel says who pays and where.
+ * paid to the captain, in cash or UPI; a parcel says who pays and where. Each place takes one line,
+ * except on trip details (`fullAddresses`), the one page that shows the whole address (V25).
  */
-export function TripSummary({ ride }: { ride: Ride }) {
+export function TripSummary({ ride, fullAddresses = false }: { ride: Ride; fullAddresses?: boolean }) {
   const parcel = ride.kind === "PARCEL" ? ride.parcel : null;
+  // A place on one line sits level with its mark; a whole address starts level with it.
+  const row = fullAddresses ? "flex-row items-start gap-3" : "flex-row items-center gap-3";
+  const mark = fullAddresses ? "w-3 items-center pt-1" : "w-3 items-center";
   const ended = rideStage(ride.state) === "pay" || rideStage(ride.state) === "returned";
   return (
     <View className="gap-3 rounded-3xl border border-line bg-surface p-3.5">
       <View>
-        <View className="flex-row items-start gap-3">
-          <View className="w-3 items-center pt-1.5">
+        <View className={row}>
+          <View className={mark}>
             <View className="h-3 w-3 rounded-full border-2 border-success bg-success-surface" />
           </View>
-          <Text className="flex-1 text-sm text-text">{ride.pickup.address}</Text>
+          <RoutePlace full={fullAddresses} text={ride.pickup.address} />
         </View>
         <View className="ml-[5px] h-3 border-l border-dashed border-line-strong" />
-        <View className="flex-row items-start gap-3">
-          <View className="w-3 items-center pt-1.5">
+        <View className={row}>
+          <View className={mark}>
             <View className="h-3 w-3 rounded-sm bg-action" />
           </View>
-          <Text className="flex-1 text-sm text-text">
-            {ride.kind === "RENTAL" ? `Pickup only · ${ride.rental_hours} h package` : ride.drop.address}
-          </Text>
+          <RoutePlace
+            full={fullAddresses}
+            text={ride.kind === "RENTAL" ? `Pickup only · ${ride.rental_hours} h package` : ride.drop.address}
+          />
         </View>
       </View>
       <FareLines ride={ride} />
@@ -186,6 +220,27 @@ export function TripActions({
 }) {
   const confirm = useConfirm();
   const [result, setResult] = useState<SosResult | null>(null);
+  // The labels stay on one line (V24): the phone's large text grows them only while they fit their
+  // button, and a narrow phone takes the preview's tighter gaps (its `max-width: 360px`).
+  const { width } = useWindowDimensions();
+  const cap = useMaxFontScale();
+  const narrow = width <= 360;
+  const gap = narrow ? 5 : 8;
+  const pad = narrow ? 5 : 8;
+  const helpLabel = cancelLabel && onCancel ? cancelLabel : onHelp ? "Get help" : null;
+  const wide = (share ? 1 : 0) + (helpLabel ? 1 : 0);
+  const row = width - 32;
+  const sosWidth = sos ? row * 0.26 : 0;
+  const slot = (row - sosWidth - gap * (wide + (sos ? 1 : 0) - 1)) / Math.max(1, wide);
+  const fontSize = rideTextSize(14, width);
+  // A button's room for its words: its width less its padding, and the icon with its gap. The bar
+  // takes the smallest of its labels' sizes, so its words stay one size.
+  const fit = (label: string, room: number, icon: boolean) => fitScale(room - pad * 2 - (icon ? 18 + 6 : 0), fontSize, label, cap);
+  const barScale = Math.min(
+    share ? fit("Share trip", slot, true) : cap,
+    helpLabel ? fit(helpLabel, slot, helpLabel === "Get help") : cap,
+    sos ? fit("SOS", sosWidth, true) : cap,
+  );
   const raise = useMutation({
     mutationFn: async () => raiseRiderSos(ride.id, await lastKnownPlace()),
     onSuccess: (answer) => setResult({ sent: true, number: answer.emergency_number }),
@@ -205,33 +260,42 @@ export function TripActions({
 
   return (
     <>
-      <View className="flex-row items-center gap-2">
+      <View style={{ gap }} className="flex-row items-center">
         {share ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => void Share.share({ message: shareTripText(ride) })}
-            className="min-h-touch flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-info-surface px-2 active:opacity-80"
+            style={{ paddingHorizontal: pad }}
+            className="min-h-touch flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-info-surface active:opacity-80"
           >
             <Share2 size={18} color={COLOR_TOKENS.textLink} />
-            <Text className="text-sm font-bold text-text-link">Share trip</Text>
+            <Text maxFontSizeMultiplier={barScale} className="text-sm font-bold text-text-link">
+              Share trip
+            </Text>
           </Pressable>
         ) : null}
         {cancelLabel && onCancel ? (
           <Pressable
             accessibilityRole="button"
             onPress={onCancel}
-            className="min-h-touch flex-1 items-center justify-center rounded-xl px-2 active:bg-surface-hover"
+            style={{ paddingHorizontal: pad }}
+            className="min-h-touch flex-1 items-center justify-center rounded-xl active:bg-surface-hover"
           >
-            <Text className="text-sm font-bold text-text-secondary">{cancelLabel}</Text>
+            <Text maxFontSizeMultiplier={barScale} className="text-sm font-bold text-text-secondary">
+              {cancelLabel}
+            </Text>
           </Pressable>
         ) : onHelp ? (
           <Pressable
             accessibilityRole="button"
             onPress={onHelp}
-            className="min-h-touch flex-1 flex-row items-center justify-center gap-1.5 rounded-xl px-2 active:bg-surface-hover"
+            style={{ paddingHorizontal: pad }}
+            className="min-h-touch flex-1 flex-row items-center justify-center gap-1.5 rounded-xl active:bg-surface-hover"
           >
             <LifeBuoy size={18} color={COLOR_TOKENS.textSecondary} />
-            <Text className="text-sm font-bold text-text-secondary">Get help</Text>
+            <Text maxFontSizeMultiplier={barScale} className="text-sm font-bold text-text-secondary">
+              Get help
+            </Text>
           </Pressable>
         ) : null}
         {sos ? (
@@ -240,10 +304,13 @@ export function TripActions({
             accessibilityState={{ busy: raise.isPending }}
             disabled={raise.isPending}
             onPress={() => void askSos()}
-            className="min-h-touch w-[26%] flex-row items-center justify-center gap-1.5 rounded-xl border border-danger-line bg-danger-surface px-2 active:opacity-80"
+            style={{ paddingHorizontal: pad }}
+            className="min-h-touch w-[26%] flex-row items-center justify-center gap-1.5 rounded-xl border border-danger-line bg-danger-surface active:opacity-80"
           >
             <ShieldAlert size={18} color={COLOR_TOKENS.danger} />
-            <Text className="text-sm font-bold text-danger-text">SOS</Text>
+            <Text maxFontSizeMultiplier={barScale} className="text-sm font-bold text-danger-text">
+              SOS
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -338,7 +405,7 @@ export function RatedStars({ stars, size = 22 }: { stars: number; size?: number 
 }
 
 /** The preview's navy receipt: what to pay the captain, and the bill line by line under a toggle. */
-function FareReceipt({ ride, name }: { ride: Ride; name: string }) {
+function FareReceipt({ ride, name, compact }: { ride: Ride; name: string; compact: boolean }) {
   const [open, setOpen] = useState(false);
   const lines = ride.fare_lines ?? [];
   const total = formatMoney(ride.final_fare_paise ?? ride.fare_paise);
@@ -347,10 +414,15 @@ function FareReceipt({ ride, name }: { ride: Ride; name: string }) {
       colors={[PALETTE.navy[800], PALETTE.navy[900]]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={{ borderRadius: 20, paddingHorizontal: 20, paddingTop: 16, paddingBottom: lines.length > 0 ? 4 : 16 }}
+      style={{
+        borderRadius: 20,
+        paddingHorizontal: compact ? 16 : 20,
+        paddingTop: compact ? 12 : 16,
+        paddingBottom: lines.length > 0 ? 4 : compact ? 12 : 16,
+      }}
     >
       <Text className="text-center text-sm text-white">{`Pay ${name} by cash or UPI`}</Text>
-      <Text className="text-center text-4xl font-extrabold text-white">{total}</Text>
+      <Text className={`text-center font-extrabold text-white ${compact ? "text-3xl" : "text-4xl"}`}>{total}</Text>
       {lines.length > 0 ? (
         <View className="mt-2 border-t border-white/20">
           <Pressable
@@ -415,6 +487,11 @@ export function ReviewSheet({
   const name = captain ? firstName(captain.name) : "your captain";
   // Asked once: a rated trip shows only its thank-you, while it is still open.
   const visible = open && (ride.my_rating == null || thanked);
+  // A short screen takes the preview's tighter sheet (its `max-height: 650px`), and a very short
+  // one leaves out the photo, as the question names the captain, so the stars stay in view (V24).
+  const { height } = useWindowDimensions();
+  const short = height < 650;
+  const avatar = height < 600 ? 0 : short ? 46 : 62;
 
   return (
     <Sheet
@@ -423,7 +500,7 @@ export function ReviewSheet({
       title={thanked ? "Rating saved" : parcel ? "Parcel delivered" : "Trip complete"}
       footer={
         thanked ? (
-          <Button variant="secondary" size="xl" block className="rounded-2xl" onPress={() => onOpenChange(false)}>
+          <Button variant="secondary" size="xl" labelSize="lg" block className="rounded-2xl" onPress={() => onOpenChange(false)}>
             Done
           </Button>
         ) : (
@@ -431,6 +508,7 @@ export function ReviewSheet({
             <Button
               variant="secondary"
               size="xl"
+              labelSize="lg"
               block
               className="rounded-2xl"
               disabled={stars === 0}
@@ -458,11 +536,11 @@ export function ReviewSheet({
           ) : null}
         </View>
       ) : (
-        <View className="gap-4 py-1">
-          {parcel ? null : <FareReceipt ride={ride} name={name} />}
-          <View className="items-center gap-2">
-            {captain ? <CaptainAvatar name={captain.name} photoUrl={captain.photo_url} size={62} /> : null}
-            <Text className="text-center text-lg font-extrabold text-text">
+        <View className={short ? "gap-2 py-1" : "gap-4 py-1"}>
+          {parcel ? null : <FareReceipt ride={ride} name={name} compact={short} />}
+          <View className={short ? "items-center gap-1.5" : "items-center gap-2"}>
+            {captain && avatar > 0 ? <CaptainAvatar name={captain.name} photoUrl={captain.photo_url} size={avatar} /> : null}
+            <Text className={`text-center font-extrabold text-text ${short ? "text-base" : "text-lg"}`}>
               {`How was your ${parcel ? "delivery" : "ride"} with ${name}?`}
             </Text>
             <View accessibilityRole="radiogroup" accessibilityLabel="Your rating" className="flex-row gap-1">

@@ -6,13 +6,16 @@ import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, Bell, History, MapPin } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { requestOpenNotifications } from "@/features/notifications/alerts-bus";
 import { unreadBadgeDisplay, unreadBadgeLabel } from "@/features/notifications/model/feed";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
 
+import { FitLabel } from "../fit-label";
+import { titleSize } from "../fluid-type";
+import { goBackOr } from "../go-back";
 import type { ParcelMode } from "../parcel/model";
 import { isOpenRide, useAvailability, useRideHistory } from "../queries";
 import { WhereToScreen } from "../screens/WhereToScreen";
@@ -61,6 +64,8 @@ function usePickupHere() {
 export function PickupDropHome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // The title follows the screen's width, as the preview's, so it fits one line on a small phone (V24).
+  const titlePoints = titleSize(useWindowDimensions().width);
   const params = useLocalSearchParams<{ tab?: string }>();
   const signedIn = useAuthStore((state) => state.status) === "signedIn";
   const { pickup, locating } = usePickupHere();
@@ -91,12 +96,19 @@ export function PickupDropHome() {
           accessibilityRole="button"
           accessibilityLabel="Back to home"
           hitSlop={6}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/" as never))}
+          onPress={() => goBackOr(router, "/" as never)}
           className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken active:opacity-80"
         >
           <ArrowLeft size={21} color={COLOR_TOKENS.text} />
         </Pressable>
-        <Text className="ml-1.5 flex-1 text-2xl font-extrabold text-text">Pick up &amp; Drop</Text>
+        {/* One line on any phone: large text grows it only while it fits beside the buttons (V24). */}
+        <FitLabel
+          containerClassName="ml-1.5"
+          style={{ fontSize: titlePoints, lineHeight: Math.round(titlePoints * 1.25), letterSpacing: -0.047 * titlePoints }}
+          className="font-extrabold text-text"
+        >
+          Pick up &amp; Drop
+        </FitLabel>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={unreadBadgeLabel(unread.data?.unread ?? null)}

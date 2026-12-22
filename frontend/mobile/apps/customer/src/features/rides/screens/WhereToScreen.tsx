@@ -8,7 +8,7 @@ import {
   type PlacePrediction,
   type PlaceSuggestion,
 } from "@vsolve/mobile-core";
-import { Button, COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Text, fluidTextStyle, useFluidType } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import * as Crypto from "expo-crypto";
@@ -47,7 +47,9 @@ import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@
 
 import { useAddresses, type Address } from "../../addresses/queries";
 import { LaterSheet } from "../LaterSheet";
+import { goBackOr } from "../go-back";
 import { whenLabel } from "../later";
+import { LineClamp } from "../line-clamp";
 import mapStyle from "../map-style.json";
 import { defaultPackage, rentalPackages } from "../rental";
 import { rideTabs, type RideTab } from "../ride-tabs";
@@ -142,6 +144,8 @@ export function WhereToScreen({
   const question = parcel ? "Where should it go?" : "Where to?";
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // The field's text follows the screen's width, as the labels around it do (V24).
+  const fieldSize = fluidTextStyle("text-base", undefined, useFluidType())?.fontSize;
   const mapRef = useRef<MapView>(null);
   const reverse = useReverseGeocode();
 
@@ -491,7 +495,9 @@ export function WhereToScreen({
           <Text className="text-xs font-bold uppercase tracking-wide text-text-muted">
             {mapField === "pickup" ? "Set pickup" : "Set destination"}
           </Text>
-          <Text className="text-lg font-extrabold text-text">{pin ? pin.label : "No pin yet"}</Text>
+          <LineClamp lines={2} className="text-lg font-extrabold text-text">
+            {pin ? pin.label : "No pin yet"}
+          </LineClamp>
           <Text className="text-sm text-text-muted">Tap to place the pin. Drag the map to explore or pinch to zoom.</Text>
           <Button variant="secondary" size="lg" block disabled={!pin} onPress={confirmPin} className="mt-2 rounded-2xl">
             Confirm location
@@ -550,6 +556,7 @@ export function WhereToScreen({
               autoCorrect={false}
               returnKeyType="search"
               accessibilityLabel={placeholder}
+              style={{ fontSize: fieldSize }}
               className="flex-1 py-3 text-base font-semibold text-text"
             />
             <VoiceMicButton voice={voice} />
@@ -568,9 +575,9 @@ export function WhereToScreen({
           onPress={() => activate(field)}
           className="flex-1 justify-center py-3 active:opacity-70"
         >
-          <Text className={value ? "text-base font-semibold text-text" : "text-base text-text-muted"}>
+          <LineClamp className={value ? "text-base font-semibold text-text" : "text-base text-text-muted"}>
             {value?.label ?? placeholder}
-          </Text>
+          </LineClamp>
         </Pressable>
         {clear}
       </View>
@@ -597,7 +604,7 @@ export function WhereToScreen({
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ paddingTop: embedded ? 8 : insets.top }}
+      style={{ paddingTop: embedded ? 0 : insets.top }}
       className="flex-1 bg-canvas"
     >
       {embedded ? null : (
@@ -605,7 +612,8 @@ export function WhereToScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Back"
-            onPress={() => router.back()}
+            // Opened by its address, with no page before it: back to the Pick up & Drop home, on this tab.
+            onPress={() => goBackOr(router, { pathname: "/rides/start", params: { tab: parcel ? "PARCEL" : tab } } as never)}
             className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-surface-hover"
           >
             <ArrowLeft size={22} color={NAVY} />
@@ -616,337 +624,341 @@ export function WhereToScreen({
         </View>
       )}
 
-      {notHere ? (
-        <Text accessibilityRole="alert" className="mx-4 mb-2 text-sm text-danger-text">
-          {`${rental ? "Rental" : "Outstation"} isn't available at this pickup yet. Choose a different pickup.`}
-        </Text>
-      ) : null}
-
-      {tabs.length > 0 && !embedded ? (
-        <View accessibilityRole="tablist" className="mx-4 mb-2 flex-row gap-2">
-          {tabs.map((name) => {
-            const selected = name === tab;
-            return (
-              <Pressable
-                key={name}
-                accessibilityRole="tab"
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  setTab(name);
-                  if (name === "RENTAL") {
-                    Keyboard.dismiss();
-                    activate(null);
-                  }
-                }}
-                className={`min-h-11 justify-center rounded-full px-4 ${selected ? "bg-selected" : "bg-surface-sunken"}`}
-              >
-                <Text className={`text-sm font-semibold ${selected ? "text-white" : "text-text"}`}>
-                  {TAB_NAMES[name]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-
-      {pickupStatus === "denied" && !pickup ? (
-        <View className="mx-4 mb-3 gap-1 rounded-2xl border border-warning-line bg-warning-surface p-3">
-          <View className="flex-row items-start gap-2">
-            <Info size={16} color={COLOR_TOKENS.warningText} />
-            <Text className="flex-1 text-sm text-text">
-              Location permission denied. Enter a pickup manually or open settings.
-            </Text>
-          </View>
-          <Pressable accessibilityRole="link" onPress={() => Linking.openSettings()} className="min-h-touch justify-center self-start">
-            <Text className="text-sm font-bold text-text-link">Open location settings</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      {pickupStatus === "failed" && !pickup ? (
-        <View className="mx-4 mb-3 flex-row items-start gap-2 rounded-2xl border border-warning-line bg-warning-surface p-3">
-          <Info size={16} color={COLOR_TOKENS.warningText} />
-          <Text className="flex-1 text-sm text-text">We couldn&apos;t find your location. Type your pickup.</Text>
-        </View>
-      ) : null}
-
-      <View className="mx-4 rounded-3xl border border-line bg-surface py-1 shadow-sm">
-        {pickupStatus === "locating" && active !== "pickup" ? (
-          <View accessibilityRole="progressbar" className="min-h-touch flex-row items-center gap-3 px-3 py-3">
-            <ActivityIndicator size="small" color={NAVY} />
-            <Text className="text-base text-text-muted">Finding your location…</Text>
-          </View>
-        ) : (
-          renderField("pickup", pickup, "Pickup location")
-        )}
-        {rental ? null : (
-          <>
-            <View className="ml-9 mr-3 h-px bg-line" />
-            {renderField("drop", drop, question)}
-          </>
-        )}
-      </View>
-
-      {limits ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Choose when"
-          onPress={() => {
-            Keyboard.dismiss();
-            setWhenOpen(true);
-          }}
-          className="mx-4 mt-3 min-h-touch flex-row items-center gap-2 self-start rounded-full border border-line bg-surface px-4 active:bg-surface-hover"
-        >
-          <CalendarDays size={16} color={NAVY} />
-          <Text className="text-sm font-semibold text-text">
-            {`${outstation ? "Leave · " : ""}${pickupAt ? whenLabel(pickupAt) : "Now"}`}
-          </Text>
-          <ChevronDown size={16} color={MUTED} />
-        </Pressable>
-      ) : null}
-
-      {samePlace ? (
-        <Text accessibilityRole="alert" className="mx-4 mt-2 text-sm text-danger-text">
-          Choose a different drop location.
-        </Text>
-      ) : null}
-
-      {outstation ? (
-        <View className="mx-4 mt-3 gap-2">
-          <View className="flex-row gap-2">
-            {[false, true].map((round) => (
-              <Pressable
-                key={String(round)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: roundTrip === round }}
-                onPress={() => setRoundTrip(round)}
-                className={`min-h-11 flex-1 items-center justify-center rounded-full border ${
-                  roundTrip === round ? "border-selected bg-action-surface" : "border-line bg-surface"
-                }`}
-              >
-                <Text className="text-sm font-semibold text-text">{round ? "Round trip" : "One way"}</Text>
-              </Pressable>
-            ))}
-          </View>
-          {roundTrip && limits ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Choose return"
-              onPress={() => {
-                Keyboard.dismiss();
-                setReturnOpen(true);
-              }}
-              className="min-h-11 flex-row items-center gap-2 rounded-control border border-line bg-surface px-3 active:bg-surface-hover"
-            >
-              <Clock size={16} color={NAVY} />
-              <Text className="flex-1 text-sm font-semibold text-text">
-                {`Return · ${returnTime ? whenLabel(returnTime) : "Choose a time"}`}
-              </Text>
-              <ChevronDown size={16} color={MUTED} />
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-
-      {rental ? (
-        <View className="mx-4 mt-3 flex-row gap-2">
-          {packages.map((pack) => {
-            const selected = pack.hours === chosenHours;
-            return (
-              <Pressable
-                key={pack.hours}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                accessibilityLabel={`${pack.hours} hours, ${pack.km} km`}
-                onPress={() => setHours(pack.hours)}
-                className={`min-h-touch flex-1 items-center justify-center rounded-card border ${
-                  selected ? "border-selected bg-action-surface" : "border-line bg-surface"
-                }`}
-              >
-                <Text className="text-base font-bold text-text">{`${pack.hours} h`}</Text>
-                <Text className="text-xs text-text-muted">{`${pack.km} km`}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-
-      {pickupStatus === "locating" && !pickup ? (
-        <Text className="mx-4 mt-3 text-xs text-text-muted">We use your location to find your pickup.</Text>
-      ) : null}
-      <ScrollView className="mt-2 flex-1" keyboardShouldPersistTaps="handled">
-        {routeShown ? (
-          <View className="mx-4 mb-2 mt-1 gap-3 rounded-3xl border border-line bg-surface p-4">
-            <View className="flex-row items-start gap-3">
-              <View className="mt-1.5">{fieldMark("pickup")}</View>
-              <View className="flex-1">
-                <Text className="text-xs font-bold uppercase tracking-wide text-text-muted">Pickup</Text>
-                <Text className="text-base font-semibold text-text">{pickup.label}</Text>
-              </View>
-            </View>
-            <View className="flex-row items-start gap-3">
-              <View className="mt-1.5">{fieldMark("drop")}</View>
-              <View className="flex-1">
-                <Text className="text-xs font-bold uppercase tracking-wide text-text-muted">Drop</Text>
-                <Text className="text-base font-semibold text-text">{drop.label}</Text>
-              </View>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Swap locations"
-              onPress={swap}
-              className="min-h-touch flex-row items-center gap-2 self-start active:opacity-70"
-            >
-              <ArrowUpDown size={16} color={COLOR_TOKENS.textLink} />
-              <Text className="text-sm font-bold text-text-link">Swap locations</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Set location on map"
-          onPress={openMap}
-          className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
-        >
-          <View className="h-10 w-10 items-center justify-center rounded-full bg-action-surface">
-            <MapIcon size={20} color={SIGNAL} />
-          </View>
-          <Text className="flex-1 text-base font-semibold text-text">Set location on map</Text>
-          <ChevronRight size={18} color={MUTED} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Use current location"
-          onPress={() => void locateMe()}
-          className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
-        >
-          <View className="h-10 w-10 items-center justify-center rounded-full bg-action-surface">
-            <LocateFixed size={20} color={SIGNAL} />
-          </View>
-          <Text className="flex-1 text-base font-semibold text-text">Use current location</Text>
-          <ChevronRight size={18} color={MUTED} />
-        </Pressable>
-
-        {active && !showResults && query.trim() !== "" ? (
-          <Text className="px-4 py-3 text-sm text-text-muted">
-            {`Type at least ${MIN_SEARCH_CHARS} letters of the ${activeName} place.`}
+      {/* Everything under the header scrolls, as the preview's search page, so a short phone or
+          large text never pushes Continue off the screen; only the footer stays. */}
+      <ScrollView
+        className="flex-1"
+        // Inside the home's tab, the space above the card is the scroller's, so its shadow shows.
+        contentContainerClassName={embedded ? "pb-2 pt-2" : "pb-2"}
+        keyboardShouldPersistTaps="handled"
+      >
+        {notHere ? (
+          <Text accessibilityRole="alert" className="mx-4 mb-2 text-sm text-danger-text">
+            {`${rental ? "Rental" : "Outstation"} isn't available at this pickup yet. Choose a different pickup.`}
           </Text>
         ) : null}
 
-        {showSaved && savedAddresses.length > 0 ? (
-          <View>
-            <Text className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-text-muted">Saved places</Text>
-            {savedAddresses.map((address) => (
-              <Pressable
-                key={address.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${address.label}, ${addressLine(address)}`}
-                onPress={() =>
-                  active &&
-                  handlePick(active, {
-                    label: addressLine(address),
-                    latitude: address.latitude,
-                    longitude: address.longitude,
-                  })
-                }
-                className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
-              >
-                <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
-                  <SavedIcon label={address.label} />
-                </View>
-                <View className="flex-1 border-b border-line pb-3">
-                  <Text className="text-base font-semibold text-text">{address.label}</Text>
-                  <Text className="text-sm text-text-muted">
-                    {addressLine(address)}
-                  </Text>
-                </View>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-
-        {showRecent && recent.isError ? (
-          <Text accessibilityRole="alert" className="px-4 py-3 text-sm text-danger-text">
-            {describeError(recent.error, "read").message}
-          </Text>
-        ) : null}
-        {showRecent && recentPlaces.length > 0 ? (
-          <View>
-            <Text className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-text-muted">Recent destinations</Text>
-            {recentPlaces.map((place, index) => {
-              const { title, subtitle } = splitLabel(place.label);
+        {tabs.length > 0 && !embedded ? (
+          <View accessibilityRole="tablist" className="mx-4 mb-2 flex-row gap-2">
+            {tabs.map((name) => {
+              const selected = name === tab;
               return (
                 <Pressable
-                  key={`recent-${place.latitude},${place.longitude},${index}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={place.label}
-                  onPress={() => handlePick("drop", place)}
-                  className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+                  key={name}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    setTab(name);
+                    if (name === "RENTAL") {
+                      Keyboard.dismiss();
+                      activate(null);
+                    }
+                  }}
+                  className={`min-h-11 justify-center rounded-full px-4 ${selected ? "bg-selected" : "bg-surface-sunken"}`}
                 >
-                  <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
-                    <Clock size={20} color={NAVY} />
-                  </View>
-                  <View className="flex-1 border-b border-line pb-3">
-                    <Text className="text-base font-semibold text-text">{title}</Text>
-                    {subtitle ? <Text className="text-sm text-text-muted">{subtitle}</Text> : null}
-                  </View>
+                  <Text className={`text-sm font-semibold ${selected ? "text-white" : "text-text"}`}>
+                    {TAB_NAMES[name]}
+                  </Text>
                 </Pressable>
               );
             })}
           </View>
         ) : null}
 
-        {details.isError ? (
-          <Text accessibilityRole="alert" className="px-4 py-3 text-sm text-danger-text">
-            {describeError(details.error, "read").message}
+        {pickupStatus === "denied" && !pickup ? (
+          <View className="mx-4 mb-3 gap-1 rounded-2xl border border-warning-line bg-warning-surface p-3">
+            <View className="flex-row items-start gap-2">
+              <Info size={16} color={COLOR_TOKENS.warningText} />
+              <Text className="flex-1 text-sm text-text">
+                Location permission denied. Enter a pickup manually or open settings.
+              </Text>
+            </View>
+            <Pressable accessibilityRole="link" onPress={() => Linking.openSettings()} className="min-h-touch justify-center self-start">
+              <Text className="text-sm font-bold text-text-link">Open location settings</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {pickupStatus === "failed" && !pickup ? (
+          <View className="mx-4 mb-3 flex-row items-start gap-2 rounded-2xl border border-warning-line bg-warning-surface p-3">
+            <Info size={16} color={COLOR_TOKENS.warningText} />
+            <Text className="flex-1 text-sm text-text">We couldn&apos;t find your location. Type your pickup.</Text>
+          </View>
+        ) : null}
+
+        <View className="mx-4 rounded-3xl border border-line bg-surface py-1 shadow-sm">
+          {pickupStatus === "locating" && active !== "pickup" ? (
+            <View accessibilityRole="progressbar" className="min-h-touch flex-row items-center gap-3 px-3 py-3">
+              <ActivityIndicator size="small" color={NAVY} />
+              <Text className="text-base text-text-muted">Finding your location…</Text>
+            </View>
+          ) : (
+            renderField("pickup", pickup, "Pickup location")
+          )}
+          {rental ? null : (
+            <>
+              <View className="ml-9 mr-3 h-px bg-line" />
+              {renderField("drop", drop, question)}
+            </>
+          )}
+        </View>
+
+        {limits ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Choose when"
+            onPress={() => {
+              Keyboard.dismiss();
+              setWhenOpen(true);
+            }}
+            className="mx-4 mt-3 min-h-touch flex-row items-center gap-2 self-start rounded-full border border-line bg-surface px-4 active:bg-surface-hover"
+          >
+            <CalendarDays size={16} color={NAVY} />
+            <Text className="text-sm font-semibold text-text">
+              {`${outstation ? "Leave · " : ""}${pickupAt ? whenLabel(pickupAt) : "Now"}`}
+            </Text>
+            <ChevronDown size={16} color={MUTED} />
+          </Pressable>
+        ) : null}
+
+        {samePlace ? (
+          <Text accessibilityRole="alert" className="mx-4 mt-2 text-sm text-danger-text">
+            Choose a different drop location.
           </Text>
         ) : null}
 
-        {showResults ? (
-          search.isFetching && results.length === 0 ? (
-            <View className="flex-row items-center gap-2 px-4 py-4">
-              <ActivityIndicator size="small" color={NAVY} />
-              <Text className="text-sm text-text-muted">Searching…</Text>
+        {outstation ? (
+          <View className="mx-4 mt-3 gap-2">
+            <View className="flex-row gap-2">
+              {[false, true].map((round) => (
+                <Pressable
+                  key={String(round)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: roundTrip === round }}
+                  onPress={() => setRoundTrip(round)}
+                  className={`min-h-11 flex-1 items-center justify-center rounded-full border ${
+                    roundTrip === round ? "border-selected bg-action-surface" : "border-line bg-surface"
+                  }`}
+                >
+                  <Text className="text-sm font-semibold text-text">{round ? "Round trip" : "One way"}</Text>
+                </Pressable>
+              ))}
             </View>
-          ) : search.isError ? (
-            <Text accessibilityRole="alert" className="px-4 py-4 text-sm text-danger-text">
-              {describeError(search.error, "read").message}
-            </Text>
-          ) : results.length === 0 ? (
-            <Text className="px-4 py-4 text-sm text-text-muted">
-              No matching place. Try a nearby landmark, or set it on the map.
-            </Text>
-          ) : (
-            <View>
-            <Text className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-text-muted">Nearby matches</Text>
-            {results.map((place) => (
+            {roundTrip && limits ? (
               <Pressable
-                key={place.place_id}
                 accessibilityRole="button"
-                accessibilityLabel={`${place.main_text}, ${place.secondary_text}`}
-                disabled={details.isPending}
-                onPress={() => active && pickSuggestion(active, place)}
-                className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+                accessibilityLabel="Choose return"
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setReturnOpen(true);
+                }}
+                className="min-h-11 flex-row items-center gap-2 rounded-control border border-line bg-surface px-3 active:bg-surface-hover"
               >
-                <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
-                  <MapPin size={20} color={NAVY} />
+                <Clock size={16} color={NAVY} />
+                <Text className="flex-1 text-sm font-semibold text-text">
+                  {`Return · ${returnTime ? whenLabel(returnTime) : "Choose a time"}`}
+                </Text>
+                <ChevronDown size={16} color={MUTED} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
+        {rental ? (
+          <View className="mx-4 mt-3 flex-row gap-2">
+            {packages.map((pack) => {
+              const selected = pack.hours === chosenHours;
+              return (
+                <Pressable
+                  key={pack.hours}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  accessibilityLabel={`${pack.hours} hours, ${pack.km} km`}
+                  onPress={() => setHours(pack.hours)}
+                  className={`min-h-touch flex-1 items-center justify-center rounded-card border ${
+                    selected ? "border-selected bg-action-surface" : "border-line bg-surface"
+                  }`}
+                >
+                  <Text className="text-base font-bold text-text">{`${pack.hours} h`}</Text>
+                  <Text className="text-xs text-text-muted">{`${pack.km} km`}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {pickupStatus === "locating" && !pickup ? (
+          <Text className="mx-4 mt-3 text-xs text-text-muted">We use your location to find your pickup.</Text>
+        ) : null}
+        <View className="mt-2">
+          {routeShown ? (
+            <View className="mx-4 mb-2 mt-1 gap-2 rounded-3xl border border-line bg-surface px-4 pb-2 pt-4">
+              <View accessible accessibilityLabel={`Pickup ${pickup.label}. Drop ${drop.label}`}>
+                <View className="flex-row items-center gap-3">
+                  <View className="w-3 items-center">{fieldMark("pickup")}</View>
+                  <LineClamp className="flex-1 text-sm font-semibold text-text">{pickup.label}</LineClamp>
                 </View>
-                <View className="flex-1 flex-row items-center gap-2 border-b border-line pb-3">
-                  <View className="flex-1">
-                    <Text className="text-base font-semibold text-text">{place.main_text}</Text>
-                    {place.secondary_text ? (
-                      <Text className="text-sm text-text-muted">{place.secondary_text}</Text>
+                <View className="ml-[5px] h-4 border-l border-dashed border-line-strong" />
+                <View className="flex-row items-center gap-3">
+                  <View className="w-3 items-center">{fieldMark("drop")}</View>
+                  <LineClamp className="flex-1 text-sm font-semibold text-text">{drop.label}</LineClamp>
+                </View>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Swap locations"
+                onPress={swap}
+                className="min-h-touch flex-row items-center gap-2 self-start active:opacity-70"
+              >
+                <ArrowUpDown size={16} color={COLOR_TOKENS.textLink} />
+                <Text className="text-sm font-bold text-text-link">Swap locations</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Set location on map"
+            onPress={openMap}
+            className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+          >
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-action-surface">
+              <MapIcon size={20} color={SIGNAL} />
+            </View>
+            <Text className="flex-1 text-base font-semibold text-text">Set location on map</Text>
+            <ChevronRight size={18} color={MUTED} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Use current location"
+            onPress={() => void locateMe()}
+            className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+          >
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-action-surface">
+              <LocateFixed size={20} color={SIGNAL} />
+            </View>
+            <Text className="flex-1 text-base font-semibold text-text">Use current location</Text>
+            <ChevronRight size={18} color={MUTED} />
+          </Pressable>
+
+          {active && !showResults && query.trim() !== "" ? (
+            <Text className="px-4 py-3 text-sm text-text-muted">
+              {`Type at least ${MIN_SEARCH_CHARS} letters of the ${activeName} place.`}
+            </Text>
+          ) : null}
+
+          {showSaved && savedAddresses.length > 0 ? (
+            <View>
+              <Text className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-text-muted">Saved places</Text>
+              {savedAddresses.map((address) => (
+                <Pressable
+                  key={address.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${address.label}, ${addressLine(address)}`}
+                  onPress={() =>
+                    active &&
+                    handlePick(active, {
+                      label: addressLine(address),
+                      latitude: address.latitude,
+                      longitude: address.longitude,
+                    })
+                  }
+                  className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+                >
+                  <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
+                    <SavedIcon label={address.label} />
+                  </View>
+                  <View className="flex-1 border-b border-line pb-3">
+                    <LineClamp className="text-base font-semibold text-text">{address.label}</LineClamp>
+                    <LineClamp className="text-sm text-text-muted">{addressLine(address)}</LineClamp>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+
+          {showRecent && recent.isError ? (
+            <Text accessibilityRole="alert" className="px-4 py-3 text-sm text-danger-text">
+              {describeError(recent.error, "read").message}
+            </Text>
+          ) : null}
+          {showRecent && recentPlaces.length > 0 ? (
+            <View>
+              <Text className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-text-muted">Recent destinations</Text>
+              {recentPlaces.map((place, index) => {
+                const { title, subtitle } = splitLabel(place.label);
+                return (
+                  <Pressable
+                    key={`recent-${place.latitude},${place.longitude},${index}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={place.label}
+                    onPress={() => handlePick("drop", place)}
+                    className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+                  >
+                    <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
+                      <Clock size={20} color={NAVY} />
+                    </View>
+                    <View className="flex-1 border-b border-line pb-3">
+                      <LineClamp className="text-base font-semibold text-text">{title}</LineClamp>
+                      {subtitle ? <LineClamp className="text-sm text-text-muted">{subtitle}</LineClamp> : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {details.isError ? (
+            <Text accessibilityRole="alert" className="px-4 py-3 text-sm text-danger-text">
+              {describeError(details.error, "read").message}
+            </Text>
+          ) : null}
+
+          {showResults ? (
+            search.isFetching && results.length === 0 ? (
+              <View className="flex-row items-center gap-2 px-4 py-4">
+                <ActivityIndicator size="small" color={NAVY} />
+                <Text className="text-sm text-text-muted">Searching…</Text>
+              </View>
+            ) : search.isError ? (
+              <Text accessibilityRole="alert" className="px-4 py-4 text-sm text-danger-text">
+                {describeError(search.error, "read").message}
+              </Text>
+            ) : results.length === 0 ? (
+              <Text className="px-4 py-4 text-sm text-text-muted">
+                No matching place. Try a nearby landmark, or set it on the map.
+              </Text>
+            ) : (
+              <View>
+              <Text className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-text-muted">Nearby matches</Text>
+              {results.map((place) => (
+                <Pressable
+                  key={place.place_id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${place.main_text}, ${place.secondary_text}`}
+                  disabled={details.isPending}
+                  onPress={() => active && pickSuggestion(active, place)}
+                  className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+                >
+                  <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
+                    <MapPin size={20} color={NAVY} />
+                  </View>
+                  <View className="flex-1 flex-row items-center gap-2 border-b border-line pb-3">
+                    <View className="flex-1">
+                      <LineClamp className="text-base font-semibold text-text">{place.main_text}</LineClamp>
+                      {place.secondary_text ? (
+                        <LineClamp className="text-sm text-text-muted">{place.secondary_text}</LineClamp>
+                      ) : null}
+                    </View>
+                    {place.distance_m !== null ? (
+                      <Text className="text-sm text-text-muted">{distanceLabel(place.distance_m)}</Text>
                     ) : null}
                   </View>
-                  {place.distance_m !== null ? (
-                    <Text className="text-sm text-text-muted">{distanceLabel(place.distance_m)}</Text>
-                  ) : null}
-                </View>
-              </Pressable>
-            ))}
-            </View>
-          )
-        ) : null}
+                </Pressable>
+              ))}
+              </View>
+            )
+          ) : null}
+        </View>
       </ScrollView>
 
       <View
@@ -957,6 +969,7 @@ export function WhereToScreen({
         <Button
           variant="secondary"
           size="xl"
+          labelSize="lg"
           block
           disabled={!ready}
           onPress={next}

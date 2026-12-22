@@ -11,8 +11,10 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { PARCEL_ART, PLAN_AHEAD_ART, VEHICLE_ART, ART_RATIO } from "../art";
+import { FitLabel } from "../fit-label";
 import { LaterSheet } from "../LaterSheet";
 import { whenLabel } from "../later";
+import { LineClamp } from "../line-clamp";
 import { GuidelinesSheet } from "../parcel/GuidelinesSheet";
 import type { ParcelMode } from "../parcel/model";
 import { useRecentPlaces } from "../queries";
@@ -120,7 +122,8 @@ export function QuickBook({
         className="min-h-touch flex-row items-center gap-2 active:opacity-80"
       >
         <MapPin size={20} color={COLOR_TOKENS.action} fill={COLOR_TOKENS.action} />
-        <Text className="flex-1 text-base font-bold text-text">{pickupText}</Text>
+        {/* One line, as the preview's pickup: the search page shows the rest (V25). */}
+        <LineClamp className="flex-1 text-base font-bold text-text">{pickupText}</LineClamp>
         <ChevronDown size={18} color={COLOR_TOKENS.text} />
       </Pressable>
 
@@ -153,7 +156,7 @@ export function QuickBook({
           className="min-h-touch flex-1 flex-row items-center gap-3 active:opacity-80"
         >
           <Search size={22} color={COLOR_TOKENS.text} />
-          <Text className="flex-1 text-xl font-extrabold text-text">{parcel ? "Where should it go?" : "Where to?"}</Text>
+          <FitLabel className="text-xl font-extrabold text-text">{parcel ? "Where should it go?" : "Where to?"}</FitLabel>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -205,8 +208,8 @@ export function QuickBook({
                   <Clock size={18} color={COLOR_TOKENS.textMuted} />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-base font-bold text-text">{title}</Text>
-                  {subtitle ? <Text className="text-sm text-text-muted">{subtitle}</Text> : null}
+                  <LineClamp className="text-base font-bold text-text">{title}</LineClamp>
+                  {subtitle ? <LineClamp className="text-sm text-text-muted">{subtitle}</LineClamp> : null}
                 </View>
                 <ChevronRight size={18} color={COLOR_TOKENS.textMuted} />
               </Pressable>
