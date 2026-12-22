@@ -8,6 +8,7 @@ import { ConfirmProvider } from "@vsolve/mobile-ui";
 import { RideScreen } from "./RideScreen";
 
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 const mockCancel = jest.fn();
 const mockRate = jest.fn();
 const mockSos = jest.fn();
@@ -18,7 +19,7 @@ jest.mock("lottie-react-native", () => {
   return { __esModule: true, default: () => <View testID="trip-tick" /> };
 });
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ replace: mockReplace }),
+  useRouter: () => ({ replace: mockReplace, push: mockPush }),
   useLocalSearchParams: () => ({ rideId: "ride-1" }),
   Stack: { Screen: () => null },
 }));
@@ -42,6 +43,7 @@ jest.mock("../queries", () => ({
   rateCaptain: (...args: unknown[]) => mockRate(...args),
   raiseRiderSos: (...args: unknown[]) => mockSos(...args),
   rideKey: (id: string) => ["rides", "ride", id],
+  useAvailability: () => ({ data: undefined }),
   useRide: () => ({ isPending: false, isError: false, data: mockRide, refetch: jest.fn() }),
 }));
 
@@ -92,6 +94,7 @@ async function renderRide() {
 beforeEach(() => {
   jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
   mockReplace.mockClear();
+  mockPush.mockClear();
   mockCancel.mockReset();
   mockRate.mockReset();
   mockSos.mockReset();
@@ -257,15 +260,34 @@ test("no captain nearby offers to try again for the same trip", async () => {
   );
 });
 
-test("after the trip, one sheet says what to pay, over a centred Trip complete page", async () => {
+test("after the trip, one sheet says what to pay, over the ride summary", async () => {
   mockRide = ride("COMPLETED", { captain: CAPTAIN, final_fare_paise: 4300 });
   const view = await renderRide();
 
-  expect(view.getByText("Trip complete")).toBeTruthy();
-  expect(view.getByText("Pay your captain")).toBeTruthy();
-  expect(view.getByText("Cash or UPI, straight to your captain.")).toBeTruthy();
+  // The page's headline and the sheet's title.
+  expect(view.getAllByText("Trip complete")).toHaveLength(2);
+  expect(view.getByText("Pay Ravi by cash or UPI")).toBeTruthy();
   expect(view.getAllByText("₹43").length).toBeGreaterThan(0); // the amount, large, in the sheet
   expect(view.getByText("How was your ride with Ravi?")).toBeTruthy();
+  expect(view.getByText("Tap a star to rate")).toBeTruthy();
+  expect(view.getByText("Submit rating").parent?.parent?.props.accessibilityState).toMatchObject({ disabled: true });
+});
+
+test("the fare breakdown opens under the amount to pay", async () => {
+  mockRide = ride("COMPLETED", {
+    captain: CAPTAIN,
+    final_fare_paise: 4800,
+    fare_lines: [
+      { code: "FARE", text: "Ride fare", amount_paise: 4300 },
+      { code: "WAITING", text: "Waiting fee", amount_paise: 500 },
+    ],
+  });
+  const view = await renderRide();
+
+  await fireEvent.press(view.getByText("Fare breakdown"));
+
+  expect(view.getAllByText("Waiting fee").length).toBeGreaterThan(1); // in the sheet and on the page
+  expect(view.getAllByText("Total fare").length).toBeGreaterThan(1);
 });
 
 test("the tick plays on Trip complete, and gives way to a still icon when animations are removed", async () => {
@@ -277,7 +299,7 @@ test("the tick plays on Trip complete, and gives way to a still icon when animat
   jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
   const still = await renderRide();
   await waitFor(() => expect(still.queryByTestId("trip-tick")).toBeNull());
-  expect(still.getByText("Trip complete")).toBeTruthy();
+  expect(still.getAllByText("Trip complete").length).toBeGreaterThan(0);
 });
 
 test("after the trip, the rider rates the captain once", async () => {
@@ -285,34 +307,75 @@ test("after the trip, the rider rates the captain once", async () => {
   mockRate.mockResolvedValue(undefined);
   const view = await renderRide();
 
-  await fireEvent.press(view.getByLabelText("4 stars"));
+  await fireEvent.press(view.getByLabelText("4 stars, Good"));
+  expect(view.getByText("Good")).toBeTruthy();
   await fireEvent.press(view.getByText("Submit rating"));
 
   await waitFor(() => expect(mockRate).toHaveBeenCalledWith("ride-1", 4));
   // The thank-you is the same sheet, not another page.
-  expect(await view.findByText("Thanks for rating!")).toBeTruthy();
+  expect(await view.findByText("Thanks for your feedback")).toBeTruthy();
+  expect(view.getByText("Rating saved")).toBeTruthy();
+  expect(view.getByText("Your rating for Ravi is saved.")).toBeTruthy();
   expect(view.queryByText("Submit rating")).toBeNull();
-  await fireEvent.press(view.getByText("Done"));
-  expect(mockReplace).toHaveBeenCalledWith("/");
+  // The sheet's Done (it renders after the page's own) closes the sheet and leaves the rider on the summary.
+  const dones = view.getAllByText("Done");
+  expect(dones).toHaveLength(2);
+  await fireEvent.press(dones[dones.length - 1]);
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(view.queryByText("Thanks for your feedback")).toBeNull();
+  expect(view.getAllByText("Done")).toHaveLength(1);
 });
 
-test("the rider can skip the review, and that leaves the page", async () => {
+test("the rider can skip the rating, and rate later from the summary", async () => {
   mockRide = ride("COMPLETED", { captain: CAPTAIN, final_fare_paise: 4300 });
   const view = await renderRide();
 
-  await fireEvent.press(view.getByText("Skip"));
+  await fireEvent.press(view.getByText("Skip for now"));
 
   expect(mockRate).not.toHaveBeenCalled();
-  expect(mockReplace).toHaveBeenCalledWith("/");
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(view.queryByText("Submit rating")).toBeNull();
+
+  await fireEvent.press(view.getByText("Rate captain"));
+  expect(view.getByText("Submit rating")).toBeTruthy();
 });
 
 test("an already rated ride says thanks instead of asking again", async () => {
   mockRide = ride("COMPLETED", { captain: CAPTAIN, my_rating: 5 });
   const view = await renderRide();
   expect(view.getByText("Thanks for rating your ride.")).toBeTruthy();
+  expect(view.getByText("Your rating")).toBeTruthy();
+  expect(view.getByLabelText("5 out of 5 stars")).toBeTruthy();
   expect(view.queryByText("Submit rating")).toBeNull();
-  expect(view.queryByText("Pay your captain")).toBeNull(); // no sheet for a ride already rated
+  expect(view.queryByText("Pay Ravi by cash or UPI")).toBeNull(); // no sheet for a ride already rated
+  expect(view.queryByText("Rate captain")).toBeNull();
   expect(view.getByText("Done")).toBeTruthy();
+});
+
+test("the summary opens the trip's details, and Done goes home", async () => {
+  mockRide = ride("COMPLETED", { captain: CAPTAIN, my_rating: 4 });
+  const view = await renderRide();
+
+  await fireEvent.press(view.getByText("View trip details"));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/rides/trip/[rideId]", params: { rideId: "ride-1" } });
+
+  await fireEvent.press(view.getByText("Done"));
+  expect(mockReplace).toHaveBeenCalledWith("/");
+});
+
+test("during the trip, when cancelling is over, Get help reaches support with the ride reference", async () => {
+  const { Linking } = jest.requireActual("react-native");
+  const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+  mockRide = ride("IN_TRIP", { captain: CAPTAIN });
+  const view = await renderRide();
+
+  expect(view.queryByText("Cancel ride")).toBeNull();
+  await fireEvent.press(view.getByText("Get help"));
+
+  expect(open).toHaveBeenCalledTimes(1);
+  const url = decodeURIComponent(String(open.mock.calls[0][0]));
+  expect(url).toContain("ref ride-1");
+  expect(url).not.toContain("Alappuzha"); // never the address
 });
 
 test("cancelling asks for a reason", async () => {
@@ -338,7 +401,8 @@ describe("a trip booked for later", () => {
 
     expect(view.getByText("Booked · Sun 29 · 5:45 AM")).toBeTruthy();
     expect(view.getByText("We'll find your captain at 4:45 AM.")).toBeTruthy();
-    await fireEvent.press(view.getByText("Cancel ride"));
+    expect(view.getByText("View upcoming rides")).toBeTruthy();
+    await fireEvent.press(view.getByText("Cancel scheduled ride"));
     await fireEvent.press(view.getByText("Changed my mind"));
     await waitFor(() => expect(mockCancel).toHaveBeenCalledWith("ride-1", "CHANGED_MIND"));
   });

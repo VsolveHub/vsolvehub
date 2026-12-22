@@ -160,10 +160,13 @@ export function TripDetailScreen() {
         <ReviewSheet
           ride={data}
           parcel={parcel}
+          open
+          onOpenChange={(open) => {
+            if (!open) setRating(false);
+          }}
           onRated={(stars) => {
             queryClient.setQueryData<Ride>(rideKey(data.id), (old) => (old ? { ...old, my_rating: stars } : old));
           }}
-          onDone={() => setRating(false)}
         />
       ) : null}
     </View>

@@ -36,6 +36,7 @@ jest.mock("../queries", () => ({
   rateCaptain: jest.fn(),
   raiseRiderSos: jest.fn(),
   rideKey: (id: string) => ["rides", "ride", id],
+  useAvailability: () => ({ data: undefined }),
   useRide: () => ({ isPending: false, isError: false, data: mockRide, refetch: jest.fn() }),
 }));
 
@@ -254,10 +255,11 @@ describe("how it ends", () => {
     mockRide = parcelRide("COMPLETED", { captain: CAPTAIN, final_fare_paise: 5300 });
     const view = await renderRide();
 
-    expect(view.getByText("Parcel delivered")).toBeTruthy();
-    expect(view.getByText("Rate your captain")).toBeTruthy();
-    expect(view.getByText("How was the delivery?")).toBeTruthy();
-    expect(view.queryByText("Pay your captain")).toBeNull();
+    // The page's headline and the sheet's title.
+    expect(view.getAllByText("Parcel delivered")).toHaveLength(2);
+    expect(view.getByText("How was your delivery with Ravi?")).toBeTruthy();
+    expect(view.queryByText("Pay Ravi by cash or UPI")).toBeNull();
+    expect(view.queryByText("Fare breakdown")).toBeNull();
   });
 
   it("explains when the captain could not take the item, and that nobody was charged", async () => {
@@ -270,6 +272,15 @@ describe("how it ends", () => {
         "Your captain couldn't take this item because it doesn't follow the package guidelines. You were not charged.",
       ),
     ).toBeTruthy();
+
+    await fireEvent.press(view.getByText("Review package guidelines"));
+    expect(view.getByText("Package guidelines")).toBeTruthy();
+  });
+
+  it("offers the guidelines only when the item was refused", async () => {
+    mockRide = parcelRide("CANCELLED", { cancelled_by: "RIDER", cancel_reason: "CHANGED_MIND" });
+
+    expect((await renderRide()).queryByText("Review package guidelines")).toBeNull();
   });
 
   it("says who cancelled", async () => {

@@ -4,51 +4,62 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import LottieView from "lottie-react-native";
-import { CheckCircle2, Clock, SearchX, Undo2, XCircle } from "lucide-react-native";
+import { CalendarDays, CheckCircle2, SearchX, Undo2, XCircle } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import paidCheckAnimation from "@/features/bookings/view/paid-check-lottie.json";
+import { talkToUsUrl } from "@/lib/support";
 
 import { ART_RATIO, VEHICLE_ART } from "../art";
 import { timeLabel, whenLabel } from "../later";
 import { CodesCard } from "../parcel/CodesCard";
+import { GuidelinesSheet } from "../parcel/GuidelinesSheet";
 import { rentalUsageText } from "../rental";
 import { parcelCopy, parcelStageLabel } from "../parcel/model";
-import { cancelRide, rideKey, useRide, type Ride } from "../queries";
+import { cancelRide, rideKey, useAvailability, useRide, type Ride } from "../queries";
 import { sameTripParams } from "../trip-params";
 import { canRiderCancel, cancelledText, etaText, rideStage } from "../ride-stage";
 import { useReduceMotion } from "../use-reduce-motion";
 import { VEHICLES } from "../vehicles";
 import { RideMap } from "./RideMap";
-import { CancelSheet, CaptainCard, ReviewSheet, StartCode, TripActions, TripSummary } from "./ride-parts";
+import { CancelSheet, CaptainCard, RatedStars, ReviewSheet, StartCode, TripActions, TripSummary } from "./ride-parts";
 
-/** A large soft icon for a finished ride: done, cancelled or nobody found. */
-function ResultIcon({
-  stage,
-  reduceMotion,
-}: {
-  stage: "booked" | "pay" | "cancelled" | "no_captain" | "returned";
-  reduceMotion: boolean;
-}) {
+type Result = "booked" | "pay" | "cancelled" | "no_captain" | "returned";
+
+/**
+ * The preview's medal over a finished trip: a green tick when it is done, a blue calendar when it
+ * is booked for later, an orange mark when it did not happen. Each sits on a paler ring.
+ */
+function ResultIcon({ stage, reduceMotion }: { stage: Result; reduceMotion: boolean }) {
   const look = {
-    // Booked for later: waiting, not a result yet.
-    booked: { Icon: Clock, color: COLOR_TOKENS.textLink, bg: "bg-info-surface" },
-    pay: { Icon: CheckCircle2, color: COLOR_TOKENS.success, bg: "bg-success-surface" },
-    cancelled: { Icon: XCircle, color: COLOR_TOKENS.danger, bg: "bg-danger-surface" },
-    no_captain: { Icon: SearchX, color: COLOR_TOKENS.textMuted, bg: "bg-surface" },
+    booked: { Icon: CalendarDays, color: COLOR_TOKENS.textLink, disc: "bg-info-surface" },
+    pay: { Icon: CheckCircle2, color: COLOR_TOKENS.success, disc: "bg-success-surface" },
+    cancelled: { Icon: XCircle, color: COLOR_TOKENS.actionStrong, disc: "bg-action-surface" },
+    no_captain: { Icon: SearchX, color: COLOR_TOKENS.actionStrong, disc: "bg-action-surface" },
     // A parcel handed back to the sender: not a failure, not a delivery.
-    returned: { Icon: Undo2, color: COLOR_TOKENS.textMuted, bg: "bg-surface" },
+    returned: { Icon: Undo2, color: COLOR_TOKENS.textLink, disc: "bg-info-surface" },
   }[stage];
   // The finished trip's tick plays once (the booking's own); still icon when animations are off.
   if (stage === "pay" && !reduceMotion) {
-    return <LottieView source={paidCheckAnimation} autoPlay loop={false} style={{ width: 120, height: 120 }} />;
+    return <LottieView source={paidCheckAnimation} autoPlay loop={false} style={{ width: 96, height: 96 }} />;
   }
   return (
-    <View className={`h-24 w-24 items-center justify-center rounded-full ${look.bg}`}>
-      <look.Icon size={44} color={look.color} />
+    <View className="h-24 w-24 items-center justify-center rounded-full bg-surface">
+      <View className={`h-[70px] w-[70px] items-center justify-center rounded-full ${look.disc}`}>
+        <look.Icon size={32} color={look.color} />
+      </View>
     </View>
+  );
+}
+
+/** The preview's text links under a finished trip. */
+function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} className="min-h-touch items-center justify-center active:opacity-70">
+      <Text className="text-sm font-bold text-text-link">{label}</Text>
+    </Pressable>
   );
 }
 
@@ -85,11 +96,21 @@ export function RideScreen() {
   const done = () => (from === "history" ? router.back() : router.replace("/"));
   const ride = useRide(rideId);
   const [choosingReason, setChoosingReason] = useState(false);
+  // The rating sheet opens by itself when the trip ends; Skip for now closes it, Rate captain reopens it.
+  const [rateOpen, setRateOpen] = useState(true);
+  const [guideOpen, setGuideOpen] = useState(false);
   const reduceMotion = useReduceMotion();
   const cancel = useMutation({
     mutationFn: (reason: string) => cancelRide(rideId, reason),
     onSuccess: (cancelled) => queryClient.setQueryData(rideKey(rideId), cancelled),
   });
+  // A parcel the captain could not take links to the package guidelines for its pickup (server's).
+  const rejected = ride.data?.kind === "PARCEL" && ride.data.cancel_reason === "ITEM_NOT_ALLOWED";
+  const availability = useAvailability(
+    rejected && ride.data
+      ? { latitude: Number(ride.data.pickup.latitude), longitude: Number(ride.data.pickup.longitude) }
+      : null,
+  );
 
   if (ride.isPending) {
     return (
@@ -163,14 +184,8 @@ export function RideScreen() {
   }
 
   const showMap = live || stage === "searching";
-  // Open the review sheet only for a ride that is still to be rated; it carries its own Done.
-  const reviewing = stage === "pay" && data.captain != null && data.my_rating == null;
-  const showDone =
-    stage === "booked" ||
-    stage === "cancelled" ||
-    stage === "no_captain" ||
-    stage === "returned" ||
-    (stage === "pay" && !reviewing);
+  // A finished trip with a captain that has no rating yet: the sheet asks, Rate captain asks again.
+  const toRate = stage === "pay" && data.captain != null && data.my_rating == null;
 
   const cancelLabel = isParcel ? "Cancel parcel" : "Cancel ride";
   const canCancel = canRiderCancel(stage);
@@ -184,47 +199,80 @@ export function RideScreen() {
       onReason={(code) => cancel.mutate(code)}
     />
   ) : null;
-  // The preview's header names what is being followed.
-  const title = <Stack.Screen options={{ headerTitle: isParcel ? "Track parcel" : "Your ride" }} />;
+  // The preview's header names what is being followed, then what the page sums up.
+  const title = (
+    <Stack.Screen
+      options={{
+        headerTitle: showMap
+          ? isParcel
+            ? "Track parcel"
+            : "Your ride"
+          : stage === "booked"
+            ? "Upcoming ride"
+            : isParcel
+              ? "Parcel summary"
+              : "Ride summary",
+      }}
+    />
+  );
 
   if (!showMap) {
-    // A finished ride: the result in the middle of the page, the trip and the buttons at the bottom.
-    const result =
+    // A finished ride, as the preview's summary page: the medal and what happened at the top, the
+    // captain and the trip under it, and the buttons at the bottom.
+    const result: Result =
       stage === "booked" || stage === "pay" || stage === "cancelled" || stage === "no_captain" || stage === "returned"
         ? stage
         : "cancelled";
+    const tripDetails = () => router.push({ pathname: "/rides/trip/[rideId]", params: { rideId: data.id } } as never);
     return (
       <View className="flex-1 bg-canvas">
         {title}
-        <View className="flex-1 items-center justify-center gap-5 px-6">
-          <ResultIcon stage={result} reduceMotion={reduceMotion} />
-          <View className="items-center gap-1">
-            <Text className="text-center text-3xl font-extrabold text-text">{headline}</Text>
-            {detail ? <Text className="text-center text-base text-text-muted">{detail}</Text> : null}
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+          <View className="items-center gap-2 py-3">
+            <ResultIcon stage={result} reduceMotion={reduceMotion} />
+            <Text accessibilityRole="header" className="text-center text-2xl font-extrabold text-text">
+              {headline}
+            </Text>
+            {detail ? <Text className="max-w-[320px] text-center text-sm text-text-secondary">{detail}</Text> : null}
           </View>
-        </View>
-        <View className="gap-3 px-4" style={{ paddingBottom: Math.max(insets.bottom, 16) + 20 }}>
           {data.captain && (stage === "pay" || stage === "returned") ? <CaptainCard ride={data} /> : null}
           <TripSummary ride={data} />
-          {stage === "booked" ? (
-            <Button variant="outline" block onPress={() => setChoosingReason(true)}>
-              {cancelLabel}
-            </Button>
+          {stage === "pay" && data.my_rating != null ? (
+            <View className="flex-row items-center justify-between rounded-3xl border border-line bg-surface p-3.5">
+              <Text className="text-sm font-semibold text-text">Your rating</Text>
+              <RatedStars stars={data.my_rating} />
+            </View>
           ) : null}
+          {rejected ? <TextLink label="Review package guidelines" onPress={() => setGuideOpen(true)} /> : null}
+          {stage === "booked" ? <TextLink label="View upcoming rides" onPress={() => router.push("/rides/history" as never)} /> : null}
+        </ScrollView>
+
+        <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="gap-1 border-t border-line bg-surface px-4 pt-3">
+          {toRate && !rateOpen ? <TextLink label="Rate captain" onPress={() => setRateOpen(true)} /> : null}
           {stage === "no_captain" ? (
-            <Button size="lg" block onPress={tryAgain}>
+            <Button variant="secondary" size="xl" block className="rounded-2xl" onPress={tryAgain}>
               Try again
             </Button>
           ) : null}
-          {showDone ? (
-            <Button size="lg" block variant={stage === "no_captain" ? "ghost" : "primary"} onPress={done}>
-              Done
-            </Button>
-          ) : null}
+          <Button
+            variant={stage === "no_captain" ? "outline" : "secondary"}
+            size="xl"
+            block
+            className="rounded-2xl"
+            onPress={done}
+          >
+            Done
+          </Button>
+          {stage === "booked" ? (
+            <TextLink label="Cancel scheduled ride" onPress={() => setChoosingReason(true)} />
+          ) : (
+            <TextLink label="View trip details" onPress={tripDetails} />
+          )}
         </View>
         {cancelSheet}
+        {rejected ? <GuidelinesSheet open={guideOpen} onOpenChange={setGuideOpen} availability={availability.data} /> : null}
         {stage === "pay" && data.captain ? (
-          <ReviewSheet ride={data} onRated={onRated} onDone={done} parcel={isParcel} />
+          <ReviewSheet ride={data} open={rateOpen} onOpenChange={setRateOpen} onRated={onRated} parcel={isParcel} />
         ) : null}
       </View>
     );
@@ -277,6 +325,15 @@ export function RideScreen() {
             sos={live}
             cancelLabel={canCancel ? cancelLabel : undefined}
             onCancel={canCancel ? () => setChoosingReason(true) : undefined}
+            // Once the trip has started, the preview offers help instead. Only the reference goes to support.
+            onHelp={
+              live && !canCancel
+                ? () =>
+                    void Linking.openURL(
+                      talkToUsUrl(`Hi, I need help with my ${isParcel ? "parcel" : "ride"} (ref ${data.id.slice(0, 8)}).`),
+                    ).catch(() => undefined)
+                : undefined
+            }
           />
         </View>
       </View>

@@ -1,9 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
-import { Button, COLOR_TOKENS, Sheet, Text, formatMoney, useConfirm } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, PALETTE, Sheet, Text, formatMoney, useConfirm } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import * as Location from "expo-location";
 import { Image } from "expo-image";
-import { CheckCircle2, Phone, Share2, ShieldAlert, Star } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { CheckCircle2, ChevronDown, ChevronUp, LifeBuoy, Phone, Share2, ShieldAlert, Star } from "lucide-react-native";
 import { useState } from "react";
 import { Linking, Pressable, Share, View } from "react-native";
 
@@ -180,6 +181,7 @@ export function TripActions({
   sos,
   cancelLabel,
   onCancel,
+  onHelp,
 }: {
   ride: Ride;
   share: boolean;
@@ -187,6 +189,8 @@ export function TripActions({
   /** "Cancel ride" or "Cancel parcel"; no cancel when not given. */
   cancelLabel?: string;
   onCancel?: () => void;
+  /** Get help, in the cancel button's place once the trip can no longer be cancelled. */
+  onHelp?: () => void;
 }) {
   const confirm = useConfirm();
   const [result, setResult] = useState<SosResult | null>(null);
@@ -227,6 +231,15 @@ export function TripActions({
             className="min-h-touch flex-1 items-center justify-center rounded-xl px-2 active:bg-surface-hover"
           >
             <Text className="text-sm font-bold text-text-secondary">{cancelLabel}</Text>
+          </Pressable>
+        ) : onHelp ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onHelp}
+            className="min-h-touch flex-1 flex-row items-center justify-center gap-1.5 rounded-xl px-2 active:bg-surface-hover"
+          >
+            <LifeBuoy size={18} color={COLOR_TOKENS.textSecondary} />
+            <Text className="text-sm font-bold text-text-secondary">Get help</Text>
           </Pressable>
         ) : null}
         {sos ? (
@@ -314,26 +327,91 @@ export function CancelSheet({
   );
 }
 
+const SCORE_LABELS = ["Tap a star to rate", "Very poor", "Poor", "Average", "Good", "Excellent"] as const;
+
+/** Stars given, lit in orange, as the preview's "Your rating" and its thank-you show them. */
+export function RatedStars({ stars, size = 22 }: { stars: number; size?: number }) {
+  return (
+    <View accessibilityLabel={`${stars} out of 5 stars`} className="flex-row gap-1">
+      {[1, 2, 3, 4, 5].map((value) => (
+        <Star
+          key={value}
+          size={size}
+          color={value <= stars ? COLOR_TOKENS.action : COLOR_TOKENS.line}
+          fill={value <= stars ? COLOR_TOKENS.action : COLOR_TOKENS.line}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** The preview's navy receipt: what to pay the captain, and the bill line by line under a toggle. */
+function FareReceipt({ ride, name }: { ride: Ride; name: string }) {
+  const [open, setOpen] = useState(false);
+  const lines = ride.fare_lines ?? [];
+  const total = formatMoney(ride.final_fare_paise ?? ride.fare_paise);
+  return (
+    <LinearGradient
+      colors={[PALETTE.navy[800], PALETTE.navy[900]]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ borderRadius: 20, paddingHorizontal: 20, paddingTop: 16, paddingBottom: lines.length > 0 ? 4 : 16 }}
+    >
+      <Text className="text-center text-sm text-white">{`Pay ${name} by cash or UPI`}</Text>
+      <Text className="text-center text-4xl font-extrabold text-white">{total}</Text>
+      {lines.length > 0 ? (
+        <View className="mt-2 border-t border-white/20">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            onPress={() => setOpen((isOpen) => !isOpen)}
+            className="min-h-touch flex-row items-center justify-center gap-1.5"
+          >
+            <Text className="text-sm font-bold text-signal-200">Fare breakdown</Text>
+            {open ? <ChevronUp size={14} color={PALETTE.signal[200]} /> : <ChevronDown size={14} color={PALETTE.signal[200]} />}
+          </Pressable>
+          {open ? (
+            <View className="gap-1.5 pb-3">
+              {lines.map((line) => (
+                <View key={line.code} className="flex-row items-center justify-between">
+                  <Text className="text-sm text-white">{line.text}</Text>
+                  <Text className="text-sm text-white">{formatMoney(line.amount_paise)}</Text>
+                </View>
+              ))}
+              <View className="my-1 h-px bg-white/20" />
+              <View className="flex-row items-center justify-between">
+                <Text className="text-sm font-bold text-white">Total fare</Text>
+                <Text className="text-sm font-bold text-white">{total}</Text>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </LinearGradient>
+  );
+}
+
 /**
- * After the trip, one bottom sheet for everything that is left: what to pay, the rating, and a
- * short thank-you, one after the other in the same sheet. Skipping, closing and Done all leave the
- * page. Rating is asked once: a ride that already has one does not open it.
+ * The preview's rating sheet, over the finished trip: what to pay (a ride only), then the stars
+ * with their names, then "Rating saved" in the same sheet. Skip for now and Done close it and
+ * leave the rider on the trip page, where "Rate captain" opens it again until a rating is given.
  */
 export function ReviewSheet({
   ride,
+  open,
+  onOpenChange,
   onRated,
-  onDone,
   parcel = false,
 }: {
   ride: Ride;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onRated: (stars: number) => void;
-  onDone: () => void;
   /** A parcel: the payment was between the captain and the sender or receiver, so only rating. */
   parcel?: boolean;
 }) {
   const [stars, setStars] = useState(0);
   const [thanked, setThanked] = useState(false);
-  const [closed, setClosed] = useState(false);
   const rate = useMutation({
     mutationFn: () => rateCaptain(ride.id, stars),
     onSuccess: () => {
@@ -341,76 +419,81 @@ export function ReviewSheet({
       setThanked(true);
     },
   });
-  const name = ride.captain ? firstName(ride.captain.name) : "your captain";
-  const open = !closed && (ride.my_rating == null || thanked);
-  const leave = () => {
-    setClosed(true);
-    onDone();
-  };
+  const captain = ride.captain;
+  const name = captain ? firstName(captain.name) : "your captain";
+  // Asked once: a rated trip shows only its thank-you, while it is still open.
+  const visible = open && (ride.my_rating == null || thanked);
 
   return (
     <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) leave();
-      }}
-      title={thanked ? "Thanks for rating!" : parcel ? "Rate your captain" : "Pay your captain"}
-      description={
-        thanked
-          ? "Your feedback helps keep rides safe and friendly."
-          : parcel
-            ? "How was the delivery?"
-            : "Cash or UPI, straight to your captain."
-      }
+      open={visible}
+      onOpenChange={onOpenChange}
+      title={thanked ? "Rating saved" : parcel ? "Parcel delivered" : "Trip complete"}
       footer={
         thanked ? (
-          <Button size="lg" block onPress={leave}>
+          <Button variant="secondary" size="xl" block className="rounded-2xl" onPress={() => onOpenChange(false)}>
             Done
           </Button>
         ) : (
-          <View className="gap-2">
-            <Button size="lg" block disabled={stars === 0} loading={rate.isPending} onPress={() => rate.mutate()}>
+          <View className="gap-1">
+            <Button
+              variant="secondary"
+              size="xl"
+              block
+              className="rounded-2xl"
+              disabled={stars === 0}
+              loading={rate.isPending}
+              onPress={() => rate.mutate()}
+            >
               Submit rating
             </Button>
-            <Button variant="ghost" block onPress={leave}>
-              Skip
+            <Button variant="ghost" block onPress={() => onOpenChange(false)}>
+              Skip for now
             </Button>
           </View>
         )
       }
     >
       {thanked ? (
-        <View className="items-center py-6">
-          <View className="h-20 w-20 items-center justify-center rounded-full bg-success-surface">
-            <CheckCircle2 size={40} color={COLOR_TOKENS.success} />
+        <View className="items-center gap-3 py-4">
+          <View className="h-16 w-16 items-center justify-center rounded-full bg-success-surface">
+            <CheckCircle2 size={34} color={COLOR_TOKENS.success} />
           </View>
+          <Text className="text-lg font-extrabold text-text">Thanks for your feedback</Text>
+          <RatedStars stars={stars} size={26} />
+          {captain ? (
+            <Text className="text-center text-sm text-text-muted">{`Your rating for ${captain.name} is saved.`}</Text>
+          ) : null}
         </View>
       ) : (
-        <View className="items-center gap-4 py-2">
-          {parcel ? null : (
-            <>
-              <Text className="text-5xl font-extrabold text-text">{formatMoney(ride.final_fare_paise ?? ride.fare_paise)}</Text>
-              <View className="w-full">
-                <FareLines ride={ride} />
-              </View>
-              <View className="h-px w-full bg-line" />
-            </>
-          )}
-          <Text className="text-base font-semibold text-text">
-            {parcel ? `How was ${name}?` : `How was your ride with ${name}?`}
-          </Text>
-          <View className="flex-row gap-3">
-            {[1, 2, 3, 4, 5].map((value) => (
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityLabel={`${value} star${value === 1 ? "" : "s"}`}
-                hitSlop={6}
-                onPress={() => setStars(value)}
-              >
-                <Star size={38} color={COLOR_TOKENS.action} fill={value <= stars ? COLOR_TOKENS.action : "transparent"} />
-              </Pressable>
-            ))}
+        <View className="gap-4 py-1">
+          {parcel ? null : <FareReceipt ride={ride} name={name} />}
+          <View className="items-center gap-2">
+            {captain ? <CaptainAvatar name={captain.name} photoUrl={captain.photo_url} size={62} /> : null}
+            <Text className="text-center text-lg font-extrabold text-text">
+              {`How was your ${parcel ? "delivery" : "ride"} with ${name}?`}
+            </Text>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Your rating" className="flex-row gap-1">
+              {[1, 2, 3, 4, 5].map((value) => (
+                <Pressable
+                  key={value}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: value === stars }}
+                  accessibilityLabel={`${value} star${value === 1 ? "" : "s"}, ${SCORE_LABELS[value]}`}
+                  onPress={() => setStars(value)}
+                  className="h-12 w-12 items-center justify-center rounded-xl active:bg-surface-hover"
+                >
+                  <Star
+                    size={32}
+                    color={value <= stars ? COLOR_TOKENS.action : COLOR_TOKENS.line}
+                    fill={value <= stars ? COLOR_TOKENS.action : COLOR_TOKENS.line}
+                  />
+                </Pressable>
+              ))}
+            </View>
+            <Text accessibilityLiveRegion="polite" className="text-sm text-text-muted">
+              {SCORE_LABELS[stars]}
+            </Text>
           </View>
           {rate.isError ? (
             <Text accessibilityRole="alert" className="text-center text-sm text-danger-text">
