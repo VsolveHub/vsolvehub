@@ -144,7 +144,7 @@ test("a captain on the way shows who is coming and the start code", async () => 
   expect(view.getByText("TS09TC0001")).toBeTruthy();
   // The start code: each digit in its own box, read out as one code, and said aloud, not shared.
   expect(view.getByLabelText("Start code 9 0 6 2")).toBeTruthy();
-  expect(view.getByText("Tell your captain at pickup")).toBeTruthy();
+  expect(view.getByText("Give this code to your captain at pickup.")).toBeTruthy();
   expect(view.queryByLabelText("Share Start code")).toBeNull();
 });
 
