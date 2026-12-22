@@ -1,4 +1,4 @@
-import { bookableDays, bookableTimes, dayLabel, timeLabel, whenLabel } from "./later";
+import { aheadText, bookableDays, bookableTimes, dayLabel, timeLabel, timeOnDay, weekdayLabel, whenLabel } from "./later";
 import { rideTabs } from "./ride-tabs";
 
 const LIMITS = { min_minutes: 60, max_days: 7, step_minutes: 15 };
@@ -50,6 +50,44 @@ describe("how a time is written", () => {
     expect(timeLabel(new Date(2026, 10, 29, 0, 0))).toBe("12:00 AM");
     expect(timeLabel(new Date(2026, 10, 29, 12, 5))).toBe("12:05 PM");
     expect(whenLabel(new Date(2026, 10, 29, 5, 45))).toBe("Sun 29 · 5:45 AM");
+  });
+
+  it("tops each day card with Today or the weekday", () => {
+    expect(weekdayLabel(new Date(2026, 10, 28), NOW)).toBe("Today");
+    expect(weekdayLabel(new Date(2026, 10, 29), NOW)).toBe("Sun");
+    expect(weekdayLabel(new Date(2026, 10, 30), NOW)).toBe("Mon");
+  });
+
+  it("says how far ahead, from the server's limits", () => {
+    expect(aheadText(LIMITS)).toBe("Available every 15 minutes, from 1 hour to 7 days ahead.");
+    expect(aheadText({ min_minutes: 30, max_days: 1, step_minutes: 10 })).toBe(
+      "Available every 10 minutes, from 30 minutes to 1 day ahead.",
+    );
+    expect(aheadText({ min_minutes: 120, max_days: 3, step_minutes: 1 })).toBe(
+      "Available every 1 minute, from 2 hours to 3 days ahead.",
+    );
+  });
+});
+
+describe("changing day", () => {
+  it("keeps the same clock time when the new day has it", () => {
+    const before = new Date(2026, 10, 28, 18, 30);
+
+    expect(timeOnDay(new Date(2026, 10, 30), before, NOW, LIMITS)).toEqual(new Date(2026, 10, 30, 18, 30));
+  });
+
+  it("takes the day's first time when it does not", () => {
+    // Today starts at 11:15, so 9:00 is gone; the last day ends at 10:00, so 22:00 is not on it.
+    const early = new Date(2026, 10, 30, 9, 0);
+
+    expect(timeOnDay(new Date(2026, 10, 28), early, NOW, LIMITS)).toEqual(new Date(2026, 10, 28, 11, 15));
+    expect(timeOnDay(new Date(2026, 11, 5), new Date(2026, 10, 30, 22, 0), NOW, LIMITS)).toEqual(
+      new Date(2026, 11, 5, 0, 0),
+    );
+  });
+
+  it("takes the first time with nothing chosen yet", () => {
+    expect(timeOnDay(new Date(2026, 10, 29), null, NOW, LIMITS)).toEqual(new Date(2026, 10, 29, 0, 0));
   });
 });
 

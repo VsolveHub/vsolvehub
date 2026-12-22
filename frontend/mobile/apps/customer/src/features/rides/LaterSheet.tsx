@@ -1,9 +1,22 @@
-// The "When?" sheet (Taxi brief §5.2). All JavaScript: no native date picker.
-import { Button, Sheet, Text } from "@vsolve/mobile-ui";
-import { useState } from "react";
+// The "When?" sheet (Taxi brief §5.2) in the preview's look (docs/rides-v3/DECISIONS.md V6):
+// Now · Later, day cards, a pickup time field. All JavaScript: no native date picker. The limits
+// are the server's `book_ahead`; the server checks the time again when it prices the trip.
+import { Button, COLOR_TOKENS, Sheet, Text } from "@vsolve/mobile-ui";
+import { ChevronDown, ChevronUp, Clock } from "lucide-react-native";
+import { type ComponentRef, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
-import { bookableDays, bookableTimes, dayLabel, timeLabel, type BookAhead } from "./later";
+import {
+  aheadText,
+  bookableDays,
+  bookableTimes,
+  dayLabel,
+  timeLabel,
+  timeOnDay,
+  weekdayLabel,
+  whenLabel,
+  type BookAhead,
+} from "./later";
 
 interface Props {
   open: boolean;
@@ -19,31 +32,27 @@ interface Props {
   title?: string;
 }
 
-function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      className={`min-h-11 justify-center rounded-full border px-4 active:opacity-80 ${
-        selected ? "border-selected bg-selected" : "border-line bg-surface"
-      }`}
-    >
-      <Text className={`text-sm font-semibold ${selected ? "text-white" : "text-text"}`}>{label}</Text>
-    </Pressable>
-  );
-}
+// The day cards' width and gap (w-16, gap 8), to bring the chosen day into view; a time row's
+// height (h-11), likewise.
+const DAY_STEP = 64 + 8;
+const TIME_ROW = 44;
 
 function WhenForm({ onOpenChange, limits, value, onChange, allowNow = true, from }: Omit<Props, "open" | "title">) {
   const [today] = useState(() => new Date());
   const now = from ?? today;
   const [later, setLater] = useState(!allowNow || value !== null);
   const [chosen, setChosen] = useState<Date | null>(value);
+  const [listOpen, setListOpen] = useState(false);
+  const daysRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const timesRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const days = bookableDays(now, limits);
   const day = days.find((d) => d.toDateString() === chosen?.toDateString()) ?? days[0] ?? null;
   const times = day ? bookableTimes(day, now, limits) : [];
   const time = times.find((t) => t.getTime() === chosen?.getTime()) ?? times[0] ?? null;
+  const dayIndex = day ? days.indexOf(day) : 0;
+  const timeIndex = time ? times.indexOf(time) : 0;
+  const what = allowNow ? "pickup" : "return";
 
   function done() {
     onChange(later ? time : null);
@@ -53,58 +62,136 @@ function WhenForm({ onOpenChange, limits, value, onChange, allowNow = true, from
   return (
     <View className="gap-3">
       {allowNow ? (
-        <View className="flex-row gap-2">
-          <Chip label="Now" selected={!later} onPress={() => setLater(false)} />
-          <Chip label="Later" selected={later} onPress={() => setLater(true)} />
+        <View accessibilityRole="radiogroup" className="flex-row rounded-2xl bg-surface-sunken p-1">
+          {[false, true].map((isLater) => {
+            const selected = later === isLater;
+            return (
+              <Pressable
+                key={String(isLater)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                onPress={() => setLater(isLater)}
+                className={`min-h-touch flex-1 items-center justify-center rounded-xl ${selected ? "bg-surface shadow-sm" : ""}`}
+              >
+                <Text className={`text-sm font-bold ${selected ? "text-text" : "text-text-secondary"}`}>
+                  {isLater ? "Later" : "Now"}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       ) : null}
 
-      {later ? (
+      {!later ? (
+        <Text className="text-base text-text-secondary">We&apos;ll start looking for a captain as soon as you book.</Text>
+      ) : (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {days.map((d) => (
-              <Chip
-                key={d.toDateString()}
-                label={dayLabel(d, today)}
-                selected={d.toDateString() === day?.toDateString()}
-                onPress={() => setChosen(bookableTimes(d, now, limits)[0] ?? null)}
-              />
-            ))}
-          </ScrollView>
-          <ScrollView className="max-h-56 rounded-card border border-line" nestedScrollEnabled>
-            {times.map((t) => {
-              const selected = t.getTime() === time?.getTime();
+          <ScrollView
+            ref={daysRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
+            onLayout={(e) => {
+              const width = e.nativeEvent.layout.width;
+              daysRef.current?.scrollTo({ x: Math.max(0, dayIndex * DAY_STEP - width / 2 + DAY_STEP / 2), animated: false });
+            }}
+          >
+            {days.map((d) => {
+              const selected = d.toDateString() === day?.toDateString();
               return (
                 <Pressable
-                  key={t.getTime()}
+                  key={d.toDateString()}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
-                  onPress={() => setChosen(t)}
-                  className={`min-h-11 items-center justify-center ${selected ? "bg-action-surface" : ""}`}
+                  accessibilityLabel={dayLabel(d, today)}
+                  onPress={() => setChosen(timeOnDay(d, time, now, limits))}
+                  className={`w-16 items-center gap-0.5 rounded-2xl border px-1.5 py-2.5 ${
+                    selected ? "border-action bg-action-surface" : "border-line bg-surface"
+                  }`}
                 >
-                  <Text className={`text-base ${selected ? "font-bold text-text" : "text-text-muted"}`}>
-                    {timeLabel(t)}
-                  </Text>
+                  <Text className="text-xs font-semibold text-text-secondary">{weekdayLabel(d, today)}</Text>
+                  <Text className="text-lg font-extrabold text-text">{String(d.getDate())}</Text>
                 </Pressable>
               );
             })}
           </ScrollView>
+
+          <View className="gap-1.5">
+            <Text className="text-sm font-bold text-text">{allowNow ? "Pickup time" : "Return time"}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${allowNow ? "Pickup time" : "Return time"}, ${time ? timeLabel(time) : "none"}`}
+              accessibilityState={{ expanded: listOpen }}
+              disabled={times.length === 0}
+              onPress={() => setListOpen((isOpen) => !isOpen)}
+              className="min-h-touch-lg flex-row items-center gap-2.5 rounded-2xl border border-line bg-surface-sunken px-3.5 active:bg-surface-hover"
+            >
+              <Clock size={18} color={COLOR_TOKENS.textMuted} />
+              <Text className="flex-1 text-base font-semibold text-text">{time ? timeLabel(time) : "No time left"}</Text>
+              {listOpen ? (
+                <ChevronUp size={18} color={COLOR_TOKENS.textMuted} />
+              ) : (
+                <ChevronDown size={18} color={COLOR_TOKENS.textMuted} />
+              )}
+            </Pressable>
+            {listOpen ? (
+              <ScrollView
+                ref={timesRef}
+                className="max-h-56 rounded-2xl border border-line bg-surface"
+                nestedScrollEnabled
+                onLayout={(e) => {
+                  const height = e.nativeEvent.layout.height;
+                  timesRef.current?.scrollTo({
+                    y: Math.max(0, timeIndex * TIME_ROW - height / 2 + TIME_ROW / 2),
+                    animated: false,
+                  });
+                }}
+              >
+                {times.map((t) => {
+                  const selected = t.getTime() === time?.getTime();
+                  return (
+                    <Pressable
+                      key={t.getTime()}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                      onPress={() => {
+                        setChosen(t);
+                        setListOpen(false);
+                      }}
+                      className={`h-11 items-center justify-center ${selected ? "bg-action-surface" : "active:bg-surface-hover"}`}
+                    >
+                      <Text className={`text-base ${selected ? "font-bold text-text" : "text-text-secondary"}`}>
+                        {timeLabel(t)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+            <Text className="text-xs text-text-muted">{aheadText(limits)}</Text>
+          </View>
+
           {allowNow ? (
-            <Text className="text-sm text-text-muted">
-              We assign your captain 1 hour before. Free to cancel until then.
-            </Text>
+            <Text className="text-sm text-text-muted">We assign your captain 1 hour before. Free to cancel until then.</Text>
           ) : null}
         </>
-      ) : null}
+      )}
 
-      <Button size="lg" block onPress={done}>
-        Done
+      <Button
+        variant="secondary"
+        size="xl"
+        block
+        className="rounded-2xl"
+        disabled={later && time === null}
+        onPress={done}
+      >
+        {later ? (time ? `Set ${what} · ${whenLabel(time)}` : `Set ${what}`) : "Ride now"}
       </Button>
     </View>
   );
 }
 
-export function LaterSheet({ open, title = "When?", ...form }: Props) {
+export function LaterSheet({ open, title = "When do you need a ride?", ...form }: Props) {
   return (
     <Sheet open={open} onOpenChange={form.onOpenChange} title={title}>
       {/* Mounted only while open, so it starts from the current choice and the current time. */}

@@ -51,6 +51,40 @@ export function dayLabel(day: Date, now: Date): string {
   return `${WEEKDAYS[day.getDay()]} ${day.getDate()}`;
 }
 
+/** The day card's top line in the preview: "Today", else "Sat". */
+export function weekdayLabel(day: Date, now: Date): string {
+  return startOfDay(day).getTime() === startOfDay(now).getTime() ? "Today" : (WEEKDAYS[day.getDay()] ?? "");
+}
+
+/**
+ * The time to show on a newly chosen day: the same clock time as before when that day offers it,
+ * else the day's first time, as the preview's day cards do.
+ */
+export function timeOnDay(day: Date, previous: Date | null, now: Date, limits: BookAhead): Date | null {
+  const times = bookableTimes(day, now, limits);
+  const same = previous
+    ? times.find((t) => t.getHours() === previous.getHours() && t.getMinutes() === previous.getMinutes())
+    : undefined;
+  return same ?? times[0] ?? null;
+}
+
+function count(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** "Available every 15 minutes, from 1 hour to 7 days ahead.", from the server's limits. */
+export function aheadText(limits: BookAhead): string {
+  const lead =
+    limits.min_minutes % 60 === 0
+      ? count(limits.min_minutes / 60, "hour", "hours")
+      : count(limits.min_minutes, "minute", "minutes");
+  return `Available every ${count(limits.step_minutes, "minute", "minutes")}, from ${lead} to ${count(
+    limits.max_days,
+    "day",
+    "days",
+  )} ahead.`;
+}
+
 /** "5:45 AM". */
 export function timeLabel(time: Date): string {
   const hours = time.getHours();
