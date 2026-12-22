@@ -57,7 +57,7 @@ export function VisitActionBar({
         ) : null}
         {showEstimate ? (
           <Pressable accessibilityRole="button" className={buttonStyles({ className: "w-full" })} onPress={() => router.push(estimateHref as never)}>
-            <Text className="text-sm font-semibold text-action-text">{estimateSubmitted ? "Revise estimate" : "Write the estimate"}</Text>
+            <Text className="text-sm font-semibold text-action-text">{estimateSubmitted ? t("visit.actionBar.reviseEstimate") : t("visit.actionBar.writeEstimate")}</Text>
           </Pressable>
         ) : null}
         {showCalendar && timing ? (

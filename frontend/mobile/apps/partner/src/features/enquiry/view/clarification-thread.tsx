@@ -54,7 +54,7 @@ export function ClarificationThread({ enquiry, open, onOpenChange }: Clarificati
             </View>
             <View className="min-w-0 flex-1">
               <Text className="text-base font-bold leading-tight text-navy-900">{t("rentals.sheet.customer")}</Text>
-              <Text className="text-xs font-medium text-text-muted">{enquiry.serviceName ? enquiry.serviceName : "Project Enquiry"}</Text>
+              <Text className="text-xs font-medium text-text-muted">{enquiry.serviceName ? enquiry.serviceName : t("enquiry.thread.defaultTitle")}</Text>
             </View>
           </View>
           <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel={t("enquiry.thread.closeChat")} onPress={() => setIsOpen(false)} className="h-9 w-9 items-center justify-center rounded-full">
@@ -112,8 +112,8 @@ export function ClarificationThread({ enquiry, open, onOpenChange }: Clarificati
         ) : (
           <View className="border-t border-line bg-white px-3.5 pb-5 pt-2.5">
             <View className="mb-1.5 flex-row items-center justify-between px-1">
-              <Text className="text-xs font-medium text-text-muted">{left === 0 ? "Wait for reply before asking another" : `${left} open question${left === 1 ? "" : "s"} allowed`}</Text>
-              <Text className="text-xs font-medium text-text-muted">{t("screens.max2000Chars")}</Text>
+              <Text className="text-xs font-medium text-text-muted">{left === 0 ? t("enquiry.thread.waitBeforeAsking") : t("enquiry.thread.openQuestionsAllowed", { count: left })}</Text>
+              <Text className="text-xs font-medium text-text-muted">{t("enquiry.thread.maxChars", { max: 2000 })}</Text>
             </View>
             <View className="flex-row items-center gap-2">
               <TextInput

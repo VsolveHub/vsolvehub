@@ -43,6 +43,7 @@ from apps.foundation.models import OutboxEvent
 from apps.notifications.models import NotificationIntent
 from apps.notifications.services import request_notification
 from apps.requirements.models import CustomerRequirement, Engagement, VendorInvitation
+from apps.requirements.selectors import requirement_area_label
 
 __all__ = [
     "NOTIFICATION_ROUTES",
@@ -358,7 +359,7 @@ NOTIFICATION_ROUTES: tuple[NotificationRoute, ...] = (
         purpose="m2.cancellation.executed",
         audience=Audience.BOTH,
         customer_template="m2_cancellation_executed",
-        partner_template="m2_cancellation_executed",
+        partner_template="m2_cancellation_executed_partner",
     ),
     NotificationRoute(
         event_type="m2.cancellation.disputed",
@@ -439,6 +440,40 @@ def _partner_name(engagement: Engagement | None) -> str:
     return engagement.partner.display_name or "Your professional"
 
 
+#: Enquiry events that ring the partner's phone like a job offer (see `onesignal_delivery`).
+_RINGING_ENQUIRY_EVENTS = frozenset({"m2.invitation.received", "m2.fixed_visit_offer.received"})
+
+
+def _add_ringing_offer_context(
+    context: dict[str, Any], event: OutboxEvent, invitation: VendorInvitation, responds_by: str
+) -> None:
+    """The push keys for the phone's full-screen alert. Only keys with a real value are added.
+
+    Never the customer's name, phone or street: `area` is the approximate locality only.
+    """
+
+    payload = event.payload
+    context["offer_id"] = str(invitation.id)
+    context["expires_at"] = responds_by
+    service_name = invitation.requirement.variant.service.name
+    if service_name:
+        context["service_label"] = service_name
+    area = requirement_area_label(invitation.requirement)
+    if area:
+        context["area"] = area
+    if event.event_type == "m2.fixed_visit_offer.received":
+        visit_start = payload.get("visit_start")
+        if isinstance(visit_start, str) and visit_start:
+            context["requested_start"] = visit_start
+        earning = payload.get("visit_earning_paise")
+        if isinstance(earning, int) and not isinstance(earning, bool):
+            context["net_paise"] = earning
+    else:
+        requested_start = invitation.snapshot.requested_start if invitation.snapshot else None
+        if requested_start is not None:
+            context["requested_start"] = requested_start.isoformat()
+
+
 def _resolve(event: OutboxEvent) -> _Recipients:
     """Work out who this event concerns.
 
@@ -485,7 +520,9 @@ def _resolve(event: OutboxEvent) -> _Recipients:
     )
     if invitation_id is not None:
         invitation = (
-            VendorInvitation.objects.select_related("partner", "requirement")
+            VendorInvitation.objects.select_related(
+                "partner", "requirement__variant__service", "snapshot"
+            )
             .filter(id=invitation_id)
             .first()
         )
@@ -502,6 +539,10 @@ def _resolve(event: OutboxEvent) -> _Recipients:
                 # deadline, and the offer id collapses a re-send onto the first.
                 context["offer_id"] = str(invitation.id)
                 context["expires_at"] = responds_by
+            elif event.event_type in _RINGING_ENQUIRY_EVENTS and isinstance(responds_by, str):
+                # An enquiry or a visit offer rings like a job offer, but only when it has a
+                # deadline: without one it stays an ordinary notice.
+                _add_ringing_offer_context(context, event, invitation, responds_by)
 
     context.setdefault("partner_name", _partner_name(engagement))
     context.setdefault("headcount", payload.get("crew_size") or "your crew")
@@ -587,7 +628,12 @@ def _add_payload_details(context: dict[str, Any], payload: dict[str, Any]) -> No
     somebody else's identifiers into a row that is read back into a person's feed.
     """
 
-    amount = _rupees(payload.get("amount_paise"))
+    # The fixed-visit offer names the partner's own earning in its title.
+    amount = _rupees(
+        payload.get("visit_earning_paise")
+        if "visit_earning_paise" in payload
+        else payload.get("amount_paise")
+    )
     if amount is not None:
         context.setdefault("amount", amount)
 

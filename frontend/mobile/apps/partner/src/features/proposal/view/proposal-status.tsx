@@ -6,16 +6,7 @@ import { View } from "react-native";
 
 import type { EnquiryStatus } from "@/features/enquiry/model/enquiry-state";
 import { commercialEstimateFromProposal } from "../model/commercial-estimate-draft";
-import {
-  UNREADABLE_PROPOSAL_NOTICE,
-  describeProposalStatus,
-  describeUsability,
-  permissionsFor,
-  resolveProposalView,
-  revalidationNoticeFor,
-  traceForInvitation,
-  type Proposal,
-} from "../model/proposal-state";
+import { describeProposalStatus, permissionsFor, resolveProposalView, traceForInvitation, type Proposal } from "../model/proposal-state";
 import { useDeclineRevisionRequest, useMyProposals, useWithdrawProposal } from "../queries";
 import { EstimatePreviewSheet } from "./estimate-preview-sheet";
 import { OverallDiscountDialog } from "./overall-discount-dialog";
@@ -46,20 +37,20 @@ export function ProposalStatus({ enquiryStatus, invitationId, requirementId, sub
   const trace = traceForInvitation({ proposals: mine.data?.results ?? [], invitationId });
   const record = submitted !== null && (trace.current === null || submitted.revision >= trace.current.revision) ? submitted : trace.current;
   const view = resolveProposalView({ enquiryStatus, proposal: record });
-  const documentLabel = documentKind === "estimate" ? "estimate" : "quote";
-  const documentCopy = (copy: string) => (documentKind === "estimate" ? copy.replaceAll("quotes", "estimates").replaceAll("quote", "estimate") : copy);
+  const doc = t(documentKind === "estimate" ? "proposal.document.estimate" : "proposal.document.quote");
+  const docs = t(documentKind === "estimate" ? "proposal.document.estimates" : "proposal.document.quotes");
 
   if (view.kind === "none") return null;
 
   if (view.kind === "unreadable") {
     return (
       <Card className="flex-col gap-3 p-4">
-        <Text className="text-sm font-semibold text-text">{t("screens.your", { documentLabel })}</Text>
+        <Text className="text-sm font-semibold text-text">{t("proposal.status.yourDoc", { doc })}</Text>
         {mine.isPending ? (
-          <Text className="text-sm leading-6 text-text-secondary">{t("screens.loadingTheYouSent", { documentLabel })}</Text>
+          <Text className="text-sm leading-6 text-text-secondary">{t("proposal.status.loadingSent", { doc })}</Text>
         ) : (
           <>
-            <Text className="text-sm leading-6 text-text-secondary">{documentCopy(UNREADABLE_PROPOSAL_NOTICE)}</Text>
+            <Text className="text-sm leading-6 text-text-secondary">{t(documentKind === "estimate" ? "proposal.state.unreadableNotice.estimate" : "proposal.state.unreadableNotice.quote")}</Text>
             <View className="flex-row flex-wrap gap-2">
               <Button variant="outline" onPress={() => void mine.refetch()} loading={mine.isFetching} loadingLabel={t("proposal.status.loading")}>{t("common.tryAgain")}</Button>
               {documentKind === "quote" ? <Button variant="ghost" onPress={onRevise}>{t("proposal.status.sendNewQuote")}</Button> : null}
@@ -71,9 +62,15 @@ export function ProposalStatus({ enquiryStatus, invitationId, requirementId, sub
   }
 
   const current = view.proposal;
-  const status = describeProposalStatus(current.status);
-  const usability = describeUsability(current.usability);
-  const revalidation = revalidationNoticeFor(current);
+  // Tone comes from the model; every word comes from the catalog (same keys as the website).
+  const status = { tone: describeProposalStatus(current.status).tone, label: t(`proposal.state.${current.status}.label`), meaning: t(`proposal.state.${current.status}.meaning`, { doc, docs }) };
+  const usability =
+    current.usability === "OUT_OF_BUDGET"
+      ? t("proposal.state.usability.outOfBudget")
+      : current.usability === "INCOMPLETE"
+        ? t("proposal.state.usability.incomplete", { doc, docs })
+        : null;
+  const revalidation = current.revalidation_requested_at === null ? null : t("proposal.state.revalidationNotice", { doc, docs });
   const permissions = permissionsFor({ proposal: current, enquiryStatus, documentKind });
   const presentation = withdraw.error ? describeError(withdraw.error, "mutation") : null;
   const submittedDraft = commercialEstimateFromProposal(current);
@@ -82,29 +79,29 @@ export function ProposalStatus({ enquiryStatus, invitationId, requirementId, sub
     <Card className="flex-col gap-4 p-4">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
         <Text className="text-sm font-semibold text-text">
-          {t("screens.your2")}{" "}{documentLabel}
-          {current.revision > 1 ? <Text className="font-normal text-text-secondary"> revision {current.revision}</Text> : null}
+          {t("proposal.status.yourDoc", { doc })}
+          {current.revision > 1 ? <Text className="font-normal text-text-secondary"> {t("proposal.status.revisionLower", { revision: current.revision })}</Text> : null}
         </Text>
         <Badge tone={TONE[status.tone]} dot>{status.label}</Badge>
       </View>
-      <Text className="text-sm leading-6 text-text-secondary">{documentCopy(status.meaning)}</Text>
+      <Text className="text-sm leading-6 text-text-secondary">{status.meaning}</Text>
       {current.discount_paise > 0 ? <AppliedDiscountSummary proposal={current} /> : null}
       <FactList
         items={[
-          ...(current.discount_paise > 0 ? [] : [{ label: "Total", value: formatMoney(current.total_paise) }]),
-          { label: "Tax", value: current.tax_basis === "INCLUSIVE" ? "Included in the total" : `${formatMoney(current.tax_paise)} on top` },
-          ...(current.rate_paise_per_worker_day !== null ? [{ label: "Rate", value: `${formatMoney(current.rate_paise_per_worker_day)} per worker per day` }] : []),
-          ...(current.minimum_days !== null ? [{ label: "Minimum", value: `${current.minimum_days} days` }] : []),
-          ...(current.worker_count !== null ? [{ label: "Workers", value: String(current.worker_count) }] : []),
-          ...(current.stages.length > 0 ? [{ label: "Broken into", value: `${current.stages.length} ${current.stages.length === 1 ? "part" : "parts"}` }] : []),
-          ...(current.material_lines.length > 0 ? [{ label: "Materials", value: `${current.material_lines.length} ${current.material_lines.length === 1 ? "line" : "lines"}` }] : []),
-          ...(current.site_visit !== null ? [{ label: "Written", value: "On site, after your visit" }] : []),
-          ...(current.valid_until !== null ? [{ label: "Valid until", value: timeAgo(current.valid_until) }] : []),
-          { label: "Sent", value: timeAgo(current.submitted_at) },
+          ...(current.discount_paise > 0 ? [] : [{ label: t("proposal.status.fact.total"), value: formatMoney(current.total_paise) }]),
+          { label: t("proposal.status.fact.tax"), value: current.tax_basis === "INCLUSIVE" ? t("proposal.status.fact.taxIncluded") : t("proposal.status.fact.taxOnTop", { amount: formatMoney(current.tax_paise) }) },
+          ...(current.rate_paise_per_worker_day !== null ? [{ label: t("proposal.status.fact.rate"), value: t("proposal.status.fact.ratePerWorkerDay", { amount: formatMoney(current.rate_paise_per_worker_day) }) }] : []),
+          ...(current.minimum_days !== null ? [{ label: t("proposal.status.fact.minimum"), value: t("proposal.status.fact.minimumDays", { days: current.minimum_days }) }] : []),
+          ...(current.worker_count !== null ? [{ label: t("proposal.status.fact.workers"), value: String(current.worker_count) }] : []),
+          ...(current.stages.length > 0 ? [{ label: t("proposal.status.fact.brokenInto"), value: t("proposal.status.fact.parts", { count: current.stages.length }) }] : []),
+          ...(current.material_lines.length > 0 ? [{ label: t("proposal.status.fact.materials"), value: t("proposal.status.fact.lines", { count: current.material_lines.length }) }] : []),
+          ...(current.site_visit !== null ? [{ label: t("proposal.status.fact.written"), value: t("proposal.status.fact.writtenOnSite") }] : []),
+          ...(current.valid_until !== null ? [{ label: t("proposal.status.fact.validUntil"), value: timeAgo(current.valid_until) }] : []),
+          { label: t("proposal.status.fact.sent"), value: timeAgo(current.submitted_at) },
         ]}
       />
       {current.revision_request !== null ? (
-        <RevisionRequestPanel proposal={current} requirementId={requirementId} documentLabel={documentLabel} onRevise={onRevise} />
+        <RevisionRequestPanel proposal={current} requirementId={requirementId} documentKind={documentKind} onRevise={onRevise} />
       ) : null}
       {current.stages.length > 0 ? <StageBreakdown stages={current.stages} /> : null}
       {current.material_lines.length > 0 ? <MaterialBreakdown lines={current.material_lines} /> : null}
@@ -112,25 +109,25 @@ export function ProposalStatus({ enquiryStatus, invitationId, requirementId, sub
       {revalidation ? <Text className="text-sm leading-6 text-warning-text">{revalidation}</Text> : null}
       {current.vendor_confirmed_at === null ? (
         <Text className="text-sm leading-6 text-warning-text">
-          {t("screens.vsolveRecordedThisOnYourBehalf", { documentLabel })}</Text>
+          {t("proposal.status.recordedOnBehalf", { doc })}</Text>
       ) : null}
       {presentation ? <ErrorState inline title={presentation.title} message={presentation.message} severity={presentation.severity} reference={presentation.reference} /> : null}
       <View className="flex-col gap-2">
-        <Button onPress={() => setViewingEstimate(true)} disabled={withdraw.isPending}>{t("screens.viewDetails", { documentLabel })}</Button>
-        {permissions.canSupersede ? <Button variant="outline" onPress={onRevise} disabled={withdraw.isPending}>{t("screens.revise", { documentLabel })}</Button> : null}
+        <Button onPress={() => setViewingEstimate(true)} disabled={withdraw.isPending}>{t("proposal.status.viewDetails", { doc })}</Button>
+        {permissions.canSupersede ? <Button variant="outline" onPress={onRevise} disabled={withdraw.isPending}>{t("proposal.status.revise", { doc })}</Button> : null}
         {permissions.canWithdraw ? (
           <View className="border-t border-line pt-2">
-            <Button variant="ghost" onPress={() => setConfirmingWithdraw(true)} disabled={withdraw.isPending} loading={withdraw.isPending} loadingLabel={t("proposal.status.withdrawing")} className="text-danger-text">{t("screens.withdraw", { documentLabel })}</Button>
+            <Button variant="ghost" onPress={() => setConfirmingWithdraw(true)} disabled={withdraw.isPending} loading={withdraw.isPending} loadingLabel={t("proposal.status.withdrawing")} className="text-danger-text">{t("proposal.status.withdrawDoc", { doc })}</Button>
           </View>
         ) : null}
       </View>
-      {trace.superseded.length > 0 ? <SupersessionTrace rows={trace.superseded} documentLabel={documentLabel} /> : null}
+      {trace.superseded.length > 0 ? <SupersessionTrace rows={trace.superseded} documentKind={documentKind} /> : null}
       <ConfirmAction
         open={confirmingWithdraw}
         onOpenChange={setConfirmingWithdraw}
-        title={`Withdraw this ${documentLabel}`}
-        consequence={`The customer can no longer choose this ${documentLabel}. Your enquiry stays open, so you can send a new one — but this price is off the table as soon as you confirm, and withdrawing cannot be undone.`}
-        confirmLabel={t("money.withdraw.action")}
+        title={t("proposal.status.withdrawTitle", { doc })}
+        consequence={t("proposal.status.withdrawConsequence", { doc })}
+        confirmLabel={t("proposal.status.withdraw")}
         destructive
         pending={withdraw.isPending}
         onConfirm={() => withdraw.mutate({ proposalId: current.id, requirementId }, { onSuccess: () => setConfirmingWithdraw(false) })}
@@ -140,28 +137,28 @@ export function ProposalStatus({ enquiryStatus, invitationId, requirementId, sub
         onClose={() => setViewingEstimate(false)}
         draft={submittedDraft}
         preview={current}
-        vendorName={`${documentKind === "estimate" ? "Estimate" : "Quote"} revision ${current.revision}`}
+        vendorName={t(documentKind === "estimate" ? "proposal.status.estimateRevision" : "proposal.status.quoteRevision", { revision: current.revision })}
         materialList={submittedDraft.materialAdded}
         partnerTurnkey={current.material_fulfilment_mode === "PARTNER_TURNKEY"}
-        title={`Your submitted ${documentLabel}`}
-        description={`Revision ${current.revision} · this is the detail currently with the customer.`}
-        closeLabel="Close"
+        title={t("proposal.status.yourSubmitted", { doc })}
+        description={t("proposal.status.submittedDescription", { revision: current.revision })}
+        closeLabel={t("common.close")}
       />
     </Card>
   );
 }
 
 const REVISION_REASON: Record<string, string> = {
-  LEAVE_OUT: "Leave something out",
-  CHANGE_MATERIALS: "Change materials or finish",
-  PHASE_WORK: "Split the work into phases",
-  PRICE: "Asked about the price",
-  OTHER: "Something else",
+  LEAVE_OUT: "proposal.status.reason.leaveOut",
+  CHANGE_MATERIALS: "proposal.status.reason.changeMaterials",
+  PHASE_WORK: "proposal.status.reason.phaseWork",
+  PRICE: "proposal.status.reason.price",
+  OTHER: "proposal.status.reason.other",
 };
 
 function AppliedDiscountSummary({ proposal }: { readonly proposal: Proposal }) {
   const t = useT();
-  const percentLabel = proposal.discount_bps === null ? null : `${proposal.discount_bps / 100}% off`;
+  const percentLabel = proposal.discount_bps === null ? null : t("proposal.status.percentOff", { percent: proposal.discount_bps / 100 });
   return (
     <View className="rounded-card border border-success-line bg-success-surface p-4">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
@@ -187,8 +184,9 @@ function AppliedDiscountSummary({ proposal }: { readonly proposal: Proposal }) {
   );
 }
 
-function RevisionRequestPanel({ proposal, requirementId, documentLabel, onRevise }: { readonly proposal: Proposal; readonly requirementId: string; readonly documentLabel: "quote" | "estimate"; readonly onRevise: () => void }) {
+function RevisionRequestPanel({ proposal, requirementId, documentKind, onRevise }: { readonly proposal: Proposal; readonly requirementId: string; readonly documentKind: "quote" | "estimate"; readonly onRevise: () => void }) {
   const t = useT();
+  const doc = t(documentKind === "estimate" ? "proposal.document.estimate" : "proposal.document.quote");
   const request = proposal.revision_request;
   const decline = useDeclineRevisionRequest();
   const excludedItems: readonly string[] = Array.isArray(request?.excluded_items)
@@ -214,15 +212,15 @@ function RevisionRequestPanel({ proposal, requirementId, documentLabel, onRevise
           </View>
           <View className="mt-3 gap-1.5">
             <View className="flex-row items-baseline justify-between gap-3"><Text className="text-sm text-text-secondary">{t("proposal.status.currentEstimate")}</Text><Text className="text-sm font-bold text-text">{formatMoney(proposal.total_paise)}</Text></View>
-            <View className="flex-row items-baseline justify-between gap-3"><Text className="text-sm text-text-secondary">{t("proposal.status.customerRequested")}</Text><Text className="text-sm font-bold text-text">{askedBps / 100}{t("screens.overall")}</Text></View>
+            <View className="flex-row items-baseline justify-between gap-3"><Text className="text-sm text-text-secondary">{t("proposal.status.customerRequested")}</Text><Text className="text-sm font-bold text-text">{t("proposal.status.percentOverall", { percent: askedBps / 100 })}</Text></View>
             <View className="flex-row items-baseline justify-between gap-3"><Text className="text-sm text-text-secondary">{t("proposal.status.overallDiscount")}</Text><Text className="text-sm font-bold text-success-text">−{formatMoney(askedSavingPaise)}</Text></View>
             <View className="flex-row items-baseline justify-between gap-3 border-t border-line pt-2"><Text className="text-sm font-extrabold text-text">{t("proposal.status.newTotalIfApplied")}</Text><Text className="text-lg font-extrabold text-text">{formatMoney(proposal.total_paise - askedSavingPaise)}</Text></View>
           </View>
-          <Text className="mt-2 text-xs text-text-muted">{t("screens.requestedTheCurrentPriceRemainsLive", { timeAgo: timeAgo(request.created_at) })}</Text>
+          <Text className="mt-2 text-xs text-text-muted">{t("proposal.status.requestedAgo", { when: timeAgo(request.created_at) })}</Text>
           {request.note.trim() !== "" ? <Text className="mt-2 text-sm leading-6 text-text-secondary">“{request.note.trim()}”</Text> : null}
           {presentation ? <ErrorState inline className="mt-3" title={presentation.title} message={presentation.message} severity={presentation.severity} /> : null}
           <View className="mt-4 flex-row flex-wrap gap-2">
-            <Button size="sm" onPress={() => { setDiscountMode("PERCENT"); setDiscounting(true); }}>{t("listings.preview.apply")}{" "}{askedBps / 100}{t("screens.discount")}</Button>
+            <Button size="sm" onPress={() => { setDiscountMode("PERCENT"); setDiscounting(true); }}>{t("proposal.status.applyPercent", { percent: askedBps / 100 })}</Button>
             <Button size="sm" variant="outline" onPress={() => { setDiscountMode("FIXED"); setDiscounting(true); }}>{t("proposal.status.setAnotherDiscount")}</Button>
             <Button size="sm" variant="ghost" onPress={() => setDeclining(true)}>{t("proposal.status.keepCurrentPrice")}</Button>
           </View>
@@ -232,7 +230,7 @@ function RevisionRequestPanel({ proposal, requirementId, documentLabel, onRevise
           open={declining}
           onOpenChange={setDeclining}
           title={t("proposal.status.keepPriceTitle")}
-          description={`Your ${documentLabel} stays exactly as sent. The customer reads your note beside their request.`}
+          description={t("proposal.status.keepPriceDescription", { doc })}
           footer={
             <>
               <Button variant="ghost" onPress={() => setDeclining(false)}>{t("common.back")}</Button>
@@ -250,42 +248,42 @@ function RevisionRequestPanel({ proposal, requirementId, documentLabel, onRevise
   return (
     <View className={isOpen ? "rounded-control border border-info-line bg-info-surface p-3" : "rounded-control border border-line bg-surface-sunken p-3"}>
       <Text className="text-sm font-semibold text-text">
-        {isOpen ? (askedBps === null ? `The customer asked for a revised ${documentLabel}` : "A customer asked about your price") : request.status === "ANSWERED" ? "You answered their revision request" : "You declined their revision request"}
+        {isOpen ? (askedBps === null ? t("proposal.status.askedForRevised", { doc }) : t("proposal.status.askedAboutPrice")) : request.status === "ANSWERED" ? t("proposal.status.answeredRequest") : t("proposal.status.declinedRequest")}
       </Text>
       {askedBps !== null ? (
         <View className="mt-2 gap-1 rounded-control bg-surface px-3 py-2">
           <View className="flex-row items-baseline justify-between gap-3"><Text className="text-sm text-text-secondary">{t("proposal.status.youQuoted")}</Text><Text className="text-sm font-bold text-text">{formatMoney(proposal.total_paise)}</Text></View>
-          <View className="flex-row items-baseline justify-between gap-3"><Text className="text-sm text-text-secondary">{t("proposal.status.theyAskedFor")}</Text><Text className="text-sm font-extrabold text-text">{formatMoney(proposal.total_paise - askedSavingPaise)} ({askedBps / 100}{t("screens.off2")}</Text></View>
+          <View className="flex-row items-baseline justify-between gap-3"><Text className="text-sm text-text-secondary">{t("proposal.status.theyAskedFor")}</Text><Text className="text-sm font-extrabold text-text">{formatMoney(proposal.total_paise - askedSavingPaise)} ({t("proposal.status.percentOff", { percent: askedBps / 100 })})</Text></View>
           <View className="flex-row items-baseline justify-between gap-3 border-t border-line pt-1"><Text className="text-sm text-text-secondary">{t("proposal.status.youWouldLose")}</Text><Text className="text-sm font-bold text-warning-text">{formatMoney(askedSavingPaise)}</Text></View>
         </View>
       ) : null}
       <Text className="mt-1 text-sm leading-6 text-text-secondary">
-        {REVISION_REASON[request.reason_code] ?? request.reason_code}
+        {REVISION_REASON[request.reason_code] ? t(REVISION_REASON[request.reason_code]) : request.reason_code}
         {excludedItems.length > 0 ? `: ${excludedItems.join(", ")}` : ""}
         {request.note.trim() !== "" ? ` — “${request.note.trim()}”` : ""}
       </Text>
-      <Text className="mt-0.5 text-xs text-text-muted">{t("screens.asked", { timeAgo: timeAgo(request.created_at) })}</Text>
-      {request.decline_note.trim() !== "" ? <Text className="mt-1 text-sm text-text">{t("screens.yourNote", { value: request.decline_note.trim() })}</Text> : null}
+      <Text className="mt-0.5 text-xs text-text-muted">{t("proposal.status.askedAgo", { when: timeAgo(request.created_at) })}</Text>
+      {request.decline_note.trim() !== "" ? <Text className="mt-1 text-sm text-text">{t("proposal.status.yourNote", { note: request.decline_note.trim() })}</Text> : null}
       {presentation ? <ErrorState inline className="mt-2" title={presentation.title} message={presentation.message} severity={presentation.severity} /> : null}
       {isOpen ? (
         <>
           <View className="mt-3 flex-row flex-wrap gap-2">
-            <Button size="sm" onPress={onRevise}>{askedBps === null ? `Send a revised ${documentLabel}` : `Agree — re-issue at ${formatMoney(proposal.total_paise - askedSavingPaise)}`}</Button>
+            <Button size="sm" onPress={onRevise}>{askedBps === null ? t("proposal.status.sendRevised", { doc }) : t("proposal.status.agreeReissue", { amount: formatMoney(proposal.total_paise - askedSavingPaise) })}</Button>
             {askedBps === null ? null : <Button size="sm" variant="outline" onPress={onRevise}>{t("proposal.status.offerDifferentFigure")}</Button>}
-            <Button size="sm" variant="ghost" onPress={() => setDeclining(true)}>{askedBps === null ? "Decline with a note" : "Cannot move — say why"}</Button>
+            <Button size="sm" variant="ghost" onPress={() => setDeclining(true)}>{askedBps === null ? t("proposal.status.declineWithNote") : t("proposal.status.cannotMove")}</Button>
           </View>
-          <Text className="mt-2 text-xs leading-5 text-text-muted">{t("screens.yourStaysLiveEitherWayThey", { documentLabel, formatMoney: formatMoney(proposal.total_paise) })}</Text>
+          <Text className="mt-2 text-xs leading-5 text-text-muted">{t("proposal.status.staysLive", { doc, amount: formatMoney(proposal.total_paise) })}</Text>
         </>
       ) : null}
       <Dialog
         open={declining}
         onOpenChange={setDeclining}
         title={t("proposal.status.declineTitle")}
-        description={`Your ${documentLabel} stays exactly as sent. Tell the customer why — they read it beside their request.`}
+        description={t("proposal.status.declineDescription", { doc })}
         footer={
           <>
             <Button variant="ghost" onPress={() => setDeclining(false)}>{t("proposal.status.keepThinking")}</Button>
-            <Button variant="danger" loading={decline.isPending} loadingLabel={t("proposal.status.declining")} onPress={() => decline.mutate({ proposalId: proposal.id, requestId: request.id, requirementId, note: note.trim() }, { onSuccess: () => setDeclining(false) })}>{t("notifications.liveBooking.decline")}</Button>
+            <Button variant="danger" loading={decline.isPending} loadingLabel={t("proposal.status.declining")} onPress={() => decline.mutate({ proposalId: proposal.id, requestId: request.id, requirementId, note: note.trim() }, { onSuccess: () => setDeclining(false) })}>{t("proposal.status.decline")}</Button>
           </>
         }
       >
@@ -302,9 +300,9 @@ function StageBreakdown({ stages }: { readonly stages: Proposal["stages"] }) {
       {stages.map((stage, index) => (
         <View key={`${stage.title}-${index}`} className="flex-row items-start justify-between gap-3 rounded-control border border-line p-3">
           <View className="min-w-0 flex-1">
-            <Text className="text-sm font-medium text-text">{stage.title.trim() === "" ? `Part ${index + 1}` : stage.title}</Text>
+            <Text className="text-sm font-medium text-text">{stage.title.trim() === "" ? t("proposal.status.partN", { n: index + 1 }) : stage.title}</Text>
             {stage.deliverable ? <Text className="mt-0.5 text-sm leading-6 text-text-secondary">{stage.deliverable}</Text> : null}
-            {stage.ends_on ? <Text className="mt-0.5 text-xs text-text-muted">{t("screens.doneBy", { endson: stage.ends_on })}</Text> : null}
+            {stage.ends_on ? <Text className="mt-0.5 text-xs text-text-muted">{t("proposal.status.doneBy", { date: stage.ends_on })}</Text> : null}
           </View>
           <Text className="text-sm font-semibold text-text">{formatMoney(stage.discounted_amount_paise)}</Text>
         </View>
@@ -323,7 +321,7 @@ function MaterialBreakdown({ lines }: { readonly lines: Proposal["material_lines
         return (
           <View key={`${line.title}-${index}`} className="flex-row items-start justify-between gap-3 rounded-control border border-line p-3">
             <View className="min-w-0 flex-1">
-              <Text className="text-sm font-medium text-text">{line.title.trim() === "" ? `Material ${index + 1}` : line.title}</Text>
+              <Text className="text-sm font-medium text-text">{line.title.trim() === "" ? t("proposal.status.materialN", { n: index + 1 }) : line.title}</Text>
               {measure === "" ? null : <Text className="mt-0.5 text-xs text-text-muted">{measure}</Text>}
             </View>
             <Text className="text-sm font-semibold text-text">{line.amount_paise === undefined ? "—" : formatMoney(line.amount_paise)}</Text>
@@ -334,23 +332,23 @@ function MaterialBreakdown({ lines }: { readonly lines: Proposal["material_lines
   );
 }
 
-function SupersessionTrace({ rows, documentLabel }: { readonly rows: readonly Proposal[]; readonly documentLabel: "quote" | "estimate" }) {
+function SupersessionTrace({ rows, documentKind }: { readonly rows: readonly Proposal[]; readonly documentKind: "quote" | "estimate" }) {
   const t = useT();
   return (
-    <Disclosure summary={`Earlier versions (${rows.length})`}>
+    <Disclosure summary={t("proposal.status.earlierVersions", { count: rows.length })}>
       <View className="mt-2 flex-col gap-2">
         {rows.map((row) => {
-          const status = describeProposalStatus(row.status);
+          const status = { tone: describeProposalStatus(row.status).tone, label: t(`proposal.state.${row.status}.label`) };
           return (
             <View key={row.id} className="flex-row flex-wrap items-center justify-between gap-2">
-              <Text className="text-sm text-text-secondary">{t("screens.revisionSent", { revision: row.revision, formatMoney: formatMoney(row.total_paise), timeAgo: timeAgo(row.submitted_at) })}</Text>
+              <Text className="text-sm text-text-secondary">{t("proposal.status.traceRow", { revision: row.revision, amount: formatMoney(row.total_paise), when: timeAgo(row.submitted_at) })}</Text>
               <Badge tone={TONE[status.tone]}>{status.label}</Badge>
             </View>
           );
         })}
       </View>
       <Text className="mt-2 text-xs leading-5 text-text-muted">
-        {t("screens.vsolveNeverOverwrites")}{" "}{documentLabel === "estimate" ? "an" : "a"} {documentLabel}{t("screens.theCustomerCanStillSeeEach")}
+        {t(documentKind === "estimate" ? "proposal.status.neverOverwrites.estimate" : "proposal.status.neverOverwrites.quote")}
       </Text>
     </Disclosure>
   );

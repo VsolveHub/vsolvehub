@@ -1,4 +1,4 @@
-import { isOfferCreatedPush, isOfferPush, resolvePartnerPush, resolvePartnerPushData } from "./push-routing";
+import { enquiryOfferHref, isOfferCreatedPush, isOfferPush, resolvePartnerPush, resolvePartnerPushData } from "./push-routing";
 
 describe("resolvePartnerPush", () => {
   it("sends an offer notice to the offers list", () => {
@@ -73,6 +73,32 @@ describe("resolvePartnerPushData (OneSignal)", () => {
       href: "/work/offers?offer=o-7&action=decline",
     });
     expect(resolvePartnerPushData(push, "undo")).toEqual({ type: "route", href: "/work/offers?offer=o-7" });
+  });
+
+  it.each(["m2.fixed_visit_offer.received", "m2.invitation.received"])(
+    "opens the enquiry offer link for %s, carrying the pressed button",
+    (purpose) => {
+      const push = { purpose, offer_id: "inv-1", target: { kind: "PROJECT_INVITATION", id: "inv-1" } };
+
+      expect(resolvePartnerPushData(push)).toEqual({ type: "route", href: "/enquiry-offer?invitation=inv-1" });
+      expect(resolvePartnerPushData(push, "accept")).toEqual({
+        type: "route",
+        href: "/enquiry-offer?invitation=inv-1&action=accept",
+      });
+      expect(resolvePartnerPushData(push, "decline")).toEqual({
+        type: "route",
+        href: "/enquiry-offer?invitation=inv-1&action=decline",
+      });
+      expect(resolvePartnerPushData(push, "undo")).toEqual({ type: "route", href: "/enquiry-offer?invitation=inv-1" });
+    },
+  );
+
+  it("leaves an enquiry push with no offer id, or another purpose, to the feed target", () => {
+    expect(enquiryOfferHref({ purpose: "m2.invitation.received" }, null)).toBeNull();
+    expect(enquiryOfferHref({ purpose: "m2.invitation.expired", offer_id: "inv-1" }, null)).toBeNull();
+    expect(
+      resolvePartnerPushData({ purpose: "m2.invitation.received", target: { kind: "PROJECT_INVITATION", id: "inv-1" } }),
+    ).not.toEqual({ type: "route", href: "/enquiry-offer?invitation=inv-1" });
   });
 
   it("opens the job alerts setup on the test alert", () => {

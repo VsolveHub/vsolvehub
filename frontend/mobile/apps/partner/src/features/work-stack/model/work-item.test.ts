@@ -95,7 +95,8 @@ function enquiry(overrides: Partial<EnquirySummary> = {}): EnquirySummary {
     fixed_visit_duration_minutes: null,
     fixed_visit_earning_paise: null,
     fixed_visit_status: null,
-    status: "INVITED",
+    // ACCEPTED by default: an open INVITED enquiry is an offer, never a card.
+    status: "ACCEPTED",
     wave: 1,
     requested_start: "2026-08-22T04:00:00Z",
     service_by: "2026-08-25",
@@ -539,67 +540,41 @@ describe("toWorkItems — A1 direct offers", () => {
 });
 
 describe("toWorkItems — enquiries", () => {
-  it("keeps the two buckets where the ball is with this vendor", () => {
+  it("keeps the enquiry this vendor accepted, and never shows an open INVITED offer as a card", () => {
     const items = toWorkItems({
       ...EMPTY,
       enquiries: [
         enquiry({ id: "invited", status: "INVITED", responds_by: "2026-08-20T10:00:00Z" }),
         enquiry({ id: "accepted", status: "ACCEPTED", responds_by: "2026-08-21T10:00:00Z" }),
       ],
-    });
-
-    expect(items.map((item) => item.key)).toEqual(["enquiry:invited", "enquiry:accepted"]);
-  });
-
-  it("drops an INVITED enquiry whose response window has already passed by the server clock", () => {
-    // The backend fix this build is the client half of: the list endpoint no
-    // longer returns a lapsed invitation, and this closes the same
-    // poll-staleness window `isOfferLive` closes for crew offers — a cached
-    // page up to a poll interval old still showing an enquiry that expired in
-    // the meantime.
-    const items = toWorkItems({
-      ...EMPTY,
-      enquiries: [enquiry({ status: "INVITED", responds_by: "2026-08-19T09:00:00Z" })],
       serverNow: NOW,
     });
 
-    expect(items).toHaveLength(0);
+    expect(items.map((item) => item.key)).toEqual(["enquiry:accepted"]);
   });
 
-  it("keeps an INVITED enquiry exactly at its deadline as lapsed too", () => {
+  it("drops an INVITED enquiry with or without a server clock", () => {
+    const invited = enquiry({ status: "INVITED", responds_by: "2026-08-01T00:00:00Z" });
+
+    expect(toWorkItems({ ...EMPTY, enquiries: [invited], serverNow: NOW })).toHaveLength(0);
+    expect(toWorkItems({ ...EMPTY, enquiries: [invited], serverNow: null })).toHaveLength(0);
+  });
+
+  it("keeps an INVITED enquiry whose visit is already booked, as the partner's own work", () => {
     const items = toWorkItems({
       ...EMPTY,
-      enquiries: [enquiry({ status: "INVITED", responds_by: NOW })],
-      serverNow: NOW,
+      enquiries: [enquiry({ id: "b", status: "INVITED", fixed_visit_status: "BOOKED" })],
     });
 
-    expect(items).toHaveLength(0);
+    expect(items.map((item) => item.key)).toEqual(["enquiry:b"]);
+    expect(items[0]?.stateLabel).toBe("Visit booked");
   });
 
-  it("does not lapse-check an ACCEPTED enquiry, whose clock means something else", () => {
-    // `isVendorsMove`'s `accepted` bucket is a capacity hold with its own
-    // lifecycle, not a response deadline — `responds_by` on that bucket is not
-    // the same clock the INVITED lapse guard exists to close.
+  it("does not judge an ACCEPTED enquiry by its response deadline", () => {
     const items = toWorkItems({
       ...EMPTY,
-      enquiries: [
-        enquiry({ status: "ACCEPTED", responds_by: "2026-08-01T00:00:00Z" }),
-      ],
+      enquiries: [enquiry({ status: "ACCEPTED", responds_by: "2026-08-01T00:00:00Z" })],
       serverNow: NOW,
-    });
-
-    expect(items).toHaveLength(1);
-  });
-
-  it("keeps every INVITED enquiry when no calibrated clock has landed yet", () => {
-    // No offers read means no server instant to judge against — see
-    // `toWorkItems`'s own `serverNow` doc. A phone's own clock must never
-    // decide an enquiry is dead, so nothing here is filtered on a guess; the
-    // list endpoint's own filtering is the backstop.
-    const items = toWorkItems({
-      ...EMPTY,
-      enquiries: [enquiry({ status: "INVITED", responds_by: "2026-08-01T00:00:00Z" })],
-      serverNow: null,
     });
 
     expect(items).toHaveLength(1);
@@ -636,21 +611,54 @@ describe("toWorkItems — enquiries", () => {
 
     expect(item?.amountPaise).toBeNull();
     expect(item?.areaLabel).toBe("Kukatpally, Hyderabad");
-    expect(item?.actionLabel).toBe("Review & book visit");
+    expect(item?.actionLabel).toBe("Write the estimate");
     expect(item?.href).toBe("/work/enquiries/e1");
   });
 
-  it("chips an INVITED enquiry as waiting for an answer, and an accepted one as needing a price", () => {
-    const [invited] = toWorkItems({
+  it("says Open visit for a booked visit and Write the estimate once it is done", () => {
+    const [booked] = toWorkItems({
       ...EMPTY,
-      enquiries: [enquiry({ id: "e1", status: "INVITED" })],
+      enquiries: [enquiry({ fixed_visit_status: "BOOKED" })],
     });
+    const [done] = toWorkItems({
+      ...EMPTY,
+      enquiries: [enquiry({ fixed_visit_status: "VISITED" })],
+    });
+
+    expect(booked?.actionLabel).toBe("Open visit");
+    expect(done?.actionLabel).toBe("Write the estimate");
+  });
+
+  it("says View estimate on a sent estimate", () => {
+    const [sent] = toWorkItems({
+      ...EMPTY,
+      enquiries: [
+        enquiry({
+          status: "QUOTED",
+          latest_proposal_status: "SUBMITTED",
+          fixed_visit_status: "ESTIMATE_RECEIVED",
+        }),
+      ],
+    });
+
+    expect(sent?.actionLabel).toBe("View estimate");
+  });
+
+  it("drops an enquiry whose request is closed, even if the invitation is still open", () => {
+    const items = toWorkItems({
+      ...EMPTY,
+      enquiries: [enquiry({ requirement_status: "CLOSED_EXPIRED" })],
+    });
+
+    expect(items).toHaveLength(0);
+  });
+
+  it("chips an accepted enquiry as needing a price", () => {
     const [accepted] = toWorkItems({
       ...EMPTY,
       enquiries: [enquiry({ id: "e1", status: "ACCEPTED" })],
     });
 
-    expect(invited?.stateLabel).toBe("Waiting for your answer");
     expect(accepted?.stateLabel).toBe("Needs a price");
   });
 
@@ -1218,7 +1226,7 @@ describe("toWorkItems — what a card can actually say", () => {
   it("keeps title and accessible name in step", () => {
     const items = toWorkItems({
       ...EMPTY,
-      enquiries: [enquiry({ id: "e1", status: "INVITED", service_name: "Rewiring" })],
+      enquiries: [enquiry({ id: "e1", status: "ACCEPTED", service_name: "Rewiring" })],
     });
 
     const item = items[0]!;

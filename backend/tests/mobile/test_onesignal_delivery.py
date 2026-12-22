@@ -231,3 +231,114 @@ def test_a_coins_ready_notice_opens_the_customers_coins_in_the_browser() -> None
         )
 
     assert send.call_args.kwargs["url"] == "https://vsolve.example/account/coins"
+
+
+# ---- Enquiry and visit offers ring like job offers ---------------------------------------------
+
+ENQUIRY_PURPOSES = ("m2.invitation.received", "m2.fixed_visit_offer.received")
+
+
+def _enquiry_notice(
+    user: User, purpose: str, *, expires_in: timedelta | None, **extra: Any
+) -> NotificationIntent:
+    context: dict[str, Any] = {"amount": "₹1,200", **extra}
+    if expires_in is not None:
+        context["offer_id"] = OFFER_ID
+        context["expires_at"] = (timezone.now() + expires_in).isoformat()
+    return request_notification(
+        recipient_id=user.id,
+        purpose=purpose,
+        channel=NotificationIntent.Channel.IN_APP,
+        audience=NotificationIntent.Audience.PARTNER,
+        template_code=purpose.replace(".", "_"),
+        context=context,
+        idempotency_key=f"{purpose}:{user.id}:{expires_in}",
+    )
+
+
+@pytest.mark.parametrize("purpose", ENQUIRY_PURPOSES)
+def test_an_enquiry_offer_rings_on_the_loud_channel_with_both_buttons(purpose: str) -> None:
+    user = _user("+919800000011")
+    with patch(SEND, side_effect=_accepted) as send:
+        _enquiry_notice(
+            user,
+            purpose,
+            expires_in=timedelta(minutes=10),
+            service_label="Cupboard Repair",
+            area="Madhapur, Hyderabad",
+            requested_start="2026-12-24T10:00:00+05:30",
+            net_paise=120000,
+        )
+
+    kwargs = send.call_args.kwargs
+    assert kwargs["android_channel_id"] == "offers-channel"
+    assert 0 < kwargs["ttl"] <= 600
+    assert kwargs["collapse_id"] == f"offer-{OFFER_ID}"
+    assert [button["id"] for button in kwargs["buttons"]] == ["accept", "decline"]
+    data = kwargs["data"]
+    assert data["purpose"] == purpose
+    assert data["offer_id"] == OFFER_ID
+    assert data["service_label"] == "Cupboard Repair"
+    assert data["area"] == "Madhapur, Hyderabad"
+    assert data["requested_start"] == "2026-12-24T10:00:00+05:30"
+    assert data["net_paise"] == 120000
+    assert data["expires_at"]
+    assert "target" in data
+    # Customer identity never rides in a push.
+    assert not {"customer_name", "customer_phone", "address"} & set(data)
+
+
+@pytest.mark.parametrize("purpose", ENQUIRY_PURPOSES)
+def test_a_lapsed_enquiry_offer_is_not_pushed(purpose: str) -> None:
+    user = _user("+919800000012")
+    with patch(SEND, side_effect=_accepted) as send:
+        notice = _enquiry_notice(user, purpose, expires_in=timedelta(seconds=-5))
+
+    send.assert_not_called()
+    assert NotificationDelivery.objects.get(intent=notice).failure_code == "offer_expired"
+
+
+@pytest.mark.parametrize("purpose", ENQUIRY_PURPOSES)
+def test_an_enquiry_without_a_deadline_is_an_ordinary_notice(purpose: str) -> None:
+    user = _user("+919800000013")
+    with patch(SEND, side_effect=_accepted) as send:
+        _enquiry_notice(user, purpose, expires_in=None)
+
+    kwargs = send.call_args.kwargs
+    assert "buttons" not in kwargs
+    assert "android_channel_id" not in kwargs
+    assert "offer_id" not in kwargs["data"]
+
+
+def test_the_fixed_visit_title_names_the_earning() -> None:
+    user = _user("+919800000014")
+    with patch(SEND, side_effect=_accepted) as send:
+        _enquiry_notice(
+            user, "m2.fixed_visit_offer.received", expires_in=timedelta(minutes=10)
+        )
+
+    assert send.call_args.kwargs["heading"] == "New visit offer: ₹1,200 to you"
+
+
+def test_an_enquiry_offer_is_pushed_once_even_when_the_notice_is_saved_again() -> None:
+    user = _user("+919800000015")
+    with patch(SEND, side_effect=_accepted) as send:
+        notice = _enquiry_notice(user, ENQUIRY_PURPOSES[0], expires_in=timedelta(minutes=10))
+        notice.read_at = timezone.now()
+        notice.save(update_fields=("read_at",))
+
+    assert send.call_count == 1
+
+
+def test_technician_and_crew_offers_keep_their_options() -> None:
+    from apps.mobile.onesignal_delivery import CREW_OFFER_PURPOSE, _offer_options  # noqa: PLC0415
+
+    soon = (timezone.now() + timedelta(minutes=2)).isoformat()
+    crew = _offer_options({"offer_id": "x", "expires_at": soon}, is_crew_offer=True)
+    technician = _offer_options({"offer_id": "x", "expires_at": soon})
+
+    assert crew is not None
+    assert "buttons" not in crew
+    assert technician is not None
+    assert [button["id"] for button in technician["buttons"]] == ["accept", "decline"]
+    assert CREW_OFFER_PURPOSE == "m2.crew_offer.invited"

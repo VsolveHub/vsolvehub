@@ -45,7 +45,7 @@ export const CUSTOMER_CANCEL_COPY: Record<
     action: "Cancel request",
     title: "Cancel this request?",
     consequence:
-      "Money for visits that have not happened comes back to you. If a professional has already confirmed a visit, the request stays open until the cancellation is confirmed.",
+      "Your request is cancelled at once. Money for visits that have not happened comes back to you. A visit that has already happened is not refunded: the professional keeps that visit fee.",
     confirm: "Yes, cancel request",
   },
   project: {
@@ -75,6 +75,33 @@ export function customerCancellationNotice(
       : "Cancellation sent. A professional already has your details, so your request stays open until it is confirmed. Contact support if you need it sooner.";
   }
   return "Your cancellation is being processed.";
+}
+
+const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
+
+/**
+ * What the Customer is told the moment a cancellation went through at once, in plain words.
+ * Every number is Django's own: this only says which part comes back and which part does not.
+ */
+export function customerCancellationResult(
+  cancellation: Pick<RequirementCancellation, "remedy">,
+): string {
+  const products = (cancellation.remedy as { products?: Record<string, unknown> }).products;
+  const plan = products?.visit_plan as
+    | { earned_paise?: number; refundable_paise?: number }
+    | undefined;
+  const earned = plan?.earned_paise ?? 0;
+  const back = plan?.refundable_paise ?? 0;
+  if (earned > 0 && back > 0) {
+    return `Cancelled. ${rupees(back)} for the visit that did not happen is coming back to you. The ${rupees(earned)} visit fee is not refunded because that visit was done.`;
+  }
+  if (earned > 0) {
+    return `Cancelled. The ${rupees(earned)} visit fee is not refunded because the visit was done.`;
+  }
+  if (back > 0) {
+    return `Cancelled. ${rupees(back)} for the visit that did not happen is coming back to you.`;
+  }
+  return "Cancelled.";
 }
 
 /** The professional is asked to answer only a cancellation the Customer started. */

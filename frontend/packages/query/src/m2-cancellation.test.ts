@@ -4,6 +4,7 @@ import {
   awaitsPartnerAnswer,
   cancellationQueryKey,
   customerCancellationNotice,
+  customerCancellationResult,
   isProjectCancellable,
   isRequestCancellable,
   readLiveCancellation,
@@ -72,5 +73,34 @@ describe("cancellationQueryKey", () => {
   it("sits under the requirement, so refreshing the request refreshes it", () => {
     const prefix = m2QueryKeys.requirements.detail("r1");
     expect(cancellationQueryKey("r1").slice(0, prefix.length)).toEqual(prefix);
+  });
+});
+
+describe("customerCancellationResult", () => {
+  const result = (visit_plan?: Record<string, number>) =>
+    customerCancellationResult({
+      remedy: { products: visit_plan ? { visit_plan } : {} },
+    } as never);
+
+  it("says the money comes back when the visit did not happen", () => {
+    expect(result({ earned_paise: 0, refundable_paise: 49_900 })).toBe(
+      "Cancelled. ₹499 for the visit that did not happen is coming back to you.",
+    );
+  });
+
+  it("says the fee stays when the visit was done", () => {
+    expect(result({ earned_paise: 49_900, refundable_paise: 0 })).toBe(
+      "Cancelled. The ₹499 visit fee is not refunded because the visit was done.",
+    );
+  });
+
+  it("says both when a plan has one visit done and one not", () => {
+    expect(result({ earned_paise: 49_900, refundable_paise: 49_900 })).toContain(
+      "is not refunded because that visit was done",
+    );
+  });
+
+  it("says only Cancelled when nothing was paid", () => {
+    expect(result()).toBe("Cancelled.");
   });
 });

@@ -48,10 +48,13 @@ from apps.requirements.models import (
     QuoteUnlock,
     RequirementCancellation,
     ShiftAttendance,
+    SiteVisit,
+    VendorInvitation,
     VisitPlan,
     VisitPlanShare,
 )
 
+CUSTOMER_CANCEL_REASON = "customer_cancelled"
 A3 = ServiceVariant.BookingArchetype.A3_TIME_BLOCK
 A5 = ServiceVariant.BookingArchetype.A5_CUSTOM_PROJECT
 
@@ -146,6 +149,26 @@ def _work_reported_started(fulfilment_evidence: dict[str, Any]) -> bool:
             "attendance_records",
             "days_settled",
             "confirmed_visits",
+        )
+    )
+
+
+def _project_started(fulfilment_evidence: dict[str, Any]) -> bool:
+    """Has the project itself begun: a stage funded or worked, or a day settled?
+
+    A visit alone is not the project. A customer who cancels before or after a visit, with no
+    stage funded, has nobody's work to argue about, so it needs no answer from the Partner.
+    """
+    if int(fulfilment_evidence.get("funded_total_paise", 0)) > 0:
+        return True
+    return any(
+        int(fulfilment_evidence.get(key, 0)) > 0
+        for key in (
+            "stages_approved",
+            "stages_released",
+            "stages_in_progress",
+            "attendance_records",
+            "days_settled",
         )
     )
 
@@ -257,6 +280,14 @@ def _unlock_remedy(requirement: CustomerRequirement) -> tuple[str, dict[str, Any
     return None
 
 
+def _visit_was_done(share: VisitPlanShare) -> bool:
+    """The Partner visited, so this share is used. Not yet paid out when no estimate came."""
+    return share.matching_status in (
+        VisitPlanShare.MatchingStatus.VISITED,
+        VisitPlanShare.MatchingStatus.ESTIMATE_RECEIVED,
+    ) and share.status not in (VisitPlanShare.Status.EARNED, VisitPlanShare.Status.REFUNDED)
+
+
 def _visit_plan_remedy(requirement: CustomerRequirement) -> tuple[str, dict[str, Any]] | None:
     """The A5 visit plan (`M2-BE-718`): unconsumed value comes back, earned shares stay.
 
@@ -267,8 +298,12 @@ def _visit_plan_remedy(requirement: CustomerRequirement) -> tuple[str, dict[str,
     if plan is None or plan.status not in VisitPlan.CHARGED_STATUSES:
         return None
     shares = list(VisitPlanShare.objects.filter(plan=plan))
+    # A visit that already happened is used: the Partner keeps its fee, even when no estimate
+    # came out of it. Only a visit that has not happened comes back.
     earned = sum(
-        share.amount_paise for share in shares if share.status == VisitPlanShare.Status.EARNED
+        share.amount_paise
+        for share in shares
+        if share.status == VisitPlanShare.Status.EARNED or _visit_was_done(share)
     )
     refunded = sum(
         share.amount_paise for share in shares if share.status == VisitPlanShare.Status.REFUNDED
@@ -277,6 +312,7 @@ def _visit_plan_remedy(requirement: CustomerRequirement) -> tuple[str, dict[str,
         share.amount_paise
         for share in shares
         if share.status not in (VisitPlanShare.Status.EARNED, VisitPlanShare.Status.REFUNDED)
+        and not _visit_was_done(share)
     )
     return REMEDY_VISIT_PLAN_PARTIAL_REFUND, {
         "plan_paise": plan.price_paise,
@@ -417,6 +453,11 @@ def evaluate_cancellation(
     needs_confirmation = actor_role != RequirementCancellation.ActorRole.OPERATIONS and (
         contact_disclosed or work_started
     )
+    if actor_role == RequirementCancellation.ActorRole.CUSTOMER and requirement.archetype == A5:
+        # Owner decision, 21 Dec 2026: a Customer who cancels a visit job (booked, or visited with
+        # no estimate accepted) is cancelled at once. Only a project that has started keeps the
+        # Partner's Confirm or Dispute.
+        needs_confirmation = _project_started(fulfilment_evidence)
     cancellation = RequirementCancellation.objects.create(
         requirement=requirement,
         engagement=engagement,
@@ -612,13 +653,32 @@ def execute_cancellation(
         aggregate_id=requirement.id,
         event_type="m2.cancellation.executed",
         idempotency_key=f"cancellation-executed:{cancellation.id}",
-        payload={
-            "requirement_id": str(requirement.id),
-            "cancellation_id": str(cancellation.id),
-            "remedy_code": cancellation.remedy_code,
-        },
+        payload=_executed_payload(cancellation),
     )
     return cancellation
+
+
+def _executed_payload(cancellation: RequirementCancellation) -> dict[str, Any]:
+    """The event payload, with enough ids for the Partner to be told as well as the Customer."""
+    payload: dict[str, Any] = {
+        "requirement_id": str(cancellation.requirement_id),
+        "cancellation_id": str(cancellation.id),
+        "remedy_code": cancellation.remedy_code,
+        "actor_role": cancellation.actor_role,
+    }
+    if cancellation.engagement_id is not None:
+        payload["engagement_id"] = str(cancellation.engagement_id)
+        return payload
+    # No engagement yet: the Partner is the one whose visit was booked or done.
+    visit = (
+        SiteVisit.objects.filter(requirement_id=cancellation.requirement_id)
+        .exclude(status__in=(SiteVisit.Status.VENDOR_NO_SHOW, SiteVisit.Status.REQUESTED))
+        .order_by("-created_at")
+        .first()
+    )
+    if visit is not None:
+        payload["vendor_invitation_id"] = str(visit.invitation_id)
+    return payload
 
 
 def _execute_a3(
@@ -684,16 +744,47 @@ def _execute_a5(
     # visits that are not going to happen, and no policy decision is involved in returning money
     # nobody earned. Earned shares are untouched — the vendor visited. `refund_share` is idempotent
     # by state, so a re-driven execution refunds each share once.
-    unconsumed = (
-        VisitPlanShare.objects.filter(
-            plan__requirement=requirement,
-            plan__status__in=VisitPlan.CHARGED_STATUSES,
+    _cancel_open_site_visits(requirement)
+    _withdraw_open_invitations(requirement)
+    open_shares = VisitPlanShare.objects.filter(
+        plan__requirement=requirement,
+        plan__status__in=VisitPlan.CHARGED_STATUSES,
+    ).exclude(status__in=(VisitPlanShare.Status.EARNED, VisitPlanShare.Status.REFUNDED))
+    for share in list(open_shares.select_related("partner")):
+        if _visit_was_done(share) and share.partner is not None:
+            # The visit happened, so the Partner keeps its fee even though no estimate was
+            # accepted. Nothing of it goes back to the Customer.
+            access._earn_share(
+                share=share, partner=share.partner, reason_code="customer_cancelled_after_visit"
+            )
+        else:
+            access.refund_share(share_id=share.id, reason_code="m2_requirement_cancelled")
+
+
+def _withdraw_open_invitations(requirement: CustomerRequirement) -> None:
+    """The Partner's open offer or booked visit goes away, and with it the estimate to write."""
+    from apps.requirements import matching  # noqa: PLC0415 - matching imports this package
+
+    open_ids = VendorInvitation.objects.filter(
+        requirement=requirement,
+        status__in=(VendorInvitation.Status.INVITED, VendorInvitation.Status.ACCEPTED),
+    ).values_list("id", flat=True)
+    for invitation_id in list(open_ids):
+        matching.withdraw_invitation(
+            invitation_id=invitation_id, reason_code=CUSTOMER_CANCEL_REASON
         )
-        .exclude(status__in=(VisitPlanShare.Status.EARNED, VisitPlanShare.Status.REFUNDED))
-        .values_list("id", flat=True)
-    )
-    for share_id in list(unconsumed):
-        access.refund_share(share_id=share_id, reason_code="m2_requirement_cancelled")
+
+
+def _cancel_open_site_visits(requirement: CustomerRequirement) -> None:
+    """A visit that has not happened is taken off the Partner's calendar and the grid."""
+    for visit in SiteVisit.objects.select_for_update(of=("self",)).filter(
+        requirement=requirement,
+        status__in=(SiteVisit.Status.REQUESTED, SiteVisit.Status.SCHEDULED),
+    ):
+        visit.status = SiteVisit.Status.CANCELLED
+        visit.cancellation_reason_code = "customer_cancelled"
+        visit.save(update_fields=("status", "cancellation_reason_code", "updated_at"))
+        access._release_grid_slot(visit)
 
 
 def _locked(cancellation_id: uuid.UUID) -> RequirementCancellation:

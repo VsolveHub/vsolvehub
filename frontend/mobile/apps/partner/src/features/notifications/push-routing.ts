@@ -74,6 +74,22 @@ export function visitOfferHref(data: PushPayload, actionId: string | null): stri
   return `/work/offers?offer=${encodeURIComponent(offerId)}${action}`;
 }
 
+/** The `data.purpose` of an enquiry offer: a visit at the time the customer picked, or a quote invitation. */
+export const ENQUIRY_OFFER_PURPOSES = ["m2.fixed_visit_offer.received", "m2.invitation.received"] as const;
+
+/**
+ * An enquiry offer's alert, tapped: the link screen that takes or passes the invitation when one of
+ * the alert's buttons was pressed (`accept`, `decline`), else opens the enquiry. Null when the push
+ * is not an enquiry offer or names no invitation.
+ */
+export function enquiryOfferHref(data: PushPayload, actionId: string | null): string | null {
+  if (!ENQUIRY_OFFER_PURPOSES.some((purpose) => purpose === data.purpose)) return null;
+  const offerId = typeof data.offer_id === "string" && data.offer_id !== "" ? data.offer_id : null;
+  if (offerId === null) return null;
+  const action = actionId === "accept" || actionId === "decline" ? `&action=${actionId}` : "";
+  return `/enquiry-offer?invitation=${encodeURIComponent(offerId)}${action}`;
+}
+
 /** The instant job offer a push is about, from Django's OneSignal data or the old Expo data. */
 function offerIdOf(data: PushPayload): string | null {
   const id = data.type === "DISPATCH_OFFER" ? data.offer_id : data.dispatch_offer_id;
@@ -92,6 +108,8 @@ export function resolvePartnerPushData(data: PushPayload, actionId: string | nul
   if (offerId !== null) return { type: "route", href: `/dispatch/${offerId}` };
   const visitOffer = visitOfferHref(data, actionId);
   if (visitOffer !== null) return { type: "route", href: visitOffer };
+  const enquiryOffer = enquiryOfferHref(data, actionId);
+  if (enquiryOffer !== null) return { type: "route", href: enquiryOffer };
   if (isJobAlertTestPush(data)) return { type: "route", href: "/job-alerts?heard=1" };
   const target = data.target as PushTarget | undefined;
   if (target) {

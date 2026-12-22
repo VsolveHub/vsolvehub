@@ -784,6 +784,16 @@ const en: Catalog = {
   "work.eveningClose.overtime.moreLabel": "Extra hours",
   "work.eveningClose.overtime.oneLess": "One hour less",
   "work.eveningClose.overtime.oneMore": "One hour more",
+  "missedOffers.title": "Missed offers",
+  "missedOffers.link": "Missed offers",
+  "missedOffers.linkHint": "Offers that ran out of time or went to someone else",
+  "missedOffers.intro": "You can only read this list. These offers ran out of time or went to someone else.",
+  "missedOffers.loading": "Loading your missed offers…",
+  "missedOffers.error.title": "We could not load your missed offers",
+  "missedOffers.empty": "No missed offers",
+  "missedOffers.expired": "Expired",
+  "missedOffers.passed": "Passed",
+  "missedOffers.cancelled": "Customer cancelled",
 };
 
 const te: Catalog = {
@@ -1570,6 +1580,16 @@ const te: Catalog = {
   "work.eveningClose.overtime.moreLabel": "అదనపు గంటలు",
   "work.eveningClose.overtime.oneLess": "ఒక గంట తగ్గించు",
   "work.eveningClose.overtime.oneMore": "ఒక గంట పెంచు",
+  "missedOffers.title": "మిస్ అయిన ఆఫర్లు",
+  "missedOffers.link": "మిస్ అయిన ఆఫర్లు",
+  "missedOffers.linkHint": "సమయం అయిపోయిన లేదా వేరొకరికి వెళ్ళిన ఆఫర్లు",
+  "missedOffers.intro": "ఇది చూడటానికి మాత్రమే. ఈ ఆఫర్ల సమయం అయిపోయింది లేదా అవి వేరొకరికి వెళ్ళాయి.",
+  "missedOffers.loading": "మీ మిస్ అయిన ఆఫర్లు లోడ్ అవుతున్నాయి…",
+  "missedOffers.error.title": "మీ మిస్ అయిన ఆఫర్లను లోడ్ చేయలేకపోయాము",
+  "missedOffers.empty": "మిస్ అయిన ఆఫర్లు లేవు",
+  "missedOffers.expired": "సమయం అయిపోయింది",
+  "missedOffers.passed": "వేరొకరికి వెళ్ళింది",
+  "missedOffers.cancelled": "కస్టమర్ రద్దు చేశారు",
 };
 
 const hi: Catalog = {
@@ -2356,6 +2376,16 @@ const hi: Catalog = {
   "work.eveningClose.overtime.moreLabel": "ज़्यादा घंटे",
   "work.eveningClose.overtime.oneLess": "एक घंटा कम",
   "work.eveningClose.overtime.oneMore": "एक घंटा ज़्यादा",
+  "missedOffers.title": "छूटे हुए ऑफ़र",
+  "missedOffers.link": "छूटे हुए ऑफ़र",
+  "missedOffers.linkHint": "जिन ऑफ़र का समय निकल गया या जो किसी और को मिल गए",
+  "missedOffers.intro": "यह सूची सिर्फ़ देखने के लिए है। इन ऑफ़र का समय निकल गया या ये किसी और को मिल गए।",
+  "missedOffers.loading": "आपके छूटे हुए ऑफ़र लोड हो रहे हैं…",
+  "missedOffers.error.title": "हम आपके छूटे हुए ऑफ़र लोड नहीं कर सके",
+  "missedOffers.empty": "कोई छूटा हुआ ऑफ़र नहीं",
+  "missedOffers.expired": "समय निकल गया",
+  "missedOffers.passed": "किसी और को मिला",
+  "missedOffers.cancelled": "ग्राहक ने रद्द किया",
 };
 
 export const catalogsByLocale: Record<Locale, Catalog> = {

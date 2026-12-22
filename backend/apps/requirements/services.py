@@ -608,7 +608,36 @@ def close_requirement(
             "reason_code": reason_code,
         },
     )
+    if status in _NO_WORK_CLOSURES:
+        _withdraw_idle_invitations(requirement, reason_code=reason_code)
     return requirement
+
+
+#: Closures that mean nobody will do this work: the date passed, or no quote came in time.
+_NO_WORK_CLOSURES = (
+    CustomerRequirement.Status.CLOSED_EXPIRED,
+    CustomerRequirement.Status.CLOSED_SLA_BREACH,
+)
+
+
+def _withdraw_idle_invitations(requirement: CustomerRequirement, *, reason_code: str) -> None:
+    """A closed request leaves no offer or booked-but-unstarted visit on a Partner's list.
+
+    A visit that has started or finished is left alone: that Partner has real work to settle.
+    """
+    from apps.requirements import matching  # noqa: PLC0415 - matching imports this module
+    from apps.requirements.models import SiteVisit, VendorInvitation  # noqa: PLC0415
+
+    started = SiteVisit.objects.filter(
+        requirement=requirement,
+        status__in=(SiteVisit.Status.IN_PROGRESS, SiteVisit.Status.COMPLETED),
+    ).values_list("invitation_id", flat=True)
+    idle = VendorInvitation.objects.filter(
+        requirement=requirement,
+        status__in=(VendorInvitation.Status.INVITED, VendorInvitation.Status.ACCEPTED),
+    ).exclude(id__in=started)
+    for invitation_id in list(idle.values_list("id", flat=True)):
+        matching.withdraw_invitation(invitation_id=invitation_id, reason_code=reason_code)
 
 
 def expired_requirement_ids(*, on_day: date | None = None) -> list[uuid.UUID]:

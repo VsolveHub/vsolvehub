@@ -86,6 +86,11 @@ const en: Catalog = {
     "You can still accept or decline below. Open Work for the full enquiry if needed.",
   "notifications.invitationPopup.updateError.enquiry": "Could not update this enquiry",
 
+  "enquiryOffer.notification.title.fixedVisit": "New visit offer",
+  "enquiryOffer.notification.body.fixedVisit": "A customer picked a visit time. First to take it gets it.",
+  "enquiryOffer.notification.title.open": "New customer enquiry",
+  "enquiryOffer.notification.body.open": "A customer is waiting for your answer.",
+
   "presence.status.checking.label": "Checking",
   "presence.status.checking.detail": "Confirming whether you are still online.",
   "presence.status.offline.label": "Offline",
@@ -263,6 +268,11 @@ const te: Catalog = {
     "మీరు ఇప్పటికీ కింద అంగీకరించవచ్చు లేదా తిరస్కరించవచ్చు. అవసరమైతే పూర్తి ఎంక్వైరీ కోసం Work తెరవండి.",
   "notifications.invitationPopup.updateError.enquiry": "ఈ ఎంక్వైరీని అప్‌డేట్ చేయలేకపోయాం",
 
+  "enquiryOffer.notification.title.fixedVisit": "కొత్త విజిట్ ఆఫర్",
+  "enquiryOffer.notification.body.fixedVisit": "కస్టమర్ విజిట్ సమయం ఎంచుకున్నారు. ముందుగా తీసుకున్నవారికే వస్తుంది.",
+  "enquiryOffer.notification.title.open": "కొత్త కస్టమర్ ఎంక్వైరీ",
+  "enquiryOffer.notification.body.open": "కస్టమర్ మీ సమాధానం కోసం ఎదురుచూస్తున్నారు.",
+
   "presence.status.checking.label": "చూస్తున్నాం",
   "presence.status.checking.detail": "మీరు ఇంకా ఆన్‌లైన్‌లో ఉన్నారా అని నిర్ధారిస్తున్నాం.",
   "presence.status.offline.label": "ఆఫ్‌లైన్",
@@ -439,6 +449,11 @@ const hi: Catalog = {
   "notifications.invitationPopup.detailsError.message":
     "आप अभी भी नीचे स्वीकार या अस्वीकार कर सकते हैं। ज़रूरत हो तो पूरी पूछताछ के लिए Work खोलें।",
   "notifications.invitationPopup.updateError.enquiry": "इस पूछताछ को अपडेट नहीं कर सके",
+
+  "enquiryOffer.notification.title.fixedVisit": "नया विज़िट ऑफ़र",
+  "enquiryOffer.notification.body.fixedVisit": "ग्राहक ने विज़िट का समय चुना है। जो पहले ले, उसे मिलेगा।",
+  "enquiryOffer.notification.title.open": "नई ग्राहक पूछताछ",
+  "enquiryOffer.notification.body.open": "ग्राहक आपके जवाब का इंतज़ार कर रहे हैं।",
 
   "presence.status.checking.label": "जांच रहे हैं",
   "presence.status.checking.detail": "आप अब भी ऑनलाइन हैं या नहीं, इसकी पुष्टि की जा रही है।",

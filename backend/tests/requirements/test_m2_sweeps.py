@@ -460,3 +460,15 @@ def test_every_m2_sweep_is_wired_to_celery_beat() -> None:
     assert "apps.requirements.tasks.sweep_expired_invitations" in scheduled
     assert "apps.requirements.tasks.sweep_expired_proposals" in scheduled
     assert "apps.requirements.tasks.sweep_orphaned_attachment_uploads" in scheduled
+
+
+def test_an_expired_request_leaves_no_open_offer_on_the_partners_list(world: M2World) -> None:
+    requirement = submitted_requirement(world=world)
+    invitation = invitation_for(requirement=requirement, partner=world.vendor, accepted=True)
+    _expire_service_by(requirement)
+
+    tasks.sweep_expired_requirements()
+
+    invitation.refresh_from_db()
+    assert invitation.status == VendorInvitation.Status.WITHDRAWN
+    assert invitation.decline_reason_code == "service_by_passed"

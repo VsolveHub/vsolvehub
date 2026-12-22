@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { describeError } from "@vsolve/query/native";
-import { ConfirmAction, ErrorState, Spinner, Text, buttonStyles, formatMoney, useT } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ConfirmAction, ErrorState, Spinner, Text, buttonStyles, formatMoney, useT } from "@vsolve/mobile-ui";
+import { MessageCircle } from "lucide-react-native";
 
 import { CrewMixTable } from "@/features/crew-offer/view/crew-mix-table";
 import { ProposalStatus } from "@/features/proposal/view/proposal-status";
@@ -53,14 +54,14 @@ export function EnquiryDetailScreen({ invitationId }: { invitationId: string }) 
       <Screen>
         <View className="px-4 py-6">
           <ErrorState
-            title={forbidden ? "This enquiry is not yours to read" : (presentation?.title ?? "We could not load this enquiry")}
+            title={forbidden ? t("enquiry.detail.forbidden.title") : (presentation?.title ?? t("enquiry.detail.loadError.title"))}
             message={
               forbidden
-                ? "Vsolve has no enquiry with this reference on your account. If you followed a link from somewhere else, it may belong to another vendor."
-                : (presentation?.message ?? "Check your connection and try again.")
+                ? t("enquiry.detail.forbidden.message")
+                : (presentation?.message ?? t("visit.arrival.loadError.message"))
             }
             severity={presentation?.severity}
-            actionLabel={forbidden ? undefined : "Try again"}
+            actionLabel={forbidden ? undefined : t("common.tryAgain")}
             onAction={forbidden ? undefined : () => void enquiry.refetch()}
             reference={presentation?.reference}
           />
@@ -90,11 +91,23 @@ function EnquiryDecision({ detail }: { readonly detail: EnquiryDetail }) {
   const estimateHref = `/work/enquiries/${enquiry.id}/estimate`;
   const closed = !permissions.canAccept && !permissions.canQuote && !permissions.canDecline;
   const showsDestination = enquiry.siteAddress !== null;
+  // The take-or-pass screen: a project visit the customer picked a time for, still waiting for an answer.
+  const isFixedTimeOffer =
+    isProject && visit === null && enquiry.fixedVisitStart !== null && (enquiry.status === "INVITED" || enquiry.status === "ACCEPTED");
+
+  if (isFixedTimeOffer) {
+    return (
+      <Screen>
+        <FixedTimeOffer enquiry={enquiry} onMessage={() => setMessaging(true)} />
+        <ClarificationThread enquiry={enquiry} open={messaging} onOpenChange={setMessaging} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
       <ScrollView className="flex-1" contentContainerClassName="flex-grow">
-        <EnquiryHero enquiry={enquiry} isProject={isProject} showsEarning={visit !== null} />
+        <EnquiryHero enquiry={enquiry} isProject={isProject} showsEarning={visit !== null} onMessage={() => setMessaging(true)} />
         <View className="flex-col gap-3 px-4 py-4">
           {isProject ? <ProjectNow enquiry={enquiry} visit={visit} closed={closed} /> : null}
           <CrewMixTable lines={enquiry.crewMix} />
@@ -113,10 +126,10 @@ function EnquiryDecision({ detail }: { readonly detail: EnquiryDetail }) {
           {acceptPresentation ? (
             <ErrorState
               inline
-              title={kycGate ? "Vsolve needs to verify you first" : acceptPresentation.title}
+              title={kycGate ? t("enquiry.detail.kyc.title") : acceptPresentation.title}
               message={acceptPresentation.message}
               severity={acceptPresentation.severity}
-              actionLabel={kycGate ? "Finish verification" : "Try again"}
+              actionLabel={kycGate ? t("enquiry.detail.kyc.action") : t("common.tryAgain")}
               // Only approved Partners see enquiries, and their verification documents live on
               // the documents screen; the application form sends an approved Partner home.
               onAction={kycGate ? () => router.push("/me/documents" as never) : () => accept.mutate()}
@@ -176,14 +189,14 @@ function EnquiryDecision({ detail }: { readonly detail: EnquiryDetail }) {
   );
 }
 
-function EnquiryHero({ enquiry, isProject, showsEarning }: { readonly enquiry: EnquiryRecord; readonly isProject: boolean; readonly showsEarning: boolean }) {
+function EnquiryHero({ enquiry, isProject, showsEarning, onMessage }: { readonly enquiry: EnquiryRecord; readonly isProject: boolean; readonly showsEarning: boolean; readonly onMessage: () => void }) {
   const t = useT();
   const showsLocality = enquiry.siteAddress === null && enquiry.approximateArea.trim() !== "";
   return (
     <View className="flex-row items-center justify-between gap-3 bg-navy-900 p-4">
       <View className="min-w-0 flex-1 gap-1">
-        <Text className="text-xs font-bold uppercase tracking-[0.06em] text-navy-200">{isProject ? "Project enquiry" : "Workforce enquiry"}</Text>
-        <Text className="text-[1.1875rem] font-bold leading-snug text-surface">{enquiry.serviceName === "" ? "Enquiry" : enquiry.serviceName}</Text>
+        <Text className="text-xs font-bold uppercase tracking-[0.06em] text-navy-200">{isProject ? t("enquiry.detail.hero.project") : t("enquiry.detail.hero.workforce")}</Text>
+        <Text className="text-[1.1875rem] font-bold leading-snug text-surface">{enquiry.serviceName === "" ? t("enquiry.detail.hero.defaultTitle") : enquiry.serviceName}</Text>
         {showsLocality ? (
           <View className="flex-row items-center gap-1">
             <Pictogram name="distance" size="xs" className="text-navy-100" />
@@ -203,6 +216,14 @@ function EnquiryHero({ enquiry, isProject, showsEarning }: { readonly enquiry: E
           <Pictogram name="new" size="md" className="text-surface" />
         </View>
       )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("stays.enquiry.message")}
+        onPress={onMessage}
+        className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-navy-800 active:opacity-70"
+      >
+        <MessageCircle size={22} color={COLOR_TOKENS.surface} />
+      </Pressable>
     </View>
   );
 }

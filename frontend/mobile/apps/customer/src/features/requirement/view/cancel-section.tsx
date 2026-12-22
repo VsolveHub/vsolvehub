@@ -2,10 +2,11 @@
 import {
   CUSTOMER_CANCEL_COPY,
   customerCancellationNotice,
+  customerCancellationResult,
   describeError,
   type CancellationSubject,
 } from "@vsolve/query/native";
-import { Button, ConfirmAction, Text } from "@vsolve/mobile-ui";
+import { Button, ConfirmAction, Text, useToast } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -14,8 +15,8 @@ import { useCancelRequirement, useLiveCancellation } from "../cancellation-queri
 /**
  * "Cancel request" / "Cancel project", or, once one is sent and still open, where it stands.
  *
- * Nothing here says "cancelled": when Django cancels at once the screen re-reads and shows the
- * closed record itself.
+ * When Django cancels at once, a message says what happened to the money and the screen re-reads
+ * to show the closed record.
  */
 export function CancelSection({
   requirementId,
@@ -26,6 +27,7 @@ export function CancelSection({
 }) {
   const live = useLiveCancellation(requirementId);
   const cancel = useCancelRequirement(requirementId);
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const copy = CUSTOMER_CANCEL_COPY[subject];
 
@@ -64,7 +66,14 @@ export function CancelSection({
         cancelLabel="Go back"
         destructive
         pending={cancel.isPending}
-        onConfirm={() => cancel.mutate(undefined, { onSuccess: () => setOpen(false) })}
+        onConfirm={() =>
+          cancel.mutate(undefined, {
+            onSuccess: (done) => {
+              setOpen(false);
+              if (done.status === "EXECUTED") toast.notify(customerCancellationResult(done), "success");
+            },
+          })
+        }
       >
         {cancel.isError ? (
           <Text accessibilityRole="alert" className="text-sm font-semibold text-danger-text">

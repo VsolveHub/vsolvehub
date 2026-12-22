@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/work-stack/model/work-item.ts
-import { describeCountdown } from "@vsolve/query/native";
+import { describeCountdown, enquiryNextStep, type EnquiryNextStep } from "@vsolve/query/native";
 
 import { helperNoun, isOfferLive } from "@/features/crew-offer/model/offer-state";
 import type { CrewOffer } from "@/features/crew-offer/queries";
@@ -413,34 +413,37 @@ function fromDirectOffers(offers: readonly Offer[]): WorkItem[] {
  * accepted. The question here is whose move it is.
  */
 function isVendorsMove(enquiry: EnquirySummary): boolean {
+  // A request the customer cancelled or that closed is over, whatever the invitation still says.
+  if (enquiry.requirement_status.startsWith("CLOSED_")) return false;
   const bucket = bucketOf(enquiry.status);
   return bucket === "needs_response" || bucket === "accepted";
 }
 
+/** The button on an enquiry card. One mapping (`enquiryNextStep`), shared with the website. */
+const NEXT_STEP_LABEL: Record<EnquiryNextStep, string> = {
+  review_request: "Review request",
+  open_visit: "Open visit",
+  write_estimate: "Write the estimate",
+  prepare_quote: "Prepare quote",
+  view_estimate: "View estimate",
+};
+
 /**
- * Whether an `INVITED` enquiry's own clock has already run out, by the one
- * server instant this merge has in hand.
+ * An enquiry that is still an open offer: invited, not answered.
  *
- * Mirrors `isOfferLive`'s shape but is deliberately not that function: an
- * enquiry has no `status` value produced by expiring locally (the server
- * still says `INVITED` until it re-reads), so this is presentation-only,
- * closing the same poll-staleness window the crew-offer lapse guard closes —
- * the list endpoint already stopped returning a lapsed invitation, this is
- * the fifteen-or-so seconds before the next page reflects that. `serverNow`
- * absent means no calibrated instant is available at all, so nothing is
- * judged against a guess and the row is kept.
+ * Owner decision (docs/quote-flow-app-sync/owner-decisions.md section 3): such an offer is never a
+ * card. It reaches the partner as the ringing offer sheet; if it lapses or is passed it goes to
+ * "Missed offers". The card list shows only work the partner already took. An invited enquiry
+ * whose visit is already booked (`fixed_visit_status === "BOOKED"`) is the partner's own work.
+ * The server stops returning a lapsed invitation (status becomes EXPIRED), so no clock is needed.
  */
-function isEnquiryLapsed(enquiry: EnquirySummary, serverNow: string | null): boolean {
-  if (enquiry.status !== "INVITED" || serverNow === null) return false;
-  return new Date(enquiry.responds_by).getTime() <= new Date(serverNow).getTime();
+export function isOpenEnquiryOffer(enquiry: EnquirySummary): boolean {
+  return enquiry.status === "INVITED" && enquiry.fixed_visit_status !== "BOOKED";
 }
 
-function fromEnquiries(
-  enquiries: readonly EnquirySummary[],
-  serverNow: string | null,
-): WorkItem[] {
+function fromEnquiries(enquiries: readonly EnquirySummary[]): WorkItem[] {
   return enquiries
-    .filter((enquiry) => isVendorsMove(enquiry) && !isEnquiryLapsed(enquiry, serverNow))
+    .filter((enquiry) => isVendorsMove(enquiry) && !isOpenEnquiryOffer(enquiry))
     .map((enquiry) => ({
       kind: "enquiry" as const,
       key: `enquiry:${enquiry.id}`,
@@ -458,14 +461,7 @@ function fromEnquiries(
       whenIsDay: true,
       durationMinutes: null,
       areaLabel: enquiry.approximate_area.trim() || null,
-      actionLabel:
-        enquiry.archetype === "A5_CUSTOM_PROJECT"
-          ? enquiry.status === "INVITED"
-            ? "Review & book visit"
-            : "Book visit"
-          : enquiry.status === "INVITED"
-            ? "Review request"
-            : "Prepare quote",
+      actionLabel: NEXT_STEP_LABEL[enquiryNextStep(enquiry)],
       // An `INVITED` enquiry has not been accepted yet, so "needs a price" would
       // be the wrong state for it even though it shares the `needs_price`
       // urgency. The urgency is the card's colour; this is the chip.
@@ -533,6 +529,7 @@ function fromQuotedEnquiries(enquiries: readonly EnquirySummary[]): WorkItem[] {
         whenIsDay: true,
         durationMinutes: null,
         areaLabel: enquiry.approximate_area.trim() || null,
+        actionLabel: outcome === "waiting" ? NEXT_STEP_LABEL.view_estimate : undefined,
         ...named(
           enquiry.service_name,
           outcome === "waiting"
@@ -832,7 +829,7 @@ export function toWorkItems(sources: {
     // comparator already does that on `respondsBy` without knowing which source
     // produced the row.
     ...fromDirectOffers(sources.directOffers),
-    ...fromEnquiries(sources.enquiries, sources.serverNow),
+    ...fromEnquiries(sources.enquiries),
     ...fromQuotedEnquiries(sources.enquiries),
     ...fromEngagements(sources.engagements),
     ...fromJobs(sources.jobs),

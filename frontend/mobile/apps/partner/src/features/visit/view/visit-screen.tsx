@@ -27,9 +27,9 @@ export function VisitScreen({ invitationId }: { invitationId: string }) {
     const forbidden = isEnquiryForbidden(enquiry.error);
     return (
       <ErrorState
-        title={forbidden ? "This visit is not yours" : "We could not load this visit"}
+        title={forbidden ? t("visit.screen.forbidden.title") : t("visit.screen.unavailable.title")}
         message={t("apply.common.checkConnectionAndRetry")}
-        actionLabel={forbidden ? undefined : "Try again"}
+        actionLabel={forbidden ? undefined : t("common.tryAgain")}
         onAction={forbidden ? undefined : () => void enquiry.refetch()}
       />
     );
@@ -37,11 +37,11 @@ export function VisitScreen({ invitationId }: { invitationId: string }) {
   const record = readEnquiryRecord(enquiry.data);
   const visit = planVisitOf(record.siteVisits);
   const permissions = visitPermissionsFor(visit);
-  const copy = visit ? describeVisitStatus(visit.status) : null;
+  const copy = visit ? describeVisitStatus(visit.status, t) : null;
 
   return (
     <View className="flex-1 gap-3 bg-canvas px-4 py-6">
-      <Text className="text-2xl font-extrabold text-text">{copy?.label ?? "No visit yet"}</Text>
+      <Text className="text-2xl font-extrabold text-text">{copy?.label ?? t("visit.screen.noVisit.title")}</Text>
       {copy ? <Text className="text-sm text-text-secondary">{copy.meaning}</Text> : null}
       {complete.error ? <Text className="text-sm text-danger-text">{describeError(complete.error, "mutation").message}</Text> : null}
       {permissions.canComplete && visit ? (

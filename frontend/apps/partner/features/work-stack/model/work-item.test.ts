@@ -629,7 +629,7 @@ describe("toWorkItems — enquiries", () => {
 
     expect(item?.amountPaise).toBeNull();
     expect(item?.areaLabel).toBe("Kukatpally, Hyderabad");
-    expect(item?.actionLabel).toBe("Review & book visit");
+    expect(item?.actionLabel).toBe("Review request");
     expect(item?.href).toBe("/work/enquiries/e1");
   });
 

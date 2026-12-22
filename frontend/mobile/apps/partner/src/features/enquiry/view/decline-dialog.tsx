@@ -10,6 +10,16 @@ import {
   type DeclineReasonCode,
 } from "../model/decline-reasons";
 
+// The reason wording lives in the catalog (same keys as the website); the model keeps the codes.
+const REASON_KEYS: Record<DeclineReasonCode, { readonly label: string; readonly consequence: string }> = {
+  NO_CAPACITY: { label: "enquiry.declineReason.noCapacity.label", consequence: "enquiry.declineReason.noCapacity.consequence" },
+  TOO_FAR: { label: "enquiry.declineReason.tooFar.label", consequence: "enquiry.declineReason.tooFar.consequence" },
+  OUT_OF_SCOPE: { label: "enquiry.declineReason.outOfScope.label", consequence: "enquiry.declineReason.outOfScope.consequence" },
+  UNCLEAR_SCOPE: { label: "enquiry.declineReason.unclearScope.label", consequence: "enquiry.declineReason.unclearScope.consequence" },
+  BUDGET_TOO_LOW: { label: "enquiry.declineReason.budgetTooLow.label", consequence: "enquiry.declineReason.budgetTooLow.consequence" },
+  OTHER: { label: "enquiry.declineReason.other.label", consequence: "enquiry.declineReason.other.consequence" },
+};
+
 export interface DeclineDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
@@ -23,6 +33,7 @@ export function DeclineDialog({ open, onOpenChange, onDecline, pending, error }:
   const [reasonCode, setReasonCode] = useState("");
   const [touched, setTouched] = useState(false);
   const chosen = findDeclineReason(reasonCode);
+  const chosenKeys = chosen === null ? null : REASON_KEYS[chosen.code];
   const missing = touched && reasonCode === "";
 
   const submit = () => {
@@ -47,11 +58,11 @@ export function DeclineDialog({ open, onOpenChange, onDecline, pending, error }:
       }
     >
       <View className="flex-col gap-3">
-        <Field label={t("enquiry.declineDialog.reasonLabel")} required error={missing ? "Pick a reason so we stop sending you work that does not fit." : undefined}>
+        <Field label={t("enquiry.declineDialog.reasonLabel")} required error={missing ? t("enquiry.declineDialog.reasonMissing") : undefined}>
           <Select
             placeholder={t("enquiry.declineDialog.reasonPlaceholder")}
             value={reasonCode}
-            options={DECLINE_REASONS.map((reason) => ({ value: reason.code, label: reason.label }))}
+            options={DECLINE_REASONS.map((reason) => ({ value: reason.code, label: t(REASON_KEYS[reason.code].label) }))}
             onChange={(event) => {
               setReasonCode(event.target.value);
               setTouched(true);
@@ -59,7 +70,7 @@ export function DeclineDialog({ open, onOpenChange, onDecline, pending, error }:
             disabled={pending}
           />
         </Field>
-        {chosen ? <Text className="text-sm leading-6 text-text-secondary">{chosen.consequence}</Text> : null}
+        {chosenKeys ? <Text className="text-sm leading-6 text-text-secondary">{t(chosenKeys.consequence)}</Text> : null}
         {error ? <Text accessibilityRole="alert" className="text-sm leading-6 text-danger-text">{error}</Text> : null}
       </View>
     </Dialog>

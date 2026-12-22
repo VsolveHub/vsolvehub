@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/visit/view/visit-now-card.tsx
-import { Badge, Card, ErrorState, FactTile, Readout, Spinner, Text, formatMoney, useT } from "@vsolve/mobile-ui";
+import { Badge, Card, ErrorState, FactTile, Readout, Spinner, Text, formatMoney, useT, useTranslator } from "@vsolve/mobile-ui";
 import { Pressable, View } from "react-native";
 
 import type { EnquiryRecord } from "@/features/enquiry/model/wire";
@@ -9,12 +9,12 @@ import { Pictogram, type PictogramName } from "@/features/work-stack/view/pictog
 
 import type { VisitDayControls } from "./use-visit-day";
 
-function timeAgo(value: string): string {
+function timeAgo(value: string, t: ReturnType<typeof useT>): string {
   const date = new Date(value);
   const today = new Date();
   const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" }).format(date);
   return date.toDateString() === today.toDateString()
-    ? `Today, ${time}`
+    ? t("common.format.todayAt", { time })
     : `${new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(date)}, ${time}`;
 }
 
@@ -30,6 +30,7 @@ export function VisitNowCard({
   readonly isRefreshing?: boolean;
 }) {
   const t = useT();
+  const { locale } = useTranslator();
   const { visit, status, timing } = controls;
   return (
     <Card className="flex-col gap-4 p-4">
@@ -67,7 +68,7 @@ export function VisitNowCard({
       {visit.status === "IN_PROGRESS" ? (
         <View className="gap-3">
           <WhenBlock
-            headline={visit.arrival_confirmed_at ? `On site since ${timeOnlyInZone(visit.arrival_confirmed_at, visit.timezone)}` : "On site"}
+            headline={visit.arrival_confirmed_at ? t("visit.nowCard.onSiteSince", { time: timeOnlyInZone(visit.arrival_confirmed_at, visit.timezone, locale) }) : t("visit.nowCard.onSite")}
             detail={timing?.durationLabel ?? null}
             note={null}
             tone="action"
@@ -119,16 +120,16 @@ function CompletedVisit({ controls, enquiry, estimateSubmitted }: { readonly con
       ) : visit.estimate_due_at && estimateCountdown ? (
         <Readout
           label={t("visit.nowCard.estimateDueIn")}
-          value={estimateCountdown.isExpired ? "Past due" : estimateCountdown.display}
-          announce={estimateCountdown.isExpired ? "The estimate window has passed" : estimateCountdown.announce}
+          value={estimateCountdown.isExpired ? t("visit.nowCard.pastDue") : estimateCountdown.display}
+          announce={estimateCountdown.isExpired ? t("visit.nowCard.estimateWindowPassed") : estimateCountdown.announce}
           tone={estimateCountdown.isExpired ? "danger" : "warning"}
           size="sm"
-          caption={`Due ${timeAgo(visit.estimate_due_at)}`}
+          caption={t("visit.nowCard.dueAt", { when: timeAgo(visit.estimate_due_at, t) })}
         />
       ) : null}
       <Text className="text-sm leading-5 text-text-secondary">
-        {visit.completed_at ? `Visit closed ${timeAgo(visit.completed_at)}. ` : ""}
-        {estimateSubmitted ? "You can revise it while the enquiry remains open." : "Send the estimate before the timer ends — it is what the customer paid for."}
+        {visit.completed_at ? t("visit.nowCard.visitClosedAt", { when: timeAgo(visit.completed_at, t) }) : ""}
+        {estimateSubmitted ? t("visit.nowCard.canRevise") : t("visit.nowCard.sendBeforeTimerEnds")}
       </Text>
       {enquiry.fixedVisitEarningPaise === null ? null : (
         <Text className="text-sm font-semibold text-text">{t("screens.visitFeeEarned", { formatMoney: formatMoney(enquiry.fixedVisitEarningPaise) })}</Text>
@@ -155,26 +156,27 @@ function HeldVisit({ approximateArea, isRefreshing }: { readonly approximateArea
         </View>
         {isRefreshing ? <Spinner size="sm" /> : null}
       </View>
-      <FactTile locked icon={<Pictogram name="site" size="sm" className="text-text-muted" />} label={t("visit.nowCard.held.exactAddress")} value={approximateArea.trim() === "" ? "After payment" : `${approximateArea} — after payment`} />
-      <FactTile locked icon={<Pictogram name="call" size="sm" className="text-text-muted" />} label={t("visit.nowCard.held.customerPhone")} value="After payment" />
+      <FactTile locked icon={<Pictogram name="site" size="sm" className="text-text-muted" />} label={t("visit.nowCard.held.exactAddress")} value={approximateArea.trim() === "" ? t("visit.nowCard.held.afterPayment") : t("visit.nowCard.held.areaAfterPayment", { area: approximateArea })} />
+      <FactTile locked icon={<Pictogram name="call" size="sm" className="text-text-muted" />} label={t("visit.nowCard.held.customerPhone")} value={t("visit.nowCard.held.afterPayment")} />
     </View>
   );
 }
 
 const PROGRESS_STEPS: readonly { readonly label: string; readonly icon: PictogramName; readonly statuses: readonly SiteVisitStatus[] }[] = [
-  { label: "Visit", icon: "date", statuses: ["REQUESTED", "SCHEDULED"] },
-  { label: "On site", icon: "site", statuses: ["IN_PROGRESS"] },
-  { label: "Estimate", icon: "price", statuses: ["COMPLETED"] },
+  { label: "visit.progress.visit", icon: "date", statuses: ["REQUESTED", "SCHEDULED"] },
+  { label: "visit.progress.onSite", icon: "site", statuses: ["IN_PROGRESS"] },
+  { label: "visit.progress.estimate", icon: "price", statuses: ["COMPLETED"] },
 ];
 
 function VisitProgress({ status }: { readonly status: SiteVisitStatus }) {
+  const t = useT();
   const active = Math.max(0, PROGRESS_STEPS.findIndex((step) => step.statuses.includes(status)));
   return (
     <View className="flex-row gap-2">
       {PROGRESS_STEPS.map((step, index) => (
         <View key={step.label} className="flex-1 items-center gap-1">
           <Pictogram name={step.icon} size="sm" className={index <= active ? "text-action-secondary" : "text-text-muted"} />
-          <Text className={index <= active ? "text-xs font-bold text-action-secondary" : "text-xs font-bold text-text-muted"}>{step.label}</Text>
+          <Text className={index <= active ? "text-xs font-bold text-action-secondary" : "text-xs font-bold text-text-muted"}>{t(step.label)}</Text>
         </View>
       ))}
     </View>

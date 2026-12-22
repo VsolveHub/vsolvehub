@@ -1,7 +1,8 @@
 import { ChoiceChips, ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { Pictogram } from "./pictogram";
 import type { WorkItem, WorkUrgency } from "../model/work-item";
@@ -63,8 +64,26 @@ export function AllWork() {
       </View>
       <ScrollView contentContainerClassName="gap-5 px-4 pb-8 pt-4">
         <Body stack={stack} filter={activeFilter} />
+        <MissedOffersLink />
       </ScrollView>
     </View>
+  );
+}
+
+/** A small link at the bottom: the read-only list of offers the partner missed. */
+function MissedOffersLink() {
+  const t = useT();
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={t("missedOffers.link")}
+      onPress={() => router.push("/work/missed" as never)}
+      className="min-h-11 flex-col justify-center gap-0.5 px-1 py-2 active:opacity-70"
+    >
+      <Text className="text-sm font-semibold text-text underline">{t("missedOffers.link")}</Text>
+      <Text className="text-xs text-text-muted">{t("missedOffers.linkHint")}</Text>
+    </Pressable>
   );
 }
 
