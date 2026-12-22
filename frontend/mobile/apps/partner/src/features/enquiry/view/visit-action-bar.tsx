@@ -1,17 +1,21 @@
 // Ported from frontend/apps/partner/features/visit/view/visit-action-bar.tsx
 import { Button, ConfirmAction, Sheet, Text, buttonStyles, useT } from "@vsolve/mobile-ui";
+import { File, Paths } from "expo-file-system";
 import { useRouter } from "expo-router";
+import * as Sharing from "expo-sharing";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 
 import type { EnquiryRecord } from "@/features/enquiry/model/wire";
 import { PARTNER_SUPPORT_PHONE } from "@/features/support/contact";
+import { visitCalendarFile, visitCalendarFilename } from "@/features/visit/model/calendar";
 import { Pictogram } from "@/features/work-stack/view/pictogram";
 
 import type { VisitDayControls } from "./use-visit-day";
 
 export function VisitActionBar({
   controls,
+  enquiry,
   estimateHref,
   arrivalHref,
   showEstimateAction = true,
@@ -49,7 +53,7 @@ export function VisitActionBar({
               <Text className="text-sm font-semibold text-action-text">{t("visit.actionBar.startOtp")}</Text>
             </Pressable>
           ) : (
-            <Button disabled={pending} onPress={() => controls.setAskingForCode(true)}>{t("screens.iVeArrived")}</Button>
+            <Button disabled={pending} onPress={() => controls.setAskingForCode(true)}>{t("visit.actionBar.iveArrived")}</Button>
           )
         ) : null}
         {showFinish ? (
@@ -60,12 +64,10 @@ export function VisitActionBar({
             <Text className="text-sm font-semibold text-action-text">{estimateSubmitted ? t("visit.actionBar.reviseEstimate") : t("visit.actionBar.writeEstimate")}</Text>
           </Pressable>
         ) : null}
-        {showCalendar && timing ? (
-          <Text className="text-center text-sm text-text-secondary">{timing.fullLabel}</Text>
-        ) : null}
+        {showCalendar ? <AddToCalendar controls={controls} enquiry={enquiry} /> : null}
         {troubleAvailable ? (
           <Pressable accessibilityRole="button" onPress={() => setShowingTrouble(true)} className="min-h-11 items-center justify-center">
-            <Text className="text-sm font-semibold text-text-secondary">{t("screens.somethingSWrongWithThisVisit")}</Text>
+            <Text className="text-sm font-semibold text-text-secondary">{t("visit.actionBar.somethingWrongWithVisit")} ›</Text>
           </Pressable>
         ) : null}
       </View>
@@ -111,6 +113,61 @@ export function VisitActionBar({
         pending={controls.noShow.isPending}
         onConfirm={() => controls.noShow.mutate({ siteVisitId: visit.id }, { onSuccess: () => setReportingNoShow(false) })}
       />
+    </View>
+  );
+}
+
+/**
+ * The pre-visit-day action: the website's "Add to my calendar".
+ *
+ * The website downloads the same `.ics` file; on a phone the file is written to the app's cache
+ * and handed to the share sheet, where the vendor opens it in their calendar app (same pattern as
+ * `features/stays/pdf-document.ts`).
+ */
+function AddToCalendar({
+  controls,
+  enquiry,
+}: {
+  readonly controls: VisitDayControls;
+  readonly enquiry: EnquiryRecord;
+}) {
+  const t = useT();
+  const [failed, setFailed] = useState(false);
+  const address = enquiry.siteAddress;
+  const destination =
+    address === null
+      ? enquiry.approximateArea
+      : [address.line1, address.line2, address.landmark, address.locality, address.city, address.postal_code]
+          .filter((part) => part.trim() !== "")
+          .join(", ");
+
+  const body = visitCalendarFile(controls.visit, { serviceName: enquiry.serviceName, destination });
+  if (body === null) return null;
+  const label = t("visit.actionBar.addToCalendar");
+
+  async function share(contents: string) {
+    setFailed(false);
+    try {
+      if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing is not available on this phone.");
+      const file = new File(Paths.cache, visitCalendarFilename(controls.visit));
+      file.create({ overwrite: true });
+      await file.write(contents);
+      await Sharing.shareAsync(file.uri, { mimeType: "text/calendar", UTI: "com.apple.ical.ics", dialogTitle: label });
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <View className="gap-1">
+      <Button variant="outline" icon={<Pictogram name="date" size="sm" />} onPress={() => void share(body)}>
+        {label}
+      </Button>
+      {failed ? (
+        <Text className="text-center text-xs text-danger-text" accessibilityRole="alert">
+          {t("common.somethingWentWrong")}
+        </Text>
+      ) : null}
     </View>
   );
 }
