@@ -1,4 +1,4 @@
-import { ErrorState } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ErrorState } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
@@ -83,7 +83,7 @@ export function ParcelDraftProvider({
   if (booker === null) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color="#2563EB" />
+        <ActivityIndicator color={COLOR_TOKENS.action} />
       </View>
     );
   }

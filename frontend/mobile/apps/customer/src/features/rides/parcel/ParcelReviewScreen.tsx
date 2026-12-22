@@ -1,32 +1,33 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isApiRequestError } from "@vsolve/api-client";
-import { Button, Sheet, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Text, cn, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
+import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Package, Square } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { ChevronRight, Package } from "lucide-react-native";
+import { useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ART_RATIO, VEHICLE_ART } from "../art";
 import { bookParcel, findOpenRide, useAvailability, useFareQuotes } from "../queries";
 import { tripFrom } from "../trip-params";
 import { VEHICLES } from "../vehicles";
 import { useParcelDraft } from "./draft";
+import { GuidelinesSheet } from "./GuidelinesSheet";
 import {
   canConfirm,
-  guidelineLimits,
+  endLine,
   isEndComplete,
   limitsText,
   meetLabel,
   payerLine,
-  placeLine,
+  sideRole,
   toRequest,
   type ParcelEnd,
   type Side,
 } from "./model";
 import { Toggle } from "./toggle";
-
-const SIGNAL = "#f87000";
 
 /** What agreeing means, said once above the button (D6): there is no tick box. */
 const AGREEMENT =
@@ -40,50 +41,64 @@ function errorText(error: unknown): string {
   return describeError(error, "mutation").message;
 }
 
-/** One end of the trip: who is there, the address, how to meet them, and Add or Edit (§5.2, item 4). */
-function EndRow({
-  side,
-  end,
-  address,
-  onPress,
-}: {
-  side: Side;
-  end: ParcelEnd;
-  address: string;
-  onPress: () => void;
-}) {
-  const complete = isEndComplete(end);
-  const placeholder = side === "pickup" ? "Add sender details" : "Add recipient details";
-  const building = placeLine(end);
-  return (
-    <View className="flex-row items-start gap-3">
-      <View className="h-9 w-9 items-center justify-center rounded-full bg-surface-sunken">
-        {side === "pickup" ? <Package size={18} color="#00246b" /> : <Square size={16} color="#00246b" fill="#00246b" />}
-      </View>
-      <View className="flex-1 gap-0.5">
-        <Text className={end.name.trim() ? "text-base font-bold text-text" : "text-base font-bold text-text-muted"}>
-          {end.name.trim() || placeholder}
-        </Text>
-        <Text className="text-sm text-text" numberOfLines={2}>
-          {address}
-        </Text>
-        {building ? <Text className="text-sm text-text-muted">{building}</Text> : null}
-        <Text className="text-sm text-text-muted">
-          {meetLabel(end.meet_at)}
-          {end.instructions.trim() ? ` · ${end.instructions.trim()}` : ""}
-        </Text>
-      </View>
-      <Button size="sm" variant="outline" onPress={onPress}>
-        {complete ? "Edit" : "Add"}
-      </Button>
-    </View>
+/** The preview's white card. */
+function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <View className={cn("rounded-2xl border border-line bg-surface p-4", className)}>{children}</View>;
+}
+
+/** The pickup's green dot or the drop's orange square, as on the search and tracking screens. */
+function EndMark({ side }: { side: Side }) {
+  return side === "pickup" ? (
+    <View className="h-3 w-3 rounded-full border-2 border-success bg-success-surface" />
+  ) : (
+    <View className="h-3 w-3 rounded-sm bg-action" />
   );
 }
 
 /**
- * Review: sending or receiving, both ends, who pays, PIN confirmation and the package guidelines,
- * then Confirm with the server's fare on the button (§5.2, item 4). The prices, the limits and the
- * prohibited list all come from the server.
+ * One end of the trip as one tap target, as in the preview: Sender or Receiver and how to meet,
+ * the name (or Add contact), the phone, then the address, building, unit and note on one line.
+ */
+function EndRow({ side, end, address, onPress }: { side: Side; end: ParcelEnd; address: string; onPress: () => void }) {
+  const complete = isEndComplete(end);
+  const role = sideRole(side);
+  const name = end.name.trim();
+  const details = endLine(address, end);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${role}: ${name || "Add contact"}, ${details}. ${complete ? "Edit" : "Add"}`}
+      onPress={onPress}
+      className="min-h-touch flex-row items-center gap-3 py-1 active:opacity-70"
+    >
+      <View className="w-3 items-center self-start pt-1.5">
+        <EndMark side={side} />
+      </View>
+      <View className="flex-1 gap-0.5">
+        <Text className="text-sm text-text-muted">{`${role} · ${meetLabel(end.meet_at)}`}</Text>
+        <Text className={name ? "text-base font-bold text-text" : "text-base font-bold text-text-muted"}>
+          {name || "Add contact"}
+        </Text>
+        {end.phone ? <Text className="text-sm text-text-muted">{`+91 ${end.phone}`}</Text> : null}
+        <Text className="text-sm text-text-muted">{details}</Text>
+      </View>
+      {complete ? (
+        <View className="rounded-full bg-info-surface px-3 py-1.5">
+          <Text className="text-xs font-bold text-text-link">Edit</Text>
+        </View>
+      ) : (
+        <View className="rounded-full bg-action-surface px-3.5 py-2">
+          <Text className="text-sm font-bold text-text">Add</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/**
+ * Review parcel (V3 preview): sending or receiving, both ends, the vehicle, who pays, PIN
+ * confirmation and the package guidelines, then Confirm with the server's fare on the button
+ * (§5.2, item 4). The prices, the limits and the prohibited list all come from the server.
  */
 export function ParcelReviewScreen() {
   const router = useRouter();
@@ -96,7 +111,7 @@ export function ParcelReviewScreen() {
     [pickupLat, pickupLng, pickupLabel, dropLat, dropLng, dropLabel],
   );
   const { draft, setMode, setPayer, setPinRequired } = useParcelDraft();
-  const [prohibitedOpen, setProhibitedOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   // The prices chosen on the last screen are still kept (the same trip, the same key).
   const quotes = useFareQuotes(trip, true, "PARCEL");
@@ -128,44 +143,56 @@ export function ParcelReviewScreen() {
       pathname: "/rides/parcel/contact",
       params: { side, address: side === "pickup" ? trip?.pickup.address : trip?.drop.address },
     } as never);
+  // Back to the parcel search. When it is still under Review it keeps what was typed there;
+  // otherwise it opens with this pickup. What was typed for the parcel is kept either way.
+  const editRoute = () =>
+    router.dismissTo({ pathname: "/rides/parcel", params: { pickupLat, pickupLng, pickupLabel } } as never);
 
   if (trip === null) {
     return (
       <Notice text="Trip details are missing. Go back and choose where it should go.">
-        <Button onPress={() => router.back()}>Back</Button>
+        <Button variant="secondary" onPress={() => router.back()}>
+          Back
+        </Button>
       </Notice>
     );
   }
   if (quotes.isPending) {
     return (
       <View className="flex-1 items-center justify-center gap-2 bg-canvas">
-        <ActivityIndicator color="#2563EB" />
-        <Text className="text-sm text-slate-500">Getting prices…</Text>
+        <ActivityIndicator color={COLOR_TOKENS.action} />
+        <Text className="text-sm text-text-muted">Getting prices…</Text>
       </View>
     );
   }
   if (quotes.isError) {
     return (
-      <Notice text={describeError(quotes.error, "read").message}>
-        <Button onPress={() => void quotes.refetch()}>Try again</Button>
+      <Notice title="Price unavailable" text={describeError(quotes.error, "read").message}>
+        <Button variant="secondary" onPress={() => void quotes.refetch()}>
+          Refresh price
+        </Button>
       </Notice>
     );
   }
   if (quote === null) {
     return (
-      <Notice text="This vehicle isn't available for this trip. Go back and choose another.">
-        <Button onPress={() => router.back()}>Back</Button>
+      <Notice title="Vehicle unavailable" text="This vehicle isn't available for this trip. Go back and choose another.">
+        <Button variant="secondary" onPress={() => router.back()}>
+          Choose another
+        </Button>
       </Notice>
     );
   }
 
   const fare = formatMoney(quote.fare_paise);
   const vehicleName = VEHICLES[quote.vehicle_type].name;
-  const parcelRules = rules.data?.parcel_rules;
+  const limits = limitsText(quote);
+  const valueCap = rules.data?.parcel_rules.value_cap_paise;
+  const ready = canConfirm(draft);
 
   return (
     <View className="flex-1 bg-canvas">
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
         <Toggle
           label="Sending or receiving"
           value={draft.mode}
@@ -176,22 +203,37 @@ export function ParcelReviewScreen() {
           onChange={setMode}
         />
 
-        <View className="gap-4 rounded-card border border-line bg-surface p-4">
-          <Text className="text-base font-extrabold text-text">Trip details</Text>
-          <EndRow side="pickup" end={draft.pickup} address={trip.pickup.address} onPress={() => edit("pickup")} />
-          <EndRow side="drop" end={draft.drop} address={trip.drop.address} onPress={() => edit("drop")} />
-          <View className="flex-row items-center justify-between gap-3 border-t border-line pt-3">
-            <View className="flex-1">
-              <Text className="text-sm font-bold text-text">{vehicleName}</Text>
-              <Text className="text-xs text-text-muted">{limitsText(quote)}</Text>
-            </View>
-            <Button size="sm" variant="ghost" onPress={() => router.back()}>
-              Change
-            </Button>
+        <Card className="gap-3">
+          <View className="flex-row items-center justify-between gap-3">
+            <Text className="text-base font-extrabold text-text">Trip details</Text>
+            <Pressable
+              accessibilityRole="link"
+              onPress={editRoute}
+              className="min-h-touch justify-center px-1 active:opacity-70"
+            >
+              <Text className="text-sm font-bold text-text-link">Edit route</Text>
+            </Pressable>
           </View>
-        </View>
+          <EndRow side="pickup" end={draft.pickup} address={trip.pickup.address} onPress={() => edit("pickup")} />
+          <View className="h-px bg-line" />
+          <EndRow side="drop" end={draft.drop} address={trip.drop.address} onPress={() => edit("drop")} />
+          <View className="h-px bg-line" />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${vehicleName}, ${limits}. Change vehicle`}
+            onPress={() => router.back()}
+            className="min-h-touch flex-row items-center gap-3 active:opacity-70"
+          >
+            <Image source={VEHICLE_ART[quote.vehicle_type]} contentFit="contain" style={{ width: 56, aspectRatio: ART_RATIO }} />
+            <View className="flex-1">
+              <Text className="text-base font-bold text-text">{vehicleName}</Text>
+              <Text className="text-sm text-text-muted">{limits}</Text>
+            </View>
+            <ChevronRight size={20} color={COLOR_TOKENS.textMuted} />
+          </Pressable>
+        </Card>
 
-        <View className="gap-3 rounded-card border border-line bg-surface p-4">
+        <Card className="gap-3">
           <Text className="text-base font-extrabold text-text">Who pays?</Text>
           <Toggle
             label="Who pays"
@@ -203,78 +245,84 @@ export function ParcelReviewScreen() {
             onChange={setPayer}
           />
           <Text className="text-sm text-text-muted">{payerLine(draft.payer, fare)}</Text>
-        </View>
+        </Card>
 
-        <View className="flex-row items-center gap-3 rounded-card border border-line bg-surface p-4">
+        <Card className="flex-row items-center gap-3">
           <View className="flex-1 gap-0.5">
             <Text className="text-base font-extrabold text-text">PIN confirmation</Text>
-            <Text className="text-sm text-text-muted">
-              Add peace of mind? Turn on to confirm delivery with a 4-digit PIN.
-            </Text>
+            <Text className="text-sm text-text-muted">Verify delivery with a 4-digit PIN.</Text>
           </View>
           <Switch
             accessibilityLabel="PIN confirmation"
             value={draft.pinRequired}
             onValueChange={setPinRequired}
-            trackColor={{ true: SIGNAL }}
+            trackColor={{ false: COLOR_TOKENS.line, true: COLOR_TOKENS.action }}
+            thumbColor={COLOR_TOKENS.white}
+            ios_backgroundColor={COLOR_TOKENS.line}
           />
-        </View>
+        </Card>
 
-        <View className="gap-1.5 rounded-card border border-line bg-surface p-4">
-          <Text className="text-base font-extrabold text-text">Package guidelines</Text>
-          {guidelineLimits(list, (type) => VEHICLES[type as keyof typeof VEHICLES]?.name ?? type).map((line) => (
-            <Text key={line} className="text-sm text-text">
-              {line}
-            </Text>
-          ))}
-          <Text className="text-sm text-text">
-            {parcelRules ? `${formatMoney(parcelRules.value_cap_paise)} or less in value` : "Value limit loading…"}
-          </Text>
-          <Text className="text-sm text-text">Securely sealed and ready for pickup</Text>
-          <Pressable accessibilityRole="link" onPress={() => setProhibitedOpen(true)} className="min-h-touch justify-center">
-            <Text className="text-sm font-semibold text-text-link">See prohibited items</Text>
+        <Card className="py-2">
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setGuideOpen(true)}
+            className="min-h-touch flex-row items-center gap-3 active:opacity-70"
+          >
+            <View className="h-9 w-9 items-center justify-center rounded-full bg-surface-sunken">
+              <Package size={19} color={COLOR_TOKENS.textMuted} />
+            </View>
+            <View className="flex-1">
+              <Text className="text-base font-bold text-text">Package guidelines</Text>
+              <Text className="text-sm text-text-muted">
+                {["Sealed", valueCap !== undefined ? `Up to ${formatMoney(valueCap)}` : null, "Prohibited items"]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={COLOR_TOKENS.textMuted} />
           </Pressable>
-        </View>
+        </Card>
       </ScrollView>
 
       <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="gap-2 border-t border-line bg-surface px-4 pt-3">
-        <Text className="text-xs text-text-muted">{AGREEMENT}</Text>
+        <Text className="text-center text-xs text-text-muted">
+          {ready ? AGREEMENT : "Add a valid name and phone for both contacts."}
+        </Text>
         {book.isError ? (
-          <Text accessibilityRole="alert" className="text-sm text-danger-text">
+          <Text accessibilityRole="alert" className="text-center text-sm text-danger-text">
             {errorText(book.error)}
           </Text>
         ) : null}
-        <Button size="lg" block disabled={!canConfirm(draft)} loading={book.isPending} onPress={() => book.mutate()}>
-          {`Confirm Pick up & Drop · ${fare}`}
+        <Button
+          variant="secondary"
+          size="xl"
+          block
+          className="rounded-2xl"
+          disabled={!ready}
+          loading={book.isPending}
+          onPress={() => book.mutate()}
+        >
+          {`Confirm parcel · ${fare}`}
         </Button>
       </View>
 
-      <Sheet open={prohibitedOpen} onOpenChange={setProhibitedOpen} title="Prohibited items" description="We can't carry these.">
-        {rules.isError ? (
-          <View className="items-center gap-3 py-4">
-            <Text className="text-center text-sm text-text-muted">{describeError(rules.error, "read").message}</Text>
-            <Button onPress={() => void rules.refetch()}>Try again</Button>
-          </View>
-        ) : parcelRules ? (
-          <View className="gap-2 py-2">
-            {parcelRules.prohibited_items.map((item) => (
-              <Text key={item} className="text-base text-text">
-                {`• ${item}`}
-              </Text>
-            ))}
-          </View>
-        ) : (
-          <ActivityIndicator color="#2563EB" />
-        )}
-      </Sheet>
+      <GuidelinesSheet
+        open={guideOpen}
+        onOpenChange={setGuideOpen}
+        availability={rules.data}
+        loading={rules.isPending}
+        error={rules.isError ? describeError(rules.error, "read").message : null}
+        onRetry={() => void rules.refetch()}
+      />
     </View>
   );
 }
 
-function Notice({ text, children }: { text: string; children: React.ReactNode }) {
+function Notice({ title, text, children }: { title?: string; text: string; children: ReactNode }) {
   return (
-    <View className="flex-1 items-center justify-center gap-4 bg-canvas px-6">
-      <Text className="text-center text-base text-text">{text}</Text>
+    <View className="flex-1 items-center justify-center gap-3 bg-canvas px-6">
+      {title ? <Text className="text-center text-lg font-extrabold text-text">{title}</Text> : null}
+      <Text className="text-center text-base text-text-muted">{text}</Text>
       {children}
     </View>
   );

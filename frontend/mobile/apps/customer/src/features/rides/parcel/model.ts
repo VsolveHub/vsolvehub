@@ -143,11 +143,11 @@ export function toRequest(draft: ParcelDraft): Schemas["ParcelRequestRequest"] {
   };
 }
 
-/** The line under Who pays?, with the fare the server priced (§5.2, item 4). */
+/** The line under Who pays?, with the fare the server priced (§5.2, item 4; the V3 preview's words). */
 export function payerLine(payer: Payer, fare: string): string {
   return payer === "SENDER"
-    ? `Sender pays ${fare} in cash or UPI to the captain at the pickup`
-    : `Receiver pays ${fare} in cash or UPI to the captain at the drop`;
+    ? `Sender pays at pickup · ${fare} by cash or UPI to the captain.`
+    : `Receiver pays at drop · ${fare} by cash or UPI to the captain.`;
 }
 
 /** "Up to 10 kg · 40 x 30 x 20 cm": the limits are the server's, shown as the server sends them. */
@@ -158,12 +158,12 @@ export function limitsText(limits: { max_weight_grams: number | null; size_label
   return `Up to ${weight} kg · ${limits.size_label}`;
 }
 
-/** Every vehicle's limits on one line each, for the Review screen's package guidelines. */
-export function guidelineLimits(
-  quotes: readonly { vehicle_type: string; max_weight_grams: number | null; size_label: string }[],
+/** Every vehicle's name beside its limits, one row each, for the package guidelines. */
+export function guidelineRows(
+  vehicles: readonly { vehicle_type: string; max_weight_grams: number | null; size_label: string }[],
   name: (type: string) => string,
-): string[] {
-  return quotes.map((quote) => `${name(quote.vehicle_type)}: ${limitsText(quote)}`);
+): { vehicle: string; limits: string }[] {
+  return vehicles.map((item) => ({ vehicle: name(item.vehicle_type), limits: limitsText(item) }));
 }
 
 export function meetLabel(meetAt: string): string {
@@ -173,6 +173,16 @@ export function meetLabel(meetAt: string): string {
 /** The building and unit on one line, leaving out whichever is blank. */
 export function placeLine(end: Pick<ParcelEnd, "building" | "unit">): string {
   return [end.building.trim(), end.unit.trim()].filter(Boolean).join(" · ");
+}
+
+/** One end's address, building, unit and note for the captain on one line, as Review lists it. */
+export function endLine(address: string, end: Pick<ParcelEnd, "building" | "unit" | "instructions">): string {
+  return [address.trim(), placeLine(end), end.instructions.trim()].filter(Boolean).join(" · ");
+}
+
+/** "Sender" at the pickup, "Receiver" at the drop: whoever booked it. */
+export function sideRole(side: Side): "Sender" | "Receiver" {
+  return side === "pickup" ? "Sender" : "Receiver";
 }
 
 // --- Tracking -------------------------------------------------------------------------------

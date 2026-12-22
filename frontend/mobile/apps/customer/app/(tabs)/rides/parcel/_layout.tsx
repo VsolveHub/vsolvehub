@@ -18,7 +18,8 @@ export default function ParcelLayout() {
       <Stack screenOptions={{ headerShown: true, headerTitle: "Pick up & Drop", headerBackTitle: "Back" }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="choose" options={{ headerTitle: "Choose vehicle" }} />
-        <Stack.Screen name="review" options={{ headerTitle: "Review" }} />
+        <Stack.Screen name="review" options={{ headerTitle: "Review parcel" }} />
+        {/* The screen names itself: Sender details or Receiver details. */}
         <Stack.Screen name="contact" options={{ headerTitle: "Details" }} />
       </Stack>
     </ParcelDraftProvider>

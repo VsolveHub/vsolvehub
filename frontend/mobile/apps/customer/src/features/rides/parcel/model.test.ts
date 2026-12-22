@@ -1,7 +1,8 @@
 import {
   canConfirm,
   emptyEnd,
-  guidelineLimits,
+  endLine,
+  guidelineRows,
   initialDraft,
   isEndComplete,
   isPhoneValid,
@@ -13,6 +14,7 @@ import {
   payerLine,
   placeLine,
   shareableCodes,
+  sideRole,
   tenDigits,
   toRequest,
   withEnd,
@@ -98,8 +100,8 @@ describe("who pays (D9)", () => {
   });
 
   it("says where the money is paid, with the server's fare", () => {
-    expect(payerLine("SENDER", "₹51")).toBe("Sender pays ₹51 in cash or UPI to the captain at the pickup");
-    expect(payerLine("RECEIVER", "₹51")).toBe("Receiver pays ₹51 in cash or UPI to the captain at the drop");
+    expect(payerLine("SENDER", "₹51")).toBe("Sender pays at pickup · ₹51 by cash or UPI to the captain.");
+    expect(payerLine("RECEIVER", "₹51")).toBe("Receiver pays at drop · ₹51 by cash or UPI to the captain.");
   });
 });
 
@@ -165,9 +167,9 @@ describe("limits and guidelines", () => {
       { vehicle_type: "AUTO", max_weight_grams: 50_000, size_label: "1.3 x 3.5 x 3.3 ft" },
     ];
 
-    expect(guidelineLimits(quotes, (type) => (type === "BIKE" ? "Bike" : "Auto"))).toEqual([
-      "Bike: Up to 10 kg · 40 x 30 x 20 cm",
-      "Auto: Up to 50 kg · 1.3 x 3.5 x 3.3 ft",
+    expect(guidelineRows(quotes, (type) => (type === "BIKE" ? "Bike" : "Auto"))).toEqual([
+      { vehicle: "Bike", limits: "Up to 10 kg · 40 x 30 x 20 cm" },
+      { vehicle: "Auto", limits: "Up to 50 kg · 1.3 x 3.5 x 3.3 ft" },
     ]);
   });
 
@@ -176,6 +178,15 @@ describe("limits and guidelines", () => {
     expect(meetLabel("CURB")).toBe("Meet at curb");
     expect(placeLine({ building: "Sky Towers", unit: "4B" })).toBe("Sky Towers · 4B");
     expect(placeLine({ building: "", unit: " 4B " })).toBe("4B");
+    expect(sideRole("pickup")).toBe("Sender");
+    expect(sideRole("drop")).toBe("Receiver");
+  });
+
+  it("puts one end's address, place and note on one line, leaving out blanks", () => {
+    expect(endLine("Hitec City", { building: " Green Villas ", unit: "", instructions: " Ring twice " })).toBe(
+      "Hitec City · Green Villas · Ring twice",
+    );
+    expect(endLine("Hitec City", { building: "", unit: "", instructions: "" })).toBe("Hitec City");
   });
 });
 

@@ -197,5 +197,7 @@ test("the package guidelines come from the server", async () => {
 
   await fireEvent.press(view.getByLabelText("Parcel"));
   await fireEvent.press(view.getByLabelText("Sending a parcel? View package guidelines"));
+  // The prohibited list opens on a tap inside the sheet, as in the preview.
+  await fireEvent.press(await view.findByText("Prohibited items"));
   await waitFor(() => expect(view.getByText("• Alcohol")).toBeTruthy());
 });
