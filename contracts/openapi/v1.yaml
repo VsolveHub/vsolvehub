@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.162.0
+  version: 1.163.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -27852,7 +27852,8 @@ paths:
         name: attached_bathroom
         schema:
           type: boolean
-        description: Only rooms with an attached bathroom.
+        description: 'true: only rooms with an attached bathroom. false: only rooms
+          with a shared one.'
       - in: query
         name: available_now
         schema:
@@ -27870,6 +27871,17 @@ paths:
           type: string
           format: date
         description: Move-out (the leaving day). Without it, free from move-in on.
+      - in: query
+        name: floor
+        schema:
+          type: string
+          enum:
+          - '1'
+          - '2'
+          - '3'
+          - 4plus
+          - ground
+        description: Only listings with a room on this floor.
       - in: query
         name: food
         schema:
@@ -27928,6 +27940,17 @@ paths:
         schema:
           type: string
       - in: query
+        name: radius_km
+        schema:
+          type: integer
+        description: 'With lat and lng: only listings this close, 1 to 25 km.'
+      - in: query
+        name: rules
+        schema:
+          type: string
+        description: 'Comma-separated: no_curfew, visitors, smoking, pets, alcohol,
+          security_guard. Listings that have not answered are left out.'
+      - in: query
         name: service
         schema:
           type: string
@@ -27935,6 +27958,7 @@ paths:
         name: sharing_count
         schema:
           type: integer
+        description: Guests to a room. 4 means four or more.
       - in: query
         name: sort
         schema:
@@ -27942,9 +27966,22 @@ paths:
         description: newest, price_asc, price_desc or rating_desc. With a place or
           Near Me, nearest first.
       - in: query
+        name: stay_length
+        schema:
+          type: string
+          enum:
+          - DAY
+          - LONG
+          - MONTH
+          - WEEK
+        description: How long the guest stays (LONG is 3 months). Keeps listings whose
+          minimum stay, counted in their own price period, fits.
+      - in: query
         name: tenant_preference
         schema:
           type: string
+        description: ANY, BACHELOR_MALE, BACHELOR_FEMALE, FAMILY, WORKING_PROFESSIONAL
+          or STUDENT. Also matches the gender and occupant a PG or hostel gives.
       tags:
       - stays
       security:

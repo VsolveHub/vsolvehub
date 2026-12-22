@@ -1,5 +1,11 @@
 # API Contract Changelog
 
+## 1.163.0 - Stays configuration lands on main (22 December 2026)
+
+- No new change of its own. The contract now also carries the Stays changes listed under
+  1.154.0 to 1.159.0 below (built on `stays-configuration-changes`, which held those numbers while
+  1.160.0 to 1.162.0 reached `main` first).
+
 ## 1.162.0 - Partner adds a PIN code (21 December 2026)
 
 - **Added** `GET /partner/area-pins/` (approved service partner): `areas` (`service_area_id`,
@@ -82,6 +88,72 @@ Operations:
   false it only says what would be created and writes nothing. Active cards a target already
   has are never overwritten; a repeat creates nothing. Each confirmed copy is recorded (who,
   when, from, to).
+
+## 1.159.0 - Stays: floors are picked from a fixed list (20 December 2026)
+
+- A room's floor and `PUT .../floors` accept only the listed floors: "Basement 2",
+  "Basement", "Lower ground floor", "Ground floor", "Upper ground floor", "1st floor" to
+  "50th floor", "Terrace". Older spellings of those ("Floor 1", "G") are still read as them;
+  any other name fails with `floor_invalid`. Free-text floor names are gone.
+- `managed_floors` is kept lowest first. Saved floors were mapped onto the list; names not
+  on it were cleared from their rooms.
+
+## 1.158.0 - Stays: no floors step; one spelling per floor (20 December 2026)
+
+- Partner apps no longer have a "Which floors have guest rooms?" step; each room's floor is
+  picked where the room is added. Adding or moving a room (`POST .../rooms`, unit create
+  with `room_floors`, room `PATCH` with `floor`) onto a floor the property does not list yet
+  adds it to `managed_floors` instead of failing with `floor_invalid`. `floor_invalid` now
+  means a name over 60 characters or more than 100 floors.
+- Floor names are stored in one spelling: "floor 1", "1 floor", "first floor", "1ST FLR" →
+  "1st floor"; "G"/"0" → "Ground floor"; "B1" → "Basement"; "roof top" → "Terrace"; other
+  names are trimmed and capitalised. `PUT .../floors` with two spellings of one floor fails
+  with `floor_duplicate`. Floors already saved were rewritten the same way.
+- A property created with `total_floors` lists "Ground floor", "1st floor", "2nd floor", ...
+
+## 1.157.0 - Stays: furnishing is a room question (20 December 2026)
+
+- Category `property_schema` no longer carries `furnishing` (nor requires it); it is asked by
+  each room configuration (`attributes.furnishing`: `Furnished`, `Semi-furnished`,
+  `Unfurnished`), so one building can list furnished and unfurnished flats.
+- `GET /api/v1/stays?furnishing=` matches a room's own answer; a place-wide answer saved
+  earlier covers only rooms that do not say. Those place answers were copied onto such rooms.
+- Withdraws 1.156.0's "place answer wins" rule; room furnishing is kept on save again.
+
+## 1.156.0 - Stays: hosts say which stays they accept (20 December 2026)
+
+- Host property `structured_fields` may hold `accepted_stays`: a non-empty list of distinct
+  `DAY`, `WEEK`, `MONTH`, `LONG`. Anything else is refused with `accepted_stays_invalid`. A
+  save that leaves it out keeps the saved answer, like the house rules.
+- `GET /api/v1/stays?stay_length=` keeps a listing that answered only if its `accepted_stays`
+  holds that length (and its minimum stay still fits). Listings that have not answered are
+  judged by minimum stay alone, as before.
+- Guests see "Stays accepted" among a property's highlights.
+- (Withdrawn in 1.157.0: furnishing is a room question.)
+
+## 1.155.0 - Stays search: rules, safety, stay length, radius, "without" choices (20 December 2026)
+
+- `GET /api/v1/stays`:
+  - `ac=false` keeps non-AC rooms and `food=false` stays without food; both were ignored before.
+  - `attached_bathroom=false` keeps rooms with a shared bathroom.
+  - `rules`: comma-separated `no_curfew`, `visitors`, `smoking`, `pets`, `alcohol`,
+    `security_guard`. Listings that have not answered are left out.
+  - `stay_length`: `DAY`, `WEEK`, `MONTH` or `LONG` (3 months). Keeps listings whose
+    `min_stay_nights`, counted in their own price period, fits.
+  - `radius_km`: with `lat` and `lng`, 1 to 25 km.
+- Property `structured_fields` take `curfew`, `visitors`, `smoking`, `pets`, `alcohol` and
+  `security_guard`, each true or false (`house_rule_invalid` otherwise). Guests see the answers
+  among the property's highlights.
+
+## 1.154.0 - Stays search: floor, "4+" sharing and students (20 December 2026)
+
+- `GET /api/v1/stays` takes `floor`: `ground`, `1`, `2`, `3` or `4plus`. It keeps listings with a
+  room on that floor, read from the floor names hosts give rooms ("Ground floor", "1st floor").
+  With `available_now`, the same room must be free.
+- `sharing_count=4` now means four or more guests to a room.
+- `tenant_preference` takes `STUDENT`. Every choice also reads the `gender` (Gents, Ladies,
+  Unisex) and `occupant` (Students, Working professionals) a PG or hostel gives, so "Ladies" no
+  longer shows a Gents PG. `FAMILY` leaves out PGs and hostels.
 
 ## 1.153.0 - Service detail: equipment per option; policy kinds CUSTOMER_PROVIDES and FAQ (20 December 2026)
 

@@ -35,6 +35,16 @@ import {
   type EditableDetailStep,
   type FlowStep,
 } from "./setup-status";
+import {
+  AcceptedStaysQuestion,
+  HouseRulesQuestions,
+  acceptedStaysFrom,
+  defaultAcceptedStays,
+  houseRulesFrom,
+  missingHouseRule,
+  type HouseRules,
+  type StayLengthKey,
+} from "./house-rules";
 import { amenitiesFrom, answersFrom, collectSchemaAnswers, schemaPropertyMap, splitBySize } from "./stay-form-helpers";
 import { StaySetupChrome, StayStepDock, StayStepPage } from "./stay-setup-chrome";
 
@@ -62,6 +72,9 @@ export type PropertyDraft = {
   pin: Pin | null;
   answers: Record<string, string>;
   tenantPreference: string;
+  houseRules: HouseRules;
+  /** The stays the host takes; null until they change the ones their type suggests. */
+  acceptedStays: StayLengthKey[] | null;
   amenities: Record<string, boolean>;
   customAmenities: string[];
   description: string;
@@ -105,6 +118,8 @@ function emptyDraft(location: string): PropertyDraft {
     pin: null,
     answers: {},
     tenantPreference: "ANY",
+    houseRules: {},
+    acceptedStays: null,
     amenities: {},
     customAmenities: [],
     description: "",
@@ -124,6 +139,8 @@ export function draftFrom(property: StayProperty, variant: StayTaxonomyVariant |
     pin: property.latitude && property.longitude ? { latitude: property.latitude, longitude: property.longitude } : null,
     answers: answersFrom(fields),
     tenantPreference: typeof fields.tenant_preference === "string" ? fields.tenant_preference : "ANY",
+    houseRules: houseRulesFrom(fields),
+    acceptedStays: acceptedStaysFrom(fields),
     amenities: amenitiesFrom(fields, variant?.amenity_options),
     customAmenities: propertyCustomAmenities(property),
     description: property.description ?? "",
@@ -133,6 +150,11 @@ export function draftFrom(property: StayProperty, variant: StayTaxonomyVariant |
 /** PG and hostel categories ask gender themselves, so they do not get "Who can stay here?". */
 function asksGender(variant: StayTaxonomyVariant | undefined): boolean {
   return "gender" in schemaPropertyMap(variant?.property_schema);
+}
+
+/** The stays the host takes: their own choice, or what their type suggests until they pick. */
+function acceptedStays(draft: PropertyDraft, variant: StayTaxonomyVariant | undefined): StayLengthKey[] {
+  return draft.acceptedStays ?? defaultAcceptedStays(variant?.price_period);
 }
 
 /** Everything the property stores in `structured_fields`, which the server replaces whole. */
@@ -146,7 +168,15 @@ function structuredFields(
   const tenant = !asksGender(variant) && draft.tenantPreference && draft.tenantPreference !== "ANY"
     ? { tenant_preference: draft.tenantPreference }
     : {};
-  return { values: { ...collected.values, ...draft.amenities, ...tenant } };
+  return {
+    values: {
+      ...collected.values,
+      ...draft.amenities,
+      ...tenant,
+      ...draft.houseRules,
+      accepted_stays: acceptedStays(draft, variant),
+    },
+  };
 }
 
 /** What stops a page from moving on, or null. */
@@ -164,7 +194,10 @@ function stepProblem(
   }
   if (step === "about") {
     const collected = collectSchemaAnswers(variant?.property_schema, draft.answers, t);
-    return "missing" in collected ? t("stays.property.chooseMissing", { field: collected.missing }) : null;
+    if ("missing" in collected) return t("stays.property.chooseMissing", { field: collected.missing });
+    if (acceptedStays(draft, variant).length === 0) return t("stays.property.stays.missing");
+    const rule = missingHouseRule(draft.houseRules, t);
+    return rule ? t("stays.property.rules.missing", { field: rule }) : null;
   }
   return null;
 }
@@ -293,6 +326,11 @@ function AboutPage({
           />
         </Field>
       ) : null}
+      <AcceptedStaysQuestion
+        value={acceptedStays(draft, variant)}
+        onChange={(next) => patch({ acceptedStays: next })}
+      />
+      <HouseRulesQuestions value={draft.houseRules} onChange={(houseRules) => patch({ houseRules })} />
     </div>
   );
 }
@@ -529,7 +567,7 @@ export function PropertyCreateFlow({
         ...(current ?? []).filter((p) => p.id !== created.id),
       ]);
       void qc.invalidateQueries({ queryKey: ["partner-stays"] });
-      router.push(stepPath(created.id, "floors"));
+      router.push(stepPath(created.id, "rooms"));
     },
     onError: (err: unknown) => setError(friendlyErrorMessage(err)),
   });

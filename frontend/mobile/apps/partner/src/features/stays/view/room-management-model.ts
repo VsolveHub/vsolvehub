@@ -236,7 +236,7 @@ export function copyName(source: StayUnit, units: StayUnit[]): string {
 }
 
 /** The extra facilities the server accepts; anything older is kept as the host's own words. */
-export const ROOM_FACILITIES = ["Work desk", "Wardrobe", "TV", "Geyser", "Kitchenette", "Mini fridge"];
+export const ROOM_FACILITIES = ["Work desk", "Wardrobe", "TV", "Kitchenette", "Mini fridge"];
 
 /** Older rooms stored "Attached bathroom"; configurations store "Attached" or "Shared". */
 export function configurationBathroom(value: unknown): "Attached" | "Shared" {
@@ -258,4 +258,65 @@ export function configurationPhotoSets(source?: StayUnit) {
   const looks = [...(source.looks ?? [])].sort((a, b) => a.display_order - b.display_order);
   const groups = looks.length ? looks : [{ id: source.id, name: "", media: source.media ?? [] }];
   return groups.map(({ id, name, media }) => ({ id, name, urls: media.map(m => m.url).filter(Boolean) }));
+}
+
+const ORDINAL_SUFFIX = ["th", "st", "nd", "rd"];
+function ordinal(n: number): string {
+  const tens = n % 100;
+  return `${n}${(tens >= 11 && tens <= 13) ? "th" : ORDINAL_SUFFIX[n % 10] ?? "th"}`;
+}
+
+/**
+ * Every floor a room can be on, lowest first: the same fixed list the server accepts
+ * (`backend/apps/stay/floors.py` FLOOR_NAMES). Floors are picked, never typed, so one floor is
+ * always spelled one way.
+ */
+export const ALL_FLOORS: readonly string[] = [
+  "Basement 2",
+  "Basement",
+  "Lower ground floor",
+  "Ground floor",
+  "Upper ground floor",
+  ...Array.from({ length: 50 }, (_, index) => `${ordinal(index + 1)} floor`),
+  "Terrace",
+];
+/** Floors shown before "More floors…": what most buildings have. */
+const COMMON_FLOORS = new Set(["Basement", "Ground floor", ...Array.from({ length: 10 }, (_, index) => `${ordinal(index + 1)} floor`), "Terrace"]);
+
+/**
+ * The floors to offer, in building order: the common ones plus any this property already uses
+ * (and the room's own), or every floor once the host asks for more.
+ */
+export function floorChoices(managed: readonly string[] | null | undefined, current = "", showAll = false): string[] {
+  if (showAll) return [...ALL_FLOORS];
+  const used = new Set([...(managed ?? []), current]);
+  return ALL_FLOORS.filter((floor) => COMMON_FLOORS.has(floor) || used.has(floor));
+}
+
+/** Whether "More floors…" would show anything new. */
+export function hasMoreFloors(managed: readonly string[] | null | undefined, current = ""): boolean {
+  return floorChoices(managed, current).length < ALL_FLOORS.length;
+}
+
+/** "Not assigned": rooms saved without a floor. */
+export const NO_FLOOR = "__none__";
+
+/**
+ * The floor tabs over the Rooms page: every floor that has rooms, lowest first, with its room
+ * count; "No floor" last when some rooms have none. Tapping one shows only that floor's rooms.
+ */
+export function floorTabs(units: readonly StayUnit[]): { floor: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const room of units.flatMap((unit) => unit.rooms ?? [])) {
+    const floor = room.floor || NO_FLOOR;
+    counts.set(floor, (counts.get(floor) ?? 0) + 1);
+  }
+  const order = (floor: string) => (floor === NO_FLOOR ? ALL_FLOORS.length + 1 : ALL_FLOORS.indexOf(floor) === -1 ? ALL_FLOORS.length : ALL_FLOORS.indexOf(floor));
+  return [...counts].map(([floor, count]) => ({ floor, count })).sort((a, b) => order(a.floor) - order(b.floor));
+}
+
+
+/** A new room's floor until the host picks another: the property's first floor, else ground. */
+export function defaultRoomFloor(managed: readonly string[] | null | undefined): string {
+  return managed?.[0] ?? "Ground floor";
 }

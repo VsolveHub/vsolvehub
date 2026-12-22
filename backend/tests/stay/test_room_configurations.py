@@ -139,10 +139,28 @@ def test_invalid_floor_rolls_back_room_rename(world, inventory):
     room = root.rooms.get()
     with pytest.raises(StayStateError, match="floor"):
         update_room_details(
-            room=room, host=world["host"], changes={"number": "renamed", "floor": "Unknown"}
+            room=room, host=world["host"], changes={"number": "renamed", "floor": "F" * 61}
         )
     room.refresh_from_db()
     assert room.number == "101"
+
+
+@pytest.mark.django_db
+def test_a_rooms_new_floor_joins_the_property_floors(world, inventory):
+    prop, root = inventory
+    room = root.rooms.get()
+    before = list(Property.objects.get(id=prop.id).managed_floors)
+
+    update_room_details(room=room, host=world["host"], changes={"floor": "  Terrace "})
+    room.refresh_from_db()
+    assert room.floor == "Terrace"
+    assert Property.objects.get(id=prop.id).managed_floors == [*before, "Terrace"]
+
+    # A floor already listed keeps its spelling and is not added twice.
+    update_room_details(room=room, host=world["host"], changes={"floor": "terrace"})
+    room.refresh_from_db()
+    assert room.floor == "Terrace"
+    assert Property.objects.get(id=prop.id).managed_floors == [*before, "Terrace"]
 
 
 @pytest.mark.django_db
@@ -265,7 +283,7 @@ def test_room_moves_to_another_configuration_of_its_type(world, inventory):
     moved = update_room_details(room=room, host=world["host"], changes={"unit_id": ac.id})
     assert moved.unit_id == ac.id
     assert moved.look.unit_id == ac.id
-    assert moved.number == "101" and moved.floor == "Ground"
+    assert moved.number == "101" and moved.floor == "Ground floor"
     root.refresh_from_db()
     ac.refresh_from_db()
     assert (root.quantity, root.is_active) == (0, False)

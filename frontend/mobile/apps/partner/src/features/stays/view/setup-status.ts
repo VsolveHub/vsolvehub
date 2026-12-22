@@ -4,8 +4,9 @@
 export const DETAIL_STEPS = ["type", "name", "about", "amenities", "photos"] as const;
 export type DetailStep = (typeof DETAIL_STEPS)[number];
 
-/** Every page of listing a property, in order: what "Step n of 9" counts. */
-export const FLOW_STEPS = [...DETAIL_STEPS, "floors", "rooms", "visits", "review"] as const;
+/** Every page of listing a property, in order: what "Step n of 8" counts. Each room is put on
+ * its floor in the rooms step, so floors have no page of their own. */
+export const FLOW_STEPS = [...DETAIL_STEPS, "rooms", "visits", "review"] as const;
 export type FlowStep = (typeof FLOW_STEPS)[number];
 
 export const FLOW_STEP_LABEL: Record<FlowStep, string> = {
@@ -14,7 +15,6 @@ export const FLOW_STEP_LABEL: Record<FlowStep, string> = {
   about: "stays.setup.step.about",
   amenities: "stays.setup.step.amenities",
   photos: "stays.setup.step.photos",
-  floors: "stays.setup.step.floors",
   rooms: "stays.setup.step.rooms",
   visits: "stays.setup.step.visits",
   review: "stays.setup.step.publish",
@@ -30,7 +30,7 @@ type SetupData = {
 };
 
 /** A page of a saved property's setup. Its type has none: it is fixed. */
-export const SAVED_STEPS = ["name", "about", "amenities", "photos", "floors", "rooms", "visits", "review"] as const;
+export const SAVED_STEPS = ["name", "about", "amenities", "photos", "rooms", "visits", "review"] as const;
 export type SavedStep = (typeof SAVED_STEPS)[number];
 
 export function stepPath(propertyId: string, step: SavedStep | "done"): string {
@@ -38,16 +38,13 @@ export function stepPath(propertyId: string, step: SavedStep | "done"): string {
 }
 
 /** Where "Finish setup" lands: the first thing a guest would still miss. Visits are optional. */
-export function firstOpenStep(property: SetupData): "floors" | "rooms" | "review" {
-  if (!(property.managed_floors ?? []).length) return "floors";
+export function firstOpenStep(property: SetupData): "rooms" | "review" {
   return (property.units ?? []).some((unit) => (unit.rooms ?? []).length > 0) ? "review" : "rooms";
 }
 
 /** Which pages of a saved property are finished, for the step list. */
 export function savedStepDone(property: SetupData, step: FlowStep): boolean {
   switch (step) {
-    case "floors":
-      return (property.managed_floors ?? []).length > 0;
     case "rooms":
       return (property.units ?? []).some((unit) => (unit.rooms ?? []).length > 0);
     case "visits":

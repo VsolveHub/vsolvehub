@@ -28,6 +28,7 @@ from apps.partners.capabilities import has_approved_application, is_approved_sta
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 from apps.stay import inventory
 from apps.stay.exceptions import StayStateError as StayStateError  # noqa: PLC0414 (re-export)
+from apps.stay.floors import ordinal
 from apps.stay.models import (
     Property,
     PropertyMedia,
@@ -71,7 +72,43 @@ logger = logging.getLogger(__name__)
 
 _MAX_STAY_REVIEW_RATING = 5
 _AC_YES = ("AC", True)
+_AC_NO = ("Non AC", "Non-AC", False)
 _FOOD_YES = ("Food included", True)
+_FOOD_NO = ("Without food", False)
+_BATHROOM_ATTACHED = ("Attached", "Attached bathroom")
+_BATHROOM_SHARED = ("Shared", "Shared bathroom")
+
+#: House rules and safety every host answers yes or no, stored as true or false.
+HOUSE_RULES: tuple[tuple[str, str], ...] = (
+    ("curfew", "Gate closing time (curfew)"),
+    ("visitors", "Visitors allowed"),
+    ("smoking", "Smoking allowed"),
+    ("pets", "Pets allowed"),
+    ("alcohol", "Alcohol allowed"),
+    ("security_guard", "Security guard"),
+)
+_HOUSE_RULE_KEYS = frozenset(key for key, _label in HOUSE_RULES)
+#: How long a guest means to stay, in days, for the "Stay duration" filter.
+_STAY_LENGTH_DAYS = {"DAY": 1, "WEEK": 7, "MONTH": 30, "LONG": 90}
+#: The stay lengths a host takes, as guests read them. Stored as ``accepted_stays``.
+STAY_LENGTH_LABELS: dict[str, str] = {
+    "DAY": "Daily",
+    "WEEK": "Weekly",
+    "MONTH": "Monthly",
+    "LONG": "3+ months",
+}
+ACCEPTED_STAYS_KEY = "accepted_stays"
+#: Answers asked on one page only, kept when a save from any other screen leaves them out.
+_KEPT_ANSWER_KEYS = _HOUSE_RULE_KEYS | {ACCEPTED_STAYS_KEY}
+#: The guest's rule filters, as the answer each one needs.
+_RULE_FILTERS: dict[str, tuple[str, bool]] = {
+    "no_curfew": ("curfew", False),
+    "visitors": ("visitors", True),
+    "smoking": ("smoking", True),
+    "pets": ("pets", True),
+    "alcohol": ("alcohol", True),
+    "security_guard": ("security_guard", True),
+}
 #: The words hosts use for furnishing, by the filter a guest picks.
 _FURNISHING_VALUES: dict[str, tuple[str, ...]] = {
     "furnished": ("Furnished", "Fully furnished"),
@@ -373,6 +410,9 @@ ROOM_ATTRIBUTE_KEYS = ("ac", "bathroom")
 #: asking for them again on the property would be the same question twice. ``layout`` is one of
 #: them: a building can have both 1 BHK and 2 BHK flats.
 ROOM_DESCRIBED_KEYS = ("occupancy", "sharing", "room_type", "layout")
+#: Asked by the room configuration itself, with its own choices, so never on the property:
+#: one building can have furnished and unfurnished flats.
+ROOM_CONFIGURED_KEYS = ("furnishing",)
 
 #: How a stay type's rooms are let, which decides the one number a host gives per room:
 #: - ``SHARED``: guests rent a bed, so the host says how many people share the room
@@ -429,6 +469,21 @@ def _validate_amenity_answers(fields: dict[str, Any], property_schema: dict[str,
     for key in _AMENITY_KEYS:
         if key in fields and key not in asked and not isinstance(fields[key], bool):
             raise StayStateError(f"Amenity '{key}' must be true or false.", code="amenity_invalid")
+    for key in _HOUSE_RULE_KEYS:
+        if key in fields and key not in asked and not isinstance(fields[key], bool):
+            raise StayStateError(f"'{key}' must be yes or no.", code="house_rule_invalid")
+    if ACCEPTED_STAYS_KEY in fields:
+        stays = fields[ACCEPTED_STAYS_KEY]
+        if (
+            not isinstance(stays, list)
+            or not stays
+            or len(set(stays)) != len(stays)
+            or any(stay not in STAY_LENGTH_LABELS for stay in stays)
+        ):
+            raise StayStateError(
+                "Pick at least one of Daily, Weekly, Monthly or 3+ months.",
+                code="accepted_stays_invalid",
+            )
 
 
 def property_amenities(prop: Property) -> list[dict[str, str]]:
@@ -458,6 +513,40 @@ def property_highlights(prop: Property, property_schema: dict[str, Any]) -> list
             continue
         label = _HIGHLIGHT_LABELS.get(key) or key.replace("_", " ").capitalize()
         rows.append({"label": label, "value": str(value)})
+    stays = fields.get(ACCEPTED_STAYS_KEY)
+    if isinstance(stays, list) and stays:
+        rows.append(
+            {
+                "label": "Stays accepted",
+                "value": ", ".join(
+                    label for code, label in STAY_LENGTH_LABELS.items() if code in stays
+                ),
+            }
+        )
+    rows.extend(house_rule_rows(fields, asked))
+    return rows
+
+
+def house_rule_rows(fields: dict[str, Any], asked: dict[str, Any]) -> list[dict[str, str]]:
+    """The host's house rules and safety answers, as guests read them."""
+    rows: list[dict[str, str]] = []
+    for key, label in HOUSE_RULES:
+        value = fields.get(key)
+        if key in asked or not isinstance(value, bool):
+            continue
+        if key == "curfew":
+            rows.append(
+                {"label": "Curfew", "value": "Gate closes at night" if value else "No curfew"}
+            )
+        elif key == "security_guard":
+            rows.append({"label": label, "value": "Yes" if value else "No"})
+        else:
+            rows.append(
+                {
+                    "label": label.removesuffix(" allowed"),
+                    "value": "Allowed" if value else "Not allowed",
+                }
+            )
     return rows
 
 
@@ -526,7 +615,7 @@ def split_stay_schema(
     props = props if isinstance(props, dict) else {}
     required = schema.get("required")
     required = required if isinstance(required, list) else []
-    moved = set(ROOM_ATTRIBUTE_KEYS) | set(ROOM_DESCRIBED_KEYS)
+    moved = set(ROOM_ATTRIBUTE_KEYS) | set(ROOM_DESCRIBED_KEYS) | set(ROOM_CONFIGURED_KEYS)
     property_schema = {
         **schema,
         "properties": {key: value for key, value in props.items() if key not in moved},
@@ -684,7 +773,10 @@ def create_property(
         # Asked once, when the owner first publishes; later properties carry the same answer.
         contact_consent_at=host_contact_consent(host),
         structured_fields=fields,
-        managed_floors=["Ground floor", *[f"Floor {index}" for index in range(1, total_floors)]]
+        managed_floors=[
+            "Ground floor",
+            *[f"{ordinal(index)} floor" for index in range(1, total_floors)],
+        ]
         if total_floors
         else [],
         cancellation_policy_text=cancellation_policy_text,
@@ -1124,7 +1216,15 @@ def update_property_ad(  # noqa: PLR0912
         property_schema, _room_schema, _names = split_stay_schema(config.property_schema)
         _validate_against(property_schema, structured_fields, label="structured fields")
         _validate_amenity_answers(structured_fields, property_schema)
+        # House rules and accepted stays are asked on one page only; a save from any other
+        # screen (or an older app) that leaves them out keeps the answers already given.
+        kept_rules = {
+            key: value
+            for key, value in (prop.structured_fields or {}).items()
+            if key in _KEPT_ANSWER_KEYS and key not in structured_fields
+        }
         prop.structured_fields = {
+            **kept_rules,
             **structured_fields,
             **(
                 {"stay_platform": prop.structured_fields["stay_platform"]}
@@ -1946,6 +2046,76 @@ def respond_enquiry(
     return enquiry
 
 
+#: A guest's sharing choice at or above this means "this many or more" ("4+").
+SHARING_OR_MORE = 4
+
+#: Floor choices a guest can pick, as patterns over the floor names hosts give rooms
+#: ("Ground floor", "1st floor", "3", "First floor"). `\\y` is a Postgres word boundary.
+_FLOOR_PATTERNS: dict[str, str] = {
+    "ground": r"^\s*(ground|g|0)\y",
+    "1": r"^\s*(1(st)?|first)\y",
+    "2": r"^\s*(2(nd)?|second)\y",
+    "3": r"^\s*(3(rd)?|third)\y",
+    "4plus": (
+        r"^\s*([4-9]|[1-9][0-9]+)(st|nd|rd|th)?\y"
+        r"|^\s*(fourth|fifth|sixth|seventh|eighth|ninth|tenth)\y"
+    ),
+}
+
+
+def _room_answer(key: str, values: tuple[Any, ...]) -> models.Q:
+    """A room's own answer is one of `values`, or it gives none and the property's is."""
+    return models.Q(**{f"attributes__{key}__in": values}) | (
+        models.Q(**{f"property__structured_fields__{key}__in": values})
+        & ~models.Q(attributes__has_key=key)
+    )
+
+
+def _field_is_not(key: str, value: str) -> models.Q:
+    """The property's answer for `key` is anything but `value`, or it has none."""
+    field = f"structured_fields__{key}"
+    return (
+        ~models.Q(structured_fields__has_key=key)
+        | models.Q(**{f"{field}__isnull": True})
+        | ~models.Q(**{f"{field}__iexact": value})
+    )
+
+
+def _tenant_match(pref: str) -> models.Q:
+    """Listings open to this kind of guest.
+
+    Most stay types store who may stay as `tenant_preference`. PGs and hostels ask it
+    themselves instead: `gender` (Gents, Ladies or Unisex) and `occupant` (Students or Working
+    professionals). A listing that says nothing is open to everyone.
+    """
+    says = models.Q(structured_fields__has_key="tenant_preference") & ~models.Q(
+        structured_fields__tenant_preference__isnull=True
+    )
+    open_to = {
+        "BACHELOR_MALE": ("BACHELOR_MALE", "ANY"),
+        "BACHELOR_FEMALE": ("BACHELOR_FEMALE", "ANY"),
+        "FAMILY": ("FAMILY", "ANY"),
+        "WORKING_PROFESSIONAL": ("WORKING_PROFESSIONAL", "ANY"),
+        # Students are bachelors; a listing for single men or women takes them too.
+        "STUDENT": ("STUDENT", "BACHELOR_MALE", "BACHELOR_FEMALE", "ANY"),
+    }.get(pref, (pref, "ANY"))
+    tenant_ok = ~says
+    for value in open_to:
+        tenant_ok |= models.Q(structured_fields__tenant_preference__iexact=value)
+    if pref == "BACHELOR_MALE":
+        return tenant_ok & _field_is_not("gender", "Ladies")
+    if pref == "BACHELOR_FEMALE":
+        return tenant_ok & _field_is_not("gender", "Gents")
+    if pref == "FAMILY":
+        # A PG or hostel lets beds to single guests, not homes to families.
+        return tenant_ok & ~models.Q(structured_fields__has_key="gender")
+    if pref == "STUDENT":
+        return tenant_ok & _field_is_not("occupant", "Working professionals")
+    if pref == "WORKING_PROFESSIONAL":
+        return tenant_ok & _field_is_not("occupant", "Students")
+    return tenant_ok
+
+
 def public_properties(  # noqa: PLR0912, PLR0915
     *,
     query: str = "",
@@ -1960,11 +2130,15 @@ def public_properties(  # noqa: PLR0912, PLR0915
     tenant_preference: str = "",
     layout: str = "",
     furnishing: str = "",
-    attached_bathroom: bool = False,
+    attached_bathroom: bool | None = None,
     amenities: tuple[str, ...] = (),
     available_now: bool = False,
+    floor: str = "",
+    rules: tuple[str, ...] = (),
+    stay_length: str = "",
     sort: str = "newest",
     near: Point | None = None,
+    radius_km: int | None = None,
     limit: int | None = None,
     offset: int = 0,
     require_available: bool = True,
@@ -1979,11 +2153,24 @@ def public_properties(  # noqa: PLR0912, PLR0915
     """
     rooms = Unit.objects.filter(property=models.OuterRef("pk"), is_active=True)
     if sharing_count is not None:
-        rooms = rooms.filter(sharing_count=sharing_count)
-    if attached_bathroom:
-        rooms = rooms.filter(attributes__bathroom="Attached")
+        # The last choice a guest sees is "4+": four or more to a room.
+        if sharing_count >= SHARING_OR_MORE:
+            rooms = rooms.filter(sharing_count__gte=sharing_count)
+        else:
+            rooms = rooms.filter(sharing_count=sharing_count)
+    if attached_bathroom is not None:
+        rooms = rooms.filter(
+            attributes__bathroom__in=_BATHROOM_ATTACHED if attached_bathroom else _BATHROOM_SHARED
+        )
+    floor_pattern = _FLOOR_PATTERNS.get(floor.strip().lower()) if floor else None
+    # One room must be both free and on the floor asked for, so both go in one filter.
+    room_match: dict[str, Any] = {}
     if available_now:
-        rooms = rooms.filter(rooms__status=Room.Status.AVAILABLE)
+        room_match["rooms__status"] = Room.Status.AVAILABLE
+    if floor_pattern is not None:
+        room_match["rooms__floor__iregex"] = floor_pattern
+    if room_match:
+        rooms = rooms.filter(**room_match)
     # Without dates nothing is filtered by bookings: a room booked today may be free next
     # month. With a move-in (and optional move-out) only types with a room or bed free then.
     if check_in is not None:
@@ -1992,22 +2179,10 @@ def public_properties(  # noqa: PLR0912, PLR0915
     # A property-level answer applies to every room that does not state its own: a room that
     # says "Non AC" is not made AC by the building's answer. Otherwise a room must match the
     # requested features itself, together with price, sharing and availability.
-    if has_ac is True:
-        rooms = rooms.filter(
-            models.Q(attributes__ac__in=_AC_YES)
-            | (
-                models.Q(property__structured_fields__ac__in=_AC_YES)
-                & ~models.Q(attributes__has_key="ac")
-            )
-        )
-    if food_included is True:
-        rooms = rooms.filter(
-            models.Q(attributes__food__in=_FOOD_YES)
-            | (
-                models.Q(property__structured_fields__food__in=_FOOD_YES)
-                & ~models.Q(attributes__has_key="food")
-            )
-        )
+    if has_ac is not None:
+        rooms = rooms.filter(_room_answer("ac", _AC_YES if has_ac else _AC_NO))
+    if food_included is not None:
+        rooms = rooms.filter(_room_answer("food", _FOOD_YES if food_included else _FOOD_NO))
     if layout:
         rooms = rooms.filter(
             models.Q(property__structured_fields__layout__iexact=layout.strip())
@@ -2016,6 +2191,8 @@ def public_properties(  # noqa: PLR0912, PLR0915
         )
     if furnishing:
         wanted = _FURNISHING_VALUES.get(furnishing.strip().lower(), ())
+        # Each room's own answer counts; a place-wide answer saved before furnishing became a
+        # room question covers only rooms that do not say.
         rooms = rooms.filter(
             models.Q(attributes__furnishing__in=wanted)
             | (
@@ -2035,11 +2212,12 @@ def public_properties(  # noqa: PLR0912, PLR0915
     match_rooms = any(
         (
             sharing_count is not None,
-            attached_bathroom,
+            attached_bathroom is not None,
             available_now,
+            floor_pattern is not None,
             check_in is not None,
-            has_ac is True,
-            food_included is True,
+            has_ac is not None,
+            food_included is not None,
             layout,
             furnishing,
         )
@@ -2112,6 +2290,7 @@ def public_properties(  # noqa: PLR0912, PLR0915
             longitude="longitude",
             place_name=location,
             area_only=True,
+            radius_km=radius_km,
         )
     elif location:
         qs = qs.filter(location_text__icontains=location.strip())
@@ -2128,16 +2307,33 @@ def public_properties(  # noqa: PLR0912, PLR0915
         today = timezone.localdate()
         qs = qs.filter(models.Q(available_from__isnull=True) | models.Q(available_from__lte=today))
     if tenant_preference and tenant_preference.strip().upper() not in ("", "ANY", "ALL"):
-        pref = tenant_preference.strip().upper()
-        qs = qs.filter(
-            models.Q(structured_fields__tenant_preference=pref)
-            | models.Q(structured_fields__tenant_preference__iexact=pref)
-            | models.Q(structured_fields__tenant_preference="ANY")
-            | models.Q(structured_fields__tenant_preference__iexact="ANY")
-            | models.Q(structured_fields__tenant_preference__isnull=True)
-            | ~models.Q(structured_fields__has_key="tenant_preference")
-        )
+        qs = qs.filter(_tenant_match(tenant_preference.strip().upper()))
+    # A listing that has not answered a rule yet is left out: it may not keep it.
+    for rule in rules:
+        if rule in _RULE_FILTERS:
+            key, wanted = _RULE_FILTERS[rule]
+            qs = qs.filter(**{f"structured_fields__{key}": wanted})
     qs = with_priority(with_featured(with_starting_price(qs)))
+    length = stay_length.strip().upper()
+    days = _STAY_LENGTH_DAYS.get(length)
+    if days is not None:
+        # The host says which stays they take. A listing that has not said yet is judged by
+        # its minimum stay alone, so nobody drops out of results before answering.
+        accepted = f"structured_fields__{ACCEPTED_STAYS_KEY}"
+        qs = qs.filter(
+            models.Q(**{f"{accepted}__contains": [length]})
+            | ~models.Q(structured_fields__has_key=ACCEPTED_STAYS_KEY)
+        )
+        # The minimum stay counts in the listing's own period: months for a monthly PG, nights
+        # for a hotel. Keep listings whose minimum fits within the guest's stay.
+        qs = qs.filter(
+            models.Q(starting_period="MONTH", min_stay_nights__lte=days // 30)
+            | models.Q(starting_period="WEEK", min_stay_nights__lte=days // 7)
+            | (
+                ~models.Q(starting_period__in=("MONTH", "WEEK"))
+                & models.Q(min_stay_nights__lte=days)
+            )
+        )
     if not match_rooms:
         qs = qs.filter(**price_filters)
     if sort in ("price_asc", "price_desc"):

@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.162.0)
- * Checksum: fee7b3890217f5e2
+ * Source:   contracts/openapi/v1.yaml (version 1.163.0)
+ * Checksum: 39616d4bdf77443e
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -53716,7 +53716,7 @@ export interface operations {
                 ac?: boolean;
                 /** @description Comma-separated: wifi, parking, lift, power_backup, laundry, ... */
                 amenities?: string;
-                /** @description Only rooms with an attached bathroom. */
+                /** @description true: only rooms with an attached bathroom. false: only rooms with a shared one. */
                 attached_bathroom?: boolean;
                 /** @description Only listings with a free room that can be moved into today. */
                 available_now?: boolean;
@@ -53724,6 +53724,8 @@ export interface operations {
                 check_in?: string;
                 /** @description Move-out (the leaving day). Without it, free from move-in on. */
                 check_out?: string;
+                /** @description Only listings with a room on this floor. */
+                floor?: "1" | "2" | "3" | "4plus" | "ground";
                 food?: boolean;
                 furnishing?: "furnished" | "semi" | "unfurnished";
                 /** @description Searched point. Send with `lng`: results are listings within 25 km, nearest first, with `distance_km` set. */
@@ -53738,10 +53740,18 @@ export interface operations {
                 offset?: number;
                 price_period?: string;
                 q?: string;
+                /** @description With lat and lng: only listings this close, 1 to 25 km. */
+                radius_km?: number;
+                /** @description Comma-separated: no_curfew, visitors, smoking, pets, alcohol, security_guard. Listings that have not answered are left out. */
+                rules?: string;
                 service?: string;
+                /** @description Guests to a room. 4 means four or more. */
                 sharing_count?: number;
                 /** @description newest, price_asc, price_desc or rating_desc. With a place or Near Me, nearest first. */
                 sort?: string;
+                /** @description How long the guest stays (LONG is 3 months). Keeps listings whose minimum stay, counted in their own price period, fits. */
+                stay_length?: "DAY" | "LONG" | "MONTH" | "WEEK";
+                /** @description ANY, BACHELOR_MALE, BACHELOR_FEMALE, FAMILY, WORKING_PROFESSIONAL or STUDENT. Also matches the gender and occupant a PG or hostel gives. */
                 tenant_preference?: string;
             };
             header?: never;

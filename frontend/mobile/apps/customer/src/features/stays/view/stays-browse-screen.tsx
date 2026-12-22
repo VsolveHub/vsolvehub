@@ -221,8 +221,8 @@ export function StaysBrowseScreen() {
     (appliedQuery.trim() ? 1 : 0) +
     (appliedPlace.name.trim() || appliedPlace.latitude !== null ? 1 : 0) +
     (selectedServiceSlug ? 1 : 0) +
-    (filterAc === true ? 1 : 0) +
-    (filterFood === true ? 1 : 0) +
+    (filterAc !== undefined ? 1 : 0) +
+    (filterFood !== undefined ? 1 : 0) +
     (tenantPreference ? 1 : 0) +
     (minPrice !== undefined || maxPrice !== undefined ? 1 : 0);
 
@@ -282,6 +282,8 @@ export function StaysBrowseScreen() {
           selectedServiceSlug={selectedServiceSlug}
           onSelectServiceSlug={setSelectedServiceSlug}
           filterAc={filterAc}
+          onAcChange={setFilterAc}
+          onFoodChange={setFilterFood}
           onToggleAc={() =>
             setFilterAc((prev) => (prev === true ? undefined : true))
           }

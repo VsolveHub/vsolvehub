@@ -80,10 +80,10 @@ beforeEach(() => {
 });
 
 describe("listing setup in the step frame", () => {
-  it("goes back from floors to the saved photos page", async () => {
+  it("has no floors page: an old link to it opens the rooms step, which goes back to photos", async () => {
     const client = renderSetup("floors");
-    expect(await screen.findByText("Step 6 of 9")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Which floors have guest rooms?" })).toBeInTheDocument();
+    expect(await screen.findByText("Step 6 of 8")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Which floors have guest rooms?" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]!);
     expect(router.push).toHaveBeenCalledWith("/stays/properties/property-1/setup?step=photos", { scroll: true });
@@ -92,7 +92,7 @@ describe("listing setup in the step frame", () => {
 
   it("opens the name page with the saved answers, and leaves for Stays home from there", async () => {
     const client = renderSetup("name");
-    expect(await screen.findByText("Step 2 of 9")).toBeInTheDocument();
+    expect(await screen.findByText("Step 2 of 8")).toBeInTheDocument();
     expect(await screen.findByRole("textbox", { name: /Property name/ })).toHaveValue("Lake View");
 
     // The type is fixed once saved, so there is no page before this one to go back to.

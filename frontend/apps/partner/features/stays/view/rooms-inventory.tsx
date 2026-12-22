@@ -4,16 +4,16 @@ import { ConfigurationActions } from "./configuration-actions";
 import { ConfigurationStartDialog } from "./configuration-start-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { useT, Badge, Button, Card, Field, Input, Select, Sheet, WholePhoto, formatMoney } from "@vsolve/ui";
+import { useT, Badge, Button, Card, ChoiceChips, Field, Input, Select, Sheet, WholePhoto, formatMoney } from "@vsolve/ui";
 import { Check, ChevronDown, ChevronUp, Layers3, MoreHorizontal, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { RoomBookingLines } from "./room-booking-lines";
 import { AddBookingDialog } from "./stay-bookings-list";
 import { addPartnerStayRooms, byRoomNumber, partnerStayRoomAction, periodKey, setPartnerStayFloors, unitPrices, updatePartnerStayRoom, type StayProperty, type StayRoom, type StaySpace, type StayUnit } from "../queries";
-import { MAX_ROOMS_PER_ENTRY, configName, configurationErrorMessage, configurationFacilities, matchingRooms, parseRoomNumbers, roomGroups, RoomNumberError } from "./room-management-model";
+import { MAX_ROOMS_PER_ENTRY, configName, defaultRoomFloor, floorChoices, hasMoreFloors, configurationErrorMessage, configurationFacilities, matchingRooms, parseRoomNumbers, roomGroups, RoomNumberError } from "./room-management-model";
 import { roomsPath } from "./rooms-workspace";
 
 export function RoomsInventory({ property, spaces, query, status, floor, groupBy, onAdd }: { property: StayProperty; spaces: StaySpace[]; query: string; status: string; floor: string; groupBy: string; onAdd: (rootId: string, unitId?: string) => void }) {
@@ -119,26 +119,39 @@ function roomsOnFloor(property: StayProperty, floor: string): number {
  */
 export function FloorPicker({ property, floors, onChange, busy = false }: { property: StayProperty; floors: string[]; onChange: (next: string[]) => void; busy?: boolean }) {
   const t = useT();
-  const [custom, setCustom] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState("");
-  const choices = [...new Set(["Ground floor", "1st floor", "2nd floor", "3rd floor", "4th floor", "5th floor", ...floors])];
+  const choices = floorChoices(floors, "", showAll);
   function toggle(name: string) {
     const count = roomsOnFloor(property, name);
     if (floors.includes(name) && count > 0) return setError(t("stays.floors.hasRooms", { floor: name, count }));
     setError("");
     onChange(floors.includes(name) ? floors.filter((f) => f !== name) : [...floors, name]);
   }
-  function addCustom() {
-    const name = custom.trim().replace(/\s+/g, " ");
-    if (!name) return setError(t("stays.floors.nameMissing"));
-    if (floors.some((f) => f.toLocaleLowerCase() === name.toLocaleLowerCase())) return setError(t("stays.floors.duplicate"));
-    setCustom(""); setError(""); onChange([...floors, name]);
-  }
   return <div className="space-y-5">
-    <div className="flex flex-wrap gap-2">{choices.map((name) => { const on = floors.includes(name); const count = roomsOnFloor(property, name); return <button key={name} type="button" aria-pressed={on} disabled={busy} onClick={() => toggle(name)} className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition ${on ? "border-selected bg-selected-surface text-navy-700" : "border-line bg-surface text-text-secondary hover:border-selected"}`}>{on ? <Check className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}{name}{on && count > 0 ? <span className="rounded-full bg-surface px-2 text-xs font-bold text-text-muted">{t("stays.floors.roomCount", { count })}</span> : null}</button>; })}</div>
-    <div className="flex gap-2"><Input aria-label={t("stays.rooms.addAnotherFloor55")} placeholder={t("stays.floors.otherPlaceholder")} value={custom} maxLength={60} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} /><Button variant="outline" className="shrink-0" disabled={busy} onClick={addCustom}>{t("stays.rooms.add57")}</Button></div>
+    <div className="flex flex-wrap gap-2">{choices.map((name) => { const on = floors.includes(name); const count = roomsOnFloor(property, name); return <button key={name} type="button" aria-pressed={on} disabled={busy} onClick={() => toggle(name)} className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition ${on ? "border-selected bg-selected-surface text-navy-700" : "border-line bg-surface text-text-secondary hover:border-selected"}`}>{on ? <Check className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}{name}{on && count > 0 ? <span className="rounded-full bg-surface px-2 text-xs font-bold text-text-muted">{t("stays.floors.roomCount", { count })}</span> : null}</button>; })}
+      {!showAll && hasMoreFloors(floors) ? <button type="button" disabled={busy} onClick={() => setShowAll(true)} className="inline-flex min-h-11 items-center rounded-full border border-dashed border-line px-4 text-sm font-semibold text-text-link">{t("stays.floors.moreFloors")}</button> : null}
+    </div>
     {error ? <p role="alert" className="text-sm text-danger-text">{error}</p> : null}
   </div>;
+}
+
+const MORE_FLOORS = "__more__";
+
+/**
+ * One room's floor, picked from the fixed list (never typed): the common floors and any the
+ * property already uses, then every floor after "More floors…". A floor the property does not
+ * list yet joins it when the room is saved, so there is no separate floors step.
+ */
+export function RoomFloorChoice({ property, value, onChange, allowNone = false }: { property: StayProperty; value: string; onChange: (floor: string) => void; allowNone?: boolean }) {
+  const t = useT();
+  const [showAll, setShowAll] = useState(false);
+  const options = [
+    ...(allowNone ? [{ value: "", label: t("stays.floors.none") }] : []),
+    ...floorChoices(property.managed_floors, value, showAll).map((floor) => ({ value: floor, label: floor })),
+    ...(!showAll && hasMoreFloors(property.managed_floors, value) ? [{ value: MORE_FLOORS, label: t("stays.floors.moreFloors") }] : []),
+  ];
+  return <ChoiceChips name={`room-floor-${useId()}`} appearance="pill" label={t("stays.rooms.floor37")} options={options} value={value} onChange={(next) => (next === MORE_FLOORS ? setShowAll(true) : onChange(next))} />;
 }
 
 export function FloorManager({ property, open, onOpenChange }: { property: StayProperty; open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -160,9 +173,8 @@ export function RoomEditor({ property, rootId, initialUnitId, editing, onClose }
   const [id, setId] = useState(editing?.unit.id ?? (returning ? search.get("configuration") || rootId : options.some((u) => u.id === initialUnitId) ? initialUnitId! : rootId));
   const [number, setNumber] = useState(editing?.room.number ?? (returning ? search.get("number") ?? "" : ""));
   // New rooms always sit on a floor; an older room may still have none, so an edit keeps that.
-  const [floor, setFloor] = useState(editing ? (editing.room.floor ?? "") : (returning ? search.get("floor") : "") || (property.managed_floors?.[0] ?? ""));
+  const [floor, setFloor] = useState(editing ? (editing.room.floor ?? "") : (returning ? search.get("floor") : "") || defaultRoomFloor(property.managed_floors));
   const [lookId, setLookId] = useState(editing?.room.look ?? "");
-  const [floorsOpen, setFloorsOpen] = useState(false);
   const [error, setError] = useState("");
   const selected = options.find((u) => u.id === id) ?? options[0];
   // A new entry may name several rooms ("101-105, 110"); an edit renames exactly one.
@@ -184,5 +196,5 @@ export function RoomEditor({ property, rootId, initialUnitId, editing, onClose }
     setError("");
     mutation.mutate(numbers);
   }
-  return <><Sheet side="end" open={!floorsOpen} onOpenChange={(open) => !open && !floorsOpen && onClose()} title={editing ? t("stays.roomsAdd.editTitle") : t("stays.roomsAdd.title")} description={`${selected.name} · ${property.title}`} footer={<><Button variant="ghost" onClick={onClose}>{t("stays.rooms.cancel2")}</Button><Button disabled={mutation.isPending} onClick={save}>{editing ? t("stays.roomsAdd.save") : t("stays.roomsAdd.add")}</Button></>}><div className="space-y-6"><div className="grid gap-5 sm:grid-cols-2"><Field descriptionPlacement="after" label={editing ? t("stays.rooms.roomNumber59") : t("stays.roomsAdd.numbersLabel")} required description={editing ? t("stays.rooms.visibleOnlyToYou60") : t("stays.roomsAdd.numbersHint")}><Input value={number} maxLength={editing ? 40 : 400} placeholder={editing ? t("stays.rooms.eg10561") : "101-105, 110"} onChange={(e) => setNumber(e.target.value)} /></Field><Field descriptionPlacement="after" label={t("stays.rooms.floor37")}><Select value={floor} onChange={(e) => e.target.value === "__add__" ? setFloorsOpen(true) : setFloor(e.target.value)}>{editing ? <option value="">{t("stays.floors.none")}</option> : !floor ? <option value="" disabled>{t("stays.roomsAdd.floorMissing")}</option> : null}{(property.managed_floors ?? []).map((f) => <option key={f}>{f}</option>)}<option value="__add__">+ {t("stays.rooms.manageFloors53")}</option></Select></Field></div>{(!editing || options.length > 1) && <fieldset><legend className="mb-3 text-sm font-semibold text-navy-900">{t("stays.rooms.chooseAConfiguration62")}</legend><div className="space-y-3">{options.map((u) => <label key={u.id} className={`flex cursor-pointer items-start gap-3 rounded-control border p-4 ${id === u.id ? "border-selected bg-selected-surface" : "border-line bg-surface"}`}><input type="radio" name="room-configuration" className="mt-1 accent-current" checked={id === u.id} onChange={() => { setId(u.id); setLookId(""); }} /><div><strong className="text-sm font-semibold text-navy-900">{configName(u)}</strong><p className="mt-1 text-xs leading-relaxed text-text-secondary">{configurationFacilities(u).join(" · ")}</p><p className="mt-2 text-sm font-semibold text-navy-900">{unitPrices(u, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(periodKey(price.period))}`).join(" · ")}</p></div></label>)}</div>{!editing && <Link className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-control border border-dashed border-line-strong text-sm text-text-link" href={`${roomsPath(property.id)}/new?roomType=${rootId}&number=${encodeURIComponent(number)}&floor=${encodeURIComponent(floor)}`}><Plus className="size-4" />{t("stays.setup.rooms.addType")}</Link>}</fieldset>}{(selected.looks?.length ?? 0) > 1 && (!editing || id === editing.unit.id) && <Field descriptionPlacement="after" label={t("stays.rooms.roomPhotos48")}><Select value={lookId || selected.looks?.[0]?.id} onChange={(e) => setLookId(e.target.value)}>{selected.looks?.map((l) => <option key={l.id} value={l.id}>{l.name || t("stays.looks.main")}</option>)}</Select></Field>}<p className="rounded-control border border-line bg-canvas p-4 text-sm leading-relaxed text-text-secondary">{configName(selected)} · {unitPrices(selected, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(periodKey(price.period))}`).join(" · ")}</p>{(error || mutation.isError) && <p role="alert" className="text-sm text-danger-text">{error || configurationErrorMessage(mutation.error)}</p>}</div></Sheet><FloorManager property={property} open={floorsOpen} onOpenChange={setFloorsOpen} /></>;
+  return <><Sheet side="end" open onOpenChange={(open) => !open && onClose()} title={editing ? t("stays.roomsAdd.editTitle") : t("stays.roomsAdd.title")} description={`${selected.name} · ${property.title}`} footer={<><Button variant="ghost" onClick={onClose}>{t("stays.rooms.cancel2")}</Button><Button disabled={mutation.isPending} onClick={save}>{editing ? t("stays.roomsAdd.save") : t("stays.roomsAdd.add")}</Button></>}><div className="space-y-6"><div className="grid gap-5"><Field descriptionPlacement="after" label={editing ? t("stays.rooms.roomNumber59") : t("stays.roomsAdd.numbersLabel")} required description={editing ? t("stays.rooms.visibleOnlyToYou60") : t("stays.roomsAdd.numbersHint")}><Input value={number} maxLength={editing ? 40 : 400} placeholder={editing ? t("stays.rooms.eg10561") : "101-105, 110"} onChange={(e) => setNumber(e.target.value)} /></Field><Field descriptionPlacement="after" label={t("stays.rooms.floor37")}><RoomFloorChoice property={property} value={floor} onChange={setFloor} allowNone={!!editing} /></Field></div>{(!editing || options.length > 1) && <fieldset><legend className="mb-3 text-sm font-semibold text-navy-900">{t("stays.rooms.chooseAConfiguration62")}</legend><div className="space-y-3">{options.map((u) => <label key={u.id} className={`flex cursor-pointer items-start gap-3 rounded-control border p-4 ${id === u.id ? "border-selected bg-selected-surface" : "border-line bg-surface"}`}><input type="radio" name="room-configuration" className="mt-1 accent-current" checked={id === u.id} onChange={() => { setId(u.id); setLookId(""); }} /><div><strong className="text-sm font-semibold text-navy-900">{configName(u)}</strong><p className="mt-1 text-xs leading-relaxed text-text-secondary">{configurationFacilities(u).join(" · ")}</p><p className="mt-2 text-sm font-semibold text-navy-900">{unitPrices(u, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(periodKey(price.period))}`).join(" · ")}</p></div></label>)}</div>{!editing && <Link className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-control border border-dashed border-line-strong text-sm text-text-link" href={`${roomsPath(property.id)}/new?roomType=${rootId}&number=${encodeURIComponent(number)}&floor=${encodeURIComponent(floor)}`}><Plus className="size-4" />{t("stays.setup.rooms.addType")}</Link>}</fieldset>}{(selected.looks?.length ?? 0) > 1 && (!editing || id === editing.unit.id) && <Field descriptionPlacement="after" label={t("stays.rooms.roomPhotos48")}><Select value={lookId || selected.looks?.[0]?.id} onChange={(e) => setLookId(e.target.value)}>{selected.looks?.map((l) => <option key={l.id} value={l.id}>{l.name || t("stays.looks.main")}</option>)}</Select></Field>}<p className="rounded-control border border-line bg-canvas p-4 text-sm leading-relaxed text-text-secondary">{configName(selected)} · {unitPrices(selected, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(periodKey(price.period))}`).join(" · ")}</p>{(error || mutation.isError) && <p role="alert" className="text-sm text-danger-text">{error || configurationErrorMessage(mutation.error)}</p>}</div></Sheet></>;
 }

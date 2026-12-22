@@ -49,10 +49,9 @@ function whatsappHref(phone: string): string {
   return `https://wa.me/${phone.replace(/[^\d]/g, "")}`;
 }
 
-/** "₹99 + ₹17.82 GST (18%)": what the price is made of, shown before paying. */
-export function gstLine(price: { base_paise: number; gst_paise: number; gst_rate_bps: number }): string {
-  return `${formatPaise(price.base_paise)} + ${formatPaise(price.gst_paise)} GST (${price.gst_rate_bps / 100}%)`;
-}
+import { gstLine } from "../model";
+
+export { gstLine };
 
 /**
  * The owner's details. Guests see who the owner is, their number and the exact address only

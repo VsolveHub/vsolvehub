@@ -107,7 +107,7 @@ describe("StaySidebarFilters", () => {
     await fireEvent.press(getByText("Meals Included"));
     expect(props.onToggleFood).toHaveBeenCalledTimes(1);
 
-    await fireEvent.press(getByText("Ladies"));
+    await fireEvent.press(getByText("Women"));
     expect(props.onSelectTenantPreference).toHaveBeenCalledWith("BACHELOR_FEMALE");
 
     await fireEvent.press(getByText("PG"));

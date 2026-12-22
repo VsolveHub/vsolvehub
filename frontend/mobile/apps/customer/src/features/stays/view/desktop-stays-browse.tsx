@@ -5,14 +5,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { ArrowLeft, ArrowRight, Building2, Check, ChevronDown, Coffee, FileCheck2, Heart, Layers, MapPin, Search, ShieldCheck, Star, Users, Wind } from "lucide-react-native";
+import { ArrowLeft, ArrowRight, Building2, Check, ChevronDown, FileCheck2, Heart, Layers, MapPin, Search, ShieldCheck, Star, Users, Wind } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { PlaceFilter } from "@/features/browse/place-filter";
 import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
-import { EMPTY_PLACE, placeKey, placeQuery, type PlaceFilterValue } from "@/features/browse/nearby";
+import { EMPTY_PLACE, hasPoint, placeKey, placeQuery, type PlaceFilterValue } from "@/features/browse/nearby";
 
 import { pricePeriodOf, roomOccupancyLabel, startingPriceText, stayLengthLabel, type StayPropertySummary } from "../model";
 import { fetchStays, fetchStayTaxonomy } from "../queries";
@@ -22,10 +22,11 @@ import { getAmenityIcon } from "./amenity-icon";
 
 const TENANT_OPTIONS = [
   { value: "", label: "Anyone" },
-  { value: "BACHELOR_MALE", label: "Bachelor (M)" },
-  { value: "BACHELOR_FEMALE", label: "Ladies" },
+  { value: "BACHELOR_MALE", label: "Men" },
+  { value: "BACHELOR_FEMALE", label: "Women" },
   { value: "FAMILY", label: "Family" },
-  { value: "WORKING_PROFESSIONAL", label: "Professional" },
+  { value: "WORKING_PROFESSIONAL", label: "Working professionals" },
+  { value: "STUDENT", label: "Students" },
 ] as const;
 
 const SORT_OPTIONS = [
@@ -351,24 +352,6 @@ export function DesktopStaysBrowse() {
                 </Text>
               </Pressable>
 
-              {/* Meals Included */}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Meals Included"
-                onPress={() => setFilterFood((prev) => (prev ? undefined : true))}
-                className={`flex-row items-center gap-1.5 rounded-full px-4 py-2 transition cursor-pointer ${
-                  filterFood
-                    ? "bg-[#EA580C] shadow-sm"
-                    : "bg-white border border-[#EAE8E4] hover:border-slate-400"
-                }`}
-              >
-                <Coffee size={14} color={filterFood ? "#ffffff" : "#475569"} />
-                <Text
-                  className={`text-xs font-bold ${filterFood ? "text-white" : "text-[#475569]"}`}
-                >
-                  Meals Included
-                </Text>
-              </Pressable>
 
               {/* Price Range Chip */}
               <Pressable
@@ -395,7 +378,15 @@ export function DesktopStaysBrowse() {
               </Pressable>
             </View>
 
-            <ExtraFilters extras={extras} onChange={setExtras}/>
+            <ExtraFilters
+              extras={extras}
+              onChange={setExtras}
+              ac={filterAc}
+              onAcChange={setFilterAc}
+              food={filterFood}
+              onFoodChange={setFilterFood}
+              showDistance={hasPoint(appliedPlace)}
+            />
             <View className="flex-row flex-wrap items-center gap-2">
               <Text className="text-[11px] font-bold uppercase tracking-wider text-[#8C827A] mr-1">
                 FOR

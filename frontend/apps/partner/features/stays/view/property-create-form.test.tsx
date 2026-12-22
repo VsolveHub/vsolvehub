@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,31 @@ vi.mock("next/navigation", () => ({
   useRouter: () => router,
 }));
 vi.mock("@/features/location/view/find-on-map", () => ({ FindOnMap: () => null }));
+const RULE_QUESTIONS = [
+  "Is there a gate closing time (curfew)?",
+  "Are visitors allowed?",
+  "Is smoking allowed?",
+  "Are pets allowed?",
+  "Is alcohol allowed?",
+  "Is there a security guard?",
+];
+const group = (name: string | RegExp) => within(screen.getByRole("radiogroup", { name }));
+/** Answers every house rule: pets and the guard yes, the rest no. */
+function answerHouseRules() {
+  for (const question of RULE_QUESTIONS) {
+    const yes = question.includes("pets") || question.includes("guard");
+    fireEvent.click(group(question).getByRole("radio", { name: yes ? "Yes" : "No" }));
+  }
+}
+const RULE_ANSWERS = {
+  curfew: false,
+  visitors: false,
+  smoking: false,
+  pets: true,
+  alcohol: false,
+  security_guard: true,
+};
+
 vi.mock("@/features/stays/queries", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/stays/queries")>();
   return { ...actual, createPartnerStayProperty: vi.fn(), updatePartnerStayProperty: vi.fn() };
@@ -72,7 +97,7 @@ describe("adding a property, one page at a time", () => {
       <PropertyCreateFlow propertyTypes={propertyTypes} defaultLocation="Hyderabad" exitHref="/stays" />,
     );
 
-    expect(screen.getByText("Step 1 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 8")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What are you listing?" })).toBeInTheDocument();
     // One Back in the header, one in the bottom bar.
     expect(screen.getAllByRole("button", { name: "Back" })).toHaveLength(2);
@@ -80,26 +105,40 @@ describe("adding a property, one page at a time", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Apartments" }));
     fireEvent.click(continueButton());
 
-    expect(screen.getByText("Step 2 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 8")).toBeInTheDocument();
     expect(window.location.search).toBe("?step=name");
     fireEvent.change(screen.getByRole("textbox", { name: /Property name/ }), { target: { value: "Lake View" } });
     fireEvent.click(continueButton());
 
     expect(screen.getByRole("heading", { name: "About the place" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "No" }));
+    fireEvent.click(group(/Parking/).getByRole("radio", { name: "No" }));
     fireEvent.click(screen.getByRole("radio", { name: "Semi-furnished" }));
+    // The house rules must all be answered before moving on.
+    fireEvent.click(continueButton());
+    expect(screen.getByRole("heading", { name: "About the place" })).toBeInTheDocument();
+    expect(screen.getByText(/Is there a gate closing time/, { selector: "[role=alert], p, div" })).toBeTruthy();
+    answerHouseRules();
+    // A monthly type comes with monthly and long stays ticked; the host takes weekly too, and
+    // unticking every stay holds the page.
+    const stays = within(screen.getByRole("group", { name: "Which stays do you accept?" }));
+    expect(stays.getByRole("button", { name: "Monthly" })).toHaveAttribute("aria-pressed", "true");
+    for (const name of ["Monthly", "3+ months"]) fireEvent.click(stays.getByRole("button", { name }));
+    fireEvent.click(continueButton());
+    expect(screen.getByText("Pick at least one stay length you accept.", { selector: "[role=alert], p, div" })).toBeTruthy();
+    for (const name of ["Weekly", "Monthly", "3+ months"]) fireEvent.click(stays.getByRole("button", { name }));
     fireEvent.click(continueButton());
 
     expect(screen.getByRole("heading", { name: "What's there?" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: "WiFi" }));
     fireEvent.click(continueButton());
 
-    expect(screen.getByText("Step 5 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 5 of 8")).toBeInTheDocument();
     expect(screen.getByText("Optional · Up to 8 photos · 10 MB each")).toBeInTheDocument();
 
     fireEvent.click(dockBack());
     fireEvent.click(dockBack());
-    expect(screen.getByRole("radio", { name: "No" })).toBeChecked();
+    expect(group(/Parking/).getByRole("radio", { name: "No" })).toBeChecked();
+    expect(group("Are pets allowed?").getByRole("radio", { name: "Yes" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Semi-furnished" })).toBeChecked();
     fireEvent.click(continueButton());
     expect(screen.getByRole("checkbox", { name: "WiFi" })).toBeChecked();
@@ -110,7 +149,13 @@ describe("adding a property, one page at a time", () => {
       variant_id: "apartment",
       title: "Lake View",
       location_text: "Hyderabad",
-      structured_fields: { parking: false, furnishing: "Semi furnished", wifi: true },
+      structured_fields: {
+        parking: false,
+        furnishing: "Semi furnished",
+        wifi: true,
+        ...RULE_ANSWERS,
+        accepted_stays: ["WEEK", "MONTH", "LONG"],
+      },
       image_urls: [],
     })));
     client.clear();
@@ -125,7 +170,7 @@ describe("adding a property, one page at a time", () => {
     fireEvent.click(continueButton());
 
     expect(screen.getByRole("alert")).toHaveTextContent("Give your property a name guests will recognise.");
-    expect(screen.getByText("Step 2 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 8")).toBeInTheDocument();
   });
 
   it("leaves for where the host came from when they go back from the first page", () => {
@@ -142,11 +187,11 @@ describe("adding a property, one page at a time", () => {
     );
     fireEvent.click(screen.getByRole("radio", { name: "Apartments" }));
     fireEvent.click(continueButton());
-    expect(screen.getByText("Step 2 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 8")).toBeInTheDocument();
 
     window.history.replaceState(null, "", "/stays/new?step=type");
     fireEvent(window, new PopStateEvent("popstate"));
-    expect(screen.getByText("Step 1 of 9")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 8")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Apartments" })).toBeChecked();
   });
 });
@@ -174,14 +219,26 @@ describe("editing a saved property's page", () => {
       <PropertyDetailsEditor property={saved} variant={propertyTypes[0]!.variant} step="about" onBack={vi.fn()} onSaved={onSaved} />,
     );
 
-    expect(screen.getByRole("radio", { name: "Yes" })).toBeChecked();
+    expect(group(/Parking/).getByRole("radio", { name: "Yes" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Family" })).toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: "No" }));
+    fireEvent.click(group(/Parking/).getByRole("radio", { name: "No" }));
+    // A property saved before house rules were asked must answer them now.
+    fireEvent.click(screen.getByRole("button", { name: "Save & continue" }));
+    expect(update).not.toHaveBeenCalled();
+    answerHouseRules();
     fireEvent.click(screen.getByRole("button", { name: "Save & continue" }));
 
     // The server replaces these answers whole, so the amenity and tenant answers go too.
     await waitFor(() => expect(update).toHaveBeenCalledWith("property-1", {
-      structured_fields: { parking: false, furnishing: "Fully furnished", wifi: true, tenant_preference: "FAMILY" },
+      structured_fields: {
+        parking: false,
+        furnishing: "Fully furnished",
+        wifi: true,
+        tenant_preference: "FAMILY",
+        ...RULE_ANSWERS,
+        // Not answered before, so the stays its type suggests are saved once confirmed.
+        accepted_stays: ["MONTH", "LONG"],
+      },
     }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     client.clear();

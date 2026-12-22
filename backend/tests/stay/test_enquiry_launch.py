@@ -186,7 +186,7 @@ def test_floor_removal_reports_floor_and_count(world, inventory):
     )
     assert result.status_code == 400
     assert result.data["error"]["code"] == "floor_has_rooms"
-    assert result.data["error"]["details"] == {"floor": "Ground", "room_count": 2}
+    assert result.data["error"]["details"] == {"floor": "Ground floor", "room_count": 2}
     assert (
         client.put(
             f"/api/v1/partner/stays/properties/{prop.id}/floors",

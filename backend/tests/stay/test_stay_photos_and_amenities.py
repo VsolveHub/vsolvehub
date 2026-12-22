@@ -262,7 +262,8 @@ def test_detail_shows_highlights_amenities_and_who_can_review(world):
     before = guest.get(f"/api/v1/stays/{prop.id}")
     assert before.status_code == status.HTTP_200_OK
     assert {"label": "For", "value": "Ladies"} in before.data["highlights"]
-    assert {"label": "Furnishing", "value": "Semi furnished"} in before.data["highlights"]
+    # Furnishing is a room question now, so a place-wide answer is not a place highlight.
+    assert not any(row["label"] == "Furnishing" for row in before.data["highlights"])
     assert {"key": "wifi", "label": "WiFi"} in before.data["amenities"]
     assert before.data["can_review"] is False  # no confirmed stay yet
 
@@ -275,7 +276,7 @@ def test_detail_shows_highlights_amenities_and_who_can_review(world):
     assert customer_can_review(customer=world["other"], prop=prop) is False
 
 
-def test_apartment_layout_is_set_per_unit_not_asked_for_the_building():
+def test_apartment_layout_and_furnishing_are_set_per_unit_not_asked_for_the_building():
     schema = {
         "type": "object",
         "required": ["layout", "furnishing"],
@@ -285,6 +286,6 @@ def test_apartment_layout_is_set_per_unit_not_asked_for_the_building():
         },
     }
     property_schema, _room, names = split_stay_schema(schema)
-    assert list(property_schema["properties"]) == ["furnishing"]
-    assert property_schema["required"] == ["furnishing"]
+    assert property_schema["properties"] == {}
+    assert property_schema["required"] == []
     assert names == ["1 BHK", "2 BHK"]

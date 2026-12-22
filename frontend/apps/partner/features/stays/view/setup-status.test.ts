@@ -21,8 +21,9 @@ const property = (floors: string[], roomsPerType: number[]) =>
   }) as unknown as StayProperty;
 
 describe("firstOpenStep", () => {
-  it("starts at floors when the property has none", () => {
-    expect(firstOpenStep(property([], [2]))).toBe("floors");
+  it("needs no floors first: a property with rooms but no floor list is ready to check", () => {
+    expect(firstOpenStep(property([], [2]))).toBe("review");
+    expect(firstOpenStep(property([], []))).toBe("rooms");
   });
 
   it("asks for rooms when room types exist but hold no room", () => {
@@ -35,19 +36,20 @@ describe("firstOpenStep", () => {
   });
 });
 
-describe("the nine pages of listing a property", () => {
+describe("the eight pages of listing a property", () => {
   it("counts the property's own pages first, then the setup pages", () => {
-    expect(FLOW_STEPS).toEqual(["type", "name", "about", "amenities", "photos", "floors", "rooms", "visits", "review"]);
+    // No floors page: each room is put on its floor in the rooms step.
+    expect(FLOW_STEPS).toEqual(["type", "name", "about", "amenities", "photos", "rooms", "visits", "review"]);
     expect(flowPosition("type")).toBe(1);
-    expect(flowPosition("floors")).toBe(6);
-    expect(flowPosition("review")).toBe(9);
+    expect(flowPosition("rooms")).toBe(6);
+    expect(flowPosition("review")).toBe(8);
   });
 
-  it("steps back from floors to the photos page, and nowhere before the type", () => {
-    expect(previousFlowStep("floors")).toBe("photos");
+  it("steps back from rooms to the photos page, and nowhere before the type", () => {
+    expect(previousFlowStep("rooms")).toBe("photos");
     expect(previousFlowStep("name")).toBe("type");
     expect(previousFlowStep("type")).toBeNull();
-    expect(nextFlowStep("photos")).toBe("floors");
+    expect(nextFlowStep("photos")).toBe("rooms");
     expect(nextFlowStep("review")).toBeNull();
   });
 
@@ -59,7 +61,6 @@ describe("the nine pages of listing a property", () => {
   it("ticks a saved property's pages by what it holds", () => {
     const draft = { ...property([], []), visit_slots: [], visits_enabled: true, moderation_status: "DRAFT" } as StayProperty;
     expect(savedStepDone(draft, "photos")).toBe(true);
-    expect(savedStepDone(draft, "floors")).toBe(false);
     expect(savedStepDone(draft, "rooms")).toBe(false);
     expect(savedStepDone(draft, "visits")).toBe(false);
     expect(savedStepDone(draft, "review")).toBe(false);
@@ -70,7 +71,6 @@ describe("the nine pages of listing a property", () => {
       visits_enabled: false,
       moderation_status: "PENDING",
     } as unknown as StayProperty;
-    expect(savedStepDone(ready, "floors")).toBe(true);
     expect(savedStepDone(ready, "rooms")).toBe(true);
     // Turning visits off is an answer too.
     expect(savedStepDone(ready, "visits")).toBe(true);

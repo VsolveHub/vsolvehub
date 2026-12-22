@@ -47,7 +47,18 @@ it("asks one thing per page and sends the property on the last one", async () =>
   // The category's required question holds the page until answered.
   await fireEvent.press(screen.getByText("Continue"));
   expect(screen.getByRole("alert")).toBeTruthy();
-  await fireEvent.press(screen.getByText("Yes"));
+  await fireEvent.press(screen.getAllByText("Yes")[0]!);
+  // So do the six house-rule questions below it: food first, then curfew ... security guard.
+  await fireEvent.press(screen.getByText("Continue"));
+  expect(screen.getByRole("alert")).toBeTruthy();
+  expect(screen.getByText("Is there a security guard?")).toBeTruthy();
+  for (let index = 1; index <= 6; index += 1) {
+    await fireEvent.press(screen.getAllByText(index === 4 ? "Yes" : "No")[index]!);
+  }
+  // The stays this type usually takes come ticked; the host adds daily stays too, and
+  // unticking them all would hold the page.
+  expect(screen.getByRole("checkbox", { name: "Monthly" }).props.accessibilityState).toMatchObject({ checked: true });
+  await fireEvent.press(screen.getByRole("checkbox", { name: "Daily" }));
   await fireEvent.press(screen.getByText("Continue"));
 
   await fireEvent.press(screen.getByText("WiFi"));
@@ -58,10 +69,20 @@ it("asks one thing per page and sends the property on the last one", async () =>
     variant_id: "variant-1",
     title: "Lakeview Hostel",
     location_text: "Gachibowli, Hyderabad",
-    structured_fields: { food: true, wifi_available: true },
+    structured_fields: {
+      food: true,
+      wifi_available: true,
+      curfew: false,
+      visitors: false,
+      smoking: false,
+      pets: true,
+      alcohol: false,
+      security_guard: false,
+      accepted_stays: ["DAY", "MONTH", "LONG"],
+    },
     image_urls: [],
     custom_amenities: [],
     pin: null,
   })));
-  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/stays/properties/new-property/setup?step=floors"));
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/stays/properties/new-property/setup?step=rooms"));
 });
