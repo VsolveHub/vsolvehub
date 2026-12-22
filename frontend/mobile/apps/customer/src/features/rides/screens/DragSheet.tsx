@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, PanResponder, View, useWindowDimensions } from "react-native";
 
-/** Collapsed: the handle, a vehicle or two and the Book button. The map above stays in view. */
-export const SHEET_COLLAPSED = 260;
-const EXPANDED_SHARE = 0.62;
+/**
+ * Collapsed: the handle, the route line, two vehicles and the Book button, as the preview's sheet.
+ * The map above stays in view.
+ */
+export const SHEET_COLLAPSED = 340;
+const EXPANDED_SHARE = 0.75;
 const FLICK = 0.5;
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
