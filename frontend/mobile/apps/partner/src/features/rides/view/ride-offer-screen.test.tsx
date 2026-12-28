@@ -27,6 +27,10 @@ const OFFER = {
 const mockCancelAlert = jest.fn();
 jest.mock("@/features/job-alerts/native", () => ({ cancelJobAlert: (key: string) => mockCancelAlert(key) }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn() }) }));
+jest.mock("react-native-maps", () => {
+  const { View } = jest.requireActual("react-native");
+  return { __esModule: true, default: View, Marker: View, Polyline: View };
+});
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -209,7 +213,7 @@ test("a rental offer says what it is, and that there is no drop", async () => {
 
   const view = await renderOffer();
 
-  expect(view.getByText("RENTAL 4 h")).toBeTruthy();
+  expect(view.getByText("Rental")).toBeTruthy();
   expect(view.getByText("Pickup only · 4 h / 40 km")).toBeTruthy();
   expect(view.getByText("4 h · 40 km")).toBeTruthy();
 });
@@ -225,7 +229,7 @@ test("an outstation round trip booked for later says when", async () => {
 
   const view = await renderOffer();
 
-  expect(view.getByText("OUTSTATION · ROUND TRIP · Sat 6:00 AM")).toBeTruthy();
+  expect(view.getByText("Outstation · Round trip · Sat 6:00 AM")).toBeTruthy();
   expect(view.getByText("Hitec City")).toBeTruthy();
 });
 
