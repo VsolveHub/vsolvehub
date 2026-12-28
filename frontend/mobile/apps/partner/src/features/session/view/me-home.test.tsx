@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { MeHome } from "./me-home";
 const mockPush = jest.fn();
@@ -13,9 +13,10 @@ jest.mock("@vsolve/mobile-core", () => ({ useMobileLogout: () => mockLogout }));
 jest.mock("@/features/profile/queries", () => ({ usePartnerProfile: () => ({ data: { display_name: "Lakeview PG", phone_number: "+919900000044", skills: [] } }) }));
 jest.mock("@/features/presence/view/partner-presence", () => ({ PartnerPresence: () => { mockPresence(); return null; } }));
 jest.mock("@/features/notifications/view/partner-push-preferences-screen", () => ({ PartnerPushPreferencesScreen: (props: unknown) => { mockEmbedded(props); return null; } }));
-jest.mock("@/features/rides/queries", () => ({ useCaptainStatus: () => ({ data: undefined }) }));
+let mockCaptain: Record<string, unknown> | undefined;
+jest.mock("@/features/rides/queries", () => ({ useCaptainStatus: () => ({ data: mockCaptain }) }));
 jest.mock("@/features/workspace/queries", () => ({ usePartnerWorkspaceGrants: () => mockGrants() }));
-beforeEach(() => { jest.clearAllMocks(); mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A9_STAY", actions: [] }], isPending: false }); mockLogout.mockResolvedValue(undefined); });
+beforeEach(() => { jest.clearAllMocks(); mockCaptain = undefined; mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A9_STAY", actions: [] }], isPending: false }); mockLogout.mockResolvedValue(undefined); });
 it("matches the website account sections and embeds notification preferences", async () => {
   await render(<MeHome />);
   for (const text of ["Lakeview PG", "Application & KYC Documents", "Verified KYC files, agreements & records", "English", "Notifications"]) expect(screen.getByText(text)).toBeTruthy();
@@ -62,4 +63,28 @@ it("opens account deletion from Me", async () => {
   await render(<MeHome />);
   await fireEvent.press(screen.getByText("Delete account"));
   expect(mockPush).toHaveBeenCalledWith("/me/delete-account");
+});
+
+describe("a captain", () => {
+  beforeEach(() => {
+    jest.replaceProperty(Platform, "OS", "android");
+    mockCaptain = { approval: "APPROVED", vehicle: { vehicle_type: "BIKE", registration_number: "TS09AB1234", make_model: "Honda Shine", colour: "Black" } };
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("gets a Rides section: the vehicle to read, and battery help", async () => {
+    await render(<MeHome />);
+    expect(screen.getByText("Rides")).toBeTruthy();
+    expect(screen.getByText("Bike \u00b7 TS09AB1234")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Your vehicle"));
+    expect(await screen.findByText("Honda Shine")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Battery help"));
+    expect(await screen.findByText("Keep VSolve running")).toBeTruthy();
+  });
+
+  it("is not shown to anyone who is not a captain", async () => {
+    mockCaptain = undefined;
+    await render(<MeHome />);
+    expect(screen.queryByText("Battery help")).toBeNull();
+  });
 });
