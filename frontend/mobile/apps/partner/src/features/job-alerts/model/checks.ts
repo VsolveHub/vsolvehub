@@ -8,7 +8,7 @@ import type { JobAlertPhoneStatus, JobAlertSettingsPage } from "../native";
  * `unknown`, never assumed fine and never assumed broken: the setup still lists it, the silent
  * go-online check stays quiet about it.
  */
-export type JobAlertCheckId = "notifications" | "ring_on_silent" | "full_screen" | "autostart";
+export type JobAlertCheckId = "notifications" | "ring_on_silent" | "full_screen" | "overlay" | "autostart" | "popups";
 
 export type JobAlertCheckState = "ok" | "fix" | "unknown";
 
@@ -27,11 +27,14 @@ export function jobAlertChecks({
   permission,
   phone,
   autostartPhone,
+  popupPhone = false,
 }: {
   readonly permission: PushPermissionState;
   readonly phone: JobAlertPhoneStatus | null;
   /** This phone's maker also needs "Autostart" (`needsAutostart`). */
   readonly autostartPhone: boolean;
+  /** This phone's maker also asks for background pop-ups (`needsBackgroundPopups`). */
+  readonly popupPhone?: boolean;
 }): JobAlertCheck[] {
   const notificationsOn = phone ? phone.notifications : permission === "granted";
   const checks: JobAlertCheck[] = [
@@ -60,9 +63,17 @@ export function jobAlertChecks({
     // phone makers is Autostart, below. The phone's answer still goes to the server
     // (`checksPayload`), for support to read; it is just not put to the Partner.
   ];
+  // The floating card over other apps (1.5.3). Only a build that has it reports the setting.
+  if (phone?.overlay !== undefined) {
+    checks.push({ id: "overlay", state: phone.overlay ? "ok" : "fix", fix: "overlay", critical: false });
+  }
   if (autostartPhone) {
     // No app can read this setting; the setup can only open the page and ask.
     checks.push({ id: "autostart", state: "unknown", fix: "autostart", critical: false });
+  }
+  if (popupPhone && phone?.overlay !== undefined) {
+    // Xiaomi's own permission, which no app can read: both offer cards need it there.
+    checks.push({ id: "popups", state: "unknown", fix: "popups", critical: false });
   }
   return checks;
 }

@@ -9,10 +9,14 @@ twice. Contexts hold names, amounts and ids only: never an address, a position o
 from typing import Any
 from uuid import UUID
 
+from django.utils import timezone
+
 from apps.identity.models import User
+from apps.mobile import offer_cards
 from apps.notifications.models import NotificationIntent
 from apps.notifications.services import request_notification
-from apps.rides.models import Ride, RideKind, RideOffer, RideSosEvent
+from apps.rides.fares import rental_included_km
+from apps.rides.models import ParcelDetails, Ride, RideKind, RideOffer, RideSosEvent, VehicleType
 
 __all__ = [
     "captain_arrived",
@@ -70,21 +74,47 @@ def _km(metres: int) -> str:
 
 def new_offer(offer: RideOffer, ride: Ride) -> None:
     """The captain's alert: wakes a phone that is in the background or locked."""
+    context: dict[str, Any] = {
+        "ride_id": str(ride.id),
+        "offer_id": str(offer.id),
+        "amount": _rupees(ride.fare_paise),
+        "pickup_distance_m": offer.pickup_distance_m,
+        "pickup_km": _km(offer.pickup_distance_m),
+        "trip_km": _km(ride.quote.distance_m),
+        "expires_at": offer.expires_at.isoformat(),
+    }
+    offer_cards.attach_card(context, _offer_card(offer, ride))
     _send(
         recipient_id=offer.captain.user_id,
         audience=_PARTNER,
         template_code=_code(ride, "rides_offer_new", "parcel_offer_new"),
         # The offer row is reused when a ride searches again, so the time makes each offer unique.
         key=f"{offer.id}:{offer.offered_at.timestamp()}",
-        context={
-            "ride_id": str(ride.id),
-            "offer_id": str(offer.id),
-            "amount": _rupees(ride.fare_paise),
-            "pickup_distance_m": offer.pickup_distance_m,
-            "pickup_km": _km(offer.pickup_distance_m),
-            "trip_km": _km(ride.quote.distance_m),
-            "expires_at": offer.expires_at.isoformat(),
-        },
+        context=context,
+    )
+
+
+def _offer_card(offer: RideOffer, ride: Ride) -> dict[str, Any]:
+    """The card the captain's phone draws (partner app 1.5.3): what the offer screen shows."""
+    parcel = ride.parcel if ride.kind == RideKind.PARCEL else None
+    return offer_cards.ride_card(
+        kind=str(ride.kind),
+        vehicle=VehicleType(ride.vehicle_type).label,
+        fare_paise=ride.fare_paise,
+        pickup_distance_m=offer.pickup_distance_m,
+        trip_distance_m=ride.quote.distance_m,
+        trip_duration_s=ride.quote.duration_s,
+        now=timezone.now(),
+        collect_at=(
+            ("PICKUP" if parcel.payer == ParcelDetails.Payer.SENDER else "DROP") if parcel else ""
+        ),
+        pickup_meet=parcel.pickup_meet_at if parcel else "",
+        drop_meet=parcel.drop_meet_at if parcel else "",
+        rental_hours=ride.rental_hours,
+        rental_km=rental_included_km(ride.rental_hours) if ride.rental_hours else None,
+        pickup_at=ride.pickup_at,
+        round_trip=ride.round_trip,
+        return_at=ride.return_at,
     )
 
 

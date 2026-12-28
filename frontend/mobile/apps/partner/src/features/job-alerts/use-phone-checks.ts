@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
 
 import { jobAlertChecks, type JobAlertCheck, type PushPermissionState } from "./model/checks";
-import { needsAutostart, readPhoneStatus, type JobAlertPhoneStatus } from "./native";
+import { needsAutostart, needsBackgroundPopups, readPhoneStatus, type JobAlertPhoneStatus } from "./native";
 
 /**
  * This phone's job-alert checks, read now and again every time the app comes back to the front
@@ -27,6 +27,7 @@ export function usePhoneJobAlertChecks(): {
           permission,
           phone,
           autostartPhone: phone !== null && needsAutostart(phone.manufacturer),
+          popupPhone: phone !== null && needsBackgroundPopups(phone.manufacturer),
         }),
       });
     })();

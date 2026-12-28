@@ -74,7 +74,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // offers too, and any kind added later) instead of keeping its own list, for the seconds the
   // server says are left rather than by the phone's clock. Deploy the backend first: this build
   // rings only for pushes that carry the mark. Make it the minimum (MOBILE_PARTNER_MIN_VERSION).
-  version: "1.5.2",
+  // 1.5.3: offer cards, a different one for each kind of offer, drawn from the card the server
+  // sends (`apps.mobile.offer_cards`): full screen over the lock screen, and a floating card at
+  // the bottom of the screen while the phone is in use with "Display over other apps" allowed
+  // (SYSTEM_ALERT_WINDOW, in the module's manifest; the setup asks for it). Deploy the backend
+  // first: without the card a push draws the plain layout, as before.
+  version: "1.5.3",
   orientation: "portrait",
   userInterfaceStyle: "light",
   // The window behind every screen. Without it Android paints its own dark-theme grey on a phone

@@ -164,7 +164,8 @@ function CheckRow({ check, onFix }: { readonly check: JobAlertCheck; readonly on
       <HelpCircle size={22} color={COLOR_TOKENS.textMuted} />
     );
   // An `unknown` item the phone cannot report is still worth a look when there is a page for it.
-  const showButton = check.state === "fix" || (check.state === "unknown" && check.id === "autostart");
+  const showButton =
+    check.state === "fix" || (check.state === "unknown" && (check.id === "autostart" || check.id === "popups"));
   return (
     <View className="min-h-14 flex-row items-center gap-3 px-2 py-2">
       {icon}

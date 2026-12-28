@@ -487,3 +487,77 @@ def test_a_push_onesignal_sent_with_a_stale_subscription_listed_counts_as_sent()
     delivery = NotificationDelivery.objects.get(intent=intent)
     assert delivery.status == NotificationDelivery.Status.ACCEPTED
     assert delivery.provider_message_id == reply["id"]
+
+
+_CARD = {
+    "v": 1,
+    "kind": "rental",
+    "label": "New rental request",
+    "chip": "TAXI RENTAL · CAB",
+    "amount": "₹1,450",
+}
+
+
+def test_an_offer_push_carries_its_card_and_says_what_kind_of_offer_it_is() -> None:
+    # Partner app 1.5.3 draws the card; a rental shares the ride's purpose, so its heading comes
+    # from the card rather than from the purpose.
+    user = _user("+919800000031")
+    with patch(SEND, side_effect=_accepted) as send:
+        request_notification(
+            recipient_id=user.id,
+            purpose="rides.rides_offer_new",
+            channel=NotificationIntent.Channel.PUSH,
+            audience=NotificationIntent.Audience.PARTNER,
+            template_code="rides_offer_new",
+            context={
+                "ride_id": OFFER_ID,
+                "offer_id": OFFER_ID,
+                "amount": "₹1450",
+                "pickup_distance_m": 2000,
+                "pickup_km": "2.0",
+                "trip_km": "40.0",
+                "expires_at": (timezone.now() + timedelta(seconds=45)).isoformat(),
+                "card": _CARD,
+            },
+            idempotency_key=f"rental-card:{user.id}",
+        )
+
+    data = send.call_args.kwargs["data"]
+    assert data["card"] == _CARD
+    assert data["ring_label"] == "New rental request"
+
+
+def test_an_offer_without_a_card_keeps_the_purposes_heading() -> None:
+    user = _user("+919800000032")
+    with patch(SEND, side_effect=_accepted) as send:
+        _offer_intent(user, expires_in=timedelta(seconds=45))
+
+    data = send.call_args.kwargs["data"]
+    assert "card" not in data
+    assert data["ring_label"] == "New job"
+
+
+def test_a_crew_offer_copied_from_the_feed_carries_its_card() -> None:
+    user = _user("+919800000033")
+    card = {"v": 1, "kind": "crew", "label": "New crew request", "amount": "₹6,000"}
+    with patch(SEND, side_effect=_accepted) as send:
+        request_notification(
+            recipient_id=user.id,
+            purpose="m2.crew_offer.invited",
+            channel=NotificationIntent.Channel.IN_APP,
+            audience=NotificationIntent.Audience.PARTNER,
+            template_code="m2_crew_offer_invited",
+            context={
+                "crew_size": "3 workers",
+                "days": 2,
+                "amount": "₹6,000",
+                "offer_id": OFFER_ID,
+                "expires_at": (timezone.now() + timedelta(minutes=5)).isoformat(),
+                "card": card,
+            },
+            idempotency_key=f"crew-card:{user.id}",
+        )
+
+    data = send.call_args.kwargs["data"]
+    assert data["card"] == card
+    assert data["ring_buttons"] is False

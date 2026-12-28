@@ -119,3 +119,16 @@ test("accept shows the pending label and the error", async () => {
   mockAccept.isPending = false;
   mockAccept.error = null;
 });
+
+test("the offer card's Accept opens the send-crew question at once", async () => {
+  mockAccept.isPending = false;
+  mockAccept.error = null;
+  const view = await renderScreen(<OfferDetailScreen invitationId="invite-1" initialAnswer="accept" />);
+  tap(await view.findByRole("button", { name: "Yes, send them" }));
+  expect(await view.findByText("Open it from Work when you're ready.")).toBeTruthy();
+});
+
+test("the offer card's Decline opens the pass question at once", async () => {
+  const view = await renderScreen(<OfferDetailScreen invitationId="invite-1" initialAnswer="decline" />);
+  expect(await view.findByText("Pass on this job?")).toBeTruthy();
+});

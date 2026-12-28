@@ -32,7 +32,14 @@ data class JobAlert(
   val answerable: Boolean,
   /** The push's `data`, as sent: a tap hands it to the app's own push routing. */
   val data: String,
+  /** When the push landed (this phone's clock): the start of the card's countdown ring. */
+  val arrivedAtMillis: Long = expiresAtMillis,
+  /** The card the server sent for this offer (1.5.3), or null for the plain layout. */
+  val card: OfferCard? = null,
 ) {
+  /** Whether the card has Decline and Accept. A crew card has them too: both open the crew offer. */
+  val hasAnswerButtons: Boolean get() = !isTest && (answerable || card != null)
+
   val notificationId: Int get() = key.hashCode()
 
   companion object {
@@ -58,6 +65,7 @@ data class JobAlert(
           expiresAtMillis = nowMillis + TEST_RING_MILLIS,
           answerable = false,
           data = data.toString(),
+          arrivedAtMillis = nowMillis,
         )
       }
       if (!data.optBoolean("ring", false)) return null
@@ -77,6 +85,8 @@ data class JobAlert(
         expiresAtMillis = nowMillis + ringMillis,
         answerable = data.optBoolean("ring_buttons", false),
         data = data.toString(),
+        arrivedAtMillis = nowMillis,
+        card = OfferCard.from(data),
       )
     }
   }

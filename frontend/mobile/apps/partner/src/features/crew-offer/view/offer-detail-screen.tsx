@@ -27,7 +27,14 @@ import { CrewMixTable } from "./crew-mix-table";
 import { CrewOfferDeclineDialog } from "./crew-offer-decline-dialog";
 import { CrewOfferOutcome } from "./crew-offer-outcome";
 
-export function OfferDetailScreen({ invitationId }: { invitationId: string }) {
+export function OfferDetailScreen({
+  invitationId,
+  initialAnswer,
+}: {
+  invitationId: string;
+  /** The offer card's Accept or Decline (partner app 1.5.3): opens that dialog on arrival. */
+  initialAnswer?: "accept" | "decline";
+}) {
   const t = useT();
   const router = useRouter();
   const offers = usePartnerCrewOffers();
@@ -68,20 +75,23 @@ export function OfferDetailScreen({ invitationId }: { invitationId: string }) {
     );
   }
   if (offer === null || !live) return null;
-  return <OfferDecision offer={offer} onAnswered={setAnswer} />;
+  return <OfferDecision offer={offer} onAnswered={setAnswer} initialAnswer={initialAnswer} />;
 }
 
 function OfferDecision({
   offer,
   onAnswered,
+  initialAnswer,
 }: {
   readonly offer: CrewOffer;
   readonly onAnswered: (answer: CrewOfferAnswer) => void;
+  readonly initialAnswer?: "accept" | "decline";
 }) {
   const t = useT();
   const router = useRouter();
-  const [confirming, setConfirming] = useState(false);
-  const [declining, setDeclining] = useState(false);
+  // Still a question, never the answer itself: the lead confirms the crew or gives a reason here.
+  const [confirming, setConfirming] = useState(initialAnswer === "accept");
+  const [declining, setDeclining] = useState(initialAnswer === "decline");
   const grants = usePartnerWorkspaceGrants();
   const canManageCrew = hasWorkspaceAction(grants.grants ?? [], WORKFORCE_WORKSPACE, "crew.manage");
   const countdown = useServerCountdown(offer.responds_by, 1000);

@@ -90,6 +90,23 @@ export function enquiryOfferHref(data: PushPayload, actionId: string | null): st
   return `/enquiry-offer?invitation=${encodeURIComponent(offerId)}${action}`;
 }
 
+/** The `data.purpose` of a day-hire crew request (`m2.crew_offer.invited`). */
+export const CREW_OFFER_PURPOSE = "m2.crew_offer.invited";
+
+/**
+ * A crew request's card answered (partner app 1.5.3 draws Decline and Accept on it): the crew offer
+ * opened with that answer's dialog already up, so the lead still checks the roster and the mix, or
+ * gives a reason, before it is sent. Null when the push is not a crew request, names no
+ * invitation or carries no answer: then the notice's own target opens the same screen.
+ */
+export function crewOfferHref(data: PushPayload, actionId: string | null): string | null {
+  if (data.purpose !== CREW_OFFER_PURPOSE) return null;
+  if (actionId !== "accept" && actionId !== "decline") return null;
+  const offerId = typeof data.offer_id === "string" && data.offer_id !== "" ? data.offer_id : null;
+  if (offerId === null) return null;
+  return `/work/offers/${encodeURIComponent(offerId)}?action=${actionId}`;
+}
+
 /** The instant job offer a push is about, from Django's OneSignal data or the old Expo data. */
 function offerIdOf(data: PushPayload): string | null {
   const id = data.type === "DISPATCH_OFFER" ? data.offer_id : data.dispatch_offer_id;
@@ -110,6 +127,8 @@ export function resolvePartnerPushData(data: PushPayload, actionId: string | nul
   if (visitOffer !== null) return { type: "route", href: visitOffer };
   const enquiryOffer = enquiryOfferHref(data, actionId);
   if (enquiryOffer !== null) return { type: "route", href: enquiryOffer };
+  const crewOffer = crewOfferHref(data, actionId);
+  if (crewOffer !== null) return { type: "route", href: crewOffer };
   if (isJobAlertTestPush(data)) return { type: "route", href: "/job-alerts?heard=1" };
   const target = data.target as PushTarget | undefined;
   if (target) {

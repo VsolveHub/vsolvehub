@@ -91,3 +91,35 @@ describe("checksPayload", () => {
     expect(checksPayload(checks, phone)).toMatchObject({ battery_unrestricted: false });
   });
 });
+
+// 1.5.3: the floating offer card over other apps needs "Display over other apps".
+describe("the floating card's checks", () => {
+  it("asks for display over other apps on a build that reports it", () => {
+    const off = jobAlertChecks({ permission: "granted", phone: { ...healthy, overlay: false }, autostartPhone: false });
+    const on = jobAlertChecks({ permission: "granted", phone: { ...healthy, overlay: true }, autostartPhone: false });
+
+    expect(off.find((check) => check.id === "overlay")).toMatchObject({ state: "fix", fix: "overlay", critical: false });
+    expect(firstProblem(off)).toMatchObject({ id: "overlay" });
+    expect(on.find((check) => check.id === "overlay")).toMatchObject({ state: "ok" });
+    expect(firstProblem(on)).toBeNull();
+  });
+
+  it("says nothing about it on a build without the floating card", () => {
+    const checks = jobAlertChecks({ permission: "granted", phone: healthy, autostartPhone: false, popupPhone: true });
+
+    expect(checks.map((check) => check.id)).not.toContain("overlay");
+    expect(checks.map((check) => check.id)).not.toContain("popups");
+  });
+
+  it("lists Xiaomi's background pop-ups as one to check by hand, never as a problem", () => {
+    const checks = jobAlertChecks({
+      permission: "granted",
+      phone: { ...healthy, overlay: true, manufacturer: "xiaomi" },
+      autostartPhone: true,
+      popupPhone: true,
+    });
+
+    expect(checks.find((check) => check.id === "popups")).toMatchObject({ state: "unknown", fix: "popups" });
+    expect(firstProblem(checks)).toBeNull();
+  });
+});
