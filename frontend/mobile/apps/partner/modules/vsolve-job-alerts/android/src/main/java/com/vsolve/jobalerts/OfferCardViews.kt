@@ -337,7 +337,11 @@ internal class OfferCardViews(private val context: Context) {
     val top = row()
     val (chipText, chipFill) = floatingChipColors(card?.kind)
     val chipLabel = card?.let { it.chipShort.ifBlank { it.chip } } ?: plain.label.uppercase(Locale.ROOT)
-    top.addView(chip(chipLabel, chipText, chipFill), LinearLayout.LayoutParams(0, -2, 1f).apply { gravity = Gravity.CENTER_VERTICAL })
+    // The chip is as wide as its words (the canvas); the space beside it takes the rest, so with
+    // large text a long chip wraps inside that space instead of pushing the timer off the card.
+    val chipSpace = FrameLayout(context)
+    chipSpace.addView(chip(chipLabel, chipText, chipFill), FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))
+    top.addView(chipSpace, LinearLayout.LayoutParams(0, -2, 1f).apply { gravity = Gravity.CENTER_VERTICAL })
     val timer = text("", 20f, if (navy) Color.WHITE else CardColors.RED, extra)
     tickers.add { now -> timer.text = clock.label(now) }
     top.addView(timer, wrap().withMargins(context.dp(8), 0, context.dp(4), 0))
