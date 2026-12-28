@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import {
   Modal,
   Platform,
@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Line } from "react-native-svg";
 import { BlurView } from "expo-blur";
 
@@ -101,6 +101,20 @@ function CloseButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+/**
+ * How much of an edge-to-edge modal the keyboard takes from the bottom. Android reports the
+ * keyboard's height without the navigation bar under it, while the modal reaches the screen's foot,
+ * so the bar is added back there; iOS reports the whole height.
+ */
+/** The safe area's foot, or 0 where no SafeAreaProvider is above (tests and previews). */
+export function useBottomInset(): number {
+  return useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+}
+
+function keyboardRoom(keyboardHeight: number, bottomInset: number): number {
+  return keyboardHeight > 0 && Platform.OS === "android" ? keyboardHeight + bottomInset : keyboardHeight;
+}
+
 export function Dialog({
   open,
   onOpenChange,
@@ -132,7 +146,7 @@ export function Dialog({
     </>
   );
   const { height: windowHeight } = useWindowDimensions();
-  const keyboardHeight = useKeyboardHeight();
+  const keyboardHeight = keyboardRoom(useKeyboardHeight(), useBottomInset());
   const maxDialogHeight = Math.min(
     windowHeight - keyboardHeight - 64,
     Math.floor(windowHeight * 0.85),
@@ -143,6 +157,10 @@ export function Dialog({
       visible={open}
       transparent
       animationType="fade"
+      // Edge to edge on Android, as the app is: the dimmed backdrop covers the status bar and the
+      // sheet reaches the screen's foot (it pads itself by the safe area), with no grey strip under it.
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={() => {
         if (dismissable) onOpenChange(false);
       }}
@@ -186,7 +204,7 @@ export function Dialog({
 export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?: () => void }) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const keyboardHeight = useKeyboardHeight();
+  const keyboardHeight = keyboardRoom(useKeyboardHeight(), insets.bottom);
   const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true, side = "bottom", portal = false, webParity = false, errorScroll } = props;
   const atEnd = side === "end" && windowWidth >= 1024;
   const maxSheetHeight = Math.min(
@@ -199,6 +217,10 @@ export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?
       visible={open}
       transparent
       animationType="slide"
+      // Edge to edge on Android, as the app is: the dimmed backdrop covers the status bar and the
+      // sheet reaches the screen's foot (it pads itself by the safe area), with no grey strip under it.
+      statusBarTranslucent
+      navigationBarTranslucent
       onDismiss={props.onDismiss}
       onRequestClose={() => {
         if (dismissable) onOpenChange(false);
