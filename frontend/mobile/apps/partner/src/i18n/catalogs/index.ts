@@ -26,6 +26,7 @@ import { catalogsByLocale as workPicker } from "./work-picker";
 import { catalogsByLocale as screens } from "./screens";
 import { catalogsByLocale as jobAlerts } from "./job-alerts";
 import { catalogsByLocale as appUpdate } from "./app-update";
+import { catalogsByLocale as rides } from "./rides";
 
 /**
  * One domain file per feature area, each holding en/te/hi side by side so a
@@ -57,6 +58,7 @@ const MODULES: readonly Record<Locale, Catalog>[] = [
   screens,
   jobAlerts,
   appUpdate,
+  rides,
 ];
 
 function merge(locale: Locale): Catalog {

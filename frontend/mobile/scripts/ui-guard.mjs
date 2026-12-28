@@ -94,7 +94,11 @@ const WEB_PARITY_RULES = new Set(["small-text", "off-scale-text", "line-limit"])
 // Owner directive, 23 December 2026: the Rides screens show a place on one line, cut with "…" as the
 // approved V3 preview does (docs/rides-v3/DECISIONS.md V25). Only through this one component, so
 // every cut stays in one place.
-const LINE_CLAMP_PATHS = new Set(["apps/customer/src/features/rides/line-clamp.tsx"]);
+const LINE_CLAMP_PATHS = new Set([
+  "apps/customer/src/features/rides/line-clamp.tsx",
+  // The captain screens follow the same one-line places rule (Partner-Captain-Premium-V3.html).
+  "apps/partner/src/features/rides/view/line-clamp.tsx",
+]);
 const isWebParity = (file) =>
   WEB_PARITY_PATHS.some((path) => (path.endsWith("/") ? file.startsWith(path) : file === path));
 

@@ -1,4 +1,5 @@
 import { render } from "@testing-library/react-native";
+import { ConfirmProvider } from "@vsolve/mobile-ui";
 import { Platform } from "react-native";
 
 import TabsLayout from "../../../app/(app)/(tabs)/_layout";
@@ -52,7 +53,11 @@ describe("which shell a partner gets", () => {
   it("gives a captain Home, Rides, Wallet, Alerts and Me, and sends Home to the Rides home", async () => {
     mockCaptain = { approval: "APPROVED" };
 
-    const view = await render(<TabsLayout />);
+    const view = await render(
+      <ConfirmProvider>
+        <TabsLayout />
+      </ConfirmProvider>,
+    );
 
     expect(view.getByText("Rides")).toBeTruthy();
     expect(view.getByText("Wallet")).toBeTruthy();
@@ -64,7 +69,11 @@ describe("which shell a partner gets", () => {
   it("leaves a partner who is not a captain exactly as before", async () => {
     mockCaptain = { approval: "NOT_STARTED" };
 
-    const view = await render(<TabsLayout />);
+    const view = await render(
+      <ConfirmProvider>
+        <TabsLayout />
+      </ConfirmProvider>,
+    );
 
     expect(view.getByText("Work")).toBeTruthy();
     expect(view.getByText("Money")).toBeTruthy();
@@ -77,7 +86,11 @@ describe("which shell a partner gets", () => {
     // loop that crashed the app with "Maximum update depth exceeded".
     mockCaptain = { approval: "SUBMITTED" };
 
-    const view = await render(<TabsLayout />);
+    const view = await render(
+      <ConfirmProvider>
+        <TabsLayout />
+      </ConfirmProvider>,
+    );
 
     expect(view.queryByText("Wallet")).toBeNull();
     expect(mockReplace).not.toHaveBeenCalled();
@@ -87,7 +100,11 @@ describe("which shell a partner gets", () => {
     setOs("ios");
     mockCaptain = { approval: "APPROVED" };
 
-    const view = await render(<TabsLayout />);
+    const view = await render(
+      <ConfirmProvider>
+        <TabsLayout />
+      </ConfirmProvider>,
+    );
 
     expect(view.queryByText("Wallet")).toBeNull();
     expect(mockReplace).not.toHaveBeenCalled();

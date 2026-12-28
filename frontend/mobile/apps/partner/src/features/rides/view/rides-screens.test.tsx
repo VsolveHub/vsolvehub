@@ -18,7 +18,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 jest.mock("@tanstack/react-query", () => ({
   ...jest.requireActual("@tanstack/react-query"),
-  useQuery: () => ({ data: { rides: 2, earned_paise: 10200 }, isError: false }),
+  useQuery: () => ({ data: { rides: 2, earned_paise: 10200, cash_collected_paise: 9000 }, isError: false }),
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
   useMutation: () => ({ mutate: mockOffDuty, isPending: false, isError: false }),
 }));
@@ -152,7 +152,10 @@ describe("CaptainHome", () => {
     expect(view.getByText("You're off duty")).toBeTruthy();
     expect(view.getByText("Buy a pass in Wallet to go on duty.")).toBeTruthy();
     expect(view.getByText(/TS09AB1234/)).toBeTruthy();
-    expect(view.getByText("2 rides")).toBeTruthy();
+    // Today's card: earned, rides and cash collected.
+    expect(view.getByText("₹102")).toBeTruthy();
+    expect(view.getByText("2")).toBeTruthy();
+    expect(view.getByText("₹90")).toBeTruthy();
   });
 
   it("shows an error with a retry", async () => {
@@ -273,7 +276,7 @@ describe("CaptainHome", () => {
     const view = await render(<CaptainHome />);
 
     expect(view.getByText("Go to the pickup")).toBeTruthy();
-    expect(view.getByText("Pickup: Gachibowli Stadium")).toBeTruthy();
+    expect(view.getByLabelText("Pickup: Gachibowli Stadium")).toBeTruthy();
     expect(view.getByText("Call rider")).toBeTruthy();
     expect(mockPush).toHaveBeenCalledWith("/rides/trip"); // reopening mid-ride lands on the ride
   });
