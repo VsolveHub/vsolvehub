@@ -55,7 +55,8 @@ test("turning it off tells the server, and shows the new value while it is on it
   await fireEvent(view.getByLabelText("Take parcel orders"), "valueChange", false);
 
   await waitFor(() => expect(mockSet).toHaveBeenCalledWith(false));
-  expect(view.getByLabelText("Take parcel orders").props.value).toBe(false);
+  // The switch redraws just after the request goes out, so wait for it too.
+  await waitFor(() => expect(view.getByLabelText("Take parcel orders").props.value).toBe(false));
 });
 
 test("keeps the captain's status up to date once the server answers", async () => {

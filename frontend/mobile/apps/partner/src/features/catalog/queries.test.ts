@@ -4,6 +4,10 @@ import { getWorkCatalog } from "./queries";
 const mockGet = jest.fn();
 jest.mock("@vsolve/mobile-core", () => ({ getApiClient: () => ({ GET: mockGet }) }));
 
+// What the server sends for ordinary fixed-price work.
+const fixedPrice = { work_kind: "FIXED_PRICE", asks: [], registration_questions: [], requires_insurance: false };
+const repairs = { id: "g-repairs", slug: "home-repairs", name: "Home repairs", image_url: "", icon_key: "wrench", display_order: 1 };
+
 const payload = [
   {
     id: "c-tech",
@@ -16,16 +20,18 @@ const payload = [
         id: "s-stove",
         slug: "gas-stove-repair",
         name: "Gas Stove Repair",
+        group: repairs,
         variants: [
-          { id: "v-2", code: "2-burner", name: "2 burner", required_skill_code: "gas-stove-technician" },
-          { id: "v-3", code: "3-burner", name: "3 burner", required_skill_code: "gas-stove-technician" },
+          { id: "v-2", code: "2-burner", name: "2 burner", required_skill_code: "gas-stove-technician", ...fixedPrice },
+          { id: "v-3", code: "3-burner", name: "3 burner", required_skill_code: "gas-stove-technician", ...fixedPrice },
         ],
       },
       {
         id: "s-door",
         slug: "door-repair",
         name: "Door Repair",
-        variants: [{ id: "v-door", code: "standard", name: "Standard service", required_skill_code: "" }],
+        group: repairs,
+        variants: [{ id: "v-door", code: "standard", name: "Standard service", required_skill_code: "", ...fixedPrice }],
       },
     ],
   },
@@ -57,6 +63,11 @@ describe("the work catalogue", () => {
       serviceId: "s-stove",
       categoryName: "Technician",
       requiredSkillCode: "gas-stove-technician",
+      groupName: "Home repairs",
+      workKind: "FIXED_PRICE",
+      asks: [],
+      questions: [],
+      requiresInsurance: false,
     });
   });
 });
