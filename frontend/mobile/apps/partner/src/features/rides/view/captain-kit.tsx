@@ -159,6 +159,7 @@ export function Places({
   bare = false,
   night = false,
   labels = true,
+  lines = 1,
 }: {
   pickup: string;
   drop: string;
@@ -168,6 +169,8 @@ export function Places({
   bare?: boolean;
   night?: boolean;
   labels?: boolean;
+  /** Two lines on a details page; one everywhere else (DECISIONS.md V25). */
+  lines?: 1 | 2;
 }) {
   const t = useT();
   const rows = [
@@ -196,7 +199,10 @@ export function Places({
             {labels ? (
               <Text className={cn("text-xs font-semibold", night ? "text-navy-100" : "text-text-muted")}>{row.label}</Text>
             ) : null}
-            <LineClamp className={cn("text-sm font-bold", night ? "text-white" : "text-text")} accessibilityLabel={`${row.label}: ${row.text}`}>
+            <LineClamp
+              lines={lines}
+              className={cn("text-sm font-bold", night ? "text-white" : "text-text")}
+              accessibilityLabel={`${row.label}: ${row.text}`}>
               {row.text}
             </LineClamp>
             {row.note ? <Text className={cn("text-xs", night ? "text-navy-100" : "text-text-muted")}>{row.note}</Text> : null}

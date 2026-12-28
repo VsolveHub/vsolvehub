@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { canEditVehicle, vehicleProblems, EMPTY_VEHICLE } from "../model/vehicle";
 import { CaptainHome } from "./captain-home";
 import { RideHistory } from "./ride-history";
+import { TripDetailsScreen } from "./trip-details-screen";
 import { VehicleScreen } from "./vehicle-screen";
 
 const mockPush = jest.fn();
@@ -325,9 +326,39 @@ describe("RideHistory", () => {
     };
     const view = await render(<RideHistory />);
     expect(view.getByText("Completed")).toBeTruthy();
-    expect(view.getByText("Gachibowli → Hitec City")).toBeTruthy();
+    expect(view.getByText("Gachibowli")).toBeTruthy(); // pickup and drop, one line each
+    expect(view.getByText("Hitec City")).toBeTruthy();
     expect(view.getByText("₹54")).toBeTruthy(); // what this trip earned
-    expect(view.getByText(/Priya · ★ 5/)).toBeTruthy(); // rider's first name and the rating received
+    expect(view.getByText("Priya")).toBeTruthy(); // rider's first name and the rating received
+    expect(view.getByLabelText("Rider gave 5 stars")).toBeTruthy();
+  });
+
+  it("opens a finished trip's details, and a trip still on in the trip screen", async () => {
+    const trip = (id: string, state: string) => ({
+      id,
+      kind: "RIDE",
+      state,
+      vehicle_type: "BIKE",
+      pickup_address: `From ${id}`,
+      drop_address: "Hitec City",
+      created_at: "2026-11-11T09:00:00+05:30",
+      earned_paise: 0,
+      rider_first_name: "",
+      rating_received: null,
+      route_polyline: "",
+    });
+    mockHistory = {
+      isPending: false,
+      isError: false,
+      refetch: jest.fn(),
+      data: { results: [trip("done", "COMPLETED"), trip("live", "IN_TRIP")] },
+    };
+    const view = await render(<RideHistory />);
+
+    await fireEvent.press(view.getByText("From done"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/rides/trip-details", params: { id: "done" } });
+    await fireEvent.press(view.getByText("From live"));
+    expect(mockPush).toHaveBeenCalledWith("/rides/trip");
   });
 
   it("shows today's and this week's totals above the trips", async () => {
@@ -427,7 +458,52 @@ describe("RideHistory: parcels", () => {
 
     const view = await render(<RideHistory />);
 
-    expect(view.getByText("Gachibowli → Hitec City")).toBeTruthy();
+    expect(view.getByText("Gachibowli")).toBeTruthy();
     expect(view.queryByLabelText(/^Call /)).toBeNull();
+  });
+});
+
+describe("TripDetailsScreen", () => {
+  const trip = {
+    id: "r1",
+    kind: "RIDE",
+    state: "COMPLETED",
+    vehicle_type: "BIKE",
+    pickup_address: "Gachibowli",
+    drop_address: "Hitec City",
+    created_at: "2026-11-11T09:00:00+05:30",
+    earned_paise: 5400,
+    rider_first_name: "Priya",
+    rating_received: 4,
+    route_polyline: "",
+  };
+
+  it("shows what the trip earned, the rider and the stars they gave", async () => {
+    mockHistory = { isPending: false, isError: false, refetch: jest.fn(), data: { results: [trip] } };
+    const view = await render(<TripDetailsScreen id="r1" />);
+
+    expect(view.getByText("Trip details")).toBeTruthy();
+    expect(view.getByText("₹54")).toBeTruthy();
+    expect(view.getByText("Priya")).toBeTruthy();
+    expect(view.getByLabelText("Rider gave 4 stars")).toBeTruthy();
+  });
+
+  it("says a cancelled trip earned nothing", async () => {
+    mockHistory = {
+      isPending: false,
+      isError: false,
+      refetch: jest.fn(),
+      data: { results: [{ ...trip, state: "CANCELLED", earned_paise: 0, rating_received: null }] },
+    };
+    const view = await render(<TripDetailsScreen id="r1" />);
+
+    expect(view.getByText("No earnings for this trip")).toBeTruthy();
+    expect(view.queryByText("₹0")).toBeNull();
+  });
+
+  it("says so when the trip is no longer in the list", async () => {
+    const view = await render(<TripDetailsScreen id="gone" />);
+
+    expect(view.getByText("This trip is no longer in your list")).toBeTruthy();
   });
 });

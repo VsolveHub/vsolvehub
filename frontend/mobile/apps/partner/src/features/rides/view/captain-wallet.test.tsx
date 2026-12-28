@@ -62,7 +62,7 @@ test("a free pass is active at once", async () => {
   mockBuyPass.mockResolvedValue({ ...ACTIVE, payment_attempt_id: null });
   const view = await renderWallet();
 
-  await fireEvent.press(view.getByText("Launch pass · 1 day · Free"));
+  await fireEvent.press(view.getByLabelText("Buy Launch pass"));
 
   await waitFor(() => expect(view.getByText("Your pass is active. You can go on duty.")).toBeTruthy());
   expect(mockBuyPass).toHaveBeenCalledWith("free");
@@ -74,7 +74,7 @@ test("a paid pass opens Razorpay and waits for its confirmation", async () => {
   mockCheckout.mockResolvedValue({ mode: "checkout", ended: "closed" });
   const view = await renderWallet();
 
-  await fireEvent.press(view.getByText("Day pass · 1 day · ₹49"));
+  await fireEvent.press(view.getByLabelText("Buy Day pass"));
 
   await waitFor(() =>
     expect(view.getByText("Payment sent. Your pass turns on as soon as Razorpay confirms it.")).toBeTruthy(),
@@ -89,7 +89,7 @@ test("a refusal is shown in plain words", async () => {
   mockBuyPass.mockRejectedValue(refusal);
   const view = await renderWallet();
 
-  await fireEvent.press(view.getByText("Launch pass · 1 day · Free"));
+  await fireEvent.press(view.getByLabelText("Buy Launch pass"));
 
   await waitFor(() => expect(view.getByRole("alert")).toBeTruthy());
 });
@@ -99,9 +99,20 @@ test("with an active pass, buying waits and a queued pass is shown", async () =>
   const view = await renderWallet();
 
   expect(view.getByText("You can buy your next pass when this one ends.")).toBeTruthy();
-  expect(view.queryByText("Day pass · 1 day · ₹49")).toBeNull();
-  expect(view.getByText("Next: Day pass, starts when this one ends")).toBeTruthy();
-  expect(view.getByText("3 rides · ₹102 collected")).toBeTruthy();
+  expect(view.queryByLabelText("Buy Day pass")).toBeNull();
+  expect(view.getByText("Next · Day pass")).toBeTruthy();
+  expect(view.getByText("Starts when this one ends")).toBeTruthy();
+  expect(view.getByText("3 rides")).toBeTruthy();
+  expect(view.getByText("₹102 cash collected")).toBeTruthy();
+});
+
+test("shows each pass on sale with its price and hours", async () => {
+  const view = await renderWallet();
+
+  expect(view.getAllByText("Launch pass")).toHaveLength(2); // on sale, and in the pass history
+  expect(view.getAllByText("Free")).toHaveLength(2);
+  expect(view.getByText("₹49")).toBeTruthy();
+  expect(view.getAllByText("24 hours")).toHaveLength(2);
 });
 
 test("shows an error with a retry when the wallet cannot load", async () => {
