@@ -127,7 +127,16 @@ export function VisitTracker({
     );
   }
 
+  // A closed request arranges no more visits: a slot the server never staffed is not "searching"
+  // any more, even when its matching state has not been settled yet. Showing the search animation
+  // there put "Matching in progress" under "This request was cancelled".
+  const hasNoVisitToShow =
+    tracker === null ||
+    tracker.rows.length === 0 ||
+    (isClosed && tracker.rows.every((row) => row.visitId === null));
+
   const isSearchingForProfessionals =
+    !isClosed &&
     tracker !== null &&
     tracker.rows.length > 0 &&
     tracker.rows.every((row) => row.state === "awaiting") &&
@@ -201,13 +210,13 @@ export function VisitTracker({
           </View>
           {tracker?.isCharged ? <Badge tone="success">Paid</Badge> : null}
         </View>
-        {tracker !== null && tracker.rows.length > 0 ? (
+        {!hasNoVisitToShow && tracker !== null ? (
           <VisitJourney tracker={tracker} visitHref={visitHref} />
         ) : null}
       </View>
 
       <View className="p-4">
-        {tracker === null || tracker.rows.length === 0 ? (
+        {hasNoVisitToShow || tracker === null ? (
           <EmptyState
             compact
             title="No visits yet"
