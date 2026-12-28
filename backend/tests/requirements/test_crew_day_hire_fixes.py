@@ -662,6 +662,8 @@ def test_the_crew_offer_notice_carries_the_deadline_the_push_ttl_is_built_from(
 
     assert intent.context["offer_id"] == str(invitation.id)
     assert intent.context["expires_at"] == deadline
+    # No day-hire booking behind this invitation: no crew figures to draw, so no card.
+    assert "card" not in intent.context
 
 
 def _enquiry_event(
@@ -706,6 +708,11 @@ def test_a_fixed_visit_offer_carries_the_ringing_context(world: M2World) -> None
     # Approximate area only, and no customer identity anywhere in the context.
     assert "customer_name" not in context
     assert "phone" not in str(context).lower()
+    # The card the phone draws (partner app 1.5.3, `apps.mobile.offer_cards`).
+    card = context["card"]
+    assert card["kind"] == "visit"
+    assert card["amount"] == "\u20b91,200"
+    assert card["rows"][0] == {"icon": "doc", "text": requirement.variant.service.name}
 
 
 def test_a_quote_invitation_rings_without_a_fixed_amount(world: M2World) -> None:
@@ -721,6 +728,10 @@ def test_a_quote_invitation_rings_without_a_fixed_amount(world: M2World) -> None
     assert intent.context["offer_id"] == str(invitation.id)
     assert intent.context["expires_at"] == deadline
     assert "net_paise" not in intent.context
+    card = intent.context["card"]
+    assert card["kind"] == "enquiry"
+    assert card["title"] == requirement.variant.service.name
+    assert "amount" not in card
 
 
 @pytest.mark.parametrize("event_type", ["m2.invitation.received", "m2.fixed_visit_offer.received"])

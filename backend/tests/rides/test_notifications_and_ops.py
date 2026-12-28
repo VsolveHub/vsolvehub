@@ -98,6 +98,12 @@ def test_a_new_offer_alerts_the_captain_once(rider: User, area: ServiceArea) -> 
     ).body
     assert f"Pickup {offer.pickup_distance_m / 1000:.1f} km away" in body
     assert f"trip {ride.quote.distance_m / 1000:.1f} km" in body
+    # The card the phone draws (partner app 1.5.3): the fare and distances, never an address.
+    card = alert.context["card"]
+    assert card["kind"] == "ride"
+    assert card["amount"] == "₹51"
+    assert card["rows"][0]["sub"] == f"{offer.pickup_distance_m / 1000:.1f} km away"
+    assert ride.pickup_label not in str(card)
 
 
 def test_the_rider_hears_assigned_then_arrived(rider: User, area: ServiceArea) -> None:

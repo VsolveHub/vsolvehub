@@ -101,6 +101,9 @@ def test_a_new_parcel_alerts_the_captain_once(rider: User, area: ServiceArea) ->
     )
     assert title(alert) == "New parcel request · ₹51"
     assert not intents("rides_offer_new")  # a parcel never uses the ride wording
+    card = alert.context["card"]
+    assert card["kind"] == "parcel"
+    assert card["chip"] == "PICK UP & DROP"
 
 
 def test_a_ride_still_uses_the_ride_wording(rider: User, area: ServiceArea) -> None:
@@ -277,7 +280,11 @@ def test_every_parcel_notice_renders_and_carries_no_personal_details(
             "pickup_km",
             "trip_km",
             "expires_at",
+            "card",
         }
+        # The offer card the captain's phone draws holds kinds, fares and distances only.
+        card = str(notice.context.get("card", ""))
+        assert not any(item in card for item in personal | codes)
 
 
 def test_the_booker_notices_go_to_the_booker_even_when_receiving(

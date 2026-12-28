@@ -22,6 +22,7 @@ from apps.carts.exceptions import BookingGroupConflictApiError
 from apps.carts.models import BookingGroup, CheckoutSession, FulfilmentUnit
 from apps.commerce.models import Booking, PaymentAttempt
 from apps.locations.pauses import is_area_paused
+from apps.mobile import offer_cards
 from apps.notifications.services import request_notification
 from apps.partners.models import PartnerProfile
 from apps.pricing.visit_price import commission_paise as visit_commission_paise
@@ -394,21 +395,39 @@ def _create_offer(
     service_label = (
         f"{first_label} +{len(service_lines) - 1} more" if len(service_lines) > 1 else first_label
     )
+    context: dict[str, object] = {
+        "offer_id": str(offer.id),
+        "fulfilment_unit_id": str(unit.id),
+        "requested_start": unit.requested_start.isoformat(),
+        "expires_at": offer.expires_at.isoformat(),
+        "service_label": service_label,
+        "area": unit.service_area.name,
+        "net_paise": gross_paise - commission_paise,
+    }
+    # The card the phone draws for this offer (partner app 1.5.3): the same facts as the offer
+    # card in the app. An Instant booking gets the Instant card.
+    offer_cards.attach_card(
+        context,
+        offer_cards.job_card(
+            instant=group.booking_mode == BookingGroup.BookingMode.INSTANT,
+            lines=[
+                (str(line["service_label"]), int(str(line["quantity"]))) for line in service_lines
+            ],
+            area=unit.service_area.name,
+            starts_at=unit.requested_start,
+            duration_minutes=unit.estimated_duration_minutes,
+            gross_paise=gross_paise,
+            fee_paise=commission_paise,
+            now=timezone.now(),
+        ),
+    )
     request_notification(
         recipient_id=candidate.user_id,
         purpose="partner.offer_created",
         channel="PUSH",
         audience="PARTNER",
         template_code="partner_offer_created",
-        context={
-            "offer_id": str(offer.id),
-            "fulfilment_unit_id": str(unit.id),
-            "requested_start": unit.requested_start.isoformat(),
-            "expires_at": offer.expires_at.isoformat(),
-            "service_label": service_label,
-            "area": unit.service_area.name,
-            "net_paise": gross_paise - commission_paise,
-        },
+        context=context,
         idempotency_key=f"offer-created:{offer.id}",
     )
     return offer

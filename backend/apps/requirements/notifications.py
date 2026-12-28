@@ -38,10 +38,15 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+
 from apps.catalog.models import ServiceVariant
 from apps.foundation.models import OutboxEvent
+from apps.mobile import offer_cards
 from apps.notifications.models import NotificationIntent
 from apps.notifications.services import request_notification
+from apps.requirements import crew_brief
 from apps.requirements.models import (
     CustomerRequirement,
     Engagement,
@@ -487,6 +492,81 @@ def _add_ringing_offer_context(
         requested_start = invitation.snapshot.requested_start if invitation.snapshot else None
         if requested_start is not None:
             context["requested_start"] = requested_start.isoformat()
+    _add_offer_card(context, event, invitation, service=service_name or "", area=area)
+
+
+def _whole_number(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _add_offer_card(
+    context: dict[str, Any],
+    event: OutboxEvent,
+    invitation: VendorInvitation,
+    *,
+    service: str,
+    area: str,
+) -> None:
+    """The card the phone draws for a visit or an enquiry offer (`apps.mobile.offer_cards`).
+
+    The customer's needs are their tap answers only: never typed text, never a name or a street.
+    """
+
+    requirement = invitation.requirement
+    tags = crew_brief.tap_answer_labels(requirement)
+    now = timezone.now()
+    payload = event.payload
+    if event.event_type == "m2.fixed_visit_offer.received":
+        raw_start = payload.get("visit_start")
+        card = offer_cards.visit_card(
+            service=service,
+            area=area,
+            starts_at=parse_datetime(raw_start) if isinstance(raw_start, str) else None,
+            duration_minutes=_whole_number(payload.get("duration_minutes")),
+            earning_paise=_whole_number(payload.get("visit_earning_paise")),
+            tags=tags,
+            now=now,
+        )
+    else:
+        snapshot = invitation.snapshot
+        configuration = requirement.configuration
+        card = offer_cards.enquiry_card(
+            service=service,
+            area=area,
+            starts_at=snapshot.requested_start if snapshot else None,
+            finish_by=snapshot.service_by if snapshot else None,
+            budget_min_paise=snapshot.budget_min_paise if snapshot else None,
+            budget_max_paise=snapshot.budget_max_paise if snapshot else None,
+            materials=str(configuration.material_fulfilment_mode) if configuration else "",
+            tags=tags,
+            now=now,
+        )
+    offer_cards.attach_card(context, card)
+
+
+def _add_crew_card(context: dict[str, Any], invitation: VendorInvitation) -> None:
+    """The card the phone draws for a day-hire crew request: the lead's own figures."""
+
+    from apps.requirements import crew_dispatch  # noqa: PLC0415 - crew_dispatch imports a lot
+
+    offer = crew_dispatch.crew_offer_for(invitation)
+    if offer is None:
+        return
+    requirement = invitation.requirement
+    offer_cards.attach_card(
+        context,
+        offer_cards.crew_card(
+            total_paise=offer.lead_total_receipt_paise,
+            day_paise=offer.lead_day_receipt_paise,
+            headcount=offer.headcount,
+            days=offer.days,
+            mix=[(line.role_label, line.men, line.women) for line in offer.crew_mix],
+            starts_at=requirement.requested_start,
+            area=requirement_area_label(requirement),
+            roster_size=offer.roster_size,
+            now=timezone.now(),
+        ),
+    )
 
 
 def _resolve(event: OutboxEvent) -> _Recipients:
@@ -554,6 +634,7 @@ def _resolve(event: OutboxEvent) -> _Recipients:
                 # deadline, and the offer id collapses a re-send onto the first.
                 context["offer_id"] = str(invitation.id)
                 context["expires_at"] = responds_by
+                _add_crew_card(context, invitation)
             elif event.event_type in _RINGING_ENQUIRY_EVENTS and isinstance(responds_by, str):
                 # An enquiry or a visit offer rings like a job offer, but only when it has a
                 # deadline: without one it stays an ordinary notice.

@@ -96,7 +96,9 @@ RING_LABELS: dict[str, str] = {
 }
 
 
-def ring_data(purpose: str, *, ring_seconds: int | None, answerable: bool) -> dict[str, Any]:
+def ring_data(
+    purpose: str, *, ring_seconds: int | None, answerable: bool, label: str = ""
+) -> dict[str, Any]:
     """The keys that make the partner app ring for a push (app 1.5.2 and later).
 
     The app keeps no list of job types: it rings for any push that carries `ring`, for
@@ -104,12 +106,15 @@ def ring_data(purpose: str, *, ring_seconds: int | None, answerable: bool) -> di
     which can be wrong), with Accept and Not for me only when `ring_buttons` is set. So the one
     list of what rings is `_OFFER_PURPOSES`, here, and a new kind of offer added to it rings on
     phones already in use. Builds before 1.5.2 ignore these keys and go by `purpose`.
+
+    `label` is the offer card's own heading when it has one: a taxi rental, an outstation trip and
+    an Instant job share a purpose with a ride and a booked job, and say what they are.
     """
 
     data: dict[str, Any] = {
         "ring": True,
         "ring_buttons": answerable,
-        "ring_label": RING_LABELS.get(purpose, "New job"),
+        "ring_label": label or RING_LABELS.get(purpose, "New job"),
     }
     if ring_seconds is not None and ring_seconds > 0:
         data["ring_seconds"] = ring_seconds
@@ -284,12 +289,15 @@ def _send(
     if options is None:
         return _Outcome(NotificationDelivery.Status.SKIPPED, "offer_expired")
     if is_offer:
+        card = data.get("card")
+        label = card.get("label") if isinstance(card, dict) else None
         data = {
             **data,
             **ring_data(
                 intent.purpose,
                 ring_seconds=offer_ring_seconds(options.get("ttl")),
                 answerable="buttons" in options,
+                label=label if isinstance(label, str) else "",
             ),
         }
     if not app_id or not rest_key:
@@ -332,7 +340,10 @@ def _send(
 
 
 def _add_offer_data(data: dict[str, Any], context: dict[str, Any]) -> None:
-    """Copy the offer keys the phone's full-screen alert reads from the context into `data`."""
+    """Copy the offer keys the phone's full-screen alert reads from the context into `data`.
+
+    `card` is the offer card the phone draws (`apps.mobile.offer_cards`, partner app 1.5.3).
+    """
 
     for key in _OFFER_DATA_KEYS:
         value = context.get(key)
@@ -341,6 +352,9 @@ def _add_offer_data(data: dict[str, Any], context: dict[str, Any]) -> None:
     net_paise = context.get("net_paise")
     if isinstance(net_paise, int) and not isinstance(net_paise, bool):
         data["net_paise"] = net_paise
+    card = context.get("card")
+    if isinstance(card, dict) and card:
+        data["card"] = card
 
 
 def deliver_push_intent_by_onesignal(
@@ -417,6 +431,9 @@ def _mirror_once(
             value = (intent.context or {}).get(key)
             if isinstance(value, str) and value:
                 data[key] = value
+        card = (intent.context or {}).get("card")
+        if isinstance(card, dict) and card:
+            data["card"] = card
     elif intent.purpose in ENQUIRY_OFFER_PURPOSES:
         _add_offer_data(data, intent.context or {})
     outcome = _send(intent=intent, title=title, body=body, data=data, target=target)

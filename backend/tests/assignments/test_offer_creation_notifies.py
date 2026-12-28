@@ -20,6 +20,7 @@ from freezegun import freeze_time
 
 from apps.assignments.group_services import decline_or_undo_unit_offer
 from apps.assignments.models import PartnerOffer
+from apps.mobile.offer_cards import money
 from apps.notifications.models import NotificationIntent
 from apps.notifications.services import TRANSACTIONAL_PURPOSES
 from tests.assignments.same_day_offers import FROZEN_NOW, online_partner, same_day_offer
@@ -57,20 +58,30 @@ def test_creating_an_offer_notifies_the_offered_partner() -> None:
     assert intent.template_code == "partner_offer_created"
     assert intent.status == NotificationIntent.Status.PENDING
     # The published contract, key for key. See partner-offer-events.md.
-    assert intent.context == {
+    context = dict(intent.context)
+    card = context.pop("card")
+    assert context == {
         "offer_id": str(offer.id),
         "fulfilment_unit_id": str(unit.id),
         "requested_start": unit.requested_start.isoformat(),
         "expires_at": offer.expires_at.isoformat(),
+        "service_label": context["service_label"],
+        "area": unit.service_area.name,
+        "net_paise": context["net_paise"],
     }
+    assert context["service_label"]
+    # The card the phone draws (partner app 1.5.3): what the Partner gets, the same figure.
+    assert card["v"] == 1
+    assert card["kind"] in {"job", "instant"}
+    assert card["amount"] == money(context["net_paise"])
 
 
 @freeze_time(FROZEN_NOW)
-def test_the_notification_carries_no_money() -> None:
-    """Earnings reach the Partner through the offer projection, which is server-priced.
+def test_the_notification_carries_no_customer_identity() -> None:
+    """The lock-screen alert says what, where and what the Partner gets: never who.
 
-    An event is a signal to go read the authoritative row, never a second source of
-    truth for a rupee amount.
+    Since 1.124.0 the alert carries the Partner's own earning (`net_paise`), which the
+    offer projection priced; the Customer's name, phone and address stay off it.
     """
 
     call_command("seed_technician_catalog")
@@ -79,7 +90,18 @@ def test_the_notification_carries_no_money() -> None:
     offer = same_day_offer(phone=CUSTOMER, key="notify-no-money")
 
     context = _intents(offer)[0].context
-    assert set(context) == {"offer_id", "fulfilment_unit_id", "requested_start", "expires_at"}
+    assert set(context) == {
+        "offer_id",
+        "fulfilment_unit_id",
+        "requested_start",
+        "expires_at",
+        "service_label",
+        "area",
+        "net_paise",
+        "card",
+    }
+    assert CUSTOMER not in str(context)
+    assert "customer" not in {key.lower() for key in context}
 
 
 @freeze_time(FROZEN_NOW)

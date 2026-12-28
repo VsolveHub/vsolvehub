@@ -127,3 +127,46 @@ def brief_lines(requirement: CustomerRequirement) -> list[BriefLine]:
             )
         )
     return lines
+
+
+def tap_answer_labels(requirement: CustomerRequirement) -> list[str]:
+    """The options the Customer tapped (single and multiple choice), in the catalogue's order.
+
+    For the phone's offer card. Option labels only, never typed text, which can carry a name or a
+    phone number; never a sizing answer or a crew split, which the card says in its own words.
+    """
+    configuration = requirement.configuration
+    if configuration is None:
+        return []
+    schema = configuration.question_schema or {}
+    definitions = schema.get("questions") if isinstance(schema, dict) else None
+    if not isinstance(definitions, list):
+        return []
+    answers = requirement.answers if isinstance(requirement.answers, dict) else {}
+
+    labels: list[str] = []
+    for definition in definitions:
+        if not isinstance(definition, dict):
+            continue
+        code = definition.get("code")
+        if not isinstance(code, str) or code in SIZE_CODES or code not in answers:
+            continue
+        if code.endswith((crew_mix.MEN_SUFFIX, crew_mix.WOMEN_SUFFIX)):
+            continue
+        kind = str(definition.get("kind"))
+        value = answers[code]
+        chosen = [value] if kind == "SELECT" else value if kind == "MULTI_SELECT" else []
+        if not isinstance(chosen, list):
+            continue
+        labels.extend(_published_label(definition, selected) for selected in chosen)
+    return [label for label in dict.fromkeys(labels) if label]
+
+
+def _published_label(definition: dict[str, Any], value: object) -> str:
+    """The option's catalogue label, or blank: a code the catalogue no longer lists is not shown."""
+    for option in definition.get("options") or ():
+        if isinstance(option, dict) and option.get("code") == value:
+            label = option.get("label")
+            if isinstance(label, str):
+                return label.strip()
+    return ""

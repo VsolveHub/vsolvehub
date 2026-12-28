@@ -37,7 +37,11 @@ additive, renaming or removing one is a contract change.
   "offer_id": "0f8d…",
   "fulfilment_unit_id": "3b21…",
   "requested_start": "2026-08-10T17:00:00+05:30",
-  "expires_at": "2026-08-10T14:32:45.120000+00:00"
+  "expires_at": "2026-08-10T14:32:45.120000+00:00",
+  "service_label": "Switch & socket repair",
+  "area": "Gachibowli",
+  "net_paise": 45000,
+  "card": {"v": 1, "kind": "job", "label": "New job", "amount": "₹450", "…": "…"}
 }
 ```
 
@@ -48,10 +52,17 @@ additive, renaming or removing one is a contract change.
   already `min(group.expires_at, now + M1_PARTNER_OFFER_TIMEOUT_SECONDS)`, so the
   client counts down against this and does not recompute the deadline itself.
 
-**No money is in this payload, by design.** The offer's earnings projection lives on
-the offer row and reaches the app through `GET /api/v1/partner/offers/`, which is
-where every rupee the Partner sees is already computed server-side. An event is a
-signal to go read the authoritative row, not a second source of truth for it.
+* `service_label`, `area`, `net_paise` (1.124.0, additive) — what the phone's job alert
+  shows on the lock screen: the first service (`+N more`), the approximate area, and what
+  the Partner gets in paise. Never the Customer's name or address.
+* `card` (partner app 1.5.3, additive) — the offer card the phone draws over the lock
+  screen and over other apps, every string formatted by the server
+  (`apps.mobile.offer_cards`). `kind` is `job`, or `instant` for an Instant booking.
+  Left out when it would not fit on the push.
+
+Until 1.124.0 no money was in this payload. The offer's earnings projection still lives
+on the offer row and reaches the app through `GET /api/v1/partner/offers/`; the alert
+copies it only so a Partner can decide from the lock screen.
 
 `partner.offer_created` is in `TRANSACTIONAL_PURPOSES`: a Partner who is online
 cannot mute the only signal that work arrived. Going offline is the control for not
