@@ -269,7 +269,12 @@ export function SwitchMark({ on }: { on: boolean }) {
 /** The trip's progress: one bar per step, done in navy, the current one in orange. */
 export function StepBar({ steps, current }: { steps: readonly string[]; current: number }) {
   return (
-    <View className="flex-row gap-1.5 bg-surface px-4 pb-3 pt-1" accessibilityRole="progressbar">
+    <View
+      accessible
+      className="flex-row gap-1.5 bg-surface px-4 pb-3 pt-1"
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: steps.length, now: current + 1, text: steps[current] }}
+    >
       {steps.map((label, index) => (
         <View key={label} className="flex-1 gap-1.5" accessibilityState={{ selected: index === current }}>
           <View

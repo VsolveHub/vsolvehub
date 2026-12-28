@@ -1,13 +1,25 @@
-import { isApiRequestError } from "@vsolve/api-client";
-import { Button, Input, Text, formatMoney } from "@vsolve/mobile-ui";
-import { describeError, useServerCountdown } from "@vsolve/query/native";
+import { Button, PALETTE, Text, cn, formatMoney, useConfirm, useT } from "@vsolve/mobile-ui";
+import { useServerCountdown } from "@vsolve/query/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { KeyRound, MapPin, Navigation, Package, Phone, RotateCcw, ShieldAlert, Wallet } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  KeyRound,
+  MapPin,
+  MapPinCheck,
+  Navigation,
+  Package,
+  PackageCheck,
+  Phone,
+  RotateCcw,
+  Undo2,
+  Wallet,
+} from "lucide-react-native";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
@@ -18,8 +30,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { isInAppMapAvailable } from "@/features/work/route";
-
 import {
   amountToCollect,
   buildingLine,
@@ -27,13 +37,12 @@ import {
   canMarkNotPaid,
   collectReason,
   isPinComplete,
-  meetText,
   needsDeliveryPin,
   parcelProgress,
   parcelStep,
   type ParcelStep,
 } from "../model/parcel-trip";
-import { firstName, isOtpComplete, navigationUrl } from "../model/trip";
+import { firstName, isOtpComplete } from "../model/trip";
 import {
   cancelAsCaptain,
   captainStatusKey,
@@ -44,13 +53,25 @@ import {
   markPaymentNotReceived,
   markPaymentReceived,
   markReceiverUnavailable,
-  raiseCaptainSos,
   returnParcel,
   startTrip,
   useCurrentRide,
   type CaptainRide,
 } from "../queries";
-import { CancelChoices, Header, TripMap } from "./trip-screen";
+import { Disk, Note, Places, StepBar, type Tone } from "./captain-kit";
+import { LineClamp } from "./line-clamp";
+import {
+  CancelLink,
+  CancelSheet,
+  CodeBoxes,
+  ErrorLine,
+  LiveMap,
+  MoneyBox,
+  TitleLine,
+  TripHeader,
+  TripLinks,
+} from "./trip-kit";
+import { useCancelReasons, useTripTag } from "./trip-screen";
 
 /** The reason the server gets when the captain refuses the item at the pickup (D16). */
 const ITEM_NOT_ALLOWED = "ITEM_NOT_ALLOWED";
@@ -58,45 +79,23 @@ const ITEM_NOT_ALLOWED = "ITEM_NOT_ALLOWED";
 type Parcel = NonNullable<CaptainRide["parcel"]>;
 type End = NonNullable<Parcel["pickup"]>;
 
-/** A wrong code or PIN says how many tries are left, as the Rides start code does. */
-function errorText(error: unknown): string {
-  if (isApiRequestError(error) && (error.code === "otp_invalid" || error.code === "pin_invalid")) {
-    const left = (error.details as { attempts_left?: number } | null)?.attempts_left;
-    const what = error.code === "pin_invalid" ? "PIN" : "code";
-    return typeof left === "number" ? `That ${what} is wrong. ${left} ${left === 1 ? "try" : "tries"} left.` : error.message;
-  }
-  return describeError(error, "mutation").message;
-}
+/** The step bar's words: the model names them in English, the screen says them in the captain's language. */
+const STEP_WORD: Record<string, string> = {
+  Pickup: "rides.parcel.step.pickup",
+  Code: "rides.parcel.step.code",
+  Drop: "rides.parcel.step.drop",
+  "Hand over": "rides.parcel.step.handOver",
+  Return: "rides.parcel.step.return",
+  Payment: "rides.parcel.step.payment",
+  Done: "rides.parcel.step.done",
+};
 
-function ErrorLine({ error }: { error: unknown }) {
-  if (!error) return null;
-  return (
-    <Text accessibilityRole="alert" className="text-sm text-danger">
-      {errorText(error)}
-    </Text>
-  );
-}
-
-/** One bar that fills as the job moves on, with the step names under it. */
-function Progress({ labels, at }: { labels: readonly string[]; at: number }) {
-  return (
-    <View className="gap-2 px-4">
-      <View className="h-1.5 overflow-hidden rounded-full bg-line">
-        <View className="h-full rounded-full bg-[#f87000]" style={{ width: `${((at + 1) / labels.length) * 100}%` }} />
-      </View>
-      <View className="flex-row">
-        {labels.map((label, index) => (
-          <Text
-            key={label}
-            className={`flex-1 text-center text-xs ${index === at ? "font-bold text-text" : index < at ? "text-text" : "text-text-muted"}`}
-          >
-            {label}
-          </Text>
-        ))}
-      </View>
-    </View>
-  );
-}
+/** What the money is for, from the model's sentence (`collectReason`). */
+const REASON_WORD: Record<string, string> = {
+  "Cash or UPI to you": "rides.trip.cashToYou",
+  "The parcel fare and the return trip": "rides.parcel.reason.both",
+  "The return trip": "rides.parcel.reason.return",
+};
 
 const STEP_ICON = {
   to_pickup: MapPin,
@@ -109,90 +108,159 @@ const STEP_ICON = {
   done: Package,
 } as const;
 
-/** A large soft icon for the step, in the middle of the page when there is no map to show. */
-function StepVisual({ step }: { step: ParcelStep }) {
-  const Icon = STEP_ICON[step];
-  return (
-    <View testID="step-visual" className="h-24 w-24 items-center justify-center rounded-full bg-[#fff4ea]">
-      <Icon size={40} color="#f87000" />
-    </View>
-  );
-}
-
 /**
- * One end of the job: where it is, who is there, how to meet them and a way to call. Both ends
- * show only while the parcel is open: the server sends nothing once it is not (D20).
+ * One end of the job, as the preview's contact card: the role and the name, and a call button; open,
+ * the address, the building and how to meet. The end the captain is heading to is open at first.
  */
-function EndCard({ title, address, end, current }: { title: string; address: string; end: End | null; current: boolean }) {
-  const building = end ? buildingLine(end) : "";
+function ContactCard({
+  role,
+  end,
+  address,
+  isDrop,
+  open,
+  onToggle,
+}: {
+  role: string;
+  end: End;
+  address: string;
+  isDrop: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const t = useT();
+  const building = buildingLine(end);
+  const name = firstName(end.name);
   return (
-    <View className={`gap-1.5 rounded-2xl border border-line bg-canvas p-4 ${current ? "" : "opacity-60"}`}>
-      <Text className="text-xs font-semibold uppercase text-text-muted">{title}</Text>
-      <Text className={`text-base ${current ? "font-semibold" : ""} text-text`}>{address}</Text>
-      {end ? (
-        <View className="flex-row items-center justify-between gap-3">
-          <View className="flex-1 gap-0.5">
-            <Text className="text-sm font-semibold text-text">{end.name}</Text>
-            {building ? <Text className="text-sm text-text-muted">{building}</Text> : null}
-            <Text className="text-sm text-text-muted">{meetText(end.meet_at)}</Text>
-            {end.instructions ? <Text className="text-sm italic text-text-muted">{end.instructions}</Text> : null}
+    <View className={cn("rounded-2xl border border-line px-3.5", open ? "bg-canvas py-2.5" : "bg-surface py-1")}>
+      <View className="flex-row items-center gap-2">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={onToggle}
+          className="min-h-touch min-w-0 flex-1 flex-row items-center gap-2 active:opacity-70"
+        >
+          <View className="min-w-0 flex-1 gap-0.5">
+            <View className="flex-row items-center gap-2">
+              <View className={cn("rounded-md px-1.5 py-0.5", isDrop ? "bg-action-surface" : "bg-success-surface")}>
+                <Text className={cn("text-xs font-bold", isDrop ? "text-signal-700" : "text-success-text")}>{role}</Text>
+              </View>
+              <LineClamp className="text-base font-extrabold text-text">{end.name}</LineClamp>
+            </View>
+            {open ? <LineClamp className="text-sm font-semibold text-text-secondary">{address}</LineClamp> : null}
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Call ${firstName(end.name)}`}
-            onPress={() => void Linking.openURL(callUrl(end.phone))}
-            className="h-11 w-11 items-center justify-center rounded-full border border-line bg-surface active:opacity-60"
-          >
-            <Phone size={20} color="#071328" />
-          </Pressable>
+          {open ? (
+            <ChevronUp size={18} color={PALETTE.warm[500]} />
+          ) : (
+            <ChevronDown size={18} color={PALETTE.warm[500]} />
+          )}
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("rides.home.callRiderNamed", { name })}
+          onPress={() => void Linking.openURL(callUrl(end.phone))}
+          className="h-11 w-11 items-center justify-center rounded-full bg-info-surface active:opacity-70"
+        >
+          <Phone size={19} strokeWidth={2.2} color={PALETTE.navy[700]} />
+        </Pressable>
+      </View>
+      {open ? (
+        <View className="gap-0.5 pb-1">
+          {building ? <Text className="text-sm text-text-muted">{building}</Text> : null}
+          <View className="flex-row flex-wrap items-center gap-x-1.5">
+            <Text className="text-sm font-bold text-text">{t(`rides.parcel.meet.${end.meet_at === "DOOR" ? "DOOR" : "CURB"}`)}</Text>
+            {end.instructions ? (
+              <>
+                <Text className="text-sm text-text-muted">·</Text>
+                <Text className="text-sm text-text-muted">{end.instructions}</Text>
+              </>
+            ) : null}
+          </View>
         </View>
       ) : null}
     </View>
   );
 }
 
-function ActionButton({
-  label,
-  icon,
-  onPress,
-  danger = false,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  onPress: () => void;
-  danger?: boolean;
-}) {
+/**
+ * Both ends. Who is there and how to reach them shows only while the parcel is open: once it is
+ * not, the server sends neither, and only the two addresses are left (D20).
+ */
+function Contacts({ ride, parcel, atDrop }: { ride: CaptainRide; parcel: Parcel; atDrop: boolean }) {
+  const t = useT();
+  const [opened, setOpened] = useState<Record<number, boolean>>({});
+  if (!parcel.pickup || !parcel.drop) return <Places pickup={ride.pickup.address} drop={ride.drop.address} />;
+  const ends = [
+    { role: t("rides.parcel.sender"), end: parcel.pickup, address: ride.pickup.address, isDrop: false },
+    { role: t("rides.parcel.receiver"), end: parcel.drop, address: ride.drop.address, isDrop: true },
+  ];
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      className="flex-1 items-center gap-1.5 active:opacity-60"
-    >
-      <View
-        className={`h-12 w-12 items-center justify-center rounded-full ${danger ? "bg-red-50" : "border border-line bg-canvas"}`}
-      >
-        {icon}
+    <View className="gap-2">
+      {ends.map((item, index) => {
+        const open = opened[index] ?? item.isDrop === atDrop;
+        return (
+          <ContactCard
+            key={item.role}
+            {...item}
+            open={open}
+            onToggle={() => setOpened((was) => ({ ...was, [index]: !open }))}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+/** The finished job: delivered, returned or ended, with what was left unpaid said out loud. */
+function Finished({ ride, steps, onHome }: { ride: CaptainRide; steps: readonly string[]; onHome: () => void }) {
+  const t = useT();
+  const insets = useSafeAreaInsets();
+  const returned = ride.state === "RETURNED";
+  const unpaid = ride.payment_status === "UNPAID" || ride.parcel?.return_payment_status === "UNPAID";
+  const tone: Tone = unpaid ? "warning" : "positive";
+  const title = returned
+    ? t("rides.parcel.returned")
+    : ride.state === "COMPLETED"
+      ? t("rides.parcel.done.delivered")
+      : t("rides.parcel.done.finished");
+  return (
+    <View className="flex-1 bg-surface" style={{ paddingTop: insets.top }}>
+      <TripHeader title={t("rides.home.yourParcel")} />
+      <StepBar steps={steps} current={steps.length - 1} />
+      <View className="flex-1 items-center justify-center gap-3 bg-canvas px-6">
+        <Disk icon={returned ? Undo2 : PackageCheck} tone={tone} size="xl" />
+        <Text accessibilityRole="header" className="text-center text-2xl font-extrabold text-text">
+          {title}
+        </Text>
+        {unpaid ? <Text className="text-center text-base text-text-secondary">{t("rides.parcel.done.unpaid")}</Text> : null}
       </View>
-      <Text className={`text-xs font-semibold ${danger ? "text-danger" : "text-text"}`}>{label}</Text>
-    </Pressable>
+      <View className="border-t border-line bg-surface px-4 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
+        <Button size="xl" block onPress={onHome}>
+          {t("rides.trip.backHome")}
+        </Button>
+      </View>
+    </View>
   );
 }
 
 /**
- * The captain's Pick up & Drop job: one screen that follows the server's state (brief §6.3). To
+ * The captain's Pick up & Drop job: one screen that follows the server's state (brief §6.3), laid
+ * out as the approved preview's parcel trip (Partner-Captain-Premium-V3.html `parcelTrip()`): to
  * the pickup, the pickup code (or "Can't take this item"), the sender's money, the drop, the
  * receiver's money first, then the PIN or Delivered; or, with the receiver not there, back to the
  * pickup with the code and the money.
  */
 export function ParcelTripScreen() {
+  const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
+  const tripTag = useTripTag();
+  const cancelReasons = useCancelReasons();
   const current = useCurrentRide();
   const [code, setCode] = useState("");
-  const [cancelling, setCancelling] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [collectLater, setCollectLater] = useState(false);
   // Once the last step is done the ride is no longer current, so it is kept here for the summary.
   const [finished, setFinished] = useState<CaptainRide | null>(null);
@@ -240,344 +308,384 @@ export function ParcelTripScreen() {
   const unavailable = useMutation({ mutationFn: () => markReceiverUnavailable(id), onSuccess: refresh });
   const returned = useMutation({ mutationFn: () => returnParcel(id, code), onSuccess: refresh });
   const cancel = useMutation({ mutationFn: (reason: string) => cancelAsCaptain(id, reason), onSuccess: home });
-  const sos = useMutation({
-    mutationFn: () => raiseCaptainSos(id),
-    onSuccess: (answer) =>
-      Alert.alert("SOS sent", "VSolve support has been alerted.", [
-        { text: `Call ${answer.emergency_number}`, onPress: () => void Linking.openURL(`tel:${answer.emergency_number}`) },
-        { text: "Close", style: "cancel" },
-      ]),
-  });
+
+  /** Ask first, in the app's own dialog; `then` runs only on yes. */
+  const ask = (
+    question: { title: string; message: string; confirmLabel: string; cancelLabel: string; destructive?: boolean },
+    then: () => void,
+  ) =>
+    void confirm(question).then((sure) => {
+      if (sure) then();
+    });
 
   if (current.isPending && !finished) {
     return (
-      <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator />
+      <View className="flex-1 items-center justify-center gap-3 bg-canvas">
+        <ActivityIndicator color={PALETTE.navy[700]} />
+        <Text className="text-sm font-semibold text-text-muted">{t("rides.parcel.loading")}</Text>
       </View>
     );
   }
   if (ride === null || parcel === null) {
     return (
       <View className="flex-1 items-center justify-center gap-4 bg-canvas p-6">
-        <Text className="text-center text-lg font-bold text-text">{"You don't have a parcel right now."}</Text>
-        <Button onPress={home}>Back to Home</Button>
+        <Disk icon={Package} tone="warning" size="xl" />
+        <Text className="text-center text-lg font-extrabold text-text">{t("rides.parcel.none")}</Text>
+        <Button size="lg" onPress={home}>
+          {t("rides.trip.backHome")}
+        </Button>
       </View>
     );
   }
 
-  const sender = firstName(parcel.pickup?.name ?? "Sender");
-  const receiver = firstName(parcel.drop?.name ?? "Receiver");
-  const amount = amountToCollect(ride);
+  const { labels, at } = parcelProgress(ride, step);
+  const steps = labels.map((label) => (STEP_WORD[label] ? t(STEP_WORD[label]) : label));
+  if (step === "done") return <Finished ride={ride} steps={steps} onHome={home} />;
+
+  const sender = parcel.pickup ? firstName(parcel.pickup.name) : t("rides.parcel.sender");
+  const receiver = parcel.drop ? firstName(parcel.drop.name) : t("rides.parcel.receiver");
   // A rental has no destination (Taxi brief D10): its drop has no coordinates, so nothing to map.
   const drop =
     ride.drop.latitude !== null && ride.drop.longitude !== null
-      ? { latitude: ride.drop.latitude, longitude: ride.drop.longitude, address: ride.drop.address }
+      ? { latitude: ride.drop.latitude, longitude: ride.drop.longitude }
       : null;
-  const place =
-    step === "to_pickup" || step === "returning"
-      ? ride.pickup
-      : step === "to_drop" || step === "hand_over"
-        ? drop
-        : null;
-  const showMap = place !== null && isInAppMapAvailable();
-  const { labels, at } = parcelProgress(ride, step);
-  const underWay = step !== "done" && step !== "collect_sender";
+  const navigateTo =
+    step === "to_pickup" || step === "returning" ? ride.pickup : step === "to_drop" || step === "hand_over" ? drop : null;
+  // Navigate and SOS while the parcel is on its way; not while collecting from the sender.
+  const underWay = step !== "collect_sender";
+  const atDropEnd = step === "to_drop" || step === "hand_over" || step === "collect_receiver";
   const canCancel = step === "to_pickup" || step === "pickup_code";
-
-  const actions = (
-    <View className="flex-row rounded-2xl border border-line bg-canvas py-3">
-      {place ? (
-        <ActionButton
-          label="Navigate"
-          icon={<Navigation size={20} color="#071328" />}
-          onPress={() => void Linking.openURL(navigationUrl(place.latitude, place.longitude))}
-        />
-      ) : null}
-      <ActionButton
-        label="SOS"
-        danger
-        icon={<ShieldAlert size={20} color="#b3261e" />}
-        onPress={() =>
-          Alert.alert("Send SOS?", "VSolve support will be alerted at once.", [
-            { text: "Cancel", style: "cancel" },
-            { text: "Send SOS", style: "destructive", onPress: () => sos.mutate() },
-          ])
-        }
-      />
-    </View>
-  );
-
-  let header: React.ReactNode;
-  let panel: React.ReactNode = null;
-  let action: React.ReactNode = null;
-  const amountPanel = (
-    <View className="items-center gap-1 rounded-2xl border border-line bg-canvas p-6">
-      <Text className="text-5xl font-extrabold text-text">{formatMoney(amount)}</Text>
-      <Text className="text-sm text-text-muted">{collectReason(ride)}</Text>
-    </View>
-  );
-  const codeInput = (label: string) => (
-    <Input
-      value={code}
-      onChangeText={(value) => setCode(value.replace(/\D/g, "").slice(0, 4))}
-      keyboardType="number-pad"
-      maxLength={4}
-      placeholder="0000"
-      accessibilityLabel={label}
-      className="text-center text-3xl font-bold tracking-[0.5em]"
+  const reason = collectReason(ride);
+  const moneyBox = (
+    <MoneyBox
+      total={amountToCollect(ride)}
+      note={
+        ride.state === "COMPLETED"
+          ? t("rides.parcel.reason.late")
+          : REASON_WORD[reason]
+            ? t(REASON_WORD[reason])
+            : reason
+      }
     />
   );
 
+  let title: string;
+  let subtitle: string;
+  let fare: number | undefined = ride.fare_paise;
+  let panel: ReactNode = null;
+  let action: ReactNode;
+  let links: ReactNode = null;
   if (step === "to_pickup") {
-    header = <Header title="Go to the pickup" subtitle={`Pick up from ${sender}`} fare={ride.fare_paise} />;
+    title = t("rides.home.step.CAPTAIN_ASSIGNED");
+    subtitle = t("rides.parcel.pickUpFrom", { name: sender });
     action = (
       <>
         <ErrorLine error={arrived.error} />
-        <Button size="lg" block loading={arrived.isPending} onPress={() => arrived.mutate()}>
-          {"I've arrived"}
+        <Button
+          size="xl"
+          block
+          loading={arrived.isPending}
+          icon={<MapPinCheck size={20} strokeWidth={2.4} color={PALETTE.navy[900]} />}
+          onPress={() => arrived.mutate()}
+        >
+          {t("rides.trip.arrived")}
         </Button>
       </>
     );
   } else if (step === "pickup_code") {
-    header = <Header title="Ask for the pickup code" subtitle={`${sender} has a 4-digit code in their app.`} fare={ride.fare_paise} />;
-    panel = codeInput("Pickup code");
+    title = t("rides.parcel.code.title");
+    subtitle = t("rides.parcel.code.body", { name: sender });
+    panel = <CodeBoxes value={code} onChange={setCode} label={t("rides.parcel.code.label")} invalid={picked.isError} />;
     action = (
       <>
         <ErrorLine error={picked.error} />
-        <Button size="lg" block disabled={!isOtpComplete(code)} loading={picked.isPending} onPress={() => picked.mutate()}>
-          Pick up the parcel
-        </Button>
         <Button
-          variant="outline"
+          size="xl"
           block
-          loading={cancel.isPending}
-          onPress={() =>
-            Alert.alert(
-              "Can't take this item?",
-              "Use this when it is too heavy or too big for your vehicle, is not sealed, or is on the prohibited list. Nobody is charged, and it is not offered to another captain.",
-              [
-                { text: "Not now", style: "cancel" },
-                { text: "Can't take it", style: "destructive", onPress: () => cancel.mutate(ITEM_NOT_ALLOWED) },
-              ],
-            )
-          }
+          disabled={!isOtpComplete(code)}
+          loading={picked.isPending}
+          icon={<Check size={20} strokeWidth={2.6} color={isOtpComplete(code) ? PALETTE.navy[900] : PALETTE.warm[500]} />}
+          onPress={() => picked.mutate()}
         >
-          {"Can't take this item"}
+          {t("rides.parcel.pickUp")}
         </Button>
       </>
     );
   } else if (step === "collect_sender") {
     const late = ride.state === "COMPLETED";
     const back = ride.state === "RETURNED";
-    header = (
-      <Header
-        title={back ? "Collect at the pickup" : "Collect the payment"}
-        subtitle={`From ${sender}`}
-      />
-    );
-    panel = amountPanel;
+    title = back ? t("rides.parcel.collect.back") : t("rides.parcel.collect.title");
+    subtitle = t("rides.trip.from", { name: sender });
+    fare = undefined;
+    panel = moneyBox;
     action = (
       <>
         <ErrorLine error={paid.error ?? notPaid.error} />
-        <Button size="lg" block loading={paid.isPending} onPress={() => paid.mutate()}>
-          Payment received
+        <Button
+          size="xl"
+          block
+          loading={paid.isPending}
+          icon={<Check size={20} strokeWidth={2.6} color={PALETTE.navy[900]} />}
+          onPress={() => paid.mutate()}
+        >
+          {t("rides.trip.paid")}
         </Button>
         {canMarkNotPaid(ride) ? (
-          <Button
-            variant="outline"
-            block
-            loading={notPaid.isPending}
+          <CancelLink
+            label={t("rides.parcel.notPaid")}
             onPress={() =>
-              Alert.alert("Not paid?", "Operations will follow this up with the sender.", [
-                { text: "Not yet", style: "cancel" },
-                { text: "Not paid", style: "destructive", onPress: () => notPaid.mutate() },
-              ])
+              ask(
+                {
+                  title: t("rides.parcel.unpaid.title"),
+                  message: t("rides.parcel.unpaid.message"),
+                  confirmLabel: t("rides.parcel.notPaid"),
+                  cancelLabel: t("rides.parcel.unpaid.keep"),
+                  destructive: true,
+                },
+                () => notPaid.mutate(),
+              )
             }
-          >
-            Not paid
-          </Button>
-        ) : null}
-        {!late && !back ? (
-          <Button variant="ghost" block onPress={() => setCollectLater(true)}>
-            Collect later
-          </Button>
+          />
+        ) : !late && !back ? (
+          // Not paid can only be reported once the parcel is back (D14): before that, it explains
+          // and offers to collect later.
+          <View className="flex-row">
+            <CancelLink
+              grow
+              label={t("rides.parcel.notPaid")}
+              onPress={() =>
+                ask(
+                  {
+                    title: t("rides.parcel.unpaid.title"),
+                    message: t("rides.parcel.early.message"),
+                    confirmLabel: t("rides.parcel.collectLater"),
+                    cancelLabel: t("rides.parcel.early.back"),
+                  },
+                  () => setCollectLater(true),
+                )
+              }
+            />
+            <CancelLink grow danger={false} label={t("rides.parcel.collectLater")} onPress={() => setCollectLater(true)} />
+          </View>
         ) : null}
       </>
     );
   } else if (step === "to_drop") {
-    header = <Header title="Take it to the drop" subtitle={`Deliver to ${receiver}`} fare={ride.fare_paise} />;
+    title = t("rides.home.step.parcelInTrip");
+    subtitle = t("rides.parcel.drop.body", { name: receiver });
+    if (collectLater) panel = <Note>{t("rides.parcel.drop.later", { name: sender })}</Note>;
     action = (
       <>
         <ErrorLine error={atDrop.error} />
-        <Button size="lg" block loading={atDrop.isPending} onPress={() => atDrop.mutate()}>
-          {"I've arrived at the drop"}
+        <Button
+          size="xl"
+          block
+          loading={atDrop.isPending}
+          icon={<MapPinCheck size={20} strokeWidth={2.4} color={PALETTE.navy[900]} />}
+          onPress={() => atDrop.mutate()}
+        >
+          {t("rides.parcel.drop.arrived")}
         </Button>
       </>
     );
   } else if (step === "collect_receiver") {
-    header = <Header title="Collect before you hand over" subtitle={`From ${receiver}`} />;
-    panel = amountPanel;
+    title = t("rides.parcel.collect.receiver");
+    subtitle = t("rides.trip.from", { name: receiver });
+    fare = undefined;
+    panel = moneyBox;
     action = (
       <>
         <ErrorLine error={paid.error} />
-        <Button size="lg" block loading={paid.isPending} onPress={() => paid.mutate()}>
-          Payment received
+        <Button
+          size="xl"
+          block
+          loading={paid.isPending}
+          icon={<Check size={20} strokeWidth={2.6} color={PALETTE.navy[900]} />}
+          onPress={() => paid.mutate()}
+        >
+          {t("rides.trip.paid")}
         </Button>
       </>
     );
   } else if (step === "hand_over") {
     const withPin = needsDeliveryPin(ride);
-    // The button opens on the server's time, or at once when the PIN is locked.
+    // Take it back opens on the server's time, or at once when the PIN is locked.
     const canLeave = wait !== null && wait.isExpired;
-    header = withPin ? (
-      <Header title="Ask for the delivery PIN" subtitle={`${receiver} has a 4-digit PIN in the app.`} fare={ride.fare_paise} />
-    ) : (
-      <Header title="Hand over the parcel" subtitle={`Give it to ${receiver}`} fare={ride.fare_paise} />
-    );
-    panel = withPin ? codeInput("Delivery PIN") : null;
+    title = withPin ? t("rides.parcel.pin.title") : t("rides.parcel.hand.title");
+    subtitle = withPin ? t("rides.parcel.pin.body", { name: receiver }) : t("rides.parcel.hand.body", { name: receiver });
+    panel = withPin ? (
+      <CodeBoxes value={code} onChange={setCode} label={t("rides.parcel.pin.label")} invalid={delivered.isError} />
+    ) : null;
     action = (
       <>
-        <ErrorLine error={delivered.error ?? unavailable.error} />
+        <ErrorLine error={delivered.error ?? unavailable.error} codeWord="pin" />
         {withPin ? (
-          <Button size="lg" block disabled={!isPinComplete(code)} loading={delivered.isPending} onPress={() => delivered.mutate()}>
-            Deliver
+          <Button
+            size="xl"
+            block
+            disabled={!isPinComplete(code)}
+            loading={delivered.isPending}
+            icon={<Check size={20} strokeWidth={2.6} color={isPinComplete(code) ? PALETTE.navy[900] : PALETTE.warm[500]} />}
+            onPress={() => delivered.mutate()}
+          >
+            {t("rides.parcel.deliver")}
           </Button>
         ) : (
           <Button
-            size="lg"
+            size="xl"
             block
             loading={delivered.isPending}
+            icon={<PackageCheck size={20} strokeWidth={2.4} color={PALETTE.navy[900]} />}
             onPress={() =>
-              Alert.alert("Delivered?", `Only when ${receiver} has the parcel.`, [
-                { text: "Not yet", style: "cancel" },
-                { text: "Delivered", onPress: () => delivered.mutate() },
-              ])
+              ask(
+                {
+                  title: t("rides.parcel.delivered.title"),
+                  message: t("rides.parcel.delivered.message", { name: receiver }),
+                  confirmLabel: t("rides.parcel.delivered"),
+                  cancelLabel: t("rides.parcel.unpaid.keep"),
+                },
+                () => delivered.mutate(),
+              )
             }
           >
-            Delivered
+            {t("rides.parcel.delivered")}
           </Button>
         )}
-        <Button
-          variant="outline"
-          block
-          disabled={!canLeave}
-          loading={unavailable.isPending}
-          onPress={() =>
-            Alert.alert(
-              "Receiver not available?",
-              "You will take the parcel back to the pickup. The sender pays for the return trip.",
-              [
-                { text: "Not yet", style: "cancel" },
-                { text: "Take it back", onPress: () => unavailable.mutate() },
-              ],
-            )
-          }
-        >
-          {wait && !wait.isExpired ? `Receiver not available (in ${wait.display})` : "Receiver not available"}
-        </Button>
-      </>
-    );
-  } else if (step === "returning") {
-    header = <Header title="Take it back to the pickup" subtitle={`Return it to ${sender}`} fare={parcel.return_fare_paise ?? undefined} />;
-    panel = codeInput("Pickup code");
-    action = (
-      <>
-        <ErrorLine error={returned.error} />
-        <Button size="lg" block disabled={!isOtpComplete(code)} loading={returned.isPending} onPress={() => returned.mutate()}>
-          Parcel returned
-        </Button>
-        <Text className="text-center text-sm text-text-muted">{`Ask ${sender} for the pickup code.`}</Text>
+        {canLeave ? (
+          <CancelLink
+            danger={false}
+            label={t("rides.parcel.takeBack")}
+            onPress={() =>
+              ask(
+                {
+                  title: t("rides.parcel.takeBack.title"),
+                  message: t("rides.parcel.takeBack.message"),
+                  confirmLabel: t("rides.parcel.takeBack"),
+                  cancelLabel: t("rides.parcel.unpaid.keep"),
+                },
+                () => unavailable.mutate(),
+              )
+            }
+          />
+        ) : (
+          <Button size="lg" block variant="ghost" disabled loading={unavailable.isPending}>
+            {wait && !wait.isExpired
+              ? t("rides.parcel.unavailableIn", { time: wait.display })
+              : t("rides.parcel.unavailable")}
+          </Button>
+        )}
       </>
     );
   } else {
-    const wasReturned = ride.state === "RETURNED";
-    header = (
-      <Header
-        title={wasReturned ? "Parcel returned" : ride.state === "COMPLETED" ? "Parcel delivered" : "Job finished"}
-        subtitle={wasReturned && !paidNote(ride) ? undefined : paidNote(ride)}
-      />
+    title = t("rides.parcel.return.title");
+    subtitle =
+      parcel.return_fare_paise !== null
+        ? `${t("rides.parcel.return.body", { name: sender })} · ${t("rides.parcel.return.fare")} ${formatMoney(parcel.return_fare_paise)}`
+        : t("rides.parcel.return.body", { name: sender });
+    fare = undefined;
+    panel = (
+      <View className="gap-2">
+        <Text className="text-center text-sm font-bold text-text">{t("rides.parcel.code.label")}</Text>
+        <CodeBoxes value={code} onChange={setCode} label={t("rides.parcel.code.label")} invalid={returned.isError} />
+      </View>
     );
     action = (
-      <Button size="lg" block onPress={home}>
-        Back to Home
-      </Button>
+      <>
+        <ErrorLine error={returned.error} />
+        <Button
+          size="xl"
+          block
+          disabled={!isOtpComplete(code)}
+          loading={returned.isPending}
+          icon={<Undo2 size={20} strokeWidth={2.4} color={isOtpComplete(code) ? PALETTE.navy[900] : PALETTE.warm[500]} />}
+          onPress={() => returned.mutate()}
+        >
+          {t("rides.parcel.returned")}
+        </Button>
+      </>
     );
   }
+  if (underWay && !keyboardOpen) links = <TripLinks rideId={id} place={navigateTo} />;
+
+  const cancelLink = <CancelLink grow label={t("rides.trip.cancel.parcel")} onPress={() => setCancelOpen(true)} />;
+  const places = <Contacts ride={ride} parcel={parcel} atDrop={atDropEnd} />;
 
   return (
     // "padding" lifts the whole page above the keyboard, as on the Rides trip screen.
-    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-canvas" style={{ paddingTop: insets.top + 8 }}>
-      <Progress labels={labels} at={at} />
+    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-surface" style={{ paddingTop: insets.top }}>
+      <TripHeader title={t("rides.home.yourParcel")} tag={tripTag(ride)} tone="warning" />
+      <StepBar steps={steps} current={at} />
 
-      {showMap && place ? (
-        <View className="flex-1 gap-3 px-4 pt-4">
-          {header}
-          <View className="min-h-40 flex-1 overflow-hidden rounded-2xl border border-line">
-            <TripMap latitude={place.latitude} longitude={place.longitude} />
-          </View>
+      <View className="flex-1" style={keyboardOpen ? { minHeight: 48 } : { minHeight: 140 }}>
+        <LiveMap
+          pickup={ride.pickup}
+          drop={drop}
+          polyline={ride.route_polyline}
+          icon={STEP_ICON[step]}
+          places={<Places pickup={ride.pickup.address} drop={ride.drop.address} />}
+          hideVisual={keyboardOpen}
+        />
+      </View>
+
+      <View className="-mt-5 rounded-t-3xl bg-surface shadow-lg" style={{ maxHeight: windowHeight * 0.72, elevation: 12 }}>
+        <View className="items-center pb-1 pt-2.5" accessible={false}>
+          <View className="h-1 w-10 rounded-full bg-warm-300" />
         </View>
-      ) : (
-        <View
-          className="flex-1 items-center justify-center gap-5 px-6 pt-3"
-          style={keyboardOpen ? { minHeight: 180 } : undefined}
+        <ScrollView
+          contentContainerStyle={{ gap: 14, paddingHorizontal: 18, paddingTop: 4, paddingBottom: 8 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          {keyboardOpen ? null : <StepVisual step={step} />}
-          {header}
-        </View>
-      )}
-
-      <View
-        className="rounded-t-3xl border-t border-line bg-surface px-4 pt-4"
-        style={{
-          maxHeight: windowHeight * 0.7,
-          paddingBottom: keyboardOpen ? 12 : Math.max(insets.bottom, 16) + 36,
-          elevation: 12,
-          shadowColor: "#000",
-          shadowOpacity: 0.08,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: -4 },
-        }}
-      >
-        <ScrollView contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <TitleLine title={title} subtitle={subtitle} fare={fare} />
           {panel}
-          {keyboardOpen || step === "done" ? null : (
-            <View className="gap-3">
-              <EndCard
-                title="Pickup"
-                address={ride.pickup.address}
-                end={parcel.pickup}
-                current={step === "to_pickup" || step === "pickup_code" || step === "returning"}
-              />
-              <EndCard
-                title="Drop"
-                address={ride.drop.address}
-                end={parcel.drop}
-                current={step === "to_drop" || step === "hand_over" || step === "collect_receiver"}
-              />
-            </View>
-          )}
-          {underWay && !keyboardOpen ? actions : null}
+          {keyboardOpen ? null : places}
+        </ScrollView>
+        <View
+          className="gap-2.5 border-t border-line px-4 pt-3"
+          style={{ paddingBottom: keyboardOpen ? 12 : Math.max(insets.bottom, 12) + 8 }}
+        >
+          {links}
           {action}
           {canCancel && !keyboardOpen ? (
-            cancelling ? (
-              <CancelChoices busy={cancel.isPending} onPick={(reason) => cancel.mutate(reason)} />
+            step === "pickup_code" ? (
+              <View className="flex-row">
+                <CancelLink
+                  grow
+                  label={t("rides.parcel.refuse.link")}
+                  onPress={() =>
+                    ask(
+                      {
+                        title: t("rides.parcel.refuse.title"),
+                        message: t("rides.parcel.refuse.message"),
+                        confirmLabel: t("rides.parcel.refuse.action"),
+                        cancelLabel: t("rides.parcel.refuse.keep"),
+                        destructive: true,
+                      },
+                      () => cancel.mutate(ITEM_NOT_ALLOWED),
+                    )
+                  }
+                />
+                {cancelLink}
+              </View>
             ) : (
-              <Button variant="ghost" block onPress={() => setCancelling(true)}>
-                Cancel
-              </Button>
+              cancelLink
             )
           ) : null}
-          {canCancel && !keyboardOpen ? <ErrorLine error={cancel.error} /> : null}
-        </ScrollView>
+          {/* A refused item fails here; an ordinary cancel shows its error in the sheet. */}
+          {canCancel && !cancelOpen ? <ErrorLine error={cancel.error} /> : null}
+        </View>
       </View>
+
+      <CancelSheet
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        reasons={cancelReasons}
+        busy={cancel.isPending}
+        error={cancel.error}
+        confirmLabel={t("rides.trip.cancel.parcel")}
+        keepLabel={t("rides.trip.cancel.keepParcel")}
+        onConfirm={(choice) => cancel.mutate(choice)}
+      />
     </KeyboardAvoidingView>
   );
-}
-
-/** What was left unpaid on a finished parcel, in words, so Not paid is not a silent end. */
-function paidNote(ride: CaptainRide): string | undefined {
-  if (ride.payment_status === "UNPAID" || ride.parcel?.return_payment_status === "UNPAID") {
-    return "Not paid. Operations will follow it up.";
-  }
-  return undefined;
 }
