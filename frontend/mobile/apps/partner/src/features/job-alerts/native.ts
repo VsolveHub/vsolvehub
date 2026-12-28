@@ -20,6 +20,11 @@ export interface JobAlertPhoneStatus {
   readonly batteryUnrestricted: boolean;
   /** `Build.MANUFACTURER`, lower case: which phones also need "Autostart" switched on. */
   readonly manufacturer: string;
+  /**
+   * "Display over other apps", for the floating offer card while the phone is in use. 1.5.3 and
+   * later; missing on older builds, which have no floating card.
+   */
+  readonly overlay?: boolean;
 }
 
 export type JobAlertSettingsPage =
@@ -28,7 +33,9 @@ export type JobAlertSettingsPage =
   | "full_screen"
   | "battery"
   | "alarm_volume"
-  | "autostart";
+  | "autostart"
+  | "overlay"
+  | "popups";
 
 export interface JobAlertReceipt {
   readonly offer_id: string;
@@ -42,6 +49,8 @@ interface NativeJobAlerts {
   cancelAlert(key: string): void;
   /** 1.5.2 and later: rings for every push the server marks `ring`. Missing on older builds. */
   ringsMarkedAlerts?(): boolean;
+  /** 1.5.3 and later: draws the offer cards (full screen, floating). Missing on older builds. */
+  drawsOfferCards?(): boolean;
 }
 
 export const jobAlertsNative: NativeJobAlerts | null =
@@ -106,4 +115,11 @@ const AUTOSTART_MAKERS = ["xiaomi", "redmi", "poco", "oppo", "realme", "oneplus"
 
 export function needsAutostart(manufacturer: string): boolean {
   return AUTOSTART_MAKERS.some((maker) => manufacturer.includes(maker));
+}
+
+/** Xiaomi, Redmi and Poco also ask for "Display pop-up windows while running in the background". */
+const POPUP_MAKERS = ["xiaomi", "redmi", "poco"];
+
+export function needsBackgroundPopups(manufacturer: string): boolean {
+  return POPUP_MAKERS.some((maker) => manufacturer.includes(maker));
 }

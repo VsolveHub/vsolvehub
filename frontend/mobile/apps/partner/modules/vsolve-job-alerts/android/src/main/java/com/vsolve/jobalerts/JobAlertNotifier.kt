@@ -1,5 +1,7 @@
 package com.vsolve.jobalerts
 
+import android.app.ActivityManager
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,6 +13,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
@@ -29,10 +32,24 @@ import androidx.core.app.NotificationManagerCompat
  *
  * Only pushes the server marks `ring` (job offers) and the setup's test alert come here
  * (`JobAlert.from`). Every other notification stays an ordinary one.
+ *
+ * ## Where the card shows (1.5.3)
+ *
+ * - Locked or asleep: the full-screen card (`IncomingJobActivity`), through the full-screen intent.
+ * - In use, with this app in the background and "Display over other apps" allowed: the floating
+ *   card (`FloatingOfferCard`), and the ring on [CARD_CHANNEL_ID], which rings without a heads-up
+ *   banner so the offer is not shown twice.
+ * - In use otherwise (this app open, no permission): the heads-up banner, as before.
  */
 object JobAlertNotifier {
   /** A new channel id, because a channel's sound and audio usage cannot change after creation. */
   const val CHANNEL_ID = "vsolve_job_alerts_v1"
+
+  /**
+   * The same ring for an offer the floating card shows: a channel below "high" importance makes
+   * the sound and the vibration without the heads-up banner on top of the card.
+   */
+  const val CARD_CHANNEL_ID = "vsolve_job_alerts_card_v1"
   private const val TAG = "vsolve-job-alert"
   private const val SOUND_NAME = "booking_alert"
   private val VIBRATION = longArrayOf(0, 600, 400, 600, 400, 600)
@@ -41,10 +58,15 @@ object JobAlertNotifier {
   private const val REPEAT_RING_UP_TO_MILLIS = 120_000L
 
   fun ensureChannel(context: Context) {
+    ensureChannel(context, CHANNEL_ID, "Job offers", NotificationManager.IMPORTANCE_HIGH)
+    ensureChannel(context, CARD_CHANNEL_ID, "Job offers on screen", NotificationManager.IMPORTANCE_DEFAULT)
+  }
+
+  private fun ensureChannel(context: Context, id: String, name: String, importance: Int) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
-    if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-    val channel = NotificationChannel(CHANNEL_ID, "Job offers", NotificationManager.IMPORTANCE_HIGH).apply {
+    if (manager.getNotificationChannel(id) != null) return
+    val channel = NotificationChannel(id, name, importance).apply {
       description = "Rings for new jobs while you are online, even on silent."
       lockscreenVisibility = Notification.VISIBILITY_PUBLIC
       enableVibration(true)
@@ -71,14 +93,16 @@ object JobAlertNotifier {
     ensureChannel(context)
     val ringFor = (alert.expiresAtMillis - nowMillis).coerceAtLeast(1_000L)
     val open = alertLink(alert, action = null)
+    val floating = wantsFloatingCard(context) && FloatingOfferCard.show(context, alert)
 
-    val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+    val builder = NotificationCompat.Builder(context, if (floating) CARD_CHANNEL_ID else CHANNEL_ID)
       .setSmallIcon(smallIcon(context))
       .setContentTitle(alert.title)
       .setContentText(alert.body)
       .setStyle(NotificationCompat.BigTextStyle().bigText(alert.body))
       .setCategory(NotificationCompat.CATEGORY_ALARM)
-      .setPriority(NotificationCompat.PRIORITY_MAX)
+      // Before Android 8 the priority, not the channel, decides whether a banner drops down.
+      .setPriority(if (floating) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setSound(soundUri(context), android.media.AudioManager.STREAM_ALARM)
       .setVibrate(VIBRATION)
@@ -89,7 +113,7 @@ object JobAlertNotifier {
       .setUsesChronometer(true)
       .setChronometerCountDown(true)
       .setContentIntent(actionIntent(context, alert, open, requestCode = 0))
-      .setFullScreenIntent(fullScreenIntent(context, alert), true)
+    if (!floating) builder.setFullScreenIntent(fullScreenIntent(context, alert), true)
 
     if (alert.isTest) {
       builder.addAction(0, "I heard it", actionIntent(context, alert, open, requestCode = 1))
@@ -112,6 +136,22 @@ object JobAlertNotifier {
       return
     }
     JobAlertReceipts.record(context, alert, nowMillis)
+  }
+
+  /**
+   * Whether this alert shows as the floating card: the phone is awake, unlocked and in use, this
+   * app is not the one on screen (there its own offer sheet shows), and the Partner allowed it to
+   * draw over other apps.
+   */
+  private fun wantsFloatingCard(context: Context): Boolean {
+    if (!FloatingOfferCard.allowed(context)) return false
+    val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+    if (!power.isInteractive) return false
+    val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+    if (keyguard?.isKeyguardLocked == true) return false
+    val process = ActivityManager.RunningAppProcessInfo()
+    ActivityManager.getMyMemoryState(process)
+    return process.importance != ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
   }
 
   /** Stops the ring and removes the alert for one offer (answered, here or anywhere). */

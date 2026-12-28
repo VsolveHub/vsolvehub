@@ -43,6 +43,8 @@ object JobAlertPhone {
       "fullScreen" to fullScreen,
       "batteryUnrestricted" to battery,
       "manufacturer" to Build.MANUFACTURER.orEmpty().lowercase(),
+      // 1.5.3: "Display over other apps", for the floating offer card while the phone is in use.
+      "overlay" to FloatingOfferCard.allowed(context),
     )
   }
 
@@ -68,6 +70,14 @@ object JobAlertPhone {
       // permission Google Play restricts, so the Partner picks it there.
       "battery" -> listOf(appDetails(pkg))
       "alarm_volume" -> listOf(Intent(Settings.ACTION_SOUND_SETTINGS))
+      "overlay" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        listOf(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$pkg")))
+      } else {
+        emptyList()
+      }
+      // Xiaomi, Redmi and Poco ask separately for "Display pop-up windows while running in the
+      // background", which both offer cards need. Only their own permission page has it.
+      "popups" -> miuiPermissionPages(pkg)
       "autostart" -> autostartPages() + appDetails(pkg)
       else -> emptyList()
     } + appDetails(pkg)
@@ -82,6 +92,15 @@ object JobAlertPhone {
       }
     }
     return false
+  }
+
+  private fun miuiPermissionPages(pkg: String): List<Intent> = listOf(
+    "com.miui.permcenter.permissions.PermissionsEditorActivity",
+    "com.miui.permcenter.permissions.AppPermissionsEditorActivity",
+  ).map { cls ->
+    Intent("miui.intent.action.APP_PERM_EDITOR")
+      .setClassName("com.miui.securitycenter", cls)
+      .putExtra("extra_pkgname", pkg)
   }
 
   private fun appDetails(pkg: String) =

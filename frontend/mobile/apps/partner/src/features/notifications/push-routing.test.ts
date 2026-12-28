@@ -179,6 +179,18 @@ describe("jobAlertHref", () => {
     expect(jobAlertHref(crew, undefined)).toBe("/work/offers/inv-9");
   });
 
+  // 1.5.3's crew card has Decline and Accept: each opens the crew offer with that dialog up.
+  it("opens a crew offer with the answer the card's button gave", () => {
+    const crew = JSON.stringify({
+      purpose: "m2.crew_offer.invited",
+      offer_id: "inv-9",
+      target: { kind: "CREW_OFFER", id: "inv-9" },
+      ring: true,
+    });
+    expect(jobAlertHref(crew, "accept")).toBe("/work/offers/inv-9?action=accept");
+    expect(jobAlertHref(crew, "decline")).toBe("/work/offers/inv-9?action=decline");
+  });
+
   it("ignores an answer that is not accept or decline", () => {
     expect(jobAlertHref(visit, "delete")).toBe("/work/offers?offer=off-1");
   });

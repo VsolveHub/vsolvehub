@@ -34,11 +34,17 @@ class JobAlertsModule : Module() {
     Function("cancelAlert") { key: String ->
       JobAlertNotifier.cancel(context, key)
       IncomingJobActivity.closeFor(key)
+      FloatingOfferCard.close(key)
     }
 
     // 1.5.2: rings for every push the server marks `ring`, whatever the kind of offer. The app's
     // own in-screen ring stays off only on a build that answers true here.
     Function("ringsMarkedAlerts") {
+      true
+    }
+
+    // 1.5.3: the offer cards (full screen over the lock screen, floating over other apps).
+    Function("drawsOfferCards") {
       true
     }
   }

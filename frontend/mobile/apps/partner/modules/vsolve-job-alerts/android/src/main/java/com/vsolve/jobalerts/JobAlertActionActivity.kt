@@ -1,6 +1,7 @@
 package com.vsolve.jobalerts
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 
@@ -29,6 +30,7 @@ class JobAlertActionActivity : Activity() {
     val key = intent?.getStringExtra(EXTRA_KEY)
     if (key != null) JobAlertNotifier.cancel(this, key)
     IncomingJobActivity.closeFor(key)
+    FloatingOfferCard.close(key)
     val link = intent?.data ?: return
     openApp(this, link)
   }
@@ -36,13 +38,16 @@ class JobAlertActionActivity : Activity() {
   companion object {
     const val EXTRA_KEY = "com.vsolve.jobalerts.KEY"
 
-    /** Opens the app's own launcher activity on `link`, which Expo Router turns into a screen. */
-    fun openApp(activity: Activity, link: android.net.Uri) {
+    /**
+     * Opens the app's own launcher activity on `link`, which Expo Router turns into a screen.
+     * From an activity, or from the floating card (any context: it starts a new task).
+     */
+    fun openApp(context: Context, link: android.net.Uri) {
       val open = Intent(Intent.ACTION_VIEW, link)
-        .setPackage(activity.packageName)
+        .setPackage(context.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-      JobAlertNotifier.launchComponent(activity)?.let { open.component = it }
-      activity.startActivity(open)
+      JobAlertNotifier.launchComponent(context)?.let { open.component = it }
+      context.startActivity(open)
     }
   }
 }

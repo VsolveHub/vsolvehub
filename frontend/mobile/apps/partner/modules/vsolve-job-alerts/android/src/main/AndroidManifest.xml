@@ -5,6 +5,10 @@
        and shows as a heads-up banner. -->
   <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
   <uses-permission android:name="android.permission.VIBRATE" />
+  <!-- 1.5.3: the floating offer card over other apps while the phone is in use, like a ride-hailing
+       driver app. Granted by the Partner in the job-alert setup ("Display over other apps");
+       without it the alert is the heads-up banner. -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
   <application>
     <!-- OneSignal hands every arriving push to this class before it draws anything, even with the
