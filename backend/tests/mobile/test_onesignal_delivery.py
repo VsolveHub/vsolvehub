@@ -15,6 +15,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 from apps.identity.models import User
+from apps.mobile.onesignal_delivery import RING_ENDS_BEFORE_DEADLINE_SECONDS, offer_ring_seconds
 from apps.notifications.models import NotificationDelivery, NotificationIntent
 from apps.notifications.services import request_notification
 
@@ -368,10 +369,38 @@ def test_a_job_offer_tells_the_phone_to_ring_and_for_how_long() -> None:
     assert data["ring"] is True
     assert data["ring_buttons"] is True
     assert data["ring_label"] == "New job"
-    # The seconds left when it was sent, the push's own lifetime: the phone counts them from the
+    # The seconds left when it was sent, less the delivery margin: the phone counts them from the
     # moment it arrives and never reads its own clock, which can be minutes out.
-    assert data["ring_seconds"] == kwargs["ttl"]
-    assert 0 < data["ring_seconds"] <= 45
+    assert data["ring_seconds"] == kwargs["ttl"] - RING_ENDS_BEFORE_DEADLINE_SECONDS
+    assert 0 < data["ring_seconds"] <= 45 - RING_ENDS_BEFORE_DEADLINE_SECONDS
+
+
+# ---- The ring ends before the server's deadline ---------------------------------------------
+#
+# The defect: the phone rang for the offer's full TTL, counted from when the push landed (2 to 5 s
+# after the server started the clock). An Accept in the last seconds of the ring reached the
+# server after its deadline and was refused as "This offer has expired".
+
+
+def test_a_visit_offer_stops_ringing_before_the_server_deadline() -> None:
+    user = _user("+919800000024")
+    with patch(SEND, side_effect=_accepted) as send:
+        _enquiry_notice(user, "m2.fixed_visit_offer.received", expires_in=timedelta(seconds=45))
+
+    kwargs = send.call_args.kwargs
+    # The push may still be delivered for its whole lifetime; only the ring is shorter.
+    assert 40 <= kwargs["ttl"] <= 45
+    assert kwargs["data"]["ring_seconds"] == kwargs["ttl"] - RING_ENDS_BEFORE_DEADLINE_SECONDS
+
+
+@pytest.mark.parametrize(
+    ("ttl", "rings_for"),
+    [(None, None), (45, 40), (6, 1), (5, 1), (1, 1)],
+)
+def test_offer_ring_seconds_ends_early_but_never_below_one_second(
+    ttl: int | None, rings_for: int | None
+) -> None:
+    assert offer_ring_seconds(ttl) == rings_for
 
 
 @pytest.mark.parametrize("purpose", ENQUIRY_PURPOSES)

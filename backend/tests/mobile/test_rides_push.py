@@ -16,6 +16,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 from apps.identity.models import User
+from apps.mobile.onesignal_delivery import RING_ENDS_BEFORE_DEADLINE_SECONDS
 from apps.mobile.push_templates import registered_push_template_codes, render_push_template
 from apps.mobile.services import deliver_push_intent, sweep_pending_push_intents
 from apps.notifications.models import NotificationDelivery, NotificationIntent
@@ -136,5 +137,6 @@ def test_a_ride_offer_rings_like_a_job_offer(code: str) -> None:
     # What the partner app (1.5.2 and later) rings by: the server's mark, not a list of its own.
     assert kwargs["data"]["ring"] is True
     assert kwargs["data"]["ring_buttons"] is True
-    assert kwargs["data"]["ring_seconds"] == kwargs["ttl"]
+    # Ends a few seconds before the deadline: the phone counts from when the push lands.
+    assert kwargs["data"]["ring_seconds"] == kwargs["ttl"] - RING_ENDS_BEFORE_DEADLINE_SECONDS
     assert kwargs["data"]["ring_label"] in ("New ride request", "New parcel request")

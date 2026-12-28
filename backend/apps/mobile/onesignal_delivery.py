@@ -116,6 +116,28 @@ def ring_data(purpose: str, *, ring_seconds: int | None, answerable: bool) -> di
     return data
 
 
+#: How many seconds before the server's deadline the phone stops ringing for an offer.
+#:
+#: The server starts an offer's clock; the phone counts `ring_seconds` from the moment the push
+#: lands, usually 2 to 5 seconds later. Every accept command refuses an answer after the deadline,
+#: so a ring that ran to the full TTL invited an Accept in its last seconds that was then refused
+#: as "This offer has expired". Ending the ring a little early keeps every Accept it invites
+#: inside the window. The push's own TTL is unchanged: delivery may still use all of it.
+RING_ENDS_BEFORE_DEADLINE_SECONDS = 5
+
+
+def offer_ring_seconds(ttl: int | None) -> int | None:
+    """How long the phone rings for an offer with `ttl` seconds left, or `None` for no deadline.
+
+    Never below one second: an offer this close to its deadline still lands as an alert the
+    Partner can see, rather than as a push the phone ignores or rings for its fallback length.
+    """
+
+    if ttl is None:
+        return None
+    return max(ttl - RING_ENDS_BEFORE_DEADLINE_SECONDS, 1)
+
+
 #: Keys of an offer's context copied into the push `data`. The last three are what the phone's
 #: full-screen job alert shows.
 _OFFER_DATA_KEYS = (
@@ -265,7 +287,9 @@ def _send(
         data = {
             **data,
             **ring_data(
-                intent.purpose, ring_seconds=options.get("ttl"), answerable="buttons" in options
+                intent.purpose,
+                ring_seconds=offer_ring_seconds(options.get("ttl")),
+                answerable="buttons" in options,
             ),
         }
     if not app_id or not rest_key:
