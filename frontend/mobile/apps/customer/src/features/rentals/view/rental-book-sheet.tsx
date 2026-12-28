@@ -312,7 +312,7 @@ export function RentalBookSheet({
       title="Book Rental Equipment"
       description={`Reserve ${asset.title} with verified partner`}
     >
-      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets className="max-h-[80vh] gap-4 py-2" showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets className="max-h-[80vh]" contentContainerClassName="gap-4 py-2" showsVerticalScrollIndicator={false}>
         {/* Existing active booking banner */}
         {existingBooking ? (
           <View className="rounded-xl border border-warning-line bg-warning-surface p-3 gap-2">

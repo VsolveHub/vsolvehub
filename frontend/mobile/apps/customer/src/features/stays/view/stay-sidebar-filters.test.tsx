@@ -123,4 +123,24 @@ describe("StaySidebarFilters", () => {
     expect(props.onClearFilters).toHaveBeenCalledTimes(1);
     expect(queryByText("Top Rated")).toBeNull();
   });
+
+  it("moves only the handle that was picked up, and searches once when the finger lifts", async () => {
+    const { props, getByLabelText, getByText } = await renderFilters({ minPrice: 30_000, maxPrice: 1_420_000 });
+    const slider = getByLabelText("Monthly price range");
+    const touch = (locationX: number, pageX: number) => ({ nativeEvent: { locationX, pageX } });
+    await fireEvent(slider, "layout", { nativeEvent: { layout: { width: 200 } } });
+
+    // 20px of a 200px track is ₹2,000 of ₹20,000. The finger then crosses the other handle.
+    await fireEvent(slider, "responderGrant", touch(140, 160));
+    await fireEvent(slider, "responderMove", touch(5, 120));
+    expect(getByText("₹300 – ₹10k")).toBeTruthy();
+    await fireEvent(slider, "responderMove", touch(5, 10));
+    expect(getByText("₹300 – ₹400")).toBeTruthy();
+    await fireEvent(slider, "responderMove", touch(5, 100));
+    expect(props.onPriceChange).not.toHaveBeenCalled();
+
+    await fireEvent(slider, "responderRelease", touch(5, 100));
+    expect(props.onPriceChange).toHaveBeenCalledTimes(1);
+    expect(props.onPriceChange).toHaveBeenCalledWith(30_000, 800_000);
+  });
 });

@@ -21,7 +21,8 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { Modal, Pressable, View, useWindowDimensions, type ViewInstance } from "react-native";
+import { Modal, Pressable, ScrollView, View, useWindowDimensions, type ViewInstance } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   type StayProperty,
@@ -225,22 +226,34 @@ function CardPhotos({ photos, captions, title }: { photos: string[]; captions: s
 type MenuEntry = { label: string; Icon: LucideIcon; onPress: () => void; danger?: boolean };
 
 const MENU_WIDTH = 240;
+const MENU_GAP = 6;
+const MENU_EDGE = 8;
 
 /** The website's "Manage" drop-down. It floats in a modal so no card or list clips it. */
 function ManageMenu({ title, items, disabled }: { title: string; items: MenuEntry[]; disabled: boolean }) {
   const t = useT();
   const screen = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const button = useRef<ViewInstance>(null);
   const [open, setOpen] = useState(false);
-  const [anchor, setAnchor] = useState({ top: 0, right: 16 });
+  const [anchor, setAnchor] = useState({ top: 0, bottom: 0, right: 16 });
   const [height, setHeight] = useState(0);
 
   const show = () => {
     button.current?.measureInWindow((x, y, width, buttonHeight) =>
-      setAnchor({ top: y + buttonHeight + 6, right: Math.max(screen.width - x - width, 8) }),
+      setAnchor({ top: y, bottom: y + buttonHeight, right: Math.max(screen.width - x - width, 8) }),
     );
     setOpen(true);
   };
+
+  // Below the button where it fits, above it where it does not, and always clear of the status bar
+  // and the phone's own navigation buttons.
+  const highest = insets.top + MENU_EDGE;
+  const lowest = screen.height - insets.bottom - MENU_EDGE;
+  const below = anchor.bottom + MENU_GAP;
+  const above = anchor.top - MENU_GAP - height;
+  const top =
+    below + height <= lowest ? below : above >= highest ? above : Math.max(highest, lowest - height);
 
   return (
     <>
@@ -260,9 +273,10 @@ function ManageMenu({ title, items, disabled }: { title: string; items: MenuEntr
         <Pressable accessibilityLabel={t("common.close")} onPress={() => setOpen(false)} className="absolute inset-0" />
         <View
           onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
-          style={{ width: MENU_WIDTH, right: anchor.right, top: Math.min(anchor.top, screen.height - height - 8) }}
+          style={{ width: MENU_WIDTH, right: anchor.right, top, maxHeight: lowest - highest }}
           className="absolute rounded-card border border-line bg-surface p-1.5 shadow-lg"
         >
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
           {items.map(({ label, Icon, onPress, danger }) => (
             <View key={label}>
               {/* Set apart, so it is not tapped on the way to something else. */}
@@ -282,6 +296,7 @@ function ManageMenu({ title, items, disabled }: { title: string; items: MenuEntr
               </Pressable>
             </View>
           ))}
+          </ScrollView>
         </View>
       </Modal>
     </>

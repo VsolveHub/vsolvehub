@@ -555,11 +555,12 @@ export function PresencePanel({
         description={t("presence.areas.dialogDescription")}
         footer={
           <>
-            <Button variant="outline" onPress={() => openSupportWhatsApp(ADD_AREA_MESSAGE)}>
+            <Button variant="outline" className="max-w-full grow" onPress={() => openSupportWhatsApp(ADD_AREA_MESSAGE)}>
               {t("screens.chatOnWhatsapp")}
             </Button>
             {addsPins ? (
               <Button
+                className="max-w-full grow"
                 icon={<Plus size={18} color={COLOR_TOKENS.actionText} />}
                 onPress={() => {
                   setShowAreas(false);

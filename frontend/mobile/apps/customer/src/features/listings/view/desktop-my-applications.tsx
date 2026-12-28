@@ -238,7 +238,7 @@ export function DesktopMyApplications() {
         {(savedJobsQuery.data ?? []).length > 0 ? (
           <View className="flex-col gap-2">
             <Text className="text-sm font-bold text-navy-900">Saved jobs</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row gap-2 pb-1">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 pb-1">
               {(savedJobsQuery.data ?? []).map((job: Listing) => (
                 <Pressable
                   key={job.id}

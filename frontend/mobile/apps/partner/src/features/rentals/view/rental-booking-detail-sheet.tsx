@@ -144,7 +144,7 @@ export function RentalBookingDetailSheet({
       title={booking.asset?.title || "Booking Details"}
       description={`Order #${booking.booking_code || booking.id.slice(0, 8).toUpperCase()}`}
     >
-      <ScrollView className="max-h-[75vh] gap-4 py-2" showsVerticalScrollIndicator={false}>
+      <ScrollView className="max-h-[75vh]" contentContainerClassName="gap-4 py-2" showsVerticalScrollIndicator={false}>
         <View className="flex-row items-center justify-between border-b border-line/60 pb-3">
           <Text className="text-xs font-semibold text-text-muted">{t("screens.currentLifecycle")}</Text>
           <Badge tone={badge.tone}>{badge.label}</Badge>

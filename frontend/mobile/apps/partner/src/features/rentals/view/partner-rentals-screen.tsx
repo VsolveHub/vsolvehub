@@ -365,7 +365,8 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            className="mt-3 gap-1.5 py-1"
+            className="mt-3"
+            contentContainerClassName="gap-1.5 py-1"
           >
             {BOOKING_STATUS_FILTERS.map((st) => (
               <Pressable
@@ -391,9 +392,9 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
       </View>
 
       <ScrollView
-        className="flex-1 px-4 py-4"
+        className="flex-1"
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
-        contentContainerClassName="flex-grow pb-16"
+        contentContainerClassName="flex-grow px-4 pb-16 pt-4"
       >
         {tab === "ads" ? (
           assetsQuery.isPending ? (

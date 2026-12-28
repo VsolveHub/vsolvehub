@@ -1,7 +1,7 @@
 import {ExtraFilters} from "./extra-filters";
 import { COLOR_TOKENS, Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { ChevronDown, Coffee, RotateCcw, Search, Wind, X } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 
 import type { PlaceFilterValue } from "@/features/browse/nearby";
@@ -35,21 +35,42 @@ function PriceRange({
   onChange: (min: number, max: number) => void;
 }) {
   const [trackWidth, setTrackWidth] = useState(0);
-  const minPct = ((min - SLIDER_MIN_PAISE) / (SLIDER_MAX_PAISE - SLIDER_MIN_PAISE)) * 100;
-  const maxPct = ((max - SLIDER_MIN_PAISE) / (SLIDER_MAX_PAISE - SLIDER_MIN_PAISE)) * 100;
+  // The range under the finger. The search runs once, when the finger lifts.
+  const [drag, setDrag] = useState<{ min: number; max: number } | null>(null);
+  const grip = useRef<{ thumb: "min" | "max"; startX: number; pageX: number; min: number; max: number } | null>(null);
+  const shown = drag ?? { min, max };
+  const minPct = ((shown.min - SLIDER_MIN_PAISE) / (SLIDER_MAX_PAISE - SLIDER_MIN_PAISE)) * 100;
+  const maxPct = ((shown.max - SLIDER_MIN_PAISE) / (SLIDER_MAX_PAISE - SLIDER_MIN_PAISE)) * 100;
 
-  const updateFromX = (x: number) => {
+  const valueAt = (x: number) => {
+    const share = Math.max(0, Math.min(trackWidth, x)) / trackWidth;
+    return Math.round((SLIDER_MIN_PAISE + share * (SLIDER_MAX_PAISE - SLIDER_MIN_PAISE)) / STEP_PAISE) * STEP_PAISE;
+  };
+
+  /** Moves only the handle that was picked up; the other one stays where it is. */
+  const moveTo = (x: number) => {
+    const held = grip.current;
+    if (!held) return;
+    if (held.thumb === "min") held.min = Math.min(valueAt(x), held.max - STEP_PAISE);
+    else held.max = Math.max(valueAt(x), held.min + STEP_PAISE);
+    setDrag({ min: held.min, max: held.max });
+  };
+
+  const pickUp = ({ locationX, pageX }: { locationX: number; pageX: number }) => {
     if (!trackWidth) return;
-    const clampedX = Math.max(0, Math.min(trackWidth, x));
-    const raw =
-      SLIDER_MIN_PAISE +
-      (clampedX / trackWidth) * (SLIDER_MAX_PAISE - SLIDER_MIN_PAISE);
-    const value = Math.round(raw / STEP_PAISE) * STEP_PAISE;
-    if (Math.abs(value - min) <= Math.abs(value - max)) {
-      onChange(Math.min(value, max - STEP_PAISE), max);
-    } else {
-      onChange(min, Math.max(value, min + STEP_PAISE));
-    }
+    const value = valueAt(locationX);
+    const nearMin = Math.abs(value - min);
+    const nearMax = Math.abs(value - max);
+    const thumb = nearMin < nearMax || (nearMin === nearMax && value < max) ? "min" : "max";
+    grip.current = { thumb, startX: locationX, pageX, min, max };
+    moveTo(locationX);
+  };
+
+  const letGo = () => {
+    const held = grip.current;
+    grip.current = null;
+    setDrag(null);
+    if (held && (held.min !== min || held.max !== max)) onChange(held.min, held.max);
   };
 
   const adjust = (which: "min" | "max", direction: number) => {
@@ -62,7 +83,7 @@ function PriceRange({
       <View className="flex-row items-center justify-between gap-2">
         <Text className="text-xs font-semibold text-navy-900">Price / month</Text>
         <Text className="text-xs font-semibold text-action">
-          {paiseToDisplay(min)} – {max >= SLIDER_MAX_PAISE ? `${paiseToDisplay(SLIDER_MAX_PAISE)}+` : paiseToDisplay(max)}
+          {paiseToDisplay(shown.min)} – {shown.max >= SLIDER_MAX_PAISE ? `${paiseToDisplay(SLIDER_MAX_PAISE)}+` : paiseToDisplay(shown.max)}
         </Text>
       </View>
       <View
@@ -70,22 +91,33 @@ function PriceRange({
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
         onResponderTerminationRequest={() => false}
-        onResponderGrant={(event) => updateFromX(event.nativeEvent.locationX)}
-        onResponderMove={(event) => updateFromX(event.nativeEvent.locationX)}
-        className="h-8 justify-center"
+        onResponderGrant={(event) => {
+          pickUp(event.nativeEvent);
+          // Keeps the filter sheet from scrolling while a handle is dragged (Android).
+          return true;
+        }}
+        onResponderMove={(event) => {
+          const held = grip.current;
+          if (held) moveTo(held.startX + event.nativeEvent.pageX - held.pageX);
+        }}
+        onResponderRelease={letGo}
+        onResponderTerminate={letGo}
+        className="h-11 justify-center"
         accessibilityRole="adjustable"
         accessibilityLabel="Monthly price range"
         accessibilityValue={{ min: SLIDER_MIN_PAISE, max: SLIDER_MAX_PAISE, now: min }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
         onAccessibilityAction={(event) => adjust("min", event.nativeEvent.actionName === "increment" ? 1 : -1)}
       >
-        <View className="h-1.5 rounded-full bg-line" />
+        {/* Touches go to the track, never a handle: a touch's position is measured from what it hit. */}
+        <View pointerEvents="none" className="h-1.5 rounded-full bg-line" />
         <View
+          pointerEvents="none"
           className="absolute h-1.5 rounded-full bg-action"
           style={{ left: `${minPct}%`, width: `${Math.max(0, maxPct - minPct)}%` }}
         />
-        <View className="absolute size-4 -ml-2 rounded-full border-2 border-action bg-white" style={{ left: `${minPct}%` }} />
-        <View className="absolute size-4 -ml-2 rounded-full border-2 border-action bg-white" style={{ left: `${maxPct}%` }} />
+        <View pointerEvents="none" className="absolute size-5 -ml-2.5 rounded-full border-2 border-action bg-white" style={{ left: `${minPct}%` }} />
+        <View pointerEvents="none" className="absolute size-5 -ml-2.5 rounded-full border-2 border-action bg-white" style={{ left: `${maxPct}%` }} />
       </View>
       <View className="flex-row justify-between">
         <Text className="text-xs text-text-muted">{paiseToDisplay(SLIDER_MIN_PAISE)}</Text>

@@ -14,7 +14,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { Camera, MapPin, Trash2, X } from "lucide-react-native";
-import { useEffect, useState, useRef, type ComponentRef } from "react";
+import { useState, useRef, type ComponentRef } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { isApiRequestError } from "@vsolve/api-client";
@@ -24,7 +24,6 @@ import {
   createPartnerRentalAsset,
   deletePartnerRentalAsset,
   deletePartnerRentalAssetMedia,
-  fetchPartnerDefaultLocation,
   fetchRentalTaxonomy,
   updatePartnerRentalAsset,
   uploadPartnerRentalPhoto,
@@ -57,7 +56,6 @@ export function RentalAdSheet({
   const [depositRupees, setDepositRupees] = useState("");
   const [depositOverridden, setDepositOverridden] = useState(false);
   const [quantity, setQuantity] = useState(1);
-  const [locationText, setLocationText] = useState("");
   const [pin, setPin] = useState<{ latitude: string; longitude: string } | null>(null);
   const [addressLine, setAddressLine] = useState("");
   const [area, setArea] = useState("");
@@ -145,7 +143,6 @@ export function RentalAdSheet({
       setDepositRupees(String(Math.round((editingAsset.deposit_paise || 0) / 100)));
       setDepositOverridden(true);
       setQuantity(editingAsset.quantity_available || 1);
-      setLocationText(editingAsset.location_text || "");
       if (editingAsset.pickup_latitude && editingAsset.pickup_longitude) {
         setPin({
           latitude: editingAsset.pickup_latitude,
@@ -217,15 +214,6 @@ export function RentalAdSheet({
     }
   }
 
-  // Load default location if empty on open
-  useEffect(() => {
-    if (open && !editingAsset && !locationText) {
-      void fetchPartnerDefaultLocation().then((loc) => {
-        if (loc) setLocationText(loc);
-      });
-    }
-  }, [open, editingAsset, locationText]);
-
   // W-087: Unsaved changes dirty checker
   const isDirty = () => {
     if (editingAsset) {
@@ -233,14 +221,12 @@ export function RentalAdSheet({
       const origDailyRate = String(Math.round((editingAsset.daily_rate_paise || 0) / 100));
       const origDeposit = String(Math.round((editingAsset.deposit_paise || 0) / 100));
       const origQty = editingAsset.quantity_available || 1;
-      const origLocation = editingAsset.location_text || "";
       const origDesc = editingAsset.description || "";
       return (
         title !== origTitle ||
         dailyRateRupees !== origDailyRate ||
         depositRupees !== origDeposit ||
         quantity !== origQty ||
-        locationText !== origLocation ||
         addressLine !== (editingAsset.pickup_address_line || editingAsset.pickup_address?.line_1 || "") ||
         area !== (editingAsset.pickup_area || editingAsset.pickup_address?.area || "") ||
         city !== (editingAsset.pickup_city || editingAsset.pickup_address?.city || "") ||
@@ -341,6 +327,9 @@ export function RentalAdSheet({
     setPhotos((curr) => curr.filter((_, i) => i !== index));
   };
 
+  // An older ad may have no pickup address saved; editing its price must still work.
+  const hasAddress = Boolean(addressLine.trim() || area.trim() || city.trim() || pincode.trim());
+
   const mutation = useMutation({
     mutationFn: async () => {
       const dailyPaise = Math.round(Number(dailyRateRupees) * 100);
@@ -352,11 +341,20 @@ export function RentalAdSheet({
         daily_rate_paise: dailyPaise,
         deposit_paise: depositPaise,
         quantity_available: quantity,
-        location_text: locationText.trim(),
         description: description.trim(),
         variant_id: selectedVariantId || undefined,
         structured_fields: structuredFields,
         image_urls: imageUrls,
+        // The server writes the short location label from these, as for the website.
+        ...(hasAddress
+          ? {
+              pickup_address_line: addressLine.trim(),
+              pickup_area: area.trim(),
+              pickup_city: city.trim(),
+              pickup_pincode: pincode.trim(),
+            }
+          : {}),
+        ...(pin ? { pickup_latitude: pin.latitude, pickup_longitude: pin.longitude } : {}),
       };
 
       if (editingAsset) {
@@ -440,9 +438,15 @@ export function RentalAdSheet({
       setFormError("Enter a valid security deposit in rupees.");
       return;
     }
-    if (!locationText.trim()) {
-      setFormError("Add the pickup location address for this ad.");
-      return;
+    if (!editingAsset || hasAddress) {
+      if (!addressLine.trim() || !city.trim()) {
+        setFormError(t("rentals.ads.errorAddress"));
+        return;
+      }
+      if (!/^[1-9]\d{5}$/.test(pincode.trim())) {
+        setFormError(t("rentals.ads.errorPincode"));
+        return;
+      }
     }
     if (photos.some((p) => p.uploading)) {
       setFormError("Wait for all photos to finish uploading.");
@@ -473,7 +477,7 @@ export function RentalAdSheet({
       title={editingAsset ? "Edit Rental Ad" : "Post Rental Equipment"}
       description={t("screens.offerToolsMachineryToVerifiedCustomers")}
     >
-      <ScrollView ref={scrollRef} className="max-h-[80vh] gap-4 py-2" showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" className="max-h-[80vh]" contentContainerClassName="gap-4 py-2" showsVerticalScrollIndicator={false}>
         {formError ? (
           <ErrorScrollScope scroll={errorScroll}>
             <ErrorAnchor>
@@ -512,7 +516,7 @@ export function RentalAdSheet({
                 {/* Level 1: Subcategories */}
                 <View className="gap-1">
                   <Text className="text-xs font-semibold text-navy-900">{t("proposal.commercialComposer.field.category")}</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} className="gap-1.5 py-1">
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1.5 py-1">
                     {subcategories.map((sub) => (
                       <Pressable
                         key={sub.id || sub.slug}
@@ -543,7 +547,7 @@ export function RentalAdSheet({
                 {services.length > 0 ? (
                   <View className="gap-1">
                     <Text className="text-xs font-semibold text-navy-900">{t("screens.toolType")}</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} className="gap-1.5 py-1">
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1.5 py-1">
                       {services.map((svc) => (
                         <Pressable
                           key={svc.id}
@@ -574,7 +578,7 @@ export function RentalAdSheet({
                 {variants.length > 0 ? (
                   <View className="gap-1">
                     <Text className="text-xs font-semibold text-navy-900">{t("screens.equipmentVariant")}</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} className="gap-1.5 py-1">
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1.5 py-1">
                       {variants.map((v) => (
                         <Pressable
                           key={v.id}
@@ -669,8 +673,8 @@ export function RentalAdSheet({
         {/* Pickup Location & Map Pin */}
         <View className="gap-3 rounded-2xl border border-line bg-canvas p-3.5">
           <View className="gap-1">
-            <View className="flex-row items-center justify-between">
-              <Text className="text-xs font-bold uppercase tracking-wider text-text-secondary">
+            <View className="flex-row items-center justify-between gap-2">
+              <Text className="min-w-0 flex-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
                 {t("screens.pickupAddressLocationPin")}
               </Text>
               {pin ? (
@@ -695,12 +699,9 @@ export function RentalAdSheet({
             variant="outline"
             size="sm"
             onPress={handleLocate}
-            className="flex-row items-center justify-center gap-1.5"
+            icon={<MapPin size={14} color={COLOR_TOKENS.text} />}
           >
-            <MapPin size={13} color={COLOR_TOKENS.text} />
-            <Text className="text-xs font-medium text-navy-900">
-              {pin ? "Move pin to current location" : "Use my current location"}
-            </Text>
+            {pin ? "Move pin to current location" : "Use my current location"}
           </Button>
 
           {reverseGeocode.isPending ? (
@@ -961,15 +962,10 @@ export function RentalAdSheet({
           variant="primary"
           disabled={mutation.isPending || deleteMutation.isPending || photos.some((p) => p.uploading)}
           onPress={handleSubmit}
-          className="mt-2 w-full py-3"
+          size="lg"
+          className="mt-2 w-full"
         >
-          <Text className="font-bold text-white">
-            {mutation.isPending
-              ? "Saving Ad…"
-              : editingAsset
-                ? "Update Rental Ad"
-                : "Save & Publish Ad"}
-          </Text>
+          {mutation.isPending ? "Saving Ad…" : editingAsset ? "Update Rental Ad" : "Save & Publish Ad"}
         </Button>
 
         {/* W-081: Delete Ad Button */}
@@ -978,9 +974,9 @@ export function RentalAdSheet({
             variant="outline"
             disabled={mutation.isPending || deleteMutation.isPending}
             onPress={handleDeleteListing}
-            className="mt-1 w-full py-2.5 flex-row items-center justify-center gap-1.5 border-danger/30"
+            className="mt-1 w-full border-danger/30"
+            icon={<Trash2 size={14} color={COLOR_TOKENS.danger} />}
           >
-            <Trash2 size={14} color={COLOR_TOKENS.danger} />
             <Text className="text-xs font-bold text-danger">
               {deleteMutation.isPending ? "Deleting…" : "Delete Equipment Listing"}
             </Text>

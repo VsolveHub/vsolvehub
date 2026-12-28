@@ -260,7 +260,7 @@ export function DisputeDialog({
       title={t("screens.depositDisputeClaim")}
       description={`Claim penalty or damage compensation for ${equipmentTitle}`}
     >
-      <ScrollView className="max-h-[75vh] gap-3 py-2" showsVerticalScrollIndicator={false}>
+      <ScrollView className="max-h-[75vh]" contentContainerClassName="gap-3 py-2" showsVerticalScrollIndicator={false}>
         <View className="gap-1">
           <Text className="text-xs font-bold text-navy-900">{t("screens.reasonForDispute")}</Text>
           <TextInput
@@ -308,7 +308,7 @@ export function DisputeDialog({
             ) : null}
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="gap-2 py-1">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 py-1">
             {photos.map((item, idx) => (
               <View key={item.uri} className="relative h-16 w-16 overflow-hidden rounded-xl border border-line bg-canvas">
                 <Image source={{ uri: item.uri }} className="h-full w-full" resizeMode="cover" />

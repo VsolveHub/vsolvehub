@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import * as ImagePicker from "expo-image-picker";
 import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import type { PartnerRentalAsset } from "../model";
+import { createPartnerRentalAsset } from "../queries";
 import { RentalAdSheet } from "./rental-ad-sheet";
 
 jest.mock("expo-image-picker", () => ({
@@ -143,12 +145,12 @@ describe("RentalAdSheet - Pickup Location & Map Pin", () => {
     expect(input).toBeTruthy();
 
     // Trigger place pick through PlaceSearch
-    fireEvent.changeText(input, "Jubilee");
+    await fireEvent.changeText(input, "Jubilee");
 
     // Click "Use my current location"
     const useLocationBtn = screen.getByText("Use my current location");
     await act(async () => {
-      fireEvent.press(useLocationBtn);
+      await fireEvent.press(useLocationBtn);
     });
 
     await waitFor(() => {
@@ -158,5 +160,39 @@ describe("RentalAdSheet - Pickup Location & Map Pin", () => {
     expect(screen.getByText("Plot 42, Jubilee Hills, Hyderabad 500033")).toBeTruthy();
     expect(screen.getByDisplayValue("Plot 42")).toBeTruthy();
     expect(screen.getByDisplayValue("Jubilee Hills")).toBeTruthy();
+  });
+
+  it("publishes with the address the partner typed, and names the address when it is missing", async () => {
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: "file:///washer.jpg", width: 10, height: 10 }],
+    } as never);
+    await render(<RentalAdSheet open={true} onOpenChange={jest.fn()} editingAsset={null} />, {
+      wrapper: createWrapper(),
+    });
+    await fireEvent.press(await screen.findByText("Power Tools"));
+    await fireEvent.press(screen.getByText("Drills"));
+    await fireEvent.press(screen.getByText("Hammer Drill"));
+    await fireEvent.changeText(screen.getByPlaceholderText("e.g. 350"), "999");
+    await fireEvent.changeText(screen.getByPlaceholderText(/Bosch/), "Hammer drill");
+    await fireEvent.press(screen.getByText("Save & Publish Ad"));
+    expect(screen.getByText(/Add the pickup address and city/)).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByPlaceholderText(/Shop 12/), "Honda Showroom /23");
+    await fireEvent.changeText(screen.getByPlaceholderText(/Ameerpet$/), "Anjani");
+    await fireEvent.changeText(screen.getByPlaceholderText("e.g. Hyderabad"), "Umranala");
+    await fireEvent.changeText(screen.getByPlaceholderText(/6.digit pincode/i), "480107");
+    await fireEvent.press(screen.getByText("Add Photos"));
+    await waitFor(() => expect(screen.getByText("Cover")).toBeTruthy());
+    await fireEvent.press(screen.getByText("Save & Publish Ad"));
+
+    await waitFor(() => expect(createPartnerRentalAsset).toHaveBeenCalledTimes(1));
+    expect(jest.mocked(createPartnerRentalAsset).mock.calls[0]![0]).toMatchObject({
+      variant_id: "var-1",
+      pickup_address_line: "Honda Showroom /23",
+      pickup_area: "Anjani",
+      pickup_city: "Umranala",
+      pickup_pincode: "480107",
+    });
   });
 });

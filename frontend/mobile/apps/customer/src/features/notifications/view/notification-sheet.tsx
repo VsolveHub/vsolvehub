@@ -323,9 +323,9 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
 
             {/* Scrollable Feed List */}
             <ScrollView
-              className="flex-1 px-3.5 pt-3"
+              className="flex-1"
               showsVerticalScrollIndicator={true}
-              contentContainerStyle={{ flexGrow: 1, paddingBottom: 12 }}
+              contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12 }}
             >
               {renderFeedContent()}
             </ScrollView>
@@ -393,9 +393,9 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
 
           {/* Mobile Scrollable Feed List */}
           <ScrollView
-            className="flex-1 px-4 pt-3.5"
+            className="flex-1"
             showsVerticalScrollIndicator={true}
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }}
+            contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16 }}
           >
             {renderFeedContent()}
           </ScrollView>

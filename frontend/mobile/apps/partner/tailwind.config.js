@@ -11,7 +11,7 @@ module.exports = {
     extend: {
       colors: {
         // The Partner app's brand is navy; the Customer app's is the orange.
-        brand: { 50: navy[50], 100: navy[100], 500: navy[600], 600: navy[700], 700: navy[800], 900: navy[900] },
+        brand: { DEFAULT: navy[700], 50: navy[50], 100: navy[100], 500: navy[600], 600: navy[700], 700: navy[800], 900: navy[900] },
       },
     },
   },

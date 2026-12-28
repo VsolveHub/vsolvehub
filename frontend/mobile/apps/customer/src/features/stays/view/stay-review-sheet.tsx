@@ -150,7 +150,8 @@ export function StayReviewSheet({
       description="Tell other guests how your stay went."
     >
       <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
-        className="max-h-[80vh] gap-4 py-2"
+        className="max-h-[80vh]"
+        contentContainerClassName="gap-4 py-2"
         showsVerticalScrollIndicator={false}
       >
         {error ? (

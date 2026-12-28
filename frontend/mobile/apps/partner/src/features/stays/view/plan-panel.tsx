@@ -225,7 +225,7 @@ function SlotRow({
   });
   const locked = Boolean(slot.reassign_available_at) && Boolean(slot.property);
   return (
-    <View className="flex-1 min-w-0 rounded-control border border-line p-3">
+    <View className="grow min-w-0 rounded-control border border-line p-3">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
         <Text className="text-xs font-semibold text-text-secondary">
           {slot.source === "INCLUDED" ? t("stays.plans.slotIncluded") : t("stays.plans.slotPaid")} ·{" "}
@@ -534,7 +534,8 @@ function PlanColumn({
 }) {
   return (
     <View
-      className={`flex-1 min-w-0 rounded-card border p-4 ${
+      // `grow`, not `flex-1`: its zero basis collapses the card to its padding on a phone.
+      className={`grow min-w-0 rounded-card border p-4 ${
         highlight ? "border-action bg-selected-surface" : "border-line bg-surface"
       }`}
     >

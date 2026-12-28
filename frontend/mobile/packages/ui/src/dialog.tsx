@@ -128,7 +128,7 @@ export function Dialog({
         </View>
       ) : null}
       {children ? <View className="mt-4 min-h-0" style={{ flexShrink: 1 }}>{children}</View> : null}
-      {footer ? <View className={cn("mt-4 shrink-0 flex-row justify-end gap-2 border-t border-line/60 pt-3", scrollable && "flex-wrap")}>{footer}</View> : null}
+      {footer ? <View className="mt-4 shrink-0 flex-row flex-wrap justify-end gap-2 border-t border-line/60 pt-3">{footer}</View> : null}
     </>
   );
   const { height: windowHeight } = useWindowDimensions();
@@ -237,7 +237,10 @@ export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?
             {children ? (
               <ScrollView
                 ref={errorScroll?.scrollRef}
-                className={portal ? "px-2 pt-2" : webParity ? "py-2" : "mt-3"}
+                className={portal || webParity ? undefined : "mt-3"}
+                // Padding goes on the content: on the frame, a phone leaves it out of the scroll
+                // range and the last button is cut off at the bottom.
+                contentContainerClassName={portal ? "px-2 pt-2" : webParity ? "pb-4 pt-2" : undefined}
                 style={atEnd ? { flex: 1 } : { flexShrink: 1 }}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
