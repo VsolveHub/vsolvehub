@@ -7,7 +7,9 @@ const mockLogout = jest.fn();
 const mockEmbedded = jest.fn();
 const mockPresence = jest.fn();
 const mockGrants = jest.fn();
+const mockJobAlerts = jest.fn();
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
+jest.mock("@/features/job-alerts/view/job-alerts-card", () => ({ JobAlertsCard: () => { mockJobAlerts(); return null; } }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock("@vsolve/mobile-core", () => ({ useMobileLogout: () => mockLogout }));
 jest.mock("@/features/profile/queries", () => ({ usePartnerProfile: () => ({ data: { display_name: "Lakeview PG", phone_number: "+919900000044", skills: [] } }) }));
@@ -56,6 +58,23 @@ it("opens the partner website's legal pages from Me", async () => {
   expect(WebBrowser.openBrowserAsync).toHaveBeenNthCalledWith(1, "https://partner.vsolvehub.com/terms");
   await fireEvent.press(screen.getByText("Privacy Policy"));
   expect(WebBrowser.openBrowserAsync).toHaveBeenNthCalledWith(2, "https://partner.vsolvehub.com/privacy");
+});
+
+// The defect: an approved partner had no way to open Job alerts or send a test ring — the card
+// lived only on the application screens, and Me's embedded notification list hides its button.
+it("offers job alerts on Me to a partner who gets job offers", async () => {
+  mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A5_CUSTOM_PROJECT", actions: [] }], isPending: false });
+  await render(<MeHome />);
+  expect(mockJobAlerts).toHaveBeenCalled();
+});
+
+it("does not offer job alerts to a stays-only or listing-only account, which never gets an offer", async () => {
+  const { unmount } = await render(<MeHome />);
+  expect(mockJobAlerts).not.toHaveBeenCalled();
+  await unmount();
+  mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A10_LISTING", actions: [] }], isPending: false });
+  await render(<MeHome />);
+  expect(mockJobAlerts).not.toHaveBeenCalled();
 });
 
 it("opens account deletion from Me", async () => {

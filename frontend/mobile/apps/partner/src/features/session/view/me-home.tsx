@@ -9,6 +9,7 @@ import { Linking, Platform, Pressable, ScrollView, View } from "react-native";
 import { openPartnerLegalPage } from "@/features/legal/open-legal-page";
 import { usePartnerProfile } from "@/features/profile/queries";
 import { PartnerPresence } from "@/features/presence/view/partner-presence";
+import { JobAlertsCard } from "@/features/job-alerts/view/job-alerts-card";
 import { PartnerPushPreferencesScreen } from "@/features/notifications/view/partner-push-preferences-screen";
 import { isCaptainShell } from "@/features/rides/model/shell";
 import { useCaptainStatus } from "@/features/rides/queries";
@@ -38,7 +39,7 @@ export function MeHome() {
         <SettingsRow icon={FileText} title={t("me.home.documentsTitle")} subtitle={t("me.home.documentsSubtitle")} tone="documents" onPress={() => router.push("/me/documents" as never)} />
         <SettingsRow icon={Globe} title={t("me.home.appLanguageTitle")} subtitle={LANGUAGE_NAMES[locale]} tone="language" onPress={() => router.push("/me/language")} last />
       </Section>
-      <View className="gap-1.5"><Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("me.home.sectionNotifications")}</Text><PartnerPushPreferencesScreen embedded /></View>
+      <View className="gap-1.5"><Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("me.home.sectionNotifications")}</Text><PartnerPushPreferencesScreen embedded />{/* Job alerts: set up, or test again once set up. Only for partners who get ringing job offers (service work and Rides); a listings, rentals or stays account never does. Before this the card lived only on the application screens, so an approved partner had no way back to the test. */}{showPresence && <JobAlertsCard />}</View>
       {(showMoney || canManageCrew || (showPresence && !isCaptain)) && <Section title={t("me.home.sectionWorkFinancials")}>
         {/* Services partners: every kind of work they do (contract 1.138.0). */}
         {showPresence && !isCaptain && <SettingsRow icon={Briefcase} title={t("work.mine.title")} subtitle={t("work.mine.rowSubtitle")} tone="profile" onPress={() => router.push("/me/work" as never)} last={!showMoney && !canManageCrew} />}
