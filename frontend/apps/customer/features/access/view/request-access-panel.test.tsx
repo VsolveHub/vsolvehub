@@ -390,6 +390,35 @@ describe("request-detail single visit", () => {
     expect(screen.queryByRole("link", { name: /open this visit/i })).not.toBeInTheDocument();
   });
 
+  // The defect: a cancelled request whose visit nobody took showed "Matching in progress" under
+  // "This request was cancelled", because the slot's own state was still SEARCHING.
+  it("says a cancelled request is closed instead of showing the search", async () => {
+    mockVisitReads(
+      visitPlanState({
+        plan: plan({ plan_size: 1, shares: [share(0)] }),
+        visits: [],
+        checkout_available: false,
+        hold_expires_at: null,
+      }),
+    );
+
+    render(
+      <RequestAccessPanel
+        requirementId="req-1"
+        archetype="A5_CUSTOM_PROJECT"
+        quotesHref="/requests/req-1/quotes"
+        slot="main"
+        isClosed
+      />,
+      { wrapper },
+    );
+
+    expect(
+      await screen.findByText("This request is closed, so no visits will be arranged."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Finding the best professionals for this job")).not.toBeInTheDocument();
+  });
+
   it("keeps the glance list when two visits are booked", async () => {
     mockVisitReads(
       visitPlanState({
