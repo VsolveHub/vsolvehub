@@ -36,6 +36,14 @@ const en: Catalog = {
   "jobAlerts.banner.missed": "Your phone did not ring for your last jobs. Check your job alerts.",
   "jobAlerts.banner.setup": "Set up job alerts so new jobs ring like a call.",
   "jobAlerts.oldApp": "This version of the app rings once for a new job. Update the app to ring on silent and over the lock screen.",
+  "jobAlerts.overlay.title": "Show new jobs over other apps",
+  "jobAlerts.overlay.why": "When you are on YouTube, WhatsApp or any other app, a new job pops up on top, so you can accept it at once.",
+  "jobAlerts.overlay.step1": "Tap Open settings below.",
+  "jobAlerts.overlay.step2": "Scroll down and tap \"Display over other apps\". Some phones call it \"Appear on top\" or \"Pop-up windows\".",
+  "jobAlerts.overlay.step3": "Turn it on, then come back to this app.",
+  "jobAlerts.overlay.open": "Open settings",
+  "jobAlerts.overlay.later": "Not now",
+  "jobAlerts.overlay.list": "Can't find it? Open the list of apps",
 };
 
 const te: Catalog = {
@@ -72,6 +80,14 @@ const te: Catalog = {
   "jobAlerts.banner.missed": "మీ చివరి పనులకు ఫోన్ రింగ్ అవలేదు. జాబ్ అలర్ట్‌లు చూడండి.",
   "jobAlerts.banner.setup": "కొత్త పనులు కాల్ లాగా రింగ్ అవ్వడానికి జాబ్ అలర్ట్‌లు సెట్ చేయండి.",
   "jobAlerts.oldApp": "ఈ యాప్ వెర్షన్‌లో కొత్త పనికి ఒక్కసారే రింగ్ అవుతుంది. సైలెంట్‌లో, లాక్ స్క్రీన్ మీద రింగ్ అవ్వడానికి యాప్ అప్‌డేట్ చేయండి.",
+  "jobAlerts.overlay.title": "కొత్త పనులు ఇతర యాప్‌ల మీద చూపించండి",
+  "jobAlerts.overlay.why": "మీరు YouTube, WhatsApp లేదా ఏ యాప్‌లో ఉన్నా, కొత్త పని పైన కనిపిస్తుంది. వెంటనే ఒప్పుకోవచ్చు.",
+  "jobAlerts.overlay.step1": "కింద ఉన్న సెట్టింగ్‌లు తెరవండి నొక్కండి.",
+  "jobAlerts.overlay.step2": "కిందకి స్క్రోల్ చేసి \"Display over other apps\" నొక్కండి. కొన్ని ఫోన్లలో దీని పేరు \"Appear on top\" లేదా \"Pop-up windows\".",
+  "jobAlerts.overlay.step3": "దాన్ని ఆన్ చేసి, ఈ యాప్‌కి తిరిగి రండి.",
+  "jobAlerts.overlay.open": "సెట్టింగ్‌లు తెరవండి",
+  "jobAlerts.overlay.later": "ఇప్పుడు కాదు",
+  "jobAlerts.overlay.list": "కనిపించలేదా? యాప్‌ల లిస్ట్ తెరవండి",
 };
 
 const hi: Catalog = {
@@ -108,6 +124,14 @@ const hi: Catalog = {
   "jobAlerts.banner.missed": "पिछले कामों पर आपका फ़ोन नहीं बजा। जॉब अलर्ट देखें।",
   "jobAlerts.banner.setup": "नए काम कॉल की तरह बजें, इसके लिए जॉब अलर्ट सेट करें।",
   "jobAlerts.oldApp": "ऐप के इस वर्ज़न में नए काम पर एक बार ही बजता है। साइलेंट और लॉक स्क्रीन पर बजने के लिए ऐप अपडेट करें।",
+  "jobAlerts.overlay.title": "नए काम दूसरे ऐप्स के ऊपर दिखाएं",
+  "jobAlerts.overlay.why": "आप YouTube, WhatsApp या किसी भी ऐप में हों, नया काम ऊपर दिखेगा, ताकि आप उसे तुरंत ले सकें।",
+  "jobAlerts.overlay.step1": "नीचे सेटिंग्स खोलें दबाएं।",
+  "jobAlerts.overlay.step2": "नीचे स्क्रॉल करके \"Display over other apps\" दबाएं। कुछ फ़ोन में इसका नाम \"Appear on top\" या \"Pop-up windows\" होता है।",
+  "jobAlerts.overlay.step3": "इसे चालू करें, फिर इस ऐप पर वापस आएं।",
+  "jobAlerts.overlay.open": "सेटिंग्स खोलें",
+  "jobAlerts.overlay.later": "अभी नहीं",
+  "jobAlerts.overlay.list": "नहीं मिला? ऐप्स की सूची खोलें",
 };
 
 export const catalogsByLocale: Record<Locale, Catalog> = {

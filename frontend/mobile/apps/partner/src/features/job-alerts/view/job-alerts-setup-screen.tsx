@@ -11,6 +11,7 @@ import { onTestAlertArrived } from "../model/test-alert-bus";
 import { hasNativeJobAlerts, openJobAlertSettings } from "../native";
 import { useConfirmJobAlerts, useJobAlertHealth, useSendTestAlert } from "../queries";
 import { usePhoneJobAlertChecks } from "../use-phone-checks";
+import { OverlaySheet, useOverlaySheet } from "./overlay-sheet";
 
 /**
  * Job alerts, set up once: every setting a ring depends on, a real test alert, and "Did your phone
@@ -28,6 +29,7 @@ export function JobAlertsSetupScreen({ openedFromAlert = false }: { readonly ope
   const router = useRouter();
   const health = useJobAlertHealth();
   const { checks, phone, refresh } = usePhoneJobAlertChecks();
+  const overlay = useOverlaySheet(checks);
   const sendTest = useSendTestAlert();
   const confirm = useConfirmJobAlerts();
   // "Did it ring?" is asked once a test alert has gone out, arrived, or was tapped.
@@ -41,6 +43,11 @@ export function JobAlertsSetupScreen({ openedFromAlert = false }: { readonly ope
   function fix(check: JobAlertCheck) {
     if (check.fix === "permission") {
       void enablePush().then(refresh);
+      return;
+    }
+    // No app can switch it on, so the steps come first (`OverlaySheet`), not a bare settings page.
+    if (check.id === "overlay") {
+      overlay.setOpen(true);
       return;
     }
     void openJobAlertSettings(check.fix);
@@ -149,6 +156,7 @@ export function JobAlertsSetupScreen({ openedFromAlert = false }: { readonly ope
           </Card>
         ) : null}
       </View>
+      <OverlaySheet open={overlay.open} onOpenChange={overlay.setOpen} manufacturer={phone?.manufacturer ?? ""} />
     </Screen>
   );
 }
