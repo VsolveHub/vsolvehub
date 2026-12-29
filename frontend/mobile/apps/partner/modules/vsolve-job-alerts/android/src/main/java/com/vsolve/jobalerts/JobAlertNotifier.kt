@@ -14,6 +14,7 @@ import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
@@ -42,14 +43,17 @@ import androidx.core.app.NotificationManagerCompat
  * - In use otherwise (this app open, no permission): the heads-up banner, as before.
  */
 object JobAlertNotifier {
-  /** A new channel id, because a channel's sound and audio usage cannot change after creation. */
-  const val CHANNEL_ID = "vsolve_job_alerts_v1"
+  /**
+   * Android keeps a channel's original sound. The numeric sound ID saved by 1.5.2 went stale
+   * in 1.5.3, so both v2 channels start with a stable resource name under new channel IDs.
+   */
+  const val CHANNEL_ID = "vsolve_job_alerts_v2"
 
   /**
    * The same ring for an offer the floating card shows: a channel below "high" importance makes
    * the sound and the vibration without the heads-up banner on top of the card.
    */
-  const val CARD_CHANNEL_ID = "vsolve_job_alerts_card_v1"
+  const val CARD_CHANNEL_ID = "vsolve_job_alerts_card_v2"
   private const val TAG = "vsolve-job-alert"
   private const val SOUND_NAME = "booking_alert"
   private val VIBRATION = longArrayOf(0, 600, 400, 600, 400, 600)
@@ -58,13 +62,16 @@ object JobAlertNotifier {
   private const val REPEAT_RING_UP_TO_MILLIS = 120_000L
 
   fun ensureChannel(context: Context) {
-    ensureChannel(context, CHANNEL_ID, "Job offers", NotificationManager.IMPORTANCE_HIGH)
-    ensureChannel(context, CARD_CHANNEL_ID, "Job offers on screen", NotificationManager.IMPORTANCE_DEFAULT)
-  }
-
-  private fun ensureChannel(context: Context, id: String, name: String, importance: Int) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
+    ensureChannel(context, manager, CHANNEL_ID, "Job offers", NotificationManager.IMPORTANCE_HIGH)
+    ensureChannel(context, manager, CARD_CHANNEL_ID, "Job offers on screen", NotificationManager.IMPORTANCE_DEFAULT)
+    manager.deleteNotificationChannel("vsolve_job_alerts_v1")
+    manager.deleteNotificationChannel("vsolve_job_alerts_card_v1")
+  }
+
+  @RequiresApi(Build.VERSION_CODES.O)
+  private fun ensureChannel(context: Context, manager: NotificationManager, id: String, name: String, importance: Int) {
     if (manager.getNotificationChannel(id) != null) return
     val channel = NotificationChannel(id, name, importance).apply {
       description = "Rings for new jobs while you are online, even on silent."
@@ -207,7 +214,7 @@ object JobAlertNotifier {
   private fun soundUri(context: Context): Uri {
     val id = context.resources.getIdentifier(SOUND_NAME, "raw", context.packageName)
     return if (id != 0) {
-      Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/$id")
+      Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/$SOUND_NAME")
     } else {
       android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI
     }

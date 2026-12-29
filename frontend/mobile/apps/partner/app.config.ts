@@ -79,7 +79,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // the bottom of the screen while the phone is in use with "Display over other apps" allowed
   // (SYSTEM_ALERT_WINDOW, in the module's manifest; the setup asks for it). Deploy the backend
   // first: without the card a push draws the plain layout, as before.
-  version: "1.5.3",
+  // 1.5.4: replace both Android job offer channels so the ring survives resource ID changes.
+  version: "1.5.4",
   orientation: "portrait",
   userInterfaceStyle: "light",
   // The window behind every screen. Without it Android paints its own dark-theme grey on a phone
