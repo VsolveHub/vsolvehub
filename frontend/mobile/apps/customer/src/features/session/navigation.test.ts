@@ -4,6 +4,7 @@ describe("customer navigation", () => {
   it("gates the signed-in trees and leaves home and services public", () => {
     expect(requiresCustomerSignIn("/account")).toBe(true);
     expect(requiresCustomerSignIn("/account/privacy")).toBe(true);
+    expect(requiresCustomerSignIn("/notifications")).toBe(true);
     expect(requiresCustomerSignIn("/bookings/abc")).toBe(true);
     expect(requiresCustomerSignIn("/requests")).toBe(true);
     expect(requiresCustomerSignIn("/")).toBe(false);

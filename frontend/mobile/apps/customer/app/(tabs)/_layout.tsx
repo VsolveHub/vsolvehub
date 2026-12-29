@@ -20,10 +20,8 @@ import {
 } from "@/features/assistant/view/assistant-launcher";
 import { AssistantPopup } from "@/features/assistant/view/assistant-screen";
 import { useCart } from "@/features/checkout/queries";
-import { subscribeOpenNotifications } from "@/features/notifications/alerts-bus";
 import { unreadBadgeDisplay, unreadBadgeLabel } from "@/features/notifications/model/feed";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
-import { NotificationSheet } from "@/features/notifications/view/notification-sheet";
 import { appChromeLayout } from "@/features/session/app-chrome-layout";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 import { currentHref, isCustomerTabActive, requiresCustomerSignIn } from "@/features/session/navigation";
@@ -75,7 +73,6 @@ export default function TabsLayout() {
   });
   // Tapped "Ask AI" while signed out: the chat opens once the login sheet succeeds.
   const [assistantAfterLogin, setAssistantAfterLogin] = useState(false);
-  const [alertsOpen, setAlertsOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [pendingRedirect, setPendingRedirect] = useState<string | null>(null);
   const profile = useCustomerProfile(status === "signedIn");
@@ -94,8 +91,6 @@ export default function TabsLayout() {
       setIsSigningOut(false);
     }
   };
-
-  useEffect(() => subscribeOpenNotifications(() => setAlertsOpen(true)), []);
 
   // A signed-out customer who opens a signed-in screen — a crew or quote service from a tile, a
   // request, a booking — is put back on the screen they tapped from with the login sheet open,
@@ -323,7 +318,7 @@ export default function TabsLayout() {
 
               {status === "loading" ? null : status === "signedIn" ? (
                 <View className="flex-row items-center gap-3">
-                  <BellButton badge={unreadBadge} label={unreadBadgeLabel(unreadTotal)} onPress={() => setAlertsOpen(true)} />
+                  <BellButton badge={unreadBadge} label={unreadBadgeLabel(unreadTotal)} onPress={() => router.push("/notifications" as never)} />
                   <Pressable
                     hitSlop={8}
                     accessibilityRole="button"
@@ -381,7 +376,7 @@ export default function TabsLayout() {
             </Pressable>
             {status === "loading" ? null : status === "signedIn" ? (
               <>
-                <BellButton badge={unreadBadge} label={unreadBadgeLabel(unreadTotal)} onPress={() => setAlertsOpen(true)} />
+                <BellButton badge={unreadBadge} label={unreadBadgeLabel(unreadTotal)} onPress={() => router.push("/notifications" as never)} />
                 <Pressable accessibilityRole="button" accessibilityLabel="Open profile" onPress={() => router.push("/account")} className="size-11 items-center justify-center rounded-full">
                   <ProfileMark initials={initials} size={34} />
                 </Pressable>
@@ -496,15 +491,6 @@ export default function TabsLayout() {
         </View>
       ) : null}
 
-      <NotificationSheet
-        open={alertsOpen}
-        onOpenChange={setAlertsOpen}
-        onRequireLogin={() => {
-          setAlertsOpen(false);
-          setPendingRedirect(null);
-          setLoginOpen(true);
-        }}
-      />
       {loginSheet}
     </View>
   );

@@ -39,7 +39,6 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
-import { requestOpenNotifications } from "@/features/notifications/alerts-bus";
 import { CustomerUpdateRequired } from "@/features/app-update/update-required";
 import { resolveCustomerPushData } from "@/features/notifications/push-routing";
 import { registerWebFont } from "@/lib/web-font";
@@ -161,7 +160,7 @@ function NativePushRouting() {
     return onPushTap((data) => {
       const destination = resolveCustomerPushData(data);
       if (destination.type === "route") router.push(destination.href as never);
-      else requestOpenNotifications();
+      else router.navigate("/notifications" as never);
     });
   }, [router]);
 

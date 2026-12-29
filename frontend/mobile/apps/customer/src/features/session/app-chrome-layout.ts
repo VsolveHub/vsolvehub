@@ -46,6 +46,7 @@ export function appChromeLayout(pathname: string): AppChromeLayout {
   }
   if (normalized === "/cart") return CART_CHROME_LAYOUT;
   if (normalized === "/checkout") return CHECKOUT_CHROME_LAYOUT;
+  if (normalized === "/notifications") return REQUEST_CHROME_LAYOUT;
   if (
     normalized.startsWith("/requests") ||
     normalized.startsWith("/bookings/") ||
