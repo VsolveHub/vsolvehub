@@ -15,6 +15,7 @@ from uuid import UUID
 from django.conf import settings
 
 from apps.commerce.models import PaymentAttempt, Refund, TaxDocument, TaxDocumentLine
+from apps.commerce.payment_split import payment_coupon
 from apps.loyalty.models import CouponUse
 from apps.pricing.tax import split_cgst_sgst
 
@@ -100,18 +101,6 @@ def how_you_paid_lines(payment_attempt_id: UUID | None) -> tuple[DocumentLine, .
     return tuple(lines)
 
 
-def _coupon_paise(payment_attempt_id: UUID | None) -> int:
-    """What a coupon took off one payment."""
-    if payment_attempt_id is None:
-        return 0
-    return (
-        PaymentAttempt.objects.filter(id=payment_attempt_id)
-        .values_list("coupon_discount_paise", flat=True)
-        .first()
-        or 0
-    )
-
-
 def refund_destination_lines(refund_id: object) -> tuple[DocumentLine, ...]:
     """Where one refund went: online, wallet, V Coins given back, and any coupon share.
 
@@ -167,7 +156,7 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
     else:
         payment_heading = "How you paid"
         payment_lines = how_you_paid_lines(document.payment_attempt_id)
-        coupon_paise = _coupon_paise(document.payment_attempt_id)
+        coupon_paise = payment_coupon(document.payment_attempt_id)[0]
         if coupon_paise:
             # The coupon does not lower the bill or its tax, so the bill is not what was paid.
             total_label = "Invoice total" if gstin else "Bill total"
@@ -281,6 +270,13 @@ def access_receipt_spec(
     `tax_note` is the GST inside the fee (a visit plan has it). Like every tax statement here it is
     printed only by a registered issuer; without a GSTIN it would be a claim nobody can make.
     """
+    total_label = "Paid to V Solve Hub"
+    payment_lines = how_you_paid_lines(payment_attempt_id)
+    coupon_paise = payment_coupon(payment_attempt_id)[0]
+    if coupon_paise:
+        paid = format_money(amount_paise - coupon_paise)
+        payment_lines += (DocumentLine(label=total_label, amount=paid),)
+        total_label = "Bill total"
     return DocumentSpec(
         title="Payment receipt",
         number=number,
@@ -294,10 +290,10 @@ def access_receipt_spec(
                 note=tax_note if _issuer_gstin() else "",
             ),
         ),
-        total_label="Paid to V Solve Hub",
+        total_label=total_label,
         total_amount=format_money(amount_paise),
         payment_heading="How you paid",
-        payment_lines=how_you_paid_lines(payment_attempt_id),
+        payment_lines=payment_lines,
         issuer_address=issuer_address(),
         issuer_contact=issuer_contact(),
         context_heading=context_heading,

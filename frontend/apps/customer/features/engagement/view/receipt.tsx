@@ -85,7 +85,7 @@ export function Receipt({ engagementId, variant, pendingAmendment = null }: Rece
           {crewPayment !== null ? <div data-slot="booking-payment-summary">
             <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold text-text">{hasChanges ? "Original booking total" : "Booking total"}</h2><p data-numeric className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">{crewPayment.totalLabel}</p></div>
             <dl className="mt-4 space-y-3 text-sm">
-              <div className="flex items-start justify-between gap-3"><dt className="text-text-secondary">Booking fee <span className="ml-1 text-success-text">Paid</span></dt><dd className="shrink-0 font-semibold text-text">{receipt.amountLabel}</dd></div>
+              <div className="flex items-start justify-between gap-3"><dt className="text-text-secondary">Booking fee <span className="ml-1 text-success-text">Paid</span><CouponNote receipt={receipt} /></dt><dd className="shrink-0 font-semibold text-text">{receipt.paidLabel}</dd></div>
               <div className="flex items-start justify-between gap-3"><dt className="text-text-secondary">{hasChanges ? "Base crew charges" : crewPayment.allDaysConfirmed ? "Paid directly to crew" : "Crew payment"}<span className={`mt-1 block text-[11px] ${crewPayment.allDaysConfirmed ? "text-success-text" : "text-text-muted"}`}>{crewPayment.statusLabel}</span></dt><dd className="shrink-0 font-semibold text-text">{crewPayment.directAmountLabel}</dd></div>
               {hasChanges ? (
                 <>
@@ -116,7 +116,7 @@ export function Receipt({ engagementId, variant, pendingAmendment = null }: Rece
               <h2 className="text-sm font-semibold text-text">Payment receipt</h2>
               <p className="text-xs text-success-text">Vsolve payment received</p>
               <dl className="my-4 border-y border-line">
-                <PaymentRow label={receipt.purpose} amount={receipt.amountLabel}
+                <PaymentRow label={receipt.purpose} amount={receipt.paidLabel}
                   detail={receipt.paidOn ? `Paid \u00b7 ${receipt.paidOn}` : "Paid"} confirmed />
               </dl>
               <PendingExtraSummary amendment={pendingAmendment} />
@@ -133,6 +133,16 @@ export function Receipt({ engagementId, variant, pendingAmendment = null }: Rece
       <DocumentReceipt engagementId={engagementId} view={view} receipt={receipt} />
       <BackLink engagementId={engagementId} />
     </Wrapper>
+  );
+}
+
+/** The price and the coupon behind the amount paid. Nothing when no coupon was used. */
+function CouponNote({ receipt }: { receipt: NonNullable<EngagementView["accessReceipt"]> }) {
+  if (!receipt.coupon) return null;
+  return (
+    <span data-numeric className="mt-1 block text-xs text-text-secondary">
+      {`${receipt.amountLabel} less ${receipt.coupon.label} (\u2212${receipt.coupon.amountLabel})`}
+    </span>
   );
 }
 
@@ -234,8 +244,9 @@ function DocumentReceipt({
               Total paid to V Solve Hub
             </p>
             <p data-numeric className="mt-0.5 text-3xl font-extrabold leading-none tracking-tight text-text">
-              {receipt.amountLabel}
+              {receipt.paidLabel}
             </p>
+            <CouponNote receipt={receipt} />
           </div>
         </div>
 

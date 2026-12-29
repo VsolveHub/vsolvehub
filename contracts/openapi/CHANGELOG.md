@@ -1,5 +1,11 @@
 # API Contract Changelog
 
+## 1.168.0 - Coupon on crew and visit plan receipts (29 December 2026)
+
+- **Added** `Engagement.access_receipt.coupon_paise` and `coupon_code`: what a coupon took off
+  `amount_paise`, which stays the price before it. Filled only when the Customer reads one
+  engagement; zero and blank in lists, command responses and everything a Partner reads.
+
 ## 1.167.0 - Operations cancellation preview states money only (29 December 2026)
 
 - **Changed** `operations_cancellation.refundable_paise` on an Operations booking: the money a full

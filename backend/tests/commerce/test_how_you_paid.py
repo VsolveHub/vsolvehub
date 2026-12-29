@@ -19,7 +19,7 @@ from apps.commerce.documents.sources import (
 from apps.commerce.models import PaymentAttempt, Refund, TaxDocument
 from apps.identity.models import User
 from apps.loyalty.models import Coupon, CouponUse
-from apps.requirements.views import receipts
+from apps.requirements import selectors
 
 pytestmark = pytest.mark.django_db
 
@@ -181,6 +181,9 @@ def test_an_access_receipt_says_how_it_was_paid() -> None:
     )
 
     assert spec.payment_lines[0].label == "Coupon FLAT50"
+    assert (spec.total_label, spec.total_amount) == ("Bill total", "\u20b9576.13")
+    paid = spec.payment_lines[-1]
+    assert (paid.label, paid.amount) == ("Paid to V Solve Hub", "\u20b9526.13")
 
 
 def test_how_you_paid_is_looked_up_only_for_the_receipts_own_customer(
@@ -188,11 +191,11 @@ def test_how_you_paid_is_looked_up_only_for_the_receipts_own_customer(
 ) -> None:
     """The Partner can download the same receipt, so the lookup must be scoped to the Customer."""
     model = MagicMock()
-    monkeypatch.setitem(receipts._RECEIPT_MODELS, "A3_BOOKING_FEE", model)
+    monkeypatch.setitem(selectors.RECEIPT_MODELS, "A3_BOOKING_FEE", model)
     viewer = User.objects.create_user(phone_number="+919876500222")
     requirement_id = uuid.uuid4()
 
-    receipts._payment_shown_to(viewer, requirement_id, {"kind": "A3_BOOKING_FEE"})
+    selectors.receipt_payment_shown_to(viewer, requirement_id, {"kind": "A3_BOOKING_FEE"})
 
     model.objects.filter.assert_called_once_with(
         requirement_id=requirement_id, requirement__customer=viewer

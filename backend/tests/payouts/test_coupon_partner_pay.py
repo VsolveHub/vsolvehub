@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 import apps.payouts
 from apps.carts.models import Quote
@@ -211,6 +212,14 @@ def test_c2_crew_wages_are_untouched(world: M2World) -> None:  # noqa: F811
     assert engagement.total_paise == 1_020_000
     assert engagement.terms_snapshot["worker_day_wage_paise"] == 60_000
     assert engagement.terms_snapshot["lead_receipt_paise"] == 1_020_000
+    # The Customer's receipt names the coupon; the Partner reads the same one without it.
+    for reader, coupon_paise in ((world.customer, 10_000), (world.vendor.user, 0)):
+        client = APIClient()
+        client.force_authenticate(user=reader)
+        receipt = client.get(f"/api/v1/engagements/{engagement.id}/").json()["access_receipt"]
+        assert receipt["amount_paise"] == 60_000
+        assert receipt["coupon_paise"] == coupon_paise
+        assert bool(receipt["coupon_code"]) is False
     assert not PartnerLedgerEntry.objects.filter(partner=world.vendor).exists()
 
 

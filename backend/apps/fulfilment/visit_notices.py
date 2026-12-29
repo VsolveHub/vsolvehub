@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from apps.carts.models import FulfilmentUnitLine
 from apps.commerce.models import Booking, Refund
+from apps.commerce.payment_split import order_total_paid_paise
 from apps.commerce.services.refund_summary import (
     RefundOutcome,
     refund_outcome,
@@ -192,7 +193,7 @@ def notify_customer_booking_confirmed(*, booking: Booking) -> None:
             "partner_name": _partner_name(booking),
             "when": _when(booking.scheduled_start),
             # What the customer paid for the whole booking: the SMS is their receipt.
-            "paid_amount": rupees(booking.order.total_paise),
+            "paid_amount": rupees(order_total_paid_paise(booking.order)),
             "target_kind": "BOOKING_GROUP",
             "target_id": str(unit.booking_group_id),
         },

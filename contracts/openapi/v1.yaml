@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.167.0
+  version: 1.168.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -28780,6 +28780,12 @@ components:
         amount_paise:
           type: integer
           readOnly: true
+        coupon_paise:
+          type: integer
+          readOnly: true
+        coupon_code:
+          type: string
+          readOnly: true
         paid_at:
           type: string
           format: date-time
@@ -28787,6 +28793,8 @@ components:
           nullable: true
       required:
       - amount_paise
+      - coupon_code
+      - coupon_paise
       - kind
       - number
       - paid_at

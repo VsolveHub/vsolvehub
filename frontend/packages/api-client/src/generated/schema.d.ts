@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.167.0)
- * Checksum: 4e6a9173c7cab980
+ * Source:   contracts/openapi/v1.yaml (version 1.168.0)
+ * Checksum: 3c6c42503f8825cf
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -12105,6 +12105,8 @@ export interface components {
             readonly series: string;
             readonly sequence: number;
             readonly amount_paise: number;
+            readonly coupon_paise: number;
+            readonly coupon_code: string;
             /** Format: date-time */
             readonly paid_at: string | null;
         };

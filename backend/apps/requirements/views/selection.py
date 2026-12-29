@@ -285,7 +285,9 @@ class EngagementDetailView(APIView):
             )
         except RequirementDomainError as exc:
             _raise_api_error(exc)
-        return Response(EngagementSerializer(engagement).data)
+        return Response(
+            EngagementSerializer(engagement, context={"receipt_viewer": request.user}).data
+        )
 
 
 class EngagementStageFundingView(ThrottledWriteMixin, APIView):

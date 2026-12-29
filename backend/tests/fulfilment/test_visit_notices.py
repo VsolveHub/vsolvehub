@@ -6,14 +6,20 @@ the work done — and the last one is the only prompt to press Confirm.
 """
 
 from datetime import timedelta
+from unittest.mock import MagicMock
 
 import pytest
 from django.utils import timezone
 
-from apps.commerce.models import Booking
+from apps.commerce.models import Booking, PaymentAttempt
+from apps.fulfilment import visit_notices
 from apps.fulfilment.completion import submit_completion
 from apps.fulfilment.services import mark_arrived, mark_en_route
-from apps.fulfilment.visit_notices import send_time_to_leave_reminders
+from apps.fulfilment.visit_notices import (
+    notify_customer_booking_confirmed,
+    rupees,
+    send_time_to_leave_reminders,
+)
 from apps.notifications.models import NotificationIntent
 from apps.notifications.serializers import NotificationSerializer
 from tests.fulfilment.conftest import create_booked_group
@@ -55,6 +61,22 @@ def test_the_customer_is_told_once_when_their_payment_confirms_the_booking() -> 
     assert notice.audience == NotificationIntent.Audience.CUSTOMER
     assert notice.status == NotificationIntent.Status.SENT
     assert NotificationSerializer(notice).data["target"]["kind"] == "BOOKING_GROUP"
+
+
+def test_the_confirmation_states_what_was_paid_after_a_coupon(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    booked = create_booked_group(key_prefix="notice-paid-coupon")
+    order = booked.booking.order
+    notice = NotificationIntent.objects.get(template_code="customer_booking_confirmed")
+    assert notice.context["paid_amount"] == rupees(order.total_paise)
+    PaymentAttempt.objects.filter(checkout=order.checkout).update(coupon_discount_paise=10_000)
+    sent = MagicMock()
+    monkeypatch.setattr(visit_notices, "_notify", sent)
+
+    notify_customer_booking_confirmed(booking=booked.booking)
+
+    assert sent.call_args.kwargs["context"]["paid_amount"] == rupees(order.total_paise - 10_000)
 
 
 def test_the_customer_is_told_when_the_professional_sets_off_and_arrives() -> None:

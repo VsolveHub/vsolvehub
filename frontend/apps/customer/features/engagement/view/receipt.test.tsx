@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Receipt } from "./receipt";
 
-const state = vi.hoisted(() => ({ settled: false, delta: 0 }));
+const state = vi.hoisted(() => ({ settled: false, delta: 0, hasCoupon: false }));
 
 vi.mock("../queries", () => ({
   useEngagement: () => ({ data: {}, isPending: false }),
@@ -14,7 +14,14 @@ vi.mock("../adapters", () => ({
     amendmentDeltaPaise: state.delta,
     amendmentDeltaLabel: "\u20b950",
     stagedTotalLabel: "\u20b91,750",
-    accessReceipt: { number: "FEE-123", amountLabel: "₹100", paidOn: "14 Dec", purpose: "Booking fee" },
+    accessReceipt: {
+      number: "FEE-123",
+      amountLabel: "₹100",
+      coupon: state.hasCoupon ? { label: "Coupon NEW100", amountLabel: "₹40" } : null,
+      paidLabel: state.hasCoupon ? "₹60" : "₹100",
+      paidOn: "14 Dec",
+      purpose: "Booking fee",
+    },
     crewTerms: { totalCustomerLabel: "₹1,800", leadReceiptLabel: "₹1,700" },
     stages: [{
       stageId: "day-1",
@@ -28,7 +35,7 @@ vi.mock("../adapters", () => ({
   }),
 }));
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); state.delta = 0; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); state.delta = 0; state.hasCoupon = false; });
 
 describe("inline booking payment summary", () => {
   it("expands payment details on wide screens and resets on return to mobile", () => {
@@ -49,6 +56,13 @@ describe("inline booking payment summary", () => {
     fireEvent.click(result.getByText("Payment details"));
     result.rerender(ui());
     expect(disclosure()).toHaveAttribute("open");
+  });
+
+  it("shows what was paid after a coupon", () => {
+    state.hasCoupon = true;
+    const result = render(<Receipt engagementId="booking-1" variant="inline" />);
+    expect(result.getByText("₹60")).toBeVisible();
+    expect(result.getByText("₹100 less Coupon NEW100 (−₹40)")).toBeVisible();
   });
 
   it("distinguishes original terms from the updated server crew charges", () => {

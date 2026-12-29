@@ -35,6 +35,8 @@ const RECEIPT = {
   number: "RCPT-0042",
   purpose: "Booking fee for Event staff",
   amountLabel: "₹50",
+  coupon: null,
+  paidLabel: "₹50",
   paidOn: "29 Nov 2026",
 };
 
@@ -105,4 +107,19 @@ test("a booking with nothing charged says so instead of inventing a receipt", as
   const screen = await render(<Receipt engagementId="abcd1234-0000-4000-8000-000000000000" variant="document" />);
 
   expect(screen.getByText(/There is no receipt on this booking yet/)).toBeTruthy();
+});
+
+test.each(["document", "inline"] as const)("the %s receipt shows what was paid after a coupon", async (variant) => {
+  mockEngagement.current = view({
+    accessReceipt: {
+      ...RECEIPT,
+      amountLabel: "₹200",
+      coupon: { label: "Coupon NEW100", amountLabel: "₹100" },
+      paidLabel: "₹100",
+    },
+  });
+  const screen = await render(<Receipt engagementId="abcd1234-0000-4000-8000-000000000000" variant={variant} />);
+
+  expect(screen.getByText("₹100")).toBeTruthy();
+  expect(screen.getByText("₹200 less Coupon NEW100 (−₹100)")).toBeTruthy();
 });

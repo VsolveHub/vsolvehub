@@ -17,6 +17,7 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.commerce.payment_split import payment_coupon
 from apps.locations.pins import directions_url
 from apps.requirements import proposals, vendor_trust
 from apps.requirements.models import (
@@ -34,7 +35,7 @@ from apps.requirements.models import (
     VisitPlan,
     VisitPlanShare,
 )
-from apps.requirements.selectors import access_receipt_for
+from apps.requirements.selectors import access_receipt_for, receipt_payment_shown_to
 from apps.requirements.workforce.base import shift_day_state
 
 from .enquiries import (
@@ -720,6 +721,10 @@ class AccessReceiptSerializer(serializers.Serializer[dict[str, Any]]):
     series = serializers.CharField(read_only=True)
     sequence = serializers.IntegerField(read_only=True)
     amount_paise = serializers.IntegerField(read_only=True)
+    #: What a coupon took off `amount_paise`, which is the price before it. Only the Customer sees
+    #: it, on the single booking read; zero and blank everywhere else, the Partner included.
+    coupon_paise = serializers.IntegerField(read_only=True)
+    coupon_code = serializers.CharField(read_only=True, allow_blank=True)
     #: When the money was **verified**, not when the Customer pressed pay — the two differ by
     #: however long the provider callback took, and a receipt dated before the payment cleared is
     #: a receipt for something that had not happened yet. Null on a row that predates the stamp.
@@ -856,7 +861,16 @@ class EngagementSerializer(serializers.ModelSerializer[Engagement]):
 
     @extend_schema_field(AccessReceiptSerializer(allow_null=True))
     def get_access_receipt(self, obj: Engagement) -> dict[str, Any] | None:
-        return access_receipt_for(obj)
+        receipt = access_receipt_for(obj)
+        if receipt is None:
+            return None
+        # Hidden unless the view names who is reading, so no new caller can show it by accident.
+        viewer = self.context.get("receipt_viewer")
+        attempt_id = (
+            receipt_payment_shown_to(viewer, obj.requirement_id, receipt) if viewer else None
+        )
+        coupon_paise, coupon_code = payment_coupon(attempt_id)
+        return {**receipt, "coupon_paise": coupon_paise, "coupon_code": coupon_code}
 
     @extend_schema_field(CrewTermsSerializer(allow_null=True))
     def get_crew_terms(self, obj: Engagement) -> dict[str, Any] | None:

@@ -96,9 +96,14 @@ export function Receipt({ engagementId, variant }: ReceiptProps) {
         <View className="mt-3 overflow-hidden rounded-control border border-line">
           <PaymentRow
             label={crewPayment === null ? receipt.purpose : "V Solve Hub booking fee"}
-            amount={receipt.amountLabel}
+            amount={receipt.paidLabel}
             detail={`Receipt ${receipt.number}${receipt.paidOn === null ? "" : ` · ${receipt.paidOn}`}`}
           />
+          {receipt.coupon ? (
+            <View className="px-3 pb-3">
+              <CouponNote receipt={receipt} />
+            </View>
+          ) : null}
           {crewPayment !== null ? (
             <View className="border-t border-line">
               <PaymentRow
@@ -129,6 +134,16 @@ export function Receipt({ engagementId, variant }: ReceiptProps) {
       <DocumentReceipt engagementId={engagementId} view={view} receipt={receipt} />
       <BackLink engagementId={engagementId} />
     </View>
+  );
+}
+
+/** The price and the coupon behind the amount paid. Nothing when no coupon was used. */
+function CouponNote({ receipt }: { receipt: NonNullable<EngagementView["accessReceipt"]> }) {
+  if (!receipt.coupon) return null;
+  return (
+    <Text className="mt-1 text-xs tabular-nums text-text-secondary">
+      {`${receipt.amountLabel} less ${receipt.coupon.label} (−${receipt.coupon.amountLabel})`}
+    </Text>
   );
 }
 
@@ -223,8 +238,9 @@ function DocumentReceipt({
             Total paid to V Solve Hub
           </Text>
           <Text className="mt-0.5 text-3xl font-extrabold leading-none tracking-tight tabular-nums text-text">
-            {receipt.amountLabel}
+            {receipt.paidLabel}
           </Text>
+          <CouponNote receipt={receipt} />
         </View>
       </View>
 

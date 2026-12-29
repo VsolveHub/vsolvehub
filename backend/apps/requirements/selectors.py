@@ -759,6 +759,32 @@ def access_receipt_for(engagement: Engagement) -> dict[str, Any] | None:
     }
 
 
+#: Where each kind of access receipt keeps its payment.
+RECEIPT_MODELS: dict[str, Any] = {
+    "A3_BOOKING_FEE": BookingFee,
+    "A3_QUOTE_UNLOCK": QuoteUnlock,
+    "A5_VISIT_PLAN": VisitPlan,
+}
+
+
+def receipt_payment_shown_to(
+    user: User, requirement_id: uuid.UUID, receipt: dict[str, Any]
+) -> uuid.UUID | None:
+    """The payment whose "How you paid" goes on this receipt, or `None`.
+
+    Only for the Customer. The Partner can read the same receipt and must never see the
+    Customer's coupon or V Coins.
+    """
+    model = RECEIPT_MODELS[str(receipt["kind"])]
+    attempt_id: uuid.UUID | None = (
+        model.objects.filter(requirement_id=requirement_id, requirement__customer=user)
+        .exclude(receipt_series="")
+        .values_list("payment_attempt_id", flat=True)
+        .first()
+    )
+    return attempt_id
+
+
 def customer_engagements(customer: User) -> QuerySet[Engagement]:
     return (
         Engagement.objects.filter(customer=customer)

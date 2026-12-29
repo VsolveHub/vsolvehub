@@ -381,7 +381,12 @@ export interface AccessReceiptView {
   number: string;
   /** What was paid for: the booking fee, the A3 unlock, or the A5 visit plan. */
   purpose: string;
+  /** The price, before a coupon. */
   amountLabel: string;
+  /** What a coupon took off the price, or null when none was used. */
+  coupon: { label: string; amountLabel: string } | null;
+  /** What the Customer paid: the price less the coupon. */
+  paidLabel: string;
   /**
    * When the payment was verified, already formatted. Null on a row that
    * predates the stamp — rendered conditionally rather than defaulted, because a
@@ -408,6 +413,7 @@ const ACCESS_RECEIPT_PURPOSE: Record<string, string> = {
 function toAccessReceiptView(engagement: Engagement): AccessReceiptView | null {
   const receipt = engagement.access_receipt;
   if (receipt === null) return null;
+  const hasCoupon = receipt.coupon_paise > 0;
   return {
     number: receipt.number,
     // De-slugged rather than blank for a kind added later. `kind` is a plain
@@ -416,6 +422,13 @@ function toAccessReceiptView(engagement: Engagement): AccessReceiptView | null {
     // server's own word for it.
     purpose: ACCESS_RECEIPT_PURPOSE[receipt.kind] ?? deSlug(receipt.kind),
     amountLabel: formatMoney(receipt.amount_paise),
+    coupon: hasCoupon
+      ? {
+          label: `Coupon ${receipt.coupon_code}`.trim(),
+          amountLabel: formatMoney(receipt.coupon_paise),
+        }
+      : null,
+    paidLabel: formatMoney(receipt.amount_paise - (hasCoupon ? receipt.coupon_paise : 0)),
     paidOn: formatInstant(receipt.paid_at ?? null),
   };
 }

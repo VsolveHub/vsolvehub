@@ -6,8 +6,9 @@ plus online for API compatibility. Receipts display the Order total as the total
 """
 
 from dataclasses import dataclass
+from uuid import UUID
 
-from apps.commerce.models import Order
+from apps.commerce.models import Order, PaymentAttempt
 from apps.commerce.services.base import PAYMENT_FINAL_STATES
 
 
@@ -48,3 +49,26 @@ def order_payment_split(order: Order) -> PaymentSplit | None:
         online_paise=attempt.gateway_amount_paise,
         coupon_paise=attempt.coupon_discount_paise,
     )
+
+
+def order_total_paid_paise(order: Order) -> int:
+    """What the Customer paid: the bill less the coupon. The Order total is the bill before it."""
+    split = order_payment_split(order)
+    return order.total_paise - (split.coupon_paise if split is not None else 0)
+
+
+def payment_coupon(payment_attempt_id: UUID | None) -> tuple[int, str]:
+    """What a coupon took off one payment, and its code as it was when it was used."""
+    from apps.loyalty.models import CouponUse  # noqa: PLC0415 - loyalty builds on commerce
+
+    if payment_attempt_id is None:
+        return 0, ""
+    discount = (
+        PaymentAttempt.objects.filter(id=payment_attempt_id)
+        .values_list("coupon_discount_paise", flat=True)
+        .first()
+    )
+    if not discount:
+        return 0, ""
+    use = CouponUse.objects.filter(payment_attempt_id=payment_attempt_id).first()
+    return discount, str(use.rule_snapshot.get("code", "")) if use else ""
