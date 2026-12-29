@@ -6,19 +6,21 @@ import { View } from "react-native";
 import { useServiceDetail } from "@/features/catalog/client-queries";
 import type { Cart, GroupQuote, SchedulingGroup } from "../queries";
 import { formatServiceDuration } from "./duration";
+import type { PaymentPreview } from "@vsolve/query/native";
 
 export interface OrderSummaryProps {
   cart: Cart;
   groups: readonly SchedulingGroup[];
   quote: GroupQuote | null;
+  couponPreview?: PaymentPreview | null;
 }
 
 /**
  * What is being booked and, once every visit has a time, what it costs, in one card. The amount
  * to pay and the confirm button live in the checkout's bottom bar, not here.
  */
-export function OrderSummary({ cart, groups, quote }: OrderSummaryProps) {
-  return quote === null ? <UnpricedSummary cart={cart} groups={groups} /> : <PricedSummary quote={quote} />;
+export function OrderSummary({ cart, groups, quote, couponPreview = null }: OrderSummaryProps) {
+  return quote === null ? <UnpricedSummary cart={cart} groups={groups} /> : <PricedSummary quote={quote} couponPreview={couponPreview} />;
 }
 
 function ServiceItemRow({ item }: { item: Cart["items"][number] }) {
@@ -123,7 +125,7 @@ function formatVisitStart(startsAt: string): string {
   });
 }
 
-function PricedSummary({ quote }: { quote: GroupQuote }) {
+function PricedSummary({ quote, couponPreview }: { quote: GroupQuote; couponPreview: PaymentPreview | null }) {
   const isMultiVisit = quote.units.length > 1;
 
   return (
@@ -165,9 +167,10 @@ function PricedSummary({ quote }: { quote: GroupQuote }) {
       <View className="mt-4 border-t border-line pt-3">
         <View className="flex-row items-baseline justify-between gap-3">
           <Text className="text-base font-bold text-text">Total bill</Text>
-          <Text className="text-lg font-extrabold tabular-nums text-text">
-            {formatMoney(quote.total.amount_paise)}
-          </Text>
+          <View className="items-end">
+            {couponPreview?.coupon ? <Text className="text-xs font-semibold text-success-text">{couponPreview.coupon.code} · −{formatMoney(couponPreview.coupon.discount_paise)}</Text> : null}
+            <Text className="text-lg font-extrabold tabular-nums text-text">{formatMoney(couponPreview?.to_pay_paise ?? quote.total.amount_paise)}</Text>
+          </View>
         </View>
         <Text className="mt-0.5 text-xs text-text-muted">
           {quote.tax_included ? "Includes taxes and charges." : "Taxes are added on top of the price."}

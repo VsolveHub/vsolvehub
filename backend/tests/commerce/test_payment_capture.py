@@ -45,6 +45,7 @@ from apps.commerce.services import (
     submit_refund,
 )
 from apps.identity.models import Role, User, UserRole, UserSession
+from apps.loyalty.models import Coupon, CouponTarget, CouponUse
 from tests.carts.test_fulfilment_planning import (
     _add_item,
     _customer_context,
@@ -111,6 +112,106 @@ def _payment_ready_group(
     assert checkout.status == CheckoutSession.Status.PARTNER_COMMITTED
     assert group.status == BookingGroup.Status.PAYMENT_PENDING
     return client, customer, checkout, group
+
+
+def test_group_coupon_flows_from_fresh_quote_to_one_payment_hold() -> None:
+    client, customer, address_id, version = _customer_context()
+    cart = _add_item(client, slug="switch-socket-repair", cart_version=version)
+    _partner(suffix="83", variant_slugs=("switch-socket-repair",))
+    cart = _add_item(client, slug="tap-repair", cart_version=int(cart["version"]))
+    _partner(suffix="84", variant_slugs=("tap-repair",))
+    plan = _plan(client, address_id=address_id, cart_version=int(cart["version"]))["plans"][0]
+    quote_response = client.post(
+        "/api/v1/plan-quotes/",
+        {"plan_id": plan["id"]},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="coupon-flow-quote",
+    )
+    assert quote_response.status_code == HTTPStatus.CREATED
+    quote_id = quote_response.json()["id"]
+    now = timezone.now()
+    coupon = Coupon.objects.create(
+        code="GROUP1000",
+        title="Group booking discount",
+        customer_line="Save on this booking",
+        status=Coupon.Status.ACTIVE,
+        discount_type=Coupon.DiscountType.FLAT,
+        flat_paise=1_000,
+        starts_at=now - timedelta(days=1),
+        ends_at=now + timedelta(days=1),
+        created_by=customer,
+    )
+    CouponTarget.objects.create(
+        coupon=coupon, booking_type="FIXED_PRICE", payment_kinds=["BOOKING"]
+    )
+
+    offers = client.get(
+        "/api/v1/customer/coupons/offers/",
+        {"kind": "PLAN_QUOTE", "reference_id": quote_id},
+    )
+    assert offers.status_code == HTTPStatus.OK
+    assert [offer["code"] for offer in offers.json()["results"]] == ["GROUP1000"]
+    preview = client.post(
+        "/api/v1/customer/payment-preview/",
+        {"kind": "PLAN_QUOTE", "reference_id": quote_id, "coupon_code": "GROUP1000"},
+        format="json",
+    )
+    assert preview.status_code == HTTPStatus.OK
+    assert preview.json()["coupon"]["code"] == "GROUP1000"
+    assert preview.json()["coupon"]["discount_paise"] == 1_000
+    assert preview.json()["to_pay_paise"] == preview.json()["amount_paise"] - 1_000
+    assert not CouponUse.objects.filter(coupon=coupon).exists()
+
+    confirmed = client.post(
+        "/api/v1/checkouts/",
+        {
+            "quote_id": quote_id,
+            "coupon_code": "GROUP1000",
+            "expected_to_pay_paise": preview.json()["to_pay_paise"],
+        },
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="coupon-flow-checkout",
+    )
+    assert confirmed.status_code == HTTPStatus.CREATED, confirmed.json()
+    checkout = CheckoutSession.objects.get(id=confirmed.json()["id"])
+    group = BookingGroup.objects.get(id=checkout.booking_group_id)
+    assert checkout.coupon_code == "GROUP1000"
+    assert checkout.coupon_discount_paise == 1_000
+    assert (
+        confirmed.json()["booking_group"]["checkout_total_paise"]
+        == checkout.quote.total_paise - 1_000
+    )
+    assert not CouponUse.objects.filter(coupon=coupon).exists()
+
+    payment_preview = client.post(
+        "/api/v1/customer/payment-preview/",
+        {"kind": "CHECKOUT", "reference_id": str(checkout.id)},
+        format="json",
+    )
+    assert payment_preview.status_code == HTTPStatus.OK
+    assert payment_preview.json()["coupon"] == {"code": "GROUP1000", "discount_paise": 1_000}
+    assert payment_preview.json()["to_pay_paise"] == checkout.quote.total_paise - 1_000
+
+    for offer in PartnerOffer.objects.filter(fulfilment_unit__booking_group=group).select_related(
+        "partner"
+    ):
+        accepted = accept_unit_offer(offer_id=offer.id, partner=offer.partner)
+        accepted.undo_deadline = timezone.now() - timedelta(seconds=1)
+        accepted.save(update_fields=("undo_deadline",))
+    reconcile_group_dispatch(group_id=group.id)
+    checkout.refresh_from_db()
+    started = client.post(
+        "/api/v1/payment-attempts/",
+        {
+            "checkout_id": str(checkout.id),
+            "expected_checkout_version": checkout.version,
+            "expected_to_pay_paise": payment_preview.json()["to_pay_paise"],
+        },
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="coupon-flow-payment",
+    )
+    assert started.status_code == HTTPStatus.ACCEPTED, started.json()
+    assert CouponUse.objects.filter(coupon=coupon, status=CouponUse.Status.HELD).count() == 1
 
 
 def _create_attempt(

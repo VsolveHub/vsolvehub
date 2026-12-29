@@ -77,6 +77,7 @@ describe("nextSteps", () => {
     const g = group({
       status: "PAYMENT_PENDING",
       recovery_action: "PAYMENT_REQUIRED",
+      checkout_total_paise: 32800,
       units: [unit({ total: money(29900) }), unit({ id: "fu-2", position: 1, total: money(2900) })],
     });
     const [step] = nextSteps(input({ group: g }));

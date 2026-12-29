@@ -87,7 +87,7 @@ function SwitchRow({
   );
 }
 
-function CouponSheet({
+export function CouponSheet({
   box,
   reference,
   open,
@@ -201,6 +201,7 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
   const { coins, wallet, coupon } = preview;
   // A quote unlock takes V Coins only.
   const takesCoupon = reference.kind !== "QUOTE_UNLOCK";
+  const canChooseCoupon = takesCoupon && reference.kind !== "CHECKOUT";
 
   return (
     <View className="mt-4 gap-3 rounded-xl border border-line bg-surface-sunken p-4">
@@ -218,7 +219,7 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
             <Text className="text-sm text-text-secondary">
               Coupon <Text className="text-sm font-semibold text-text">{coupon.code}</Text>
             </Text>
-            {locked ? null : (
+            {locked || !canChooseCoupon ? null : (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
@@ -235,7 +236,7 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
             −{formatMoney(coupon.discount_paise)}
           </Text>
         </View>
-      ) : takesCoupon && !locked ? (
+      ) : canChooseCoupon && !locked ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Apply coupon"
@@ -248,6 +249,9 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
           </View>
           <ChevronRight size={16} color={COLOR_TOKENS.text} />
         </Pressable>
+      ) : null}
+      {reference.kind === "CHECKOUT" && preview.coupon_error ? (
+        <Text className="text-sm text-critical" accessibilityRole="alert">{preview.coupon_error.message} Review the updated total before confirming payment.</Text>
       ) : null}
 
       {locked ? (
@@ -300,7 +304,7 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
         </Text>
       </View>
 
-      <CouponSheet
+      {canChooseCoupon ? <CouponSheet
         box={box}
         reference={reference}
         // Closes itself once the server accepts a code.
@@ -310,7 +314,7 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
           // A code the server refused is not kept once the sheet is closed.
           if (preview.coupon_error) box.removeCoupon();
         }}
-      />
+      /> : null}
     </View>
   );
 }

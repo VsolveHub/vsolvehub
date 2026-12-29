@@ -1,5 +1,16 @@
 # API Contract Changelog
 
+## 1.166.0 - Group booking coupon confirmation (29 December 2026)
+
+- **Added** `PLAN_QUOTE` to payment preview and coupon offers references for an active, fresh
+  fixed-price group quote. The existing preview and offers responses are reused without creating
+  a hold.
+- **Changed** `POST /checkouts/` to accept an optional `coupon_code` and
+  `expected_to_pay_paise`. The confirmed checkout stores its coupon and discount; payment honors
+  that choice and revalidates it after partner assignment.
+- **Added** saved coupon and discounted checkout total fields to checkout and booking group
+  responses.
+
 ## 1.165.0 - Service address on a booking, payment deadline on an accepted offer (29 December 2026)
 
 - **Added** `BookingGroup.service_address` (read only): `label`, `line1`, `line2`, `landmark`,

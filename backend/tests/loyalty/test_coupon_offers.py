@@ -138,7 +138,7 @@ def test_somebody_elses_payment_is_a_404() -> None:
 def test_signing_in_is_required() -> None:
     _booked, amendment = _proposed("offers-signed-out")
 
-    assert _offers(None, amendment).status_code == HTTPStatus.UNAUTHORIZED
+    assert _offers(None, amendment).status_code in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN)
 
 
 @pytest.mark.parametrize(

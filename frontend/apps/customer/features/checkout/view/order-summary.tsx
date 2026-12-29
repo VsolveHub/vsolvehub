@@ -3,6 +3,7 @@
 import type { Schemas } from "@vsolve/api-client";
 
 import type { Cart, GroupQuote, SchedulingGroup } from "../queries";
+import type { PaymentPreview } from "@vsolve/query";
 import { checkoutCardClass } from "./checkout-section";
 import { CheckoutServiceThumbnail } from "./checkout-service-thumbnail";
 import { PricingInfoIllustration } from "./checkout-illustrations";
@@ -36,15 +37,16 @@ export interface OrderSummaryProps {
   cart: Cart;
   groups: readonly SchedulingGroup[];
   quote: GroupQuote | null;
+  couponPreview?: PaymentPreview | null;
 }
 
-export function OrderSummary({ cart, groups, quote }: OrderSummaryProps) {
+export function OrderSummary({ cart, groups, quote, couponPreview = null }: OrderSummaryProps) {
   return (
     <div className="flex flex-col gap-4">
       {quote === null ? (
         <UnpricedSummary cart={cart} groups={groups} />
       ) : (
-        <PricedSummary quote={quote} />
+        <PricedSummary quote={quote} couponPreview={couponPreview} />
       )}
     </div>
   );
@@ -139,7 +141,7 @@ function UnpricedSummary({
 }
 
 /** The immutable quote: one card per visit, then the bill. */
-function PricedSummary({ quote }: { quote: GroupQuote }) {
+function PricedSummary({ quote, couponPreview }: { quote: GroupQuote; couponPreview: PaymentPreview | null }) {
   return (
     <>
       {quote.units.map((unit, index) => (
@@ -210,10 +212,10 @@ function PricedSummary({ quote }: { quote: GroupQuote }) {
           <h3 id="summary-total" className="text-base font-bold text-text">
             Total bill
           </h3>
-          <Money
-            value={quote.total}
-            className="text-xl font-bold tabular-nums text-text"
-          />
+          <div className="text-right">
+            {couponPreview?.coupon ? <p className="text-xs font-semibold text-emerald-700">{couponPreview.coupon.code} · −<Money value={{ amount_paise: couponPreview.coupon.discount_paise, currency: quote.total.currency }} /></p> : null}
+            <Money value={{ amount_paise: couponPreview?.to_pay_paise ?? quote.total.amount_paise, currency: quote.total.currency }} className="text-xl font-bold tabular-nums text-text" />
+          </div>
         </div>
         <p className="mt-1 text-sm text-text-secondary">
           {quote.tax_included ? "Includes taxes and charges." : "Taxes are added on top of the price."}

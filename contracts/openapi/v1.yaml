@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.165.0
+  version: 1.166.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -2687,6 +2687,7 @@ paths:
         schema:
           enum:
           - CHECKOUT
+          - PLAN_QUOTE
           - SCOPE_AMENDMENT
           - CREW_BOOKING_FEE
           - QUOTE_UNLOCK
@@ -2699,6 +2700,7 @@ paths:
           minLength: 1
         description: |-
           * `CHECKOUT` - CHECKOUT
+          * `PLAN_QUOTE` - PLAN_QUOTE
           * `SCOPE_AMENDMENT` - SCOPE_AMENDMENT
           * `CREW_BOOKING_FEE` - CREW_BOOKING_FEE
           * `QUOTE_UNLOCK` - QUOTE_UNLOCK
@@ -30044,6 +30046,16 @@ components:
           type: integer
           nullable: true
           readOnly: true
+        checkout_coupon_code:
+          type: string
+          nullable: true
+          readOnly: true
+        checkout_coupon_discount_paise:
+          type: integer
+          readOnly: true
+        checkout_total_paise:
+          type: integer
+          readOnly: true
         order_id:
           type: string
           format: uuid
@@ -30068,7 +30080,10 @@ components:
           readOnly: true
       required:
       - booking_mode
+      - checkout_coupon_code
+      - checkout_coupon_discount_paise
       - checkout_id
+      - checkout_total_paise
       - checkout_version
       - confirmation_policy
       - created_at
@@ -32038,6 +32053,12 @@ components:
         version:
           type: integer
           readOnly: true
+        coupon_code:
+          type: string
+          readOnly: true
+        coupon_discount_paise:
+          type: integer
+          readOnly: true
         expires_at:
           type: string
           format: date-time
@@ -32053,6 +32074,8 @@ components:
           readOnly: true
       required:
       - booking_group
+      - coupon_code
+      - coupon_discount_paise
       - created_at
       - expires_at
       - id
@@ -32064,6 +32087,13 @@ components:
         quote_id:
           type: string
           format: uuid
+        coupon_code:
+          type: string
+          default: ''
+          maxLength: 20
+        expected_to_pay_paise:
+          type: integer
+          minimum: 0
       required:
       - quote_id
     CheckoutStatusEnum:
@@ -53893,6 +53923,7 @@ components:
     PaymentPreviewRequestKindEnum:
       enum:
       - CHECKOUT
+      - PLAN_QUOTE
       - SCOPE_AMENDMENT
       - CREW_BOOKING_FEE
       - QUOTE_UNLOCK
@@ -53904,6 +53935,7 @@ components:
       type: string
       description: |-
         * `CHECKOUT` - CHECKOUT
+        * `PLAN_QUOTE` - PLAN_QUOTE
         * `SCOPE_AMENDMENT` - SCOPE_AMENDMENT
         * `CREW_BOOKING_FEE` - CREW_BOOKING_FEE
         * `QUOTE_UNLOCK` - QUOTE_UNLOCK

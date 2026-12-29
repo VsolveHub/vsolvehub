@@ -1,7 +1,7 @@
 "use client";
 
 import type { Schemas } from "@vsolve/api-client";
-import { Button, Dialog } from "@vsolve/ui";
+import { Button, Dialog, formatMoney } from "@vsolve/ui";
 import { useState } from "react";
 
 import type { GroupQuote } from "../queries";
@@ -21,6 +21,8 @@ export interface CheckoutMobileBottomBarProps {
   isConfirmDisabled?: boolean;
   isConfirmLoading?: boolean;
   confirmLoadingLabel?: string;
+  amountPaise?: number;
+  couponDiscountPaise?: number;
 }
 
 export function CheckoutMobileBottomBar({
@@ -30,6 +32,8 @@ export function CheckoutMobileBottomBar({
   isConfirmDisabled = false,
   isConfirmLoading = false,
   confirmLoadingLabel,
+  amountPaise,
+  couponDiscountPaise,
 }: CheckoutMobileBottomBarProps) {
   const [breakupOpen, setBreakupOpen] = useState(false);
 
@@ -50,7 +54,7 @@ export function CheckoutMobileBottomBar({
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-xs font-semibold text-text-secondary">To pay:</span>
                   <Money
-                    value={quote.total}
+                    value={{ amount_paise: amountPaise ?? quote.total.amount_paise, currency: quote.total.currency }}
                     className="text-lg font-bold tabular-nums text-text"
                   />
                 </div>
@@ -88,7 +92,7 @@ export function CheckoutMobileBottomBar({
                 </div>
               </div>
               <Money
-                value={quote.total}
+                value={{ amount_paise: amountPaise ?? quote.total.amount_paise, currency: quote.total.currency }}
                 className="text-xl font-bold tabular-nums text-text"
               />
             </div>
@@ -150,10 +154,12 @@ export function CheckoutMobileBottomBar({
 
           <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3">
             <span className="text-sm font-bold text-text">Total</span>
-            <Money
-              value={quote.total}
-              className="text-lg font-bold tabular-nums text-text"
-            />
+            <div className="text-right">
+              {couponDiscountPaise ? (
+                <p className="text-xs text-success-text">Coupon −{formatMoney(couponDiscountPaise)}</p>
+              ) : null}
+              <Money value={{ amount_paise: amountPaise ?? quote.total.amount_paise, currency: quote.total.currency }} className="text-lg font-bold tabular-nums text-text" />
+            </div>
           </div>
           <p className="text-xs text-text-secondary">
             {quote.tax_included ? "Includes taxes and charges." : "Taxes are added on top of the price."}

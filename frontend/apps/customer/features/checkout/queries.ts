@@ -541,11 +541,15 @@ export type FulfilmentUnit = Schemas["FulfilmentUnit"];
  */
 export function useCreateCheckout() {
   return useMutation({
-    mutationFn: (quoteId: string) =>
+    mutationFn: (input: { quoteId: string; couponCode: string; expectedToPayPaise: number }) =>
       request(() =>
         getApiClient().POST("/api/v1/checkouts/", {
-          params: { header: { "Idempotency-Key": checkoutIntentKey(quoteId) } },
-          body: { quote_id: quoteId },
+          params: { header: { "Idempotency-Key": checkoutIntentKey(input.quoteId, input.couponCode, input.expectedToPayPaise) } },
+          body: {
+            quote_id: input.quoteId,
+            coupon_code: input.couponCode,
+            expected_to_pay_paise: input.expectedToPayPaise,
+          },
         }),
       ),
     retry: false,

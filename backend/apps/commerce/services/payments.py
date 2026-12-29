@@ -92,7 +92,7 @@ def _locked_payment_context(
 
 
 @transaction.atomic
-def initiate_payment_attempt(
+def initiate_payment_attempt(  # noqa: PLR0912
     *,
     checkout_id: UUID,
     customer_id: UUID,
@@ -124,7 +124,12 @@ def initiate_payment_attempt(
     from .payment_preview import quote_expected_funding  # noqa: PLC0415 - import cycle
 
     order_total = checkout.quote.total_paise
-    if coupon_code or expected_to_pay_paise is not None:
+    saved_coupon_code = checkout.coupon_code.strip().upper()
+    requested_coupon_code = coupon_code.strip().upper()
+    if requested_coupon_code and requested_coupon_code != saved_coupon_code:
+        raise ValueError("The checkout offer changed. Refresh checkout and confirm again.")
+    effective_coupon_code = requested_coupon_code or saved_coupon_code
+    if effective_coupon_code or expected_to_pay_paise is not None:
         payment = load_customer_payment(
             kind=ReferenceKind.CHECKOUT, reference_id=checkout.id, customer=checkout.customer
         )
@@ -137,14 +142,45 @@ def initiate_payment_attempt(
             discount_parts=(),
             partner_phones=frozenset(),
         )
-    funding = quote_expected_funding(
-        customer=checkout.customer,
-        payment=payment,
-        coupon_code=coupon_code,
-        wallet_amount_paise=wallet_amount_paise,
-        coin_burn_amount=coin_burn_amount,
-        expected_to_pay_paise=expected_to_pay_paise,
-    )
+    try:
+        funding = quote_expected_funding(
+            customer=checkout.customer,
+            payment=payment,
+            coupon_code=effective_coupon_code,
+            wallet_amount_paise=wallet_amount_paise,
+            coin_burn_amount=coin_burn_amount,
+            expected_to_pay_paise=expected_to_pay_paise,
+        )
+    except loyalty_exceptions.CouponError as exc:
+        # If assignment outlived the coupon, the Customer may freshly confirm the full-price
+        # payment preview. The no-coupon expected amount is checked by the same helper.
+        details = exc.api_details or {}
+        preview = details.get("preview", {})
+        coupon_refusal = isinstance(preview, dict) and preview.get("coupon_error") is not None
+        if (
+            not coupon_refusal
+            or not saved_coupon_code
+            or requested_coupon_code
+            or expected_to_pay_paise is None
+        ):
+            raise
+        effective_coupon_code = ""
+        funding = quote_expected_funding(
+            customer=checkout.customer,
+            payment=payment,
+            coupon_code="",
+            wallet_amount_paise=wallet_amount_paise,
+            coin_burn_amount=coin_burn_amount,
+            expected_to_pay_paise=expected_to_pay_paise,
+        )
+    if (
+        effective_coupon_code
+        and expected_to_pay_paise is None
+        and funding.coupon_discount_paise != checkout.coupon_discount_paise
+    ):
+        raise ValueError(
+            "The saved offer changed. Refresh checkout and confirm the updated total again."
+        )
     attempt = PaymentAttempt.objects.create(
         checkout=checkout,
         booking_group=group,

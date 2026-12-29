@@ -14,6 +14,7 @@ jest.mock("@vsolve/query/native", () => ({
 }));
 
 const reference: PaymentReference = { kind: "CHECKOUT", reference_id: "checkout-1" };
+const editableReference: PaymentReference = { kind: "SCOPE_AMENDMENT", reference_id: "amendment-1" };
 
 function preview(
   overrides: Partial<PaymentPreview> = {},
@@ -65,7 +66,7 @@ function box(data: PaymentPreview): PaymentBox {
   } as unknown as PaymentBox;
 }
 
-const show = (value: PaymentBox) => render(<PayBox box={value} reference={reference} />);
+const show = (value: PaymentBox, paymentReference = reference) => render(<PayBox box={value} reference={paymentReference} />);
 
 test("shows the server's To pay, with no coins row for a customer with no coins", async () => {
   const view = await show(box(preview()));
@@ -77,7 +78,7 @@ test("shows an applied coupon and removes it", async () => {
   const value = box(
     preview({ coupon: { code: "FLAT50", discount_paise: 5_000 }, to_pay_paise: 52_613 }),
   );
-  const view = await show(value);
+  const view = await show(value, editableReference);
   await fireEvent.press(view.getByText("Remove"));
   expect(value.removeCoupon).toHaveBeenCalledTimes(1);
 });
@@ -113,6 +114,12 @@ test("changes nothing once the payment has started", async () => {
   );
   expect(view.getByText("V Coins (1000)")).toBeTruthy();
   expect(view.queryByRole("switch")).toBeNull();
+  expect(view.queryByText("Remove")).toBeNull();
+  expect(view.queryByText("Apply coupon")).toBeNull();
+});
+
+test("does not offer coupon selection or removal on group payment", async () => {
+  const view = await show(box(preview({ coupon: { code: "SAVE50", discount_paise: 5_000 } })));
   expect(view.queryByText("Remove")).toBeNull();
   expect(view.queryByText("Apply coupon")).toBeNull();
 });

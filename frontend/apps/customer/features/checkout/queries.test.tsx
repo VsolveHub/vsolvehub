@@ -471,9 +471,9 @@ describe("idempotent commands", () => {
     client.POST.mockImplementation(() => fail(new Error("network")));
 
     const { result } = renderHook(() => useCreateCheckout(), { wrapper });
-    result.current.mutate("quote-1");
+    result.current.mutate({ quoteId: "quote-1", couponCode: "", expectedToPayPaise: 500 });
     await waitFor(() => expect(result.current.isError).toBe(true));
-    result.current.mutate("quote-1");
+    result.current.mutate({ quoteId: "quote-1", couponCode: "", expectedToPayPaise: 500 });
     await waitFor(() => expect(client.POST).toHaveBeenCalledTimes(2));
 
     const [first, second] = client.POST.mock.calls;
@@ -486,7 +486,7 @@ describe("idempotent commands", () => {
     client.POST.mockImplementation(() => fail(new Error("network")));
 
     const { result } = renderHook(() => useCreateCheckout(), { wrapper });
-    result.current.mutate("quote-1");
+    result.current.mutate({ quoteId: "quote-1", couponCode: "", expectedToPayPaise: 500 });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(client.POST).toHaveBeenCalledTimes(1);
@@ -548,8 +548,8 @@ describe("idempotent commands", () => {
     client.POST.mockResolvedValue(ok({ id: "checkout-1" }));
 
     const { result } = renderHook(() => useCreateCheckout(), { wrapper });
-    result.current.mutate("quote-1");
-    result.current.mutate("quote-1");
+    result.current.mutate({ quoteId: "quote-1", couponCode: "", expectedToPayPaise: 500 });
+    result.current.mutate({ quoteId: "quote-1", couponCode: "", expectedToPayPaise: 500 });
 
     await waitFor(() => expect(client.POST).toHaveBeenCalledTimes(2));
     const keys = client.POST.mock.calls.map(
@@ -562,7 +562,7 @@ describe("idempotent commands", () => {
     client.POST.mockResolvedValue(refusal("idempotency_in_progress"));
 
     const { result } = renderHook(() => useCreateCheckout(), { wrapper });
-    result.current.mutate("quote-1");
+    result.current.mutate({ quoteId: "quote-1", couponCode: "", expectedToPayPaise: 500 });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(client.POST).toHaveBeenCalledTimes(1);

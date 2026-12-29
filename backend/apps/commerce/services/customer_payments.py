@@ -12,6 +12,8 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
+from django.utils import timezone
+
 from apps.assignments.models import Reservation
 from apps.carts.models import CheckoutSession, QuoteLine
 from apps.catalog.models import ServiceVariant
@@ -131,6 +133,7 @@ class ReferenceKind(StrEnum):
     """How a client names the payment it is about to make: the id its start endpoint takes."""
 
     CHECKOUT = "CHECKOUT"
+    PLAN_QUOTE = "PLAN_QUOTE"
     SCOPE_AMENDMENT = "SCOPE_AMENDMENT"
     CREW_BOOKING_FEE = "CREW_BOOKING_FEE"  # requirement id
     QUOTE_UNLOCK = "QUOTE_UNLOCK"  # requirement id
@@ -198,30 +201,7 @@ def _checkout(reference_id: UUID, customer: User) -> CustomerPayment:
     checkout = CheckoutSession.objects.select_related("quote").get(
         id=reference_id, customer=customer
     )
-    lines = list(
-        QuoteLine.objects.filter(
-            quote_unit__quote_id=checkout.quote_id,
-            kind__in=(QuoteLine.Kind.SERVICE, QuoteLine.Kind.MINIMUM_VISIT_ADJUSTMENT),
-        ).values_list(
-            "quote_unit_id",
-            "kind",
-            "amount_paise",
-            "plan_unit_item__cart_item__variant__service__subcategory__category_id",
-        )
-    )
-    parts: list[DiscountPart] = []
-    visit_categories: dict[UUID, set[UUID]] = {}
-    for unit_id, kind, amount_paise, category_id in lines:
-        if kind != QuoteLine.Kind.SERVICE:
-            continue
-        if category_id is None:
-            raise ValueError(f"Quote {checkout.quote_id} has a service line with no category.")
-        parts.append(DiscountPart(frozenset({category_id}), amount_paise))
-        visit_categories.setdefault(unit_id, set()).add(category_id)
-    for unit_id, kind, amount_paise, _ in lines:
-        if kind == QuoteLine.Kind.MINIMUM_VISIT_ADJUSTMENT:
-            # A visit's top-up is covered only when every service in that visit is.
-            parts.append(DiscountPart(frozenset(visit_categories[unit_id]), amount_paise))
+    parts = quote_discount_parts(quote_id=checkout.quote_id)
 
     reservations = Reservation.objects.filter(
         status__in=(Reservation.Status.TENTATIVE, Reservation.Status.CONFIRMED)
@@ -242,6 +222,59 @@ def _checkout(reference_id: UUID, customer: User) -> CustomerPayment:
         discount_parts=tuple(parts),
         partner_phones=_phones(partner_ids),
     )
+
+
+def _plan_quote(reference_id: UUID, customer: User) -> CustomerPayment:
+    from apps.carts.models import Quote  # noqa: PLC0415
+
+    quote = Quote.objects.select_related("fulfilment_plan__plan_set__cart").get(
+        id=reference_id,
+        fulfilment_plan__plan_set__cart__customer=customer,
+        fulfilment_plan__isnull=False,
+    )
+    plan = quote.fulfilment_plan
+    if plan is None:
+        raise ValueError("The quote is not a group booking quote.")
+    if (
+        quote.status != Quote.Status.ACTIVE
+        or quote.expires_at <= timezone.now()
+        or quote.cart_version != plan.plan_set.cart.version
+    ):
+        raise ValueError("Choose a fresh active booking quote before viewing or applying offers.")
+    return CustomerPayment(
+        purpose=PaymentAttempt.Purpose.BOOKING_GROUP,
+        amount_paise=quote.total_paise,
+        deposit_paise=0,
+        discount_parts=quote_discount_parts(quote_id=quote.id),
+        partner_phones=frozenset(),
+    )
+
+
+def quote_discount_parts(*, quote_id: UUID) -> tuple[DiscountPart, ...]:
+    """The fixed-price discount base shared by a plan quote and its later checkout."""
+    lines = list(
+        QuoteLine.objects.filter(
+            quote_unit__quote_id=quote_id,
+            kind__in=(QuoteLine.Kind.SERVICE, QuoteLine.Kind.MINIMUM_VISIT_ADJUSTMENT),
+        ).values_list(
+            "quote_unit_id",
+            "kind",
+            "amount_paise",
+            "plan_unit_item__cart_item__variant__service__subcategory__category_id",
+        )
+    )
+    parts: list[DiscountPart] = []
+    visit_categories: dict[UUID, set[UUID]] = {}
+    for unit_id, kind, amount, category_id in lines:
+        if kind == QuoteLine.Kind.SERVICE:
+            if category_id is None:
+                raise ValueError(f"Quote {quote_id} has a service line with no category.")
+            parts.append(DiscountPart(frozenset({category_id}), amount))
+            visit_categories.setdefault(unit_id, set()).add(category_id)
+    for unit_id, kind, amount, _ in lines:
+        if kind == QuoteLine.Kind.MINIMUM_VISIT_ADJUSTMENT:
+            parts.append(DiscountPart(frozenset(visit_categories[unit_id]), amount))
+    return tuple(parts)
 
 
 def _scope_amendment(reference_id: UUID, customer: User) -> CustomerPayment:
@@ -377,6 +410,7 @@ def _rental_booking(reference_id: UUID, customer: User) -> CustomerPayment:
 
 _LOADERS: dict[ReferenceKind, Callable[[UUID, User], CustomerPayment]] = {
     ReferenceKind.CHECKOUT: _checkout,
+    ReferenceKind.PLAN_QUOTE: _plan_quote,
     ReferenceKind.SCOPE_AMENDMENT: _scope_amendment,
     ReferenceKind.CREW_BOOKING_FEE: _crew_booking_fee,
     ReferenceKind.QUOTE_UNLOCK: _quote_unlock,
@@ -410,6 +444,8 @@ def _attempt_ids(kind: ReferenceKind, reference_id: UUID) -> Any:
     """The attempt ids a reference's own rows point at, as a subquery."""
     if kind == ReferenceKind.CHECKOUT:
         return PaymentAttempt.objects.filter(checkout_id=reference_id).values("id")
+    if kind == ReferenceKind.PLAN_QUOTE:
+        return PaymentAttempt.objects.none().values("id")
     rows: Any = {
         ReferenceKind.SCOPE_AMENDMENT: PriceRevision.objects.filter(amendment_id=reference_id),
         ReferenceKind.CREW_BOOKING_FEE: BookingFee.objects.filter(requirement_id=reference_id),

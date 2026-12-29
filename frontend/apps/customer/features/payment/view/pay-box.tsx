@@ -32,7 +32,7 @@ function AmountRow({ label, paise, minus }: { label: string; paise: number; minu
   );
 }
 
-function CouponSheet({
+export function CouponSheet({
   box,
   reference,
   open,
@@ -171,6 +171,7 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
   const { coins, wallet, coupon } = preview;
   // A quote unlock takes V Coins only.
   const takesCoupon = reference.kind !== "QUOTE_UNLOCK";
+  const canChooseCoupon = takesCoupon && reference.kind !== "CHECKOUT";
 
   return (
     <div
@@ -189,7 +190,7 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
         <div className="flex items-baseline justify-between gap-3">
           <span className="min-w-0 text-text-secondary">
             Coupon <span className="font-semibold text-text">{coupon.code}</span>
-            {locked ? null : (
+            {locked || !canChooseCoupon ? null : (
               <>
                 {" · "}
                 <button
@@ -209,7 +210,7 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
             −{formatMoney(coupon.discount_paise)}
           </span>
         </div>
-      ) : takesCoupon && !locked ? (
+      ) : canChooseCoupon && !locked ? (
         <button
           type="button"
           onClick={() => setSheetOpen(true)}
@@ -221,6 +222,9 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
           </span>
           <ChevronRight className="size-4 text-text-muted" aria-hidden />
         </button>
+      ) : null}
+      {reference.kind === "CHECKOUT" && preview.coupon_error ? (
+        <p className="text-sm text-critical" role="alert">{preview.coupon_error.message} Review the updated total before confirming payment.</p>
       ) : null}
 
       {locked ? (
@@ -292,17 +296,15 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
         </span>
       </div>
 
-      <CouponSheet
+      {canChooseCoupon ? <CouponSheet
         box={box}
         reference={reference}
-        // Closes itself once the server accepts a code.
         open={sheetOpen && coupon === null && !locked}
         onClose={() => {
           setSheetOpen(false);
-          // A code the server refused is not kept once the sheet is closed.
           if (preview.coupon_error) box.removeCoupon();
         }}
-      />
+      /> : null}
     </div>
   );
 }

@@ -21,6 +21,6 @@ export function planQuoteIntentKey(planId: string): string {
   return getStableIdempotencyKey(`plan-quote:${planId}`);
 }
 
-export function checkoutIntentKey(quoteId: string): string {
-  return getStableIdempotencyKey(`checkout:${quoteId}`);
+export function checkoutIntentKey(quoteId: string, couponCode: string, expectedToPayPaise: number): string {
+  return getStableIdempotencyKey(`checkout:${quoteId}:${couponCode}:${expectedToPayPaise}`);
 }
