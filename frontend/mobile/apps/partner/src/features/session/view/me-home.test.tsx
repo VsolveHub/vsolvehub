@@ -4,25 +4,26 @@ import * as WebBrowser from "expo-web-browser";
 import { MeHome } from "./me-home";
 const mockPush = jest.fn();
 const mockLogout = jest.fn();
-const mockEmbedded = jest.fn();
 const mockPresence = jest.fn();
 const mockGrants = jest.fn();
-const mockJobAlerts = jest.fn();
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
-jest.mock("@/features/job-alerts/view/job-alerts-card", () => ({ JobAlertsCard: () => { mockJobAlerts(); return null; } }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock("@vsolve/mobile-core", () => ({ useMobileLogout: () => mockLogout }));
 jest.mock("@/features/profile/queries", () => ({ usePartnerProfile: () => ({ data: { display_name: "Lakeview PG", phone_number: "+919900000044", skills: [] } }) }));
 jest.mock("@/features/presence/view/partner-presence", () => ({ PartnerPresence: () => { mockPresence(); return null; } }));
-jest.mock("@/features/notifications/view/partner-push-preferences-screen", () => ({ PartnerPushPreferencesScreen: (props: unknown) => { mockEmbedded(props); return null; } }));
 jest.mock("@/features/rides/queries", () => ({ useCaptainStatus: () => ({ data: undefined }) }));
 jest.mock("@/features/workspace/queries", () => ({ usePartnerWorkspaceGrants: () => mockGrants() }));
 beforeEach(() => { jest.clearAllMocks(); mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A9_STAY", actions: [] }], isPending: false }); mockLogout.mockResolvedValue(undefined); });
-it("matches the website account sections and embeds notification preferences", async () => {
+it("matches the website account sections and links directly to notification pages", async () => {
   await render(<MeHome />);
-  for (const text of ["Lakeview PG", "Application & KYC Documents", "Verified KYC files, agreements & records", "English", "Notifications"]) expect(screen.getByText(text)).toBeTruthy();
-  expect(mockEmbedded).toHaveBeenCalledWith({ embedded: true }); expect(mockPresence).not.toHaveBeenCalled();
+  for (const text of ["Lakeview PG", "Application & KYC Documents", "Verified KYC files, agreements & records", "English", "Notifications", "Notification preferences", "Push Notification Diagnostics"]) expect(screen.getByText(text)).toBeTruthy();
+  expect(mockPresence).not.toHaveBeenCalled();
   expect(screen.queryByText("Specialty Workspaces")).toBeNull();
+
+  await fireEvent.press(screen.getByText("Notification preferences"));
+  expect(mockPush).toHaveBeenCalledWith("/me/notifications");
+  await fireEvent.press(screen.getByText("Push Notification Diagnostics"));
+  expect(mockPush).toHaveBeenCalledWith("/me/push-diagnostics");
 });
 it("keeps profile, bank and sign-out navigation functional", async () => {
   await render(<MeHome />);
@@ -60,21 +61,20 @@ it("opens the partner website's legal pages from Me", async () => {
   expect(WebBrowser.openBrowserAsync).toHaveBeenNthCalledWith(2, "https://partner.vsolvehub.com/privacy");
 });
 
-// The defect: an approved partner had no way to open Job alerts or send a test ring — the card
-// lived only on the application screens, and Me's embedded notification list hides its button.
-it("offers job alerts on Me to a partner who gets job offers", async () => {
+it("offers job alerts under Notifications to a partner who gets job offers", async () => {
   mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A5_CUSTOM_PROJECT", actions: [] }], isPending: false });
   await render(<MeHome />);
-  expect(mockJobAlerts).toHaveBeenCalled();
+  await fireEvent.press(screen.getByText("Job alerts"));
+  expect(mockPush).toHaveBeenCalledWith("/job-alerts");
 });
 
 it("does not offer job alerts to a stays-only or listing-only account, which never gets an offer", async () => {
   const { unmount } = await render(<MeHome />);
-  expect(mockJobAlerts).not.toHaveBeenCalled();
+  expect(screen.queryByText("Job alerts")).toBeNull();
   await unmount();
   mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A10_LISTING", actions: [] }], isPending: false });
   await render(<MeHome />);
-  expect(mockJobAlerts).not.toHaveBeenCalled();
+  expect(screen.queryByText("Job alerts")).toBeNull();
 });
 
 it("opens account deletion from Me", async () => {
