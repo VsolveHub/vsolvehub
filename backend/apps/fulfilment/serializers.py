@@ -974,7 +974,10 @@ class PartnerBookingPageSerializer(serializers.Serializer[dict[str, object]]):
 
 
 class OperationsCancellationPreviewSerializer(serializers.Serializer[Any]):
-    refundable_paise = serializers.IntegerField(help_text="What a full refund returns.")
+    refundable_paise = serializers.IntegerField(help_text="The money a full refund returns.")
+    refund_after_fee_paise = serializers.IntegerField(
+        help_text="The money that comes back when the cancellation fee is kept."
+    )
     policy_fee_paise = serializers.IntegerField(
         help_text="The customer's cancellation fee if it is not waived."
     )

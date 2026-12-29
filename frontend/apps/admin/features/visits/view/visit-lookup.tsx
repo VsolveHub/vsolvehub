@@ -557,7 +557,7 @@ function CancelVisit({
   const needsStepUp = isStepUpRequired(cancel.error);
   const feeApplies = !fullRefund && preview.policy_fee_paise > 0;
   const refund = feeApplies
-    ? Math.max(0, preview.refundable_paise - preview.policy_fee_paise)
+    ? preview.refund_after_fee_paise
     : preview.refundable_paise;
 
   return (
@@ -638,12 +638,7 @@ function CancelVisit({
                   />
                   Keep the cancellation fee of{" "}
                   {formatMoney(preview.policy_fee_paise)}: refund{" "}
-                  {formatMoney(
-                    Math.max(
-                      0,
-                      preview.refundable_paise - preview.policy_fee_paise,
-                    ),
-                  )}
+                  {formatMoney(preview.refund_after_fee_paise)}
                 </label>
               ) : null}
             </fieldset>

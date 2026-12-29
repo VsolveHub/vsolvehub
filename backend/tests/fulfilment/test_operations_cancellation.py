@@ -10,7 +10,7 @@ from http import HTTPStatus
 import pytest
 from django.utils import timezone
 
-from apps.commerce.models import Booking, PaymentAllocation
+from apps.commerce.models import Booking, PaymentAllocation, PaymentAttempt
 from apps.fulfilment.cancellation import (
     FEE_WAIVER_OPERATIONS,
     REFUND_REASON_OPERATIONS_CANCELLATION,
@@ -86,6 +86,7 @@ def test_keeping_the_fee_applies_the_customers_fee_ladder() -> None:
     assert preview is not None
     assert preview.refundable_paise == _paid(booking)
     assert preview.policy_fee_paise == SHORT_NOTICE_FEE_PAISE
+    assert preview.refund_after_fee_paise == _paid(booking) - SHORT_NOTICE_FEE_PAISE
 
     _cancelled, refunds = operations_cancel_booking(
         booking_id=booking.id,
@@ -97,6 +98,32 @@ def test_keeping_the_fee_applies_the_customers_fee_ladder() -> None:
     )
 
     assert sum(refund.amount_paise for refund in refunds) == _paid(booking) - SHORT_NOTICE_FEE_PAISE
+
+
+@pytest.mark.parametrize("full_refund", [True, False])
+def test_the_preview_states_the_money_a_coupon_booking_gets_back(full_refund: bool) -> None:
+    booked = create_booked_group(key_prefix=f"ops-cancel-coupon-{full_refund}")
+    unit = booked.unit
+    unit.requested_start = timezone.now() + timedelta(minutes=30)
+    unit.save(update_fields=("requested_start",))
+    booking = booked.booking
+    attempt = PaymentAttempt.objects.get(checkout=booking.order.checkout)
+    coupon_paise = 10_000
+    PaymentAttempt.objects.filter(id=attempt.id).update(coupon_discount_paise=coupon_paise)
+
+    preview = preview_operations_cancellation(unit=unit, booking=booking)
+    _cancelled, refunds = operations_cancel_booking(
+        booking_id=booking.id,
+        operator=_operator(),
+        expected_version=booking.version,
+        reason="Customer changed their mind",
+        full_refund=full_refund,
+    )
+
+    assert preview is not None
+    assert preview.refundable_paise == _paid(booking) - coupon_paise
+    shown = preview.refundable_paise if full_refund else preview.refund_after_fee_paise
+    assert shown == sum(refund.cash_paise for refund in refunds)
 
 
 def test_a_reason_is_required() -> None:

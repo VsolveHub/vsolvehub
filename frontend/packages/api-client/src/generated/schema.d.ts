@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.166.0)
- * Checksum: 03dcaa39013ffc2f
+ * Source:   contracts/openapi/v1.yaml (version 1.167.0)
+ * Checksum: 4e6a9173c7cab980
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -17496,8 +17496,10 @@ export interface components {
             full_refund: boolean;
         };
         OperationsCancellationPreview: {
-            /** @description What a full refund returns. */
+            /** @description The money a full refund returns. */
             refundable_paise: number;
+            /** @description The money that comes back when the cancellation fee is kept. */
+            refund_after_fee_paise: number;
             /** @description The customer's cancellation fee if it is not waived. */
             policy_fee_paise: number;
             /** @description Set when the fee is already waived (partner released or late). */

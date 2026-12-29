@@ -373,8 +373,12 @@ class OperationsCancellationPreview:
     `None` from `preview_operations_cancellation` when the visit cannot be cancelled at all.
     """
 
+    #: Money only, like `CancellationPreview.refund_paise`: never a coupon or V Coins share.
     refundable_paise: int
     policy_fee_paise: int
+    #: The money that comes back when the policy fee is kept. Not `refundable_paise` less the fee:
+    #: a coupon that paid part of the bill also bears its part of the fee.
+    refund_after_fee_paise: int
     #: Set when the policy fee is already waived (the partner released or is late).
     policy_fee_waiver: str
     currency: str
@@ -386,12 +390,12 @@ def preview_operations_cancellation(
     if not customer_can_cancel(booking):
         return None
     _band, fee_paise, waiver = _cancellation_fee(unit=unit, booking=booking)
-    refundable = sum(
-        amount for _allocation, amount in refundable_unit_allocations(unit=unit, for_update=False)
-    )
+    parts = refundable_unit_allocations(unit=unit, for_update=False)
+    refundable = sum(amount for _allocation, amount in parts)
     return OperationsCancellationPreview(
-        refundable_paise=refundable,
+        refundable_paise=cash_back_paise(parts, refundable),
         policy_fee_paise=fee_paise,
+        refund_after_fee_paise=cash_back_paise(parts, max(0, refundable - fee_paise)),
         policy_fee_waiver=waiver,
         currency=unit.currency,
     )

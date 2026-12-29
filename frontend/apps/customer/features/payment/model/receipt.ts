@@ -5,7 +5,7 @@ import { cleanServiceLabel, linePresentationLabel } from "@/features/bookings/vi
 /**
  * What the receipt screen shows, read from the Booking Group and its Order.
  *
- * Every amount is a server field rendered as sent: nothing here adds, splits or rounds money.
+ * Amounts are server fields rendered as sent. The one sum made here is `totalPaid`.
  * The only choices made here are which rows a Customer reads and what they are called.
  *
  * ## What this screen never says
@@ -68,19 +68,28 @@ export function arrivalEndsAt(unit: FulfilmentUnit): string {
 }
 
 /**
- * How the booking was paid, when a coupon, wallet money or V Coins were part of it.
+ * How the money was paid, when wallet money or V Coins were part of it.
  *
- * Null for a plain online payment, where the total already says everything. A coupon counts for
- * scheduled bookings only, where the refund card also names it.
+ * Null for a plain online payment, where the total paid already says everything. A coupon is not
+ * a way of paying: it comes off the bill (see `couponDiscount`).
  */
-export function walletOrCoinsSplit(order: Order, { showsCoupon = false } = {}): PaymentSplit | null {
+export function walletOrCoinsSplit(order: Order): PaymentSplit | null {
   const split = order.payment_split;
   if (split == null) return null;
-  const isMixed =
-    split.wallet.amount_paise > 0 ||
-    split.coin_discount.amount_paise > 0 ||
-    (showsCoupon && split.coupon.amount_paise > 0);
-  return isMixed ? split : null;
+  return split.wallet.amount_paise > 0 || split.coin_discount.amount_paise > 0 ? split : null;
+}
+
+/** What a coupon took off the bill, or null when none was used. */
+export function couponDiscount(order: Order): Money | null {
+  const coupon = order.payment_split?.coupon;
+  return coupon != null && coupon.amount_paise > 0 ? coupon : null;
+}
+
+/** What the Customer paid: the bill less the coupon. The Order total is the bill before it. */
+export function totalPaid(order: Order): Money {
+  const coupon = couponDiscount(order);
+  if (coupon === null) return order.total;
+  return { ...order.total, amount_paise: order.total.amount_paise - coupon.amount_paise };
 }
 
 /** The document issued for the payment. Null until the server has issued one. */

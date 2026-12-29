@@ -1,5 +1,12 @@
 # API Contract Changelog
 
+## 1.167.0 - Operations cancellation preview states money only (29 December 2026)
+
+- **Changed** `operations_cancellation.refundable_paise` on an Operations booking: the money a full
+  refund returns, without any coupon or V Coins share.
+- **Added** `operations_cancellation.refund_after_fee_paise`: the money that comes back when the
+  cancellation fee is kept. Do not subtract the fee from `refundable_paise`.
+
 ## 1.166.0 - Group booking coupon confirmation (29 December 2026)
 
 - **Added** `PLAN_QUOTE` to payment preview and coupon offers references for an active, fresh

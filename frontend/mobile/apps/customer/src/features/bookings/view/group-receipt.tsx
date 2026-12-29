@@ -14,12 +14,14 @@ import { formatBookingDate, formatBookingTime } from "@/features/bookings/view/b
 import {
   ORDER_STATUS_LABELS,
   arrivalEndsAt,
+  couponDiscount,
   documentTitle,
   hasTestDocument,
   isTaxInvoice,
   paymentDocument,
   pdfFileName,
   receiptLines,
+  totalPaid,
   walletOrCoinsSplit,
 } from "@/features/payment/model/receipt";
 import { useOrder, type TaxDocument } from "@/features/payment/queries";
@@ -181,20 +183,14 @@ const REFUND_MARKS: Record<string, OrderStatus> = {
   "Refund processed": "REFUNDED",
 };
 
-/** The coupon, wallet money, V Coins and the online payment, so the total never hides where it came from. */
-function HowYouPaid({ split, showsCoupon }: { split: Schemas["OrderPaymentSplit"]; showsCoupon: boolean }) {
+/** Wallet money, V Coins and the online payment, so the total never hides where it came from. */
+function HowYouPaid({ split }: { split: Schemas["OrderPaymentSplit"] }) {
   const discounted = split.coin_discount.amount_paise > 0;
   return (
     <View className="mt-4 gap-2 border-t border-line pt-4">
       <Text className="text-xs font-semibold uppercase tracking-wider text-text-muted" accessibilityRole="header">
         How you paid
       </Text>
-      {showsCoupon && split.coupon.amount_paise > 0 ? (
-        <View className="flex-row justify-between gap-3">
-          <Text className="min-w-0 flex-1 text-sm text-text">Coupon discount</Text>
-          <Money value={split.coupon} className="shrink-0 text-sm tabular-nums text-success-text" />
-        </View>
-      ) : null}
       {discounted ? (
         <View className="flex-row justify-between gap-3">
           <Text className="min-w-0 flex-1 text-sm text-text">V Coins ({split.coins_used} coins)</Text>
@@ -328,7 +324,9 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
   const order = orderQuery.data;
   const document = paymentDocument(order);
   const isTracked = tracksRefunds(group);
-  const split = walletOrCoinsSplit(order, { showsCoupon: isTracked });
+  const split = walletOrCoinsSplit(order);
+  const coupon = couponDiscount(order);
+  const paid = totalPaid(order);
   // The Order's own status speaks for the whole booking, so a scheduled one asks its visits. When
   // they differ, the payment is still a payment and the refund card names the visit.
   const status = isTracked
@@ -356,7 +354,7 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
         <View className={`mt-6 h-12 w-12 items-center justify-center rounded-full ${mark.className}`}>{mark.icon}</View>
         <Text className="mt-2 text-sm font-semibold text-text">{status}</Text>
         <Money
-          value={order.total}
+          value={paid}
           className="mt-1 text-4xl font-bold tracking-tight tabular-nums text-text"
         />
         <Text className="mt-2 text-sm text-text-secondary">Paid on {formatPaidAt(order.created_at)}</Text>
@@ -412,11 +410,27 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
             </View>
           ))}
         </View>
+        {coupon !== null ? (
+          <View className="gap-2 border-t border-line py-4">
+            <View className="flex-row justify-between gap-3">
+              <Text className="min-w-0 flex-1 text-sm text-text">Bill total</Text>
+              <Money value={order.total} className="shrink-0 text-sm tabular-nums text-text" />
+            </View>
+            <View className="flex-row justify-between gap-3">
+              <Text className="min-w-0 flex-1 text-sm text-text">
+                {`Coupon ${group.checkout_coupon_code ?? "discount"}`}
+              </Text>
+              <Text className="shrink-0 text-sm tabular-nums text-success-text">
+                −<Money value={coupon} className="text-sm tabular-nums text-success-text" />
+              </Text>
+            </View>
+          </View>
+        ) : null}
         <View className="flex-row items-baseline justify-between gap-3 border-t border-line-strong pt-4">
           <Text className="text-base font-bold text-text">Total paid</Text>
-          <Money value={order.total} className="text-lg font-bold tabular-nums text-text" />
+          <Money value={paid} className="text-lg font-bold tabular-nums text-text" />
         </View>
-        {split !== null ? <HowYouPaid split={split} showsCoupon={isTracked} /> : null}
+        {split !== null ? <HowYouPaid split={split} /> : null}
       </View>
 
       {order.tax_documents.length > 1 ? (

@@ -269,27 +269,29 @@ describe("Receipt", () => {
     expect(screen.getByText("₹99")).toBeInTheDocument();
   });
 
-  it("lists the coupon in how you paid, on a scheduled booking only", async () => {
-    const withCoupon = order({
-      payment_split: {
-        coins_used: 0,
-        coin_discount: money(0),
-        wallet: money(0),
-        coupon: money(5000),
-        online: money(27800),
-        paid: money(27800),
-      },
-    });
-    serve(paidGroup, withCoupon);
-    const scheduled = renderReceipt();
-    expect(await screen.findByText("Coupon discount")).toBeInTheDocument();
-    scheduled.unmount();
-    queryClient.clear();
-
-    serve({ ...paidGroup, booking_mode: "INSTANT" }, withCoupon);
+  it.each(["INSTANT", "SCHEDULED"] as const)("takes the coupon off the total paid on an %s booking", async (mode) => {
+    serve(
+      { ...paidGroup, booking_mode: mode, checkout_coupon_code: "NEW100" },
+      order({
+        total: money(25033),
+        payment_split: {
+          coins_used: 0,
+          coin_discount: money(0),
+          wallet: money(0),
+          coupon: money(10000),
+          online: money(15033),
+          paid: money(15033),
+        },
+      }),
+    );
     renderReceipt();
-    expect(await screen.findByText("Total paid")).toBeInTheDocument();
-    expect(screen.queryByText("Coupon discount")).not.toBeInTheDocument();
+
+    expect((await screen.findByText("Total paid")).nextElementSibling).toHaveTextContent("₹150.33");
+    expect(screen.getByText("Bill total").nextElementSibling).toHaveTextContent("₹250.33");
+    expect(screen.getByText("Coupon NEW100").nextElementSibling).toHaveTextContent("−₹100");
+    // The large amount at the top and the total are what was paid; the bill appears once.
+    expect(screen.getAllByText("₹150.33")).toHaveLength(2);
+    expect(screen.getAllByText("₹250.33")).toHaveLength(1);
   });
 
   it("shows the refund of a payment that arrived after the booking closed", async () => {

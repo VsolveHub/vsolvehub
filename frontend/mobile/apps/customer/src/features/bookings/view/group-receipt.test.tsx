@@ -309,3 +309,26 @@ test("lists V Coins as a way of paying, not as a discount", async () => {
   expect(view.getByText("Paid online")).toBeTruthy();
   expect(view.queryByText(/discount/i)).toBeNull();
 });
+
+test.each(["INSTANT", "SCHEDULED"] as const)("takes the coupon off the total paid on an %s booking", async (mode) => {
+  const view = await showing(
+    { ...paidGroup, booking_mode: mode, checkout_coupon_code: "NEW100" },
+    order({
+      total: money(25033),
+      payment_split: {
+        coins_used: 0,
+        coin_discount: money(0),
+        wallet: money(0),
+        coupon: money(10000),
+        online: money(15033),
+        paid: money(15033),
+      },
+    }),
+  );
+
+  expect(view.getByText("Bill total")).toBeTruthy();
+  expect(view.getByText("Coupon NEW100")).toBeTruthy();
+  // The large amount at the top and the total are what was paid; the bill appears once.
+  expect(view.getAllByText("₹150.33")).toHaveLength(2);
+  expect(view.getAllByText("₹250.33")).toHaveLength(1);
+});

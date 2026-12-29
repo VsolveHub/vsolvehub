@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.166.0
+  version: 1.167.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -42116,7 +42116,10 @@ components:
       properties:
         refundable_paise:
           type: integer
-          description: What a full refund returns.
+          description: The money a full refund returns.
+        refund_after_fee_paise:
+          type: integer
+          description: The money that comes back when the cancellation fee is kept.
         policy_fee_paise:
           type: integer
           description: The customer's cancellation fee if it is not waived.
@@ -42129,6 +42132,7 @@ components:
       - currency
       - policy_fee_paise
       - policy_fee_waiver
+      - refund_after_fee_paise
       - refundable_paise
     OperationsCapabilityArea:
       type: object

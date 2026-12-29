@@ -130,6 +130,9 @@ def test_an_ordinary_refund_has_no_section() -> None:
 
 def _document(kind: str, attempt: PaymentAttempt, snapshot: dict[str, Any]) -> Any:
     now = timezone.now()
+    line = SimpleNamespace(
+        label="Door Repair", quantity=1, code="", total_paise=57_613, tax_paise=0, snapshot={}
+    )
     return SimpleNamespace(
         kind=kind,
         payment_attempt_id=attempt.id,
@@ -138,7 +141,7 @@ def _document(kind: str, attempt: PaymentAttempt, snapshot: dict[str, Any]) -> A
         issued_at=now,
         created_at=now,
         is_test=False,
-        lines=SimpleNamespace(all=list),
+        lines=SimpleNamespace(all=lambda: [line]),
         order=SimpleNamespace(id=uuid.uuid4(), customer=SimpleNamespace(display_name="Asha")),
     )
 
@@ -147,7 +150,9 @@ def test_the_invoice_says_how_it_was_paid() -> None:
     spec = order_invoice_spec(_document(TaxDocument.Kind.INVOICE, _a2(), {}))
 
     assert spec.payment_heading == "How you paid"
-    assert spec.payment_lines[-1].label == "Paid online"
+    assert [line.label for line in spec.payment_lines[-2:]] == ["Paid online", "Total paid"]
+    # The bill is not what was paid once a coupon has paid part of it.
+    assert spec.total_label != "Total paid"
     assert render_pdf(spec).startswith(b"%PDF")
 
 

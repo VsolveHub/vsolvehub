@@ -100,6 +100,18 @@ def how_you_paid_lines(payment_attempt_id: UUID | None) -> tuple[DocumentLine, .
     return tuple(lines)
 
 
+def _coupon_paise(payment_attempt_id: UUID | None) -> int:
+    """What a coupon took off one payment."""
+    if payment_attempt_id is None:
+        return 0
+    return (
+        PaymentAttempt.objects.filter(id=payment_attempt_id)
+        .values_list("coupon_discount_paise", flat=True)
+        .first()
+        or 0
+    )
+
+
 def refund_destination_lines(refund_id: object) -> tuple[DocumentLine, ...]:
     """Where one refund went: online, wallet, V Coins given back, and any coupon share.
 
@@ -148,12 +160,19 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
     """
     order = document.order
     gstin = _issuer_gstin()
+    total_label = "Total paid"
     if document.kind == TaxDocument.Kind.CREDIT_NOTE:
         payment_heading = "Where your refund went"
         payment_lines = refund_destination_lines(document.tax_snapshot.get("refund_id"))
     else:
         payment_heading = "How you paid"
         payment_lines = how_you_paid_lines(document.payment_attempt_id)
+        coupon_paise = _coupon_paise(document.payment_attempt_id)
+        if coupon_paise:
+            # The coupon does not lower the bill or its tax, so the bill is not what was paid.
+            total_label = "Invoice total" if gstin else "Bill total"
+            paid = format_money(document.total_paise - coupon_paise)
+            payment_lines += (DocumentLine(label="Total paid", amount=paid),)
     lines = tuple(
         DocumentLine(
             label=_line_name(line.label, line.quantity, line.code),
@@ -175,7 +194,7 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
         issuer_name=issuer_name(),
         buyer_name=_person(order.customer),
         lines=lines,
-        total_label="Total paid",
+        total_label=total_label,
         total_amount=format_money(document.total_paise),
         payment_heading=payment_heading,
         payment_lines=payment_lines,

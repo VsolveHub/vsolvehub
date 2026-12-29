@@ -16,12 +16,14 @@ import { SUPPORT } from "@/lib/support";
 import {
   ORDER_STATUS_LABELS,
   arrivalEndsAt,
+  couponDiscount,
   documentTitle,
   hasTestDocument,
   isTaxInvoice,
   paymentDocument,
   pdfFileName,
   receiptLines,
+  totalPaid,
   walletOrCoinsSplit,
 } from "../model/receipt";
 import { useOrder, type Order, type TaxDocument } from "../queries";
@@ -221,21 +223,13 @@ const REFUND_MARKS: Record<string, Order["status"]> = {
   "Refund processed": "REFUNDED",
 };
 
-/** The coupon, wallet money, V Coins and the online payment, so the total never hides where it came from. */
-function HowYouPaid({ split, showsCoupon }: { split: Schemas["OrderPaymentSplit"]; showsCoupon: boolean }) {
+/** Wallet money, V Coins and the online payment, so the total never hides where it came from. */
+function HowYouPaid({ split }: { split: Schemas["OrderPaymentSplit"] }) {
   const discounted = split.coin_discount.amount_paise > 0;
   return (
     <div className="mt-4 border-t border-line pt-4">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">How you paid</h3>
       <dl className="mt-3 space-y-2 text-sm text-text">
-        {showsCoupon && split.coupon.amount_paise > 0 ? (
-          <div className="flex justify-between gap-3">
-            <dt>Coupon discount</dt>
-            <dd className="shrink-0 tabular-nums text-success-text">
-              <Money value={split.coupon} />
-            </dd>
-          </div>
-        ) : null}
         {discounted ? (
           <div className="flex justify-between gap-3">
             <dt>V Coins ({split.coins_used} coins)</dt>
@@ -344,7 +338,9 @@ export function Receipt({ groupId }: { groupId: string }) {
   const order = orderQuery.data;
   const document = paymentDocument(order);
   const isTracked = tracksRefunds(group);
-  const split = walletOrCoinsSplit(order, { showsCoupon: isTracked });
+  const split = walletOrCoinsSplit(order);
+  const coupon = couponDiscount(order);
+  const paid = totalPaid(order);
   // The Order's own status speaks for the whole booking, so a scheduled one asks its visits. When
   // they differ, the payment is still a payment and the refund card names the visit.
   const status = isTracked
@@ -391,7 +387,7 @@ export function Receipt({ groupId }: { groupId: string }) {
           {status}
         </p>
         <Money
-          value={order.total}
+          value={paid}
           className="mt-1 block text-4xl font-bold tracking-tight tabular-nums text-text"
         />
         <p className="mt-2 text-sm text-text-secondary">Paid on {formatPaidAt(order.created_at)}</p>
@@ -445,11 +441,27 @@ export function Receipt({ groupId }: { groupId: string }) {
             </li>
           ))}
         </ol>
+        {coupon !== null ? (
+          <dl className="space-y-2 border-t border-line py-4 text-sm text-text">
+            <div className="flex justify-between gap-3">
+              <dt>Bill total</dt>
+              <dd className="shrink-0 tabular-nums">
+                <Money value={order.total} />
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt>{`Coupon ${group.checkout_coupon_code ?? "discount"}`}</dt>
+              <dd className="shrink-0 tabular-nums text-success-text">
+                −<Money value={coupon} />
+              </dd>
+            </div>
+          </dl>
+        ) : null}
         <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-line-strong pt-4">
           <span className="text-base font-bold text-text">Total paid</span>
-          <Money value={order.total} className="text-lg font-bold tabular-nums text-text" />
+          <Money value={paid} className="text-lg font-bold tabular-nums text-text" />
         </div>
-        {split !== null ? <HowYouPaid split={split} showsCoupon={isTracked} /> : null}
+        {split !== null ? <HowYouPaid split={split} /> : null}
       </section>
 
       {order.tax_documents.length > 1 ? (
