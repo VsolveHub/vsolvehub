@@ -248,7 +248,7 @@ describe("Receipt", () => {
 
     // The status line, and the refund card's own heading.
     expect(await screen.findAllByText("Refund processed")).toHaveLength(2);
-    expect(screen.getByText("rfnd_Abc123")).toBeInTheDocument();
+    expect(screen.getByText("VSH-RF-3F9A2C71")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy Refund ID" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Documents" })).toBeInTheDocument();
     expect(screen.getByText("CRN-2026-27-3")).toBeInTheDocument();

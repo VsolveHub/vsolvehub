@@ -234,7 +234,7 @@ test("lists the receipt and its credit note once a refund is issued", async () =
 
   expect(view.getAllByText("Refund processed")).toHaveLength(2);
   await fireEvent.press(view.getByLabelText("Copy Refund ID"));
-  expect(Clipboard.setStringAsync).toHaveBeenCalledWith("rfnd_Abc123");
+  expect(Clipboard.setStringAsync).toHaveBeenCalledWith("VSH-RF-3F9A2C71");
   expect(view.getByRole("header", { name: "Documents" })).toBeTruthy();
   expect(view.getByText("CRN-2026-27-3")).toBeTruthy();
 

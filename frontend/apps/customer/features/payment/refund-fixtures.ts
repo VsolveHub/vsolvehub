@@ -30,7 +30,7 @@ export function processedRefund(overrides: Partial<RefundDetail> = {}): RefundDe
     status: "PROCESSED",
     processed: money(22900),
     processed_at: "2026-12-03T06:00:00Z",
-    references: [{ refund_id: "rfnd_Abc123", amount: money(22900), processed_at: "2026-12-03T06:00:00Z" }],
+    references: [{ refund_id: "VSH-RF-3F9A2C71", amount: money(22900), processed_at: "2026-12-03T06:00:00Z" }],
     ...overrides,
   });
 }

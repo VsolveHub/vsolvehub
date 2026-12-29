@@ -24232,7 +24232,7 @@ export interface components {
             results: components["schemas"]["Refund"][];
         };
         RefundReference: {
-            /** @description The payment provider's Refund ID, which a bank can trace. */
+            /** @description Our reference for the refund, such as VSH-RF-3F9A2C71. */
             readonly refund_id: string;
             readonly amount: components["schemas"]["Money"];
             /** Format: date-time */

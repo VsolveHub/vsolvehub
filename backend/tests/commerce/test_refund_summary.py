@@ -113,7 +113,7 @@ def test_a_free_cancellation_is_in_progress_then_processed() -> None:
     assert after.processed_paise == after.refund_paise == before.refund_paise
     assert after.processed_at is not None
     [reference] = after.references
-    assert reference.refund_id == Refund.objects.get(id=refund.id).provider_refund_id
+    assert reference.refund_id == f"VSH-RF-{str(refund.id)[-8:].upper()}"
 
 
 def test_a_short_notice_cancellation_shows_the_fee_that_was_kept() -> None:

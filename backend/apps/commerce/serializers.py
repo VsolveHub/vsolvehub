@@ -368,7 +368,7 @@ class CustomerRefundSerializer(RefundSerializer):
 
 class RefundReferenceSerializer(serializers.Serializer[object]):
     refund_id = serializers.CharField(
-        read_only=True, help_text="The payment provider's Refund ID, which a bank can trace."
+        read_only=True, help_text="Our reference for the refund, such as VSH-RF-3F9A2C71."
     )
     amount = serializers.SerializerMethodField()
     processed_at = serializers.DateTimeField(read_only=True, allow_null=True)

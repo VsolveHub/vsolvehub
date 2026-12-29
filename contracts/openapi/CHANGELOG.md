@@ -15,7 +15,8 @@
 - Every amount is worked out on the server: `billed`, `refund` (money only), `processed`,
   `to_original_payment`, `to_wallet`, `coins_value`, `coins_returned`, `coupon_not_refunded` and
   `kept` with `kept_reason` (`CANCELLATION_FEE` or `WORK_DONE`). `kept` is null when something was
-  kept and the records do not say why. `references` lists the provider's Refund IDs.
+  kept and the records do not say why. `references` lists our reference for
+  each refund, such as `VSH-RF-3F9A2C71`.
 - An Instant booking answers `NONE` with no visits.
 - **Added** `coupon` to `Order.payment_split`: the part of the total a coupon paid for.
 - `GET /refunds/{refund_id}/` keeps its shape. For a Customer, `failure_code` is now always blank,

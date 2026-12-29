@@ -254,8 +254,13 @@ def _state(counted: Sequence[RefundShare], today: date) -> RefundState:
     return RefundState.PROCESSED
 
 
+def customer_refund_reference(refund_id: UUID) -> str:
+    """What a Customer reads out to support. Its end is the end of the ID Operations sees."""
+    return f"VSH-RF-{refund_id.hex[-8:].upper()}"
+
+
 def _reference(share: RefundShare) -> RefundReference | None:
-    """The provider's own Refund ID, which a bank can trace. Never one we made up."""
+    """Our reference, once the provider has confirmed it sent the money back."""
     refund = share.refund
     if (
         refund.status != Refund.Status.SUCCEEDED
@@ -265,7 +270,7 @@ def _reference(share: RefundShare) -> RefundReference | None:
     ):
         return None
     return RefundReference(
-        refund_id=refund.provider_refund_id,
+        refund_id=customer_refund_reference(refund.id),
         amount_paise=share.original_paise,
         processed_at=refund.completed_at,
     )
