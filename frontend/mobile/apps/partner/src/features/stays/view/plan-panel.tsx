@@ -8,7 +8,13 @@ import { Check, Sparkles } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { PLAN_TAB_HREF } from "./plan-limit-link";
 
-import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import {
+  buyFromAppStore,
+  restoreAppStorePurchases,
+  useAppStoreShop,
+  useCompleteOrOpenCheckout,
+  type AppStoreProduct,
+} from "@vsolve/mobile-core";
 
 import {
   FEATURED_SLOTS_KEY,
@@ -56,6 +62,7 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
   const { width } = useWindowDimensions();
   const queryClient = useQueryClient();
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
+  const shop = useAppStoreShop();
   const plan = useQuery({ queryKey: HOST_PLAN_KEY, queryFn: fetchHostPlan });
   const slots = useQuery({
     queryKey: FEATURED_SLOTS_KEY,
@@ -105,6 +112,36 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
     }
   };
 
+  /** On iPhone Apple takes the payment, and the server switches the plan on before this returns. */
+  const payApple = async (key: string, product: AppStoreProduct) => {
+    setMessage(null);
+    setBusy(key);
+    try {
+      const outcome = await buyFromAppStore(product);
+      if (outcome === "delivered") await refresh();
+      if (outcome === "pending") setMessage(t("stays.plans.applePending"));
+      if (outcome === "processing") setMessage(t("stays.plans.appleProcessing"));
+    } catch (error) {
+      setMessage(friendlyErrorMessage(error, t("stays.plans.payFailed")));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const restore = async () => {
+    setMessage(null);
+    setBusy("restore");
+    try {
+      const count = await restoreAppStorePurchases();
+      await refresh();
+      setMessage(t(count > 0 ? "stays.plans.restored" : "stays.plans.nothingToRestore"));
+    } catch {
+      setMessage(t("stays.plans.restoreFailed"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const trial = useMutation({
     mutationFn: startHostTrial,
     onSuccess: refresh,
@@ -118,6 +155,8 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
   const data = plan.data;
   const { subscription } = data;
   const inGrace = subscription?.status === "GRACE";
+  // On iPhone only what Apple sells is offered, at Apple's price.
+  const offers = appleOffers(data, shop);
   const live = properties.filter((property) => property.public_state === "PUBLISHED");
 
   return (
@@ -155,11 +194,18 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
       </View>
 
       <PlanPicker
-        data={data}
+        data={offers.data}
+        applePrice={shop.active ? offers.priceOf : undefined}
         busy={trial.isPending ? "trial" : busy}
-        onChoose={(planId, period) =>
-          pay("plan", `plan:${planId}:${period}`, async () => (await buyHostPlan(planId, period)).payment_attempt_id)
-        }
+        onChoose={(planId, period) => {
+          const key = `plan:${planId}:${period}`;
+          if (shop.active) {
+            const product = shop.find({ kind: "HOST_PLAN", plan_id: planId, period });
+            if (product) void payApple(key, product);
+            return;
+          }
+          void pay("plan", key, async () => (await buyHostPlan(planId, period)).payment_attempt_id);
+        }}
       />
 
       <View className="mt-5 border-t border-line pt-4">
@@ -169,20 +215,25 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
         </View>
         <Text className="mt-1 text-xs text-text-secondary">{t("stays.plans.featuredHelp")}</Text>
         <View className="mt-2 flex-row flex-wrap gap-2">
-          {data.featured_options.map((option) => (
+          {offers.data.featured_options.map((option) => (
             <Button
               key={option.days}
               variant="secondary"
               size="sm"
-              onPress={() =>
-                pay("slot", `slot:${option.days}`, async () => (await buyFeaturedSlot(option.days)).payment_attempt_id)
-              }
+              onPress={() => {
+                const key = `slot:${option.days}`;
+                const product = shop.find({ kind: "FEATURED_SLOT", days: option.days });
+                if (product) void payApple(key, product);
+                else if (!shop.active) {
+                  void pay("slot", key, async () => (await buyFeaturedSlot(option.days)).payment_attempt_id);
+                }
+              }}
               loading={busy === `slot:${option.days}`}
               disabled={busy !== null || trial.isPending}
             >
               {t("stays.plans.buySlotGst", {
                 days: option.days,
-                price: plusGst(option, t),
+                price: shop.find({ kind: "FEATURED_SLOT", days: option.days })?.displayPrice ?? plusGst(option, t),
               })}
             </Button>
           ))}
@@ -199,6 +250,21 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
           <Text className="mt-3 text-sm text-text-secondary">{t("stays.plans.noSlots")}</Text>
         )}
       </View>
+
+      {shop.active ? (
+        <View className="mt-4 items-start gap-2 border-t border-line pt-4">
+          {shop.isError ? <Text className="text-xs text-text-secondary">{t("stays.plans.appleUnavailable")}</Text> : null}
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={() => void restore()}
+            loading={busy === "restore"}
+            disabled={busy !== null || trial.isPending}
+          >
+            {t("stays.plans.restore")}
+          </Button>
+        </View>
+      ) : null}
 
       {message ? (
         <Text accessibilityRole="alert" className="mt-3 text-sm font-semibold text-danger-text">
@@ -266,6 +332,7 @@ function SlotRow({
 export function PlanStrip() {
   const t = useT();
   const router = useRouter();
+  const shop = useAppStoreShop();
   const plan = useQuery({ queryKey: HOST_PLAN_KEY, queryFn: fetchHostPlan });
   if (!plan.data) return plan.error ? (
     <View className="gap-2">
@@ -276,7 +343,10 @@ export function PlanStrip() {
   const data = plan.data;
   const { subscription } = data;
   const inGrace = subscription?.status === "GRACE";
-  const cheapest = cheapestMonthly(data);
+  const offers = appleOffers(data, shop);
+  const cheapest = cheapestMonthly(offers.data);
+  const cheapestPlan = offers.data.available_plans.find((row) => cheapest && priceFor(row, "MONTHLY") === cheapest);
+  const cheapestPrice = cheapest ? (offers.priceOf(cheapestPlan?.id, "MONTHLY") ?? plusGst(cheapest, t)) : "";
   return (
     <View
       accessibilityLabel={t("stays.plans.stripLabel")}
@@ -303,14 +373,14 @@ export function PlanStrip() {
           <Text className="mt-0.5 text-xs font-semibold text-text">
             {data.trial_available && data.trial_plan_name
               ? t("stays.plans.trialPitch", { plan: data.trial_plan_name, days: data.trial_days })
-              : t("stays.plans.plansFrom", { price: plusGst(cheapest, t) })}{" "}
+              : t("stays.plans.plansFrom", { price: cheapestPrice })}{" "}
             <Text accessibilityRole="link" onPress={() => router.push(PLAN_TAB_HREF)} className="text-text-link underline">
               {t("stays.plans.benefit.seeAll")}
             </Text>
           </Text>
         ) : null}
       </View>
-      {data.available_plans.length > 0 ? (
+      {offers.data.available_plans.length > 0 ? (
         <Button size="sm" onPress={() => router.push(PLAN_TAB_HREF)}>
           {subscription ? t("stays.plans.renewShort") : t("stays.plans.seePlans")}
         </Button>
@@ -348,6 +418,28 @@ export function usageText(data: PlanData, t: Translate): string {
       ? t("stays.plans.roomsUnlimited", { n: usage.active_rooms })
       : t("stays.plans.roomsLimited", { n: usage.active_rooms, limit: usage.room_limit });
   return `${props} · ${rooms}`;
+}
+
+/**
+ * What can be sold on this phone. Off iPhone that is everything the server lists. On iPhone it is
+ * only what Apple has on sale, so a price or button never leads anywhere but Apple's payment.
+ */
+function appleOffers(data: PlanData, shop: ReturnType<typeof useAppStoreShop>) {
+  const priceOf = (planId: string | undefined, period: PlanPeriod) =>
+    planId ? shop.find({ kind: "HOST_PLAN", plan_id: planId, period })?.displayPrice : undefined;
+  if (!shop.active) return { data, priceOf };
+  return {
+    data: {
+      ...data,
+      available_plans: data.available_plans
+        .map((plan) => ({ ...plan, period_prices: plan.period_prices.filter((row) => priceOf(plan.id, row.period)) }))
+        .filter((plan) => plan.period_prices.length > 0),
+      featured_options: data.featured_options.filter((option) =>
+        shop.find({ kind: "FEATURED_SLOT", days: option.days }),
+      ),
+    },
+    priceOf,
+  };
 }
 
 /** The plan's price for a period with its GST, or undefined when it is not sold for it. */
@@ -399,10 +491,13 @@ export function planItems(plan: Plan, t: Translate): string[] {
  */
 function PlanPicker({
   data,
+  applePrice,
   busy,
   onChoose,
 }: {
   data: PlanData;
+  /** iPhone only: Apple's price, tax included, which replaces ours. */
+  applePrice?: (planId: string, period: PlanPeriod) => string | undefined;
   busy: string | null;
   onChoose: (planId: string, period: PlanPeriod) => void;
 }) {
@@ -459,9 +554,13 @@ function PlanPicker({
             <PlanColumn
               key={plan.id}
               name={plan.name}
-              price={price ? `${formatMoney(price.base_paise)} ${t(PER_KEY[chosen])}` : t("stays.plans.notSold")}
+              price={
+                price
+                  ? `${applePrice?.(plan.id, chosen) ?? formatMoney(price.base_paise)} ${t(PER_KEY[chosen])}`
+                  : t("stays.plans.notSold")
+              }
               note={
-                price && price.gst_paise > 0
+                !applePrice && price && price.gst_paise > 0
                   ? t("stays.plans.gstNote")
                   : undefined
               }

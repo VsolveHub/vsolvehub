@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.cases.models import OperationsCase
 from apps.catalog.models import A10VariantConfiguration, ServiceVariant
 from apps.commerce.models import PaymentAttempt
+from apps.commerce.providers import APPLE_PROVIDER_CODES
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
 from apps.foundation.services import enqueue_outbox_event, request_fingerprint
 from apps.listings import jobs
@@ -675,26 +676,60 @@ def expire_subscriptions() -> int:
 
 
 @transaction.atomic
+def end_refunded_subscription(*, payment_attempt_id: UUID | str) -> None:
+    """The plan's payment was refunded, so the plan ends now. Running it twice changes nothing."""
+    sub = (
+        VendorSubscription.objects.select_for_update()
+        .select_related("plan")
+        .filter(
+            payment_attempt_id=_as_uuid(payment_attempt_id),
+            status=VendorSubscription.Status.ACTIVE,
+        )
+        .first()
+    )
+    if sub is None:
+        return
+    now = timezone.now()
+    sub.status = VendorSubscription.Status.EXPIRED
+    sub.ends_at = now
+    sub.save(update_fields=("status", "ends_at", "updated_at"))
+    if "FEATURED_PLACEMENT" in (sub.plan.premium_capabilities or []):
+        Listing.objects.filter(poster_id=sub.poster_id, status=Listing.Status.PUBLISHED).update(
+            is_premium=False, updated_at=now
+        )
+
+
+@transaction.atomic
 def start_subscription_purchase(
-    *, poster: PartnerProfile, plan: VendorSubscriptionPlan, idempotency_key: str
+    *,
+    poster: PartnerProfile,
+    plan: VendorSubscriptionPlan,
+    idempotency_key: str,
+    provider: str | None = None,
 ) -> VendorSubscription:
     _require_listing_capability(poster)
-    existing = VendorSubscription.objects.filter(
-        poster=poster,
-        plan=plan,
-        status=VendorSubscription.Status.PENDING_ACTIVATION,
-        payment_attempt__status__in=(
-            PaymentAttempt.Status.PROVIDER_PENDING,
-            PaymentAttempt.Status.CREATED,
-            PaymentAttempt.Status.AUTHORIZED,
-        ),
-    ).first()
-    if existing is not None:
+    # An Apple purchase always gets its own attempt: its id is the token inside the transaction.
+    existing = (
+        VendorSubscription.objects.exclude(payment_attempt__provider__in=APPLE_PROVIDER_CODES)
+        .filter(
+            poster=poster,
+            plan=plan,
+            status=VendorSubscription.Status.PENDING_ACTIVATION,
+            payment_attempt__status__in=(
+                PaymentAttempt.Status.PROVIDER_PENDING,
+                PaymentAttempt.Status.CREATED,
+                PaymentAttempt.Status.AUTHORIZED,
+            ),
+        )
+        .first()
+    )
+    if existing is not None and provider is None:
         return existing
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.A10_VENDOR_SUBSCRIPTION,
         amount_paise=plan.price_paise,
         idempotency_key=idempotency_key,
+        provider=provider,
     )
     return VendorSubscription.objects.create(poster=poster, plan=plan, payment_attempt=attempt)
 

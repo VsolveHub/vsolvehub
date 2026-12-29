@@ -14,6 +14,7 @@ from jsonschema.exceptions import ValidationError as JsonSchemaValidationError
 
 from apps.catalog.models import A9VariantConfiguration, Category, Service, Subcategory
 from apps.commerce.models import FinancialException, PaymentAttempt
+from apps.commerce.providers import APPLE_PROVIDER_CODES
 from apps.commerce.services import _request_automatic_refund
 from apps.commerce.services.base import PAYMENT_FINAL_STATES, _open_exception
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
@@ -3648,6 +3649,7 @@ def start_stay_subscription_purchase(
     plan: StaySubscriptionPlan,
     idempotency_key: str,
     period: str = StaySubscription.Period.MONTHLY,
+    provider: str | None = None,
 ) -> StaySubscription:
     _require_stay_capability(host)
     if not plan.is_active:
@@ -3655,24 +3657,30 @@ def start_stay_subscription_purchase(
     found = plan_period_price(plan, period)
     if found is None:
         raise StayStateError("This plan is not sold for that period.", code="period_unavailable")
-    existing = StaySubscription.objects.filter(
-        host=host,
-        plan=plan,
-        period=period,
-        status=StaySubscription.Status.PENDING_ACTIVATION,
-        payment_attempt__status__in=(
-            PaymentAttempt.Status.PROVIDER_PENDING,
-            PaymentAttempt.Status.CREATED,
-            PaymentAttempt.Status.AUTHORIZED,
-        ),
-    ).first()
-    if existing is not None:
+    # An Apple purchase always gets its own attempt: its id is the token inside the transaction.
+    existing = (
+        StaySubscription.objects.exclude(payment_attempt__provider__in=APPLE_PROVIDER_CODES)
+        .filter(
+            host=host,
+            plan=plan,
+            period=period,
+            status=StaySubscription.Status.PENDING_ACTIVATION,
+            payment_attempt__status__in=(
+                PaymentAttempt.Status.PROVIDER_PENDING,
+                PaymentAttempt.Status.CREATED,
+                PaymentAttempt.Status.AUTHORIZED,
+            ),
+        )
+        .first()
+    )
+    if existing is not None and provider is None:
         return existing
     price = gst_breakup(found[0])
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.A9_STAY_SUBSCRIPTION,
         amount_paise=price["total_paise"],
         idempotency_key=f"stay-sub:{host.pk}:{idempotency_key}",
+        provider=provider,
     )
     return StaySubscription.objects.create(
         host=host,

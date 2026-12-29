@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
+import { restoreAppStorePurchases, useAppStoreShop } from "@vsolve/mobile-core";
 import { Badge, Button, Text, useT } from "@vsolve/mobile-ui";
 import { Check, Crown, X } from "lucide-react-native";
 
@@ -43,7 +44,28 @@ export function SubscriptionDialog({
   const t = useT();
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
 
+  const shop = useAppStoreShop(isOpen);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreNote, setRestoreNote] = useState<string | null>(null);
+
   if (!isOpen) return null;
+
+  // On iPhone a paid plan shows only when Apple sells it, at Apple's price.
+  const applePrice = (planId: string) => shop.find({ kind: "JOB_PLAN", plan_id: planId })?.displayPrice;
+  const offered = shop.active ? plans.filter((plan) => plan.price_paise === 0 || applePrice(plan.id)) : plans;
+
+  const restore = async () => {
+    setRestoring(true);
+    setRestoreNote(null);
+    try {
+      const count = await restoreAppStorePurchases();
+      setRestoreNote(t(count > 0 ? "stays.plans.restored" : "stays.plans.nothingToRestore"));
+    } catch {
+      setRestoreNote(t("stays.plans.restoreFailed"));
+    } finally {
+      setRestoring(false);
+    }
+  };
 
   return (
     <Modal
@@ -91,7 +113,7 @@ export function SubscriptionDialog({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
           >
-            {plans.map((plan) => {
+            {offered.map((plan) => {
               const priceInRupees = plan.price_paise / 100;
               const isCurrent = currentPlanName === plan.name;
               const rawCapabilities = Array.isArray(plan.premium_capabilities)
@@ -120,7 +142,7 @@ export function SubscriptionDialog({
                       ) : null}
                     </View>
                     <Text className="text-lg font-bold text-navy-900">
-                      ₹{priceInRupees.toLocaleString("en-IN")}
+                      {applePrice(plan.id) ?? `₹${priceInRupees.toLocaleString("en-IN")}`}
                     </Text>
                   </View>
 
@@ -158,6 +180,19 @@ export function SubscriptionDialog({
                 </View>
               );
             })}
+            {shop.active ? (
+              <View className="gap-2">
+                {shop.isError ? (
+                  <Text className="text-xs text-text-secondary">{t("stays.plans.appleUnavailable")}</Text>
+                ) : null}
+                <Button variant="outline" size="sm" loading={restoring} disabled={isPending} onPress={() => void restore()}>
+                  {t("stays.plans.restore")}
+                </Button>
+                {restoreNote ? (
+                  <Text accessibilityRole="alert" className="text-xs text-text-secondary">{restoreNote}</Text>
+                ) : null}
+              </View>
+            ) : null}
           </ScrollView>
         </View>
       </View>

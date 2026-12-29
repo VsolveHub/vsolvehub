@@ -57,6 +57,14 @@ export {
   waitForPaymentHandoff,
 } from "./payments/handoff";
 export type { HandoffTarget, PaymentAttemptDetail } from "./payments/handoff";
+export {
+  buyFromAppStore,
+  restoreAppStorePurchases,
+  useAppStoreShop,
+  usesAppStore,
+} from "./payments/app-store";
+export type { AppStoreOutcome, AppStoreProduct } from "./payments/app-store";
+export { AppStorePurchaseWatcher } from "./payments/app-store-watcher";
 export { razorpayCheckoutHtml, shouldOpenPaymentUrlExternally } from "./payments/checkout-html";
 
 export { getCurrentPosition, hasLocationPermission, lookupPlace } from "./location/position";

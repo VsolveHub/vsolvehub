@@ -43,6 +43,7 @@ import { getAmenityIcon } from "./amenity-icon";
 import { DesktopStayDetail } from "./desktop-stay-detail";
 import { LookSwitcher } from "./look-switcher";
 import { MoreReviews } from "./more-reviews";
+import { ReportStay } from "./report-stay";
 import { StayActionSheet, type StayActionMode } from "./stay-action-panel";
 import { StayCard } from "./stay-card";
 import { StayImageGallery } from "./stay-image-gallery";
@@ -454,6 +455,8 @@ function StayDetailLoaded({
           )}
           <MoreReviews list={reviewList} />
         </View>
+
+        <ReportStay propertyId={property.id} slug={property.slug || property.id} />
 
         {/* Similar stays */}
         <SimilarStaysSection currentPropertyId={property.id} location={property.location_text} />

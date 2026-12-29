@@ -139,11 +139,13 @@ export function PaymentRow({ row, className }: { row: HostPayment; className?: s
       </View>
       <View className="max-w-full items-end">
         <Text className="text-right text-sm font-bold tabular-nums text-navy-900">
-          {t("stays.payments.split", {
-            base: formatMoney(row.base_paise),
-            gst: formatMoney(row.gst_paise),
-            total: formatMoney(row.amount_paise),
-          })}
+          {row.gst_paise > 0
+            ? t("stays.payments.split", {
+                base: formatMoney(row.base_paise),
+                gst: formatMoney(row.gst_paise),
+                total: formatMoney(row.amount_paise),
+              })
+            : formatMoney(row.amount_paise)}
         </Text>
         {refunded ? (
           <Badge tone="neutral">{t("stays.payments.refunded", { amount: formatMoney(row.refunded_paise) })}</Badge>

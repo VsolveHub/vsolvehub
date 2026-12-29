@@ -2,6 +2,7 @@ import { kvGet, kvRemove, kvSet } from "@vsolve/mobile-core/storage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeviceEventEmitter, Platform, Vibration } from "react-native";
 
+import { forgetAiConsent } from "./ai-consent";
 import type { AssistantMode } from "./naming";
 import { useConversation, type AssistantMessage } from "./queries";
 
@@ -75,6 +76,7 @@ export async function forgetAssistantChat(): Promise<void> {
       kvRemove(TOKEN_STORAGE_KEY),
       kvRemove(HIDDEN_STORAGE_KEY),
       kvRemove(SEEN_STORAGE_KEY),
+      forgetAiConsent(),
     ]);
   } catch {
     // Storage unavailable: nothing was kept to forget.

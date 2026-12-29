@@ -162,6 +162,7 @@ def send_test_alert(*, user: User) -> tuple[bool, str | None]:
         ttl=_TEST_ALERT_TTL_SECONDS,
         priority=10,
         android_channel_id=getattr(settings, "ONESIGNAL_PARTNER_OFFER_CHANNEL_ID", "") or None,
+        ios_sound=onesignal.PARTNER_OFFER_IOS_SOUND,
         collapse_id=f"job-alert-test-{user.id}",
         android_visibility=1,
     )

@@ -12,6 +12,7 @@ from rest_framework import permissions, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.foundation.slugs import lookup_by_slug_or_id
@@ -30,6 +31,7 @@ from apps.stay.models import (
     StayVisit,
     Unit,
 )
+from apps.stay.reports import report_stay
 from apps.stay.serializers import (
     AddLookMediaSerializer,
     AddPropertyMediaSerializer,
@@ -62,6 +64,7 @@ from apps.stay.serializers import (
     PropertyMediaSerializer,
     PropertySerializer,
     PropertySummarySerializer,
+    ReportStaySerializer,
     RespondEnquirySerializer,
     RoomLookSerializer,
     RoomSerializer,
@@ -72,6 +75,7 @@ from apps.stay.serializers import (
     StayPhotoUploadSerializer,
     StayQuoteRequestSerializer,
     StayQuoteResponseSerializer,
+    StayReportReceivedSerializer,
     StayReservationSerializer,
     StayReviewPhotoUploadSerializer,
     StayReviewSerializer,
@@ -414,6 +418,26 @@ class StayDetailView(APIView):
             public_properties(require_available=False), **lookup_by_slug_or_id(key)
         )
         return Response(PropertySerializer(prop, context={"request": request}).data)
+
+
+class StayReportView(APIView):
+    """Report a stay listing, its photos or a guest review to the safety team."""
+
+    permission_classes = (permissions.IsAuthenticated,)
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "stay_report"
+
+    @extend_schema(
+        operation_id="stays_report",
+        request=ReportStaySerializer,
+        responses={status.HTTP_201_CREATED: StayReportReceivedSerializer},
+    )
+    def post(self, request: Any, property_id: UUID) -> Response:
+        ser = ReportStaySerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        prop = get_object_or_404(public_properties(require_available=False), id=property_id)
+        report_stay(prop=prop, reporter=request.user, **ser.validated_data)
+        return Response({"received": True}, status=status.HTTP_201_CREATED)
 
 
 class StayEnquireView(APIView):

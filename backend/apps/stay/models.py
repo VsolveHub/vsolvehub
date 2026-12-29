@@ -1152,9 +1152,9 @@ class StayContactPass(models.Model):
                 name="stay_contact_pass_credits_within_total",
             ),
             models.CheckConstraint(
-                condition=~models.Q(status="ACTIVE")
-                | models.Q(starts_at__isnull=False, ends_at__isnull=False),
-                name="stay_contact_pass_active_has_window",
+                # No end date means the credits never run out (bought through Apple).
+                condition=~models.Q(status="ACTIVE") | models.Q(starts_at__isnull=False),
+                name="stay_contact_pass_active_has_start",
             ),
         ]
         indexes = [models.Index(fields=("customer", "status", "ends_at"))]

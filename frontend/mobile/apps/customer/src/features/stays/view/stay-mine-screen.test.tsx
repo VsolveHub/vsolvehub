@@ -18,12 +18,13 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("@vsolve/mobile-core", () => ({
+  useAppStoreShop: () => ({ active: false, isLoading: false, isError: false, find: () => undefined }),
   getApiClient: () => ({
     GET: async (url: string) => ({
       response: { ok: true, status: 200 },
       data: url.endsWith("/stay-unlocks")
         ? { results: [], next: null }
-        : url.includes("contact-packages")
+        : url.includes("contact-packages") || url.endsWith("contact-plans")
           ? []
           : { free_remaining: 2 },
     }),

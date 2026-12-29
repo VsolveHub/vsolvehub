@@ -90,6 +90,16 @@ class FallbackChatModel:
             return self._fallback.complete(system=system, turns=turns, tools=tools)
 
 
+#: The company behind each provider, as a customer knows it.
+_COMPANIES = {GeminiChatModel.code: "Google", OpenAIChatModel.code: "OpenAI"}
+
+
+def ai_companies() -> list[str]:
+    """Every outside company that may read the chat: the primary's, then the fallback's."""
+    codes = (settings.ASSISTANT_PRIMARY_PROVIDER, settings.ASSISTANT_FALLBACK_PROVIDER)
+    return [_COMPANIES[code] for code in map(str.strip, codes) if code in _COMPANIES]
+
+
 def chat_model_from_settings() -> ChatModel:
     primary = _build(settings.ASSISTANT_PRIMARY_PROVIDER)
     fallback_code = (settings.ASSISTANT_FALLBACK_PROVIDER or "").strip()

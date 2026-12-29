@@ -31,6 +31,7 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
 }));
 jest.mock("@vsolve/mobile-core", () => ({
+  useAppStoreShop: () => ({ active: false, isLoading: false, isError: false, find: () => undefined }),
   getApiClient: () => ({
     GET: async (url: string) => ({
       response: { ok: true, status: 200 },

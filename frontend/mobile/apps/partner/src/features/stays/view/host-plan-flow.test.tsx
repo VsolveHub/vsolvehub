@@ -20,7 +20,19 @@ jest.mock("../pdf-document", () => ({
   sharePdf: (...args: unknown[]) => mockSharePdf(...args),
 }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
-jest.mock("@vsolve/mobile-core", () => ({ useCompleteOrOpenCheckout: () => mockCheckout }));
+const mockShop = { active: false, products: [] as Record<string, unknown>[] };
+const mockApple = jest.fn();
+const mockRestore = jest.fn();
+jest.mock("@vsolve/mobile-core", () => ({
+  useCompleteOrOpenCheckout: () => mockCheckout,
+  buyFromAppStore: (...args: unknown[]) => mockApple(...args),
+  restoreAppStorePurchases: () => mockRestore(),
+  useAppStoreShop: () => ({
+    active: mockShop.active, isLoading: false, isError: false,
+    find: (match: Record<string, unknown>) =>
+      mockShop.products.find((row) => Object.keys(match).every((key) => row[key] === match[key])),
+  }),
+}));
 jest.mock("../plan-queries", () => ({
   ...jest.requireActual("../plan-queries"),
   startHostTrial: () => mockTrial(),
@@ -51,7 +63,7 @@ beforeEach(() => {
   client.setQueryData(["partner-stays", "plan"], free);
   client.setQueryData(["partner-stays", "featured-slots"], []);
 });
-afterEach(async () => { await cleanup(); client.clear(); jest.clearAllMocks(); });
+afterEach(async () => { mockShop.active = false; mockShop.products = []; await cleanup(); client.clear(); jest.clearAllMocks(); });
 const mount = (child: ReactElement) => render(<QueryClientProvider client={client}>{child}</QueryClientProvider>);
 
 it("links both usage and a server limit refusal to the plans tab", async () => {
@@ -215,4 +227,49 @@ it("highlights only the plan with the most included featured slots", async () =>
   };
   expect(column("Premium").props.className).toContain("border-action");
   expect(column("Growth").props.className).not.toContain("border-action");
+});
+
+describe("on iPhone", () => {
+  const monthly = {
+    product_id: "com.vsolvehub.partner.hostplan.x.monthly", kind: "HOST_PLAN", plan_id: "starter",
+    period: "MONTHLY", days: null, displayPrice: "₹129.00",
+  };
+
+  it("sells only what Apple sells, at Apple's price, and never opens Razorpay", async () => {
+    mockShop.active = true;
+    mockShop.products = [monthly];
+    mockApple.mockResolvedValue("delivered");
+    await mount(<PlanPanel properties={[]} />);
+    expect(screen.getByText("₹129.00 / month")).toBeTruthy();
+    expect(screen.queryByText("+ GST")).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Yearly" })).toBeNull();
+    await fireEvent.press(screen.getByText("Choose Starter"));
+    await waitFor(() => expect(mockApple).toHaveBeenCalledWith(monthly));
+    expect(mockBuy).not.toHaveBeenCalled();
+    expect(mockCheckout).not.toHaveBeenCalled();
+  });
+
+  it("offers no paid plan while Apple has none on sale", async () => {
+    mockShop.active = true;
+    await mount(<><PlanStrip /><PlanPanel properties={[]} /></>);
+    expect(screen.queryByText("Choose Starter")).toBeNull();
+    expect(screen.queryByText("See plans")).toBeNull();
+  });
+
+  it("tells a buyer who has paid not to pay again", async () => {
+    mockShop.active = true;
+    mockShop.products = [monthly];
+    mockApple.mockResolvedValue("processing");
+    await mount(<PlanPanel properties={[]} />);
+    await fireEvent.press(screen.getByText("Choose Starter"));
+    expect(await screen.findByText(/Do not pay again/)).toBeTruthy();
+  });
+
+  it("restores purchases", async () => {
+    mockShop.active = true;
+    mockRestore.mockResolvedValue(0);
+    await mount(<PlanPanel properties={[]} />);
+    await fireEvent.press(screen.getByText("Restore purchases"));
+    expect(await screen.findByText(/Nothing to restore/)).toBeTruthy();
+  });
 });

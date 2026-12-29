@@ -252,6 +252,8 @@ REST_FRAMEWORK = {
         "booking_status_link": "60/min",
         # "Yes, I will wait" from the status link: one tap per visit, so a tight limit.
         "booking_status_answer": "10/min",
+        # Reporting a stay opens an Operations case; keyed per customer.
+        "stay_report": "20/hour",
         "geocoding": "30/min",
         # `GET /api/v1/search/`, keyed per IP. A person typing or speaking a query runs a handful
         # a minute; the app debounces. The cost is one in-memory pass over the catalogue.
@@ -499,7 +501,7 @@ BOOKING_FEE_GST_BASIS_POINTS = 1_800
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.163.0",
+    "VERSION": "1.165.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -519,6 +521,9 @@ SPECTACULAR_SETTINGS = {
         "CommercialSupplierOfRecordEnum": (
             "apps.requirements.models.CommercialPolicy.SupplierOfRecord"
         ),
+        # The App Store endpoints take the same two values; pinned so they do not rename it.
+        "StayReportReasonEnum": "apps.stay.reports.StayReportReason",
+        "PushDeviceRegisterAppEnum": ("customer", "partner"),
         "PartnerApplicationStatusEnum": "apps.partners.models.PartnerApplication.Status",
         "PartnerAreaPinOutcomeEnum": "apps.partners.services.area_pins.AreaPinOutcome",
         # Shared by the Operations queue row and the Partner's own work requests (1.138.0); pinned
@@ -827,6 +832,22 @@ PAYMENT_PROVIDER_CONNECT_TIMEOUT_SECONDS = env.float(
 PAYMENT_PROVIDER_READ_TIMEOUT_SECONDS = env.float(
     "PAYMENT_PROVIDER_READ_TIMEOUT_SECONDS", default=10.0
 )
+
+# Paid plans bought through Apple in the iPhone apps (`apps.commerce.app_store`). Off until the
+# products exist in App Store Connect. The app ids are the numbers under App Information there;
+# an app without one sells nothing. No secret is needed: Apple signs what it sends.
+APP_STORE_PURCHASES_ENABLED = env.bool("APP_STORE_PURCHASES_ENABLED", default=False)
+APP_STORE_CUSTOMER_BUNDLE_ID = env("APP_STORE_CUSTOMER_BUNDLE_ID", default="com.vsolvehub.customer")
+APP_STORE_PARTNER_BUNDLE_ID = env("APP_STORE_PARTNER_BUNDLE_ID", default="com.vsolvehub.partner")
+APP_STORE_CUSTOMER_APP_ID = env.int("APP_STORE_CUSTOMER_APP_ID", default=0)
+APP_STORE_PARTNER_APP_ID = env.int("APP_STORE_PARTNER_APP_ID", default=0)
+#: Also ask Apple whether the signing certificate was revoked. Turn off only where there is no
+#: internet access.
+APP_STORE_ONLINE_CHECKS = env.bool("APP_STORE_ONLINE_CHECKS", default=True)
+#: Sandbox purchases cost nothing. The review number may always make them, and so may these E.164
+#: numbers (TestFlight testers). `OPEN` lets everyone: staging only.
+APP_STORE_SANDBOX_PHONE_NUMBERS = env.list("APP_STORE_SANDBOX_PHONE_NUMBERS", default=[])
+APP_STORE_SANDBOX_OPEN = env.bool("APP_STORE_SANDBOX_OPEN", default=False)
 PAYMENT_LEGAL_ENTITY_CODE = env("PAYMENT_LEGAL_ENTITY_CODE", default="vsolve")
 PAYMENT_LIVE_COLLECTIONS_APPROVED = env.bool("PAYMENT_LIVE_COLLECTIONS_APPROVED", default=False)
 

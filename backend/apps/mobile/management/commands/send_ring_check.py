@@ -75,6 +75,7 @@ class Command(BaseCommand):
                 priority=10,
                 android_channel_id=settings.ONESIGNAL_PARTNER_OFFER_CHANNEL_ID or None,
                 android_visibility=1,
+                ios_sound=onesignal.PARTNER_OFFER_IOS_SOUND,
             )
             outcome = "sent" if result.get("success") else f"NOT SENT {result.get('errors')}"
             self.stdout.write(f"{number}/{len(kinds)} {label}: {outcome}")

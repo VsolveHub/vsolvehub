@@ -7,7 +7,10 @@ const mockPush = jest.fn();
 const mockSummary = jest.fn();
 const mockPerformance = jest.fn();
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
-jest.mock("@vsolve/mobile-core", () => ({ getApiClient: jest.fn() }));
+jest.mock("@vsolve/mobile-core", () => ({
+  getApiClient: jest.fn(),
+  useAppStoreShop: () => ({ active: false, isLoading: false, isError: false, find: () => undefined }),
+}));
 jest.mock("../../earnings/queries", () => ({ usePartnerPerformance: () => ({ data: mockPerformance(), refetch: jest.fn(), isRefetching: false }) }));
 jest.mock("../stay-home-queries", () => ({ fetchStayHomeSummary: () => mockSummary(), fetchStayHomeEnquiries: async () => [], fetchStayHomeVisits: async () => [], fetchStayHomeReservations: async () => [] }));
 

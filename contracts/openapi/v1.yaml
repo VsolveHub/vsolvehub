@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.163.0
+  version: 1.165.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -148,6 +148,124 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/app-store/notifications/{app}:
+    post:
+      operationId: app_store_notification
+      description: App Store Server Notifications (version 2). Apple's signature is
+        the authentication.
+      parameters:
+      - in: path
+        name: app
+        schema:
+          type: string
+          enum:
+          - customer
+          - partner
+        required: true
+      tags:
+      - Payment Webhooks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppStoreNotificationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AppStoreNotificationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AppStoreNotificationRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppStoreNotificationResult'
+          description: ''
+  /api/v1/app-store/products:
+    get:
+      operationId: app_store_products
+      description: What an iPhone app sells through Apple. The app shows Apple's own
+        prices.
+      parameters:
+      - in: query
+        name: app
+        schema:
+          type: string
+          enum:
+          - customer
+          - partner
+        required: true
+      tags:
+      - app-store
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppStoreCatalogue'
+          description: ''
+  /api/v1/app-store/purchases:
+    post:
+      operationId: app_store_purchase_start
+      description: Record a purchase before Apple charges for it.
+      tags:
+      - app-store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartAppStorePurchaseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StartAppStorePurchaseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StartAppStorePurchaseRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppStorePurchase'
+          description: ''
+  /api/v1/app-store/transactions:
+    post:
+      operationId: app_store_transaction_deliver
+      description: |-
+        The app hands over the transaction Apple signed. Safe to send again.
+
+        The buyer is the account that started the purchase, read from Apple's signature, not whoever
+        is signed in: a purchase left unfinished can be delivered after a different sign-in.
+      tags:
+      - app-store
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppStoreTransactionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AppStoreTransactionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AppStoreTransactionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppStoreTransactionResult'
           description: ''
   /api/v1/applications/{application_id}/reports:
     post:
@@ -28042,6 +28160,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/StayContact'
           description: ''
+  /api/v1/stays/{property_id}/report:
+    post:
+      operationId: stays_report
+      description: Report a stay listing, its photos or a guest review to the safety
+        team.
+      parameters:
+      - in: path
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stays
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportStayRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReportStayRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReportStayRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayReportReceived'
+          description: ''
   /api/v1/stays/{property_id}/reviews:
     get:
       operationId: stays_reviews_list
@@ -29155,6 +29308,102 @@ components:
       - minimum_version
       - store_url
       - update_required
+    AppStoreCatalogue:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppStoreProduct'
+      required:
+      - enabled
+      - products
+    AppStoreNotificationRequest:
+      type: object
+      properties:
+        signedPayload:
+          type: string
+          minLength: 1
+          maxLength: 256000
+      required:
+      - signedPayload
+    AppStoreNotificationResult:
+      type: object
+      properties:
+        handled:
+          type: boolean
+      required:
+      - handled
+    AppStoreProduct:
+      type: object
+      properties:
+        product_id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/AppStoreProductKindEnum'
+        plan_id:
+          type: string
+          format: uuid
+          nullable: true
+        period:
+          type: string
+        days:
+          type: integer
+          nullable: true
+      required:
+      - days
+      - kind
+      - period
+      - plan_id
+      - product_id
+    AppStoreProductKindEnum:
+      enum:
+      - HOST_PLAN
+      - FEATURED_SLOT
+      - JOB_PLAN
+      - CONTACT_PLAN
+      type: string
+      description: |-
+        * `HOST_PLAN` - HOST_PLAN
+        * `FEATURED_SLOT` - FEATURED_SLOT
+        * `JOB_PLAN` - JOB_PLAN
+        * `CONTACT_PLAN` - CONTACT_PLAN
+    AppStorePurchase:
+      type: object
+      properties:
+        payment_attempt_id:
+          type: string
+          format: uuid
+        product_id:
+          type: string
+      required:
+      - payment_attempt_id
+      - product_id
+    AppStoreTransactionRequest:
+      type: object
+      properties:
+        app:
+          $ref: '#/components/schemas/PushDeviceRegisterAppEnum'
+        signed_transaction:
+          type: string
+          minLength: 1
+          maxLength: 64000
+      required:
+      - app
+      - signed_transaction
+    AppStoreTransactionResult:
+      type: object
+      properties:
+        payment_attempt_id:
+          type: string
+          format: uuid
+        delivered:
+          type: boolean
+      required:
+      - delivered
+      - payment_attempt_id
     Application:
       type: object
       properties:
@@ -29462,7 +29711,15 @@ components:
 
             * `ai` - AI agent
             * `guided` - Guided chat
+        ai_companies:
+          type: array
+          items:
+            type: string
+          description: The outside companies whose AI reads this chat, by name; empty
+            in `guided` mode. An app names them and asks the customer before sending
+            the first message.
       required:
+      - ai_companies
       - has_open_booking
       - is_answering
       - messages
@@ -60336,6 +60593,19 @@ components:
           maxLength: 2000
       required:
       - reason
+    ReportStayRequest:
+      type: object
+      description: What is wrong with a stay listing, its photos or a guest review
+        on it.
+      properties:
+        reason:
+          $ref: '#/components/schemas/StayReportReasonEnum'
+        detail:
+          type: string
+          default: ''
+          maxLength: 2000
+      required:
+      - reason
     RequestTimeline:
       type: object
       description: '`M2-BE-711`: everything that happened to one request, in order.'
@@ -64066,6 +64336,19 @@ components:
       - kind
       - sha256
       - size_bytes
+    StartAppStorePurchaseRequest:
+      type: object
+      properties:
+        product_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        property_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - product_id
     StartContactPlanPurchaseRequest:
       type: object
       properties:
@@ -65271,6 +65554,29 @@ components:
       - total_quote_paise
       - unit_id
       - unit_name
+    StayReportReasonEnum:
+      enum:
+      - SCAM
+      - WRONG_DETAILS
+      - OFFENSIVE_CONTENT
+      - OFFENSIVE_REVIEW
+      - UNSAFE
+      - OTHER
+      type: string
+      description: |-
+        * `SCAM` - Scam, or asks for money before a visit
+        * `WRONG_DETAILS` - Wrong photos, price or details
+        * `OFFENSIVE_CONTENT` - Offensive words or photos
+        * `OFFENSIVE_REVIEW` - Offensive or fake guest review
+        * `UNSAFE` - Unsafe place or owner behaviour
+        * `OTHER` - Something else
+    StayReportReceived:
+      type: object
+      properties:
+        received:
+          type: boolean
+      required:
+      - received
     StayReservation:
       type: object
       properties:

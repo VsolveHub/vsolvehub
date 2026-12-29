@@ -20,6 +20,7 @@ from apps.commerce.models import (
     PaymentAttempt,
 )
 from apps.commerce.providers import (
+    APPLE_PROVIDER_CODES,
     PaymentProviderAmbiguousError,
     PaymentProviderRejectedError,
     get_payment_provider,
@@ -234,6 +235,7 @@ def initiate_standalone_payment_attempt(
     customer: User | None = None,
     reference: tuple[ReferenceKind, UUID] | None = None,
     funding_request: FundingRequest = NO_FUNDING,
+    provider: str | None = None,
 ) -> PaymentAttempt:
     """Start a charge that has no `CheckoutSession` behind it.
 
@@ -279,6 +281,18 @@ def initiate_standalone_payment_attempt(
             )
         except ValueError as exc:
             raise loyalty_exceptions.funding_refused(str(exc)) from exc
+    if provider in APPLE_PROVIDER_CODES:
+        # Apple takes the money inside the app, so there is no order to create and nothing to ask
+        # later: `apps.commerce.app_store` captures this attempt from Apple's signed transaction.
+        return PaymentAttempt.objects.create(
+            purpose=purpose,
+            idempotency_key=idempotency_key,
+            provider=provider,
+            amount_paise=amount_paise,
+            currency=currency,
+            status=PaymentAttempt.Status.CREATED,
+            reconciliation_state=PaymentAttempt.ReconciliationState.IN_SYNC,
+        )
     # Anchor the payment window to the persisted created_at so a caller-supplied
     # expires_at that is already in the past (or lands before created_at due to
     # clock/test skew) cannot race expire_abandoned_payment_attempts ahead of

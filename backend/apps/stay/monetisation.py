@@ -21,6 +21,7 @@ from django.db.models.functions import MD5, Cast, Concat
 from django.utils import timezone
 
 from apps.commerce.models import PaymentAttempt
+from apps.commerce.providers import APPLE_PROVIDER_CODES
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
 from apps.notifications.models import NotificationIntent
 from apps.notifications.services import request_notification
@@ -223,12 +224,15 @@ def unlocked_property_ids(customer: Any, property_ids: list[UUID]) -> set[UUID]:
 
 def _active_passes(customer: Any) -> models.QuerySet[StayContactPass]:
     now = timezone.now()
-    return StayContactPass.objects.filter(
+    passes = StayContactPass.objects.filter(
         customer=customer,
         status=StayContactPass.Status.ACTIVE,
-        ends_at__gt=now,
         credits_used__lt=models.F("credits_total"),
-    ).order_by("ends_at", "created_at")
+    )
+    # No end date: bought through Apple. Credits that can run out are spent first.
+    return passes.filter(models.Q(ends_at__isnull=True) | models.Q(ends_at__gt=now)).order_by(
+        models.F("ends_at").asc(nulls_last=True), "created_at"
+    )
 
 
 def free_contacts_remaining(customer: Any) -> int:
@@ -244,7 +248,12 @@ def contact_balance(customer: Any) -> dict[str, Any]:
     return {
         "free_remaining": free_contacts_remaining(customer),
         "plan_credits_remaining": sum(p.credits_remaining for p in passes),
-        "plan_ends_at": max((p.ends_at for p in passes if p.ends_at), default=None),
+        # `None` once any of the credits never runs out.
+        "plan_ends_at": (
+            None
+            if any(p.ends_at is None for p in passes)
+            else max((p.ends_at for p in passes if p.ends_at), default=None)
+        ),
         "plan_name": passes[0].plan.name if passes and passes[0].plan else "",
     }
 
@@ -363,7 +372,12 @@ def _notify_host_of_unlock(prop: Property) -> None:
 
 @transaction.atomic
 def start_contact_plan_purchase(
-    *, customer: Any, plan: StayContactPlan, prop: Property, idempotency_key: str
+    *,
+    customer: Any,
+    plan: StayContactPlan,
+    prop: Property,
+    idempotency_key: str,
+    provider: str | None = None,
 ) -> StayContactPass:
     """Start paying for a plan from a property page. That property unlocks on capture."""
     if not plan.is_active:
@@ -371,20 +385,25 @@ def start_contact_plan_purchase(
     if not _is_open_for_unlock(prop):
         raise _state_error("This property is not taking new contacts.", "property_unavailable")
     _lock_customer(customer)
-    in_flight = StayContactPass.objects.filter(
-        customer=customer,
-        plan=plan,
-        unlock_property=prop,
-        status=StayContactPass.Status.PENDING,
-        payment_attempt__status__in=_LIVE_PAYMENT,
-    ).first()
-    if in_flight is not None:
+    in_flight = (
+        StayContactPass.objects.exclude(payment_attempt__provider__in=APPLE_PROVIDER_CODES)
+        .filter(
+            customer=customer,
+            plan=plan,
+            unlock_property=prop,
+            status=StayContactPass.Status.PENDING,
+            payment_attempt__status__in=_LIVE_PAYMENT,
+        )
+        .first()
+    )
+    if in_flight is not None and provider is None:
         return in_flight
     price = gst_breakup(plan.price_paise)
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.A9_STAY_CONTACT_PLAN,
         amount_paise=price["total_paise"],
         idempotency_key=f"stay-contact:{customer.pk}:{idempotency_key}",
+        provider=provider,
     )
     return StayContactPass.objects.create(
         customer=customer,
@@ -416,7 +435,12 @@ def complete_contact_plan_payment(*, payment_attempt_id: UUID | str) -> None:
     days = contact_pass.plan.validity_days if contact_pass.plan else 30
     contact_pass.status = StayContactPass.Status.ACTIVE
     contact_pass.starts_at = now
-    contact_pass.ends_at = now + timedelta(days=days)
+    # App Review guideline 3.1.1: credits bought with an in-app purchase may not expire.
+    bought_from_apple = (
+        contact_pass.payment_attempt is not None
+        and contact_pass.payment_attempt.provider in APPLE_PROVIDER_CODES
+    )
+    contact_pass.ends_at = None if bought_from_apple else now + timedelta(days=days)
     contact_pass.save(update_fields=("status", "starts_at", "ends_at", "updated_at"))
     from apps.stay.documents import issue_stay_invoice  # noqa: PLC0415
 
@@ -659,7 +683,11 @@ def featured_options() -> list[dict[str, int]]:
 
 @transaction.atomic
 def start_featured_slot_purchase(
-    *, host: PartnerProfile, idempotency_key: str, days: int | None = None
+    *,
+    host: PartnerProfile,
+    idempotency_key: str,
+    days: int | None = None,
+    provider: str | None = None,
 ) -> StayFeaturedSlot:
     """Buy one more featured slot. Never more slots than properties that could use them."""
     from apps.stay.services import _require_stay_capability  # noqa: PLC0415
@@ -673,12 +701,16 @@ def start_featured_slot_purchase(
     pending = StayFeaturedSlot.objects.filter(host=host, status=StayFeaturedSlot.Status.PENDING)
     # Only the same length at the same price is the same purchase. Someone who left the 30-day
     # payment and picked 7 days must not be handed the 30-day one.
-    in_flight = pending.filter(
-        days=chosen["days"],
-        payment_attempt__amount_paise=chosen["total_paise"],
-        payment_attempt__status__in=_LIVE_PAYMENT,
-    ).first()
-    if in_flight is not None:
+    in_flight = (
+        pending.exclude(payment_attempt__provider__in=APPLE_PROVIDER_CODES)
+        .filter(
+            days=chosen["days"],
+            payment_attempt__amount_paise=chosen["total_paise"],
+            payment_attempt__status__in=_LIVE_PAYMENT,
+        )
+        .first()
+    )
+    if in_flight is not None and provider is None:
         return in_flight
     # An unpaid choice they moved on from does not use up a property; one being paid for does.
     held = (
@@ -701,6 +733,7 @@ def start_featured_slot_purchase(
         purpose=PaymentAttempt.Purpose.A9_STAY_FEATURED_SLOT,
         amount_paise=chosen["total_paise"],
         idempotency_key=f"stay-slot:{host.pk}:{idempotency_key}",
+        provider=provider,
     )
     return StayFeaturedSlot.objects.create(
         host=host,
@@ -730,6 +763,69 @@ def complete_featured_slot_payment(*, payment_attempt_id: UUID | str) -> None:
     from apps.stay.documents import issue_stay_invoice  # noqa: PLC0415
 
     issue_stay_invoice(slot)
+
+
+@transaction.atomic
+def end_refunded_purchase(*, payment_attempt_id: UUID | str) -> None:
+    """The payment was refunded: end the slot, credits or plan it bought.
+
+    Owners a customer already unlocked stay unlocked, since their number has been seen. Running
+    it twice changes nothing.
+    """
+    attempt_id = UUID(str(payment_attempt_id))
+    now = timezone.now()
+    StayFeaturedSlot.objects.filter(
+        payment_attempt_id=attempt_id, status=StayFeaturedSlot.Status.ACTIVE
+    ).update(status=StayFeaturedSlot.Status.EXPIRED, property=None, updated_at=now)
+    StayContactPass.objects.filter(
+        payment_attempt_id=attempt_id, status=StayContactPass.Status.ACTIVE
+    ).update(status=StayContactPass.Status.EXPIRED, updated_at=now)
+    sub = (
+        StaySubscription.objects.select_for_update()
+        .select_related("host")
+        .filter(payment_attempt_id=attempt_id)
+        .first()
+    )
+    if sub is not None and sub.starts_at is not None:
+        _take_back_plan_days(sub)
+
+
+def _take_back_plan_days(sub: StaySubscription) -> None:
+    """Remove a refunded plan's days, keeping days the owner paid for separately.
+
+    Paying early carries the days left onto the new plan, so the refunded days may now sit in a
+    later plan, and the refunded plan may be holding days from an earlier one.
+    """
+    from apps.stay.services import _period_days  # noqa: PLC0415
+
+    now = timezone.now()
+    live = (StaySubscription.Status.ACTIVE, StaySubscription.Status.GRACE)
+    days = timedelta(days=_period_days(sub))
+    target: StaySubscription | None = sub
+    if sub.status not in live:
+        later = StaySubscription.objects.select_for_update().filter(
+            host_id=sub.host_id, starts_at__gt=sub.starts_at
+        )
+        successor = later.order_by("starts_at").first()
+        target = later.filter(status__in=live).first()
+        if target is None or successor is None or not sub.ends_at or not successor.starts_at:
+            return
+        # Only what was still unused when the next plan took over was carried into it.
+        days = min(days, max(timedelta(0), sub.ends_at - successor.starts_at))
+    if target is None or target.ends_at is None:
+        return
+    target.ends_at -= days
+    if target.ends_at > now:
+        target.grace_ends_at = target.ends_at + timedelta(days=get_settings().grace_days)
+        target.save(update_fields=("ends_at", "grace_ends_at", "updated_at"))
+        return
+    target.ends_at = target.grace_ends_at = now
+    target.status = StaySubscription.Status.EXPIRED
+    target.save(update_fields=("ends_at", "grace_ends_at", "status", "updated_at"))
+    target.featured_slots.filter(status=StayFeaturedSlot.Status.ACTIVE).update(
+        status=StayFeaturedSlot.Status.EXPIRED, property=None, updated_at=now
+    )
+    pause_properties_over_limit(target.host)
 
 
 @transaction.atomic

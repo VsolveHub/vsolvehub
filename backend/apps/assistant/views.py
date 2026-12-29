@@ -30,7 +30,12 @@ from common.throttling import ThrottledWriteMixin
 from .agent import run_turn
 from .exceptions import AssistantUnavailableApiError
 from .guided import run_guided_turn
-from .llm import AssistantNotConfiguredError, ChatModel, chat_model_from_settings
+from .llm import (
+    AssistantNotConfiguredError,
+    ChatModel,
+    ai_companies,
+    chat_model_from_settings,
+)
 from .models import AssistantSession
 from .modes import AssistantMode
 from .serializers import (
@@ -102,6 +107,7 @@ def _conversation(session: AssistantSession, *, user: User | None, mode: str) ->
         "signed_in": user is not None,
         "has_open_booking": has_open_booking(session),
         "mode": mode,
+        "ai_companies": ai_companies() if mode == AssistantMode.AI else [],
     }
 
 

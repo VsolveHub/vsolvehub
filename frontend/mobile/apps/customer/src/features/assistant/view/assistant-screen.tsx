@@ -32,6 +32,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { joinSpoken, useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 import { SUPPORT } from "@/lib/support";
 
+import { useAiConsent } from "../ai-consent";
 import {
   emitAssistantSync,
   filterVisibleAssistantMessages,
@@ -47,6 +48,7 @@ import {
   type AssistantAction,
   type AssistantMessage,
 } from "../queries";
+import { AiNotice } from "./ai-notice";
 import { HelperBot, WelcomeHero } from "./welcome-hero";
 
 /**
@@ -137,6 +139,11 @@ export function AssistantScreen({
   const answering = send.isPending || Boolean(conversation.data?.is_answering);
   // Same as the website: the server's `mode` says who answers, and only the AI is called AI.
   const aiAnswers = conversation.data?.mode === "ai";
+  const aiCompanies = conversation.data?.ai_companies ?? [];
+  const consent = useAiConsent(aiCompanies);
+  // Nothing goes to an outside AI company until the customer has agreed to it.
+  const askConsent = aiAnswers && consent.agreed === false;
+  const canSend = Boolean(token) && Boolean(conversation.data) && (!aiAnswers || consent.agreed === true);
   const hasCustomerMessage = pending !== null || messages.some((message) => message.sender === "customer");
   const latestSequence = useMemo(
     () => messages.reduce((highest, msg) => Math.max(highest, msg.sequence), 0),
@@ -193,14 +200,14 @@ export function AssistantScreen({
   const sendText = useCallback(
     (text: string) => {
       const trimmed = text.trim().slice(0, MAX_MESSAGE_LENGTH);
-      if (!trimmed || !token || send.isPending) return;
+      if (!trimmed || !canSend || send.isPending) return;
       // Sent while still speaking: later words must not refill the box.
       cancelVoice();
       setPending(trimmed);
       setDraft("");
       send.mutate(trimmed, { onSettled: () => setPending(null) });
     },
-    [cancelVoice, send, token],
+    [canSend, cancelVoice, send],
   );
 
   // New chat (+), the same rule as the website. A chat nobody has written in is already a new
@@ -227,7 +234,7 @@ export function AssistantScreen({
    * An edit then sends the new text as a fresh message, so it reads as replaced.
    */
   const lastCustomerMessage = [...messages].reverse().find((m) => m.sender === "customer");
-  const canEdit = Boolean(token) && !answering && pending === null;
+  const canEdit = canSend && !answering && pending === null;
 
   const hideFrom = (sequence: number) => {
     if (!token) return;
@@ -333,7 +340,7 @@ export function AssistantScreen({
         <WelcomeHero
           key={token ?? "new"}
           ai={aiAnswers}
-          disabled={!token || send.isPending}
+          disabled={!canSend || send.isPending}
           onPick={(categoryName) => sendText(`I need ${categoryName}`)}
         />
         {messages.map((message) =>
@@ -348,7 +355,7 @@ export function AssistantScreen({
             <MessageBubble
               key={message.sequence}
               message={message}
-              interactive={message.sequence === lastAssistantSequence && !answering}
+              interactive={message.sequence === lastAssistantSequence && !answering && !askConsent}
               onSend={sendText}
               onNavigate={onClose}
             />
@@ -372,6 +379,14 @@ export function AssistantScreen({
         ) : null}
       </ScrollView>
 
+      {askConsent ? (
+        <AiNotice
+          companies={aiCompanies}
+          bottomPadding={variant === "popup" ? Math.max(12, insets.bottom) : 12}
+          onAgree={consent.agree}
+        />
+      ) : (
+        <>
       <VoiceMessage voice={voice} className="mt-0 border-t border-warm-100 bg-white px-4 pt-2" />
       <View
         style={
@@ -402,15 +417,17 @@ export function AssistantScreen({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send"
-          disabled={!draft.trim() || !token || send.isPending}
+          disabled={!draft.trim() || !canSend || send.isPending}
           onPress={() => sendText(draft)}
           className={`size-11 items-center justify-center rounded-full bg-action ${
-            !draft.trim() || !token || send.isPending ? "opacity-40" : ""
+            !draft.trim() || !canSend || send.isPending ? "opacity-40" : ""
           }`}
         >
           <Send size={16} color={COLOR_TOKENS.white} />
         </Pressable>
       </View>
+        </>
+      )}
 
     </KeyboardAvoidingView>
   );

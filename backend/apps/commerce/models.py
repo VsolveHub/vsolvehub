@@ -356,6 +356,29 @@ class PaymentAttempt(models.Model):
         )
 
 
+class AppStoreTransaction(models.Model):
+    """What Apple's signed transaction said about a purchase made inside an iPhone app."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    payment_attempt = models.OneToOneField(
+        PaymentAttempt, on_delete=models.PROTECT, related_name="app_store_transaction"
+    )
+    transaction_id = models.CharField(max_length=64, unique=True)
+    product_id = models.CharField(max_length=128)
+    #: "Production" or "Sandbox". A sandbox purchase moved no money.
+    environment = models.CharField(max_length=16)
+    storefront = models.CharField(max_length=8, blank=True)
+    #: The real charge, in the buyer's currency and Apple's thousandths of a unit.
+    currency = models.CharField(max_length=3, blank=True)
+    price_milliunits = models.PositiveBigIntegerField(null=True, blank=True)
+    purchased_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return self.transaction_id
+
+
 class PaymentAllocation(models.Model):
     """Immutable captured-money ownership for one Fulfilment Unit line."""
 

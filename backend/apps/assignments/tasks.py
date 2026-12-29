@@ -20,6 +20,7 @@ from apps.carts.models import BookingGroup
 from apps.commerce.models import Booking
 from apps.locations.pauses import is_area_paused
 from apps.notifications.models import NotificationDelivery, NotificationIntent
+from apps.notifications.onesignal import PARTNER_OFFER_IOS_SOUND
 from apps.notifications.services import request_notification
 from apps.notifications.transport import OneSignalMessageTransport
 from apps.partners.models import PartnerPushSubscription
@@ -502,6 +503,7 @@ def send_dispatch_offer_push_task(self: Any, offer_id: str) -> dict[str, Any]:  
             priority=10,
             expires_at=offer.expires_at,
             android_channel_id=getattr(settings, "ONESIGNAL_PARTNER_OFFER_CHANNEL_ID", "") or None,
+            ios_sound=PARTNER_OFFER_IOS_SOUND,
         )
     except Exception as exc:
         if mobile:

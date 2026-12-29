@@ -55,6 +55,13 @@ class AssistantConversationSerializer(serializers.Serializer[dict[str, object]])
             "The server's `AI_ASSISTANT_ENABLED` switch decides; it can change between reads."
         ),
     )
+    ai_companies = serializers.ListField(
+        child=serializers.CharField(),
+        help_text=(
+            "The outside companies whose AI reads this chat, by name; empty in `guided` mode. An "
+            "app names them and asks the customer before sending the first message."
+        ),
+    )
 
 
 class AssistantConversationCreatedSerializer(serializers.Serializer[dict[str, object]]):

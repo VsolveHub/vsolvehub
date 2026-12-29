@@ -15,7 +15,7 @@ import { Button, COLOR_TOKENS, Card, Dialog, ErrorState, Text, useT } from "@vso
 import { onlineManager } from "@tanstack/react-query";
 import { ChevronRight, MapPin, Plus } from "lucide-react-native";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AppState, Linking, Pressable, View } from "react-native";
+import { AppState, Linking, Platform, Pressable, View } from "react-native";
 
 import { locationSwitchOn, turnOnLocation } from "@/features/location/device";
 import { usePartnerProfile } from "@/features/profile/queries";
@@ -407,6 +407,9 @@ export function PresencePanel({
   const goingOnline = locating || goOnline.isPending;
   // Online, but no push reaches this phone: the session lasts only while the app is open.
   const foregroundOnly = state === "online" && snapshot?.background_reachable === false;
+  // An iPhone cannot send its location with the app closed, and the server stops offering instant
+  // jobs once the last one is 30 minutes old (`PARTNER_LOCATION_STALE_SECONDS`).
+  const pausesWhenClosed = state === "online" && !foregroundOnly && Platform.OS === "ios";
 
   const areasBlock = profile.isError ? (
     <ErrorState
@@ -491,6 +494,9 @@ export function PresencePanel({
         </Text>
         <Text className="text-sm leading-6 text-text-secondary">{t(copy.detail)}</Text>
         {foregroundOnly ? <Text className="text-sm leading-6 text-text-secondary">{t("prefs.foreground")}</Text> : null}
+        {pausesWhenClosed ? (
+          <Text className="text-sm leading-6 text-text-secondary">{t("presence.state.online.iphone")}</Text>
+        ) : null}
       </View>
       {consentVersion === null ? (
         <Text className="rounded-card border border-line bg-surface-sunken p-3 text-sm text-text-secondary">

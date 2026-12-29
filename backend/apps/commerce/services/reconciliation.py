@@ -22,6 +22,7 @@ from apps.commerce.models import (
     Refund,
 )
 from apps.commerce.providers import (
+    APPLE_PROVIDER_CODES,
     FakePaymentProvider,
     PaymentProviderError,
     ProviderPayment,
@@ -128,6 +129,9 @@ def process_payment_webhook(*, webhook_id: UUID) -> PaymentWebhook:
 
 def reconcile_payment_attempt(*, attempt_id: UUID) -> PaymentAttempt:
     attempt = PaymentAttempt.objects.get(id=attempt_id)
+    if attempt.provider in APPLE_PROVIDER_CODES:
+        # Apple tells us about a purchase; there is no order to ask it about.
+        return attempt
     if not attempt.provider_order_id:
         provider = get_payment_provider(provider_code=attempt.provider)
         try:

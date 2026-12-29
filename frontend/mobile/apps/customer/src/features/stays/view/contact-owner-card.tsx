@@ -7,7 +7,13 @@ import { describeError } from "@vsolve/query/native";
 import { Button, COLOR_TOKENS, Dialog, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
 import { Check, Lock, MapPin, MessageCircle, Navigation, Phone } from "lucide-react-native";
 
-import { useAuthStore, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import {
+  buyFromAppStore,
+  restoreAppStorePurchases,
+  useAppStoreShop,
+  useAuthStore,
+  useCompleteOrOpenCheckout,
+} from "@vsolve/mobile-core";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 import { SITE_COLORS } from "@/lib/site-colors";
 
@@ -26,6 +32,9 @@ import {
   type StayUnlockState,
 } from "../contact-queries";
 import { formatPaise, formatPhone } from "../model";
+
+/** Marks the restore button as the busy one, beside the plan ids. */
+const RESTORING = "restore";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -296,6 +305,10 @@ function ContactPlansDialog({
 }) {
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
   const plans = useContactPlans(open);
+  const shop = useAppStoreShop(open);
+  const appleProduct = (planId: string) => shop.find({ kind: "CONTACT_PLAN", plan_id: planId });
+  // On iPhone a plan is offered only when Apple sells it.
+  const offered = (plans.data ?? []).filter((plan) => !shop.active || appleProduct(plan.id));
   const [message, setMessage] = useState<string | null>(null);
 
   const waitForUnlock = async (): Promise<boolean> => {
@@ -305,6 +318,46 @@ function ContactPlansDialog({
       await sleep(1500);
     }
     return false;
+  };
+
+  const buyApple = async (plan: StayContactPlan) => {
+    const product = appleProduct(plan.id);
+    if (!product) return;
+    setMessage(null);
+    setBusyPlan(plan.id);
+    try {
+      const outcome = await buyFromAppStore(product, { propertyId });
+      if (outcome === "delivered") {
+        await onUnlocked();
+        onOpenChange(false);
+      } else if (outcome === "pending") {
+        setMessage("Waiting for approval in the App Store. The contact unlocks when it is approved.");
+      } else if (outcome === "processing") {
+        setMessage("Payment received. The contact unlocks in a few minutes. Do not pay again.");
+      }
+    } catch (error) {
+      setMessage(friendlyErrorMessage(error, "Payment could not start. Try again."));
+    } finally {
+      setBusyPlan(null);
+    }
+  };
+
+  const restore = async () => {
+    setMessage(null);
+    setBusyPlan(RESTORING);
+    try {
+      const count = await restoreAppStorePurchases();
+      await onUnlocked();
+      setMessage(
+        count > 0
+          ? "Your purchase is back on."
+          : "Nothing to restore. Contacts you bought are already on your account.",
+      );
+    } catch {
+      setMessage("Could not reach the App Store. Try again.");
+    } finally {
+      setBusyPlan(null);
+    }
   };
 
   const buy = async (plan: StayContactPlan) => {
@@ -347,7 +400,7 @@ function ContactPlansDialog({
       title="Choose a plan"
       description="You've used your free contacts. Pick a plan to see this owner's number."
     >
-      {plans.isLoading ? (
+      {plans.isLoading || shop.isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : plans.isError ? (
         <ErrorState
@@ -358,7 +411,10 @@ function ContactPlansDialog({
         />
       ) : (
         <View className="gap-3">
-          {(plans.data ?? []).map((plan) => (
+          {shop.active && offered.length === 0 ? (
+            <Text className="text-sm text-text-secondary">Contact plans are not available right now. Try again later.</Text>
+          ) : null}
+          {offered.map((plan) => (
             <View
               key={plan.id}
               className="flex-row flex-wrap items-center justify-between gap-3 rounded-control border border-line p-4"
@@ -368,27 +424,42 @@ function ContactPlansDialog({
                 <Text className="text-xs text-text-secondary">
                   {plan.credits === 1
                     ? "Unlock this owner"
-                    : `${plan.credits} owner contacts · valid ${plan.validity_days} days`}
+                    : shop.active
+                      ? `${plan.credits} owner contacts`
+                      : `${plan.credits} owner contacts · valid ${plan.validity_days} days`}
                 </Text>
-                {plan.price.gst_paise > 0 ? (
+                {!shop.active && plan.price.gst_paise > 0 ? (
                   <Text className="text-xs text-text-secondary">{gstLine(plan.price)}</Text>
                 ) : null}
               </View>
               <Button
                 className="min-h-11 shrink-0"
-                onPress={() => buy(plan)}
+                onPress={() => (shop.active ? buyApple(plan) : buy(plan))}
                 loading={busyPlan === plan.id}
                 disabled={busyPlan !== null && busyPlan !== plan.id}
               >
-                Pay {formatPaise(plan.price.total_paise)}
+                Pay {appleProduct(plan.id)?.displayPrice ?? formatPaise(plan.price.total_paise)}
               </Button>
             </View>
           ))}
         </View>
       )}
       <Text className="mt-3 text-xs text-text-secondary">
-        Unlocked contacts stay yours after the plan ends. Unused contacts end with the plan. Unlock an owner to see their number, enquire and book a visit.
+        {shop.active
+          ? "Contacts you buy do not expire. Unlock an owner to see their number, enquire and book a visit."
+          : "Unlocked contacts stay yours after the plan ends. Unused contacts end with the plan. Unlock an owner to see their number, enquire and book a visit."}
       </Text>
+      {shop.active ? (
+        <Button
+          className="mt-3 min-h-11"
+          variant="outline"
+          onPress={() => void restore()}
+          loading={busyPlan === RESTORING}
+          disabled={busyPlan !== null}
+        >
+          Restore purchases
+        </Button>
+      ) : null}
       {message ? (
         <Text accessibilityRole="alert" className="mt-3 text-sm font-semibold text-danger-text">
           {message}

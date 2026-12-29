@@ -22,6 +22,7 @@
     "@react-native-firebase/crashlytics": "27.1.0",
     "@tanstack/react-query": "^5.101.4",
     "@vsolve/api-client": "workspace:*",
+    "@vsolve/mobile-store-kit": "workspace:*",
     "@vsolve/query": "workspace:*",
     "expo-crypto": "~58.0.8",
     "expo-device": "~58.0.5",

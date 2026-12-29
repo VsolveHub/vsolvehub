@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.163.0)
- * Checksum: 39616d4bdf77443e
+ * Source:   contracts/openapi/v1.yaml (version 1.165.0)
+ * Checksum: 3218da1378bd8b7a
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -37,6 +37,79 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["addresses_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/app-store/notifications/{app}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description App Store Server Notifications (version 2). Apple's signature is the authentication. */
+        post: operations["app_store_notification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-store/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What an iPhone app sells through Apple. The app shows Apple's own prices. */
+        get: operations["app_store_products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-store/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record a purchase before Apple charges for it. */
+        post: operations["app_store_purchase_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app-store/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description The app hands over the transaction Apple signed. Safe to send again.
+         *
+         *     The buyer is the account that started the purchase, read from Apple's signature, not whoever
+         *     is signed in: a purchase left unfinished can be delivered after a different sign-in.
+         */
+        post: operations["app_store_transaction_deliver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/applications/{application_id}/reports": {
@@ -11683,6 +11756,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stays/{property_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Report a stay listing, its photos or a guest review to the safety team. */
+        post: operations["stays_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stays/{property_id}/reviews": {
         parameters: {
             query?: never;
@@ -12250,6 +12340,46 @@ export interface components {
             update_required: boolean;
             store_url: string;
         };
+        AppStoreCatalogue: {
+            enabled: boolean;
+            products: components["schemas"]["AppStoreProduct"][];
+        };
+        AppStoreNotificationRequest: {
+            signedPayload: string;
+        };
+        AppStoreNotificationResult: {
+            handled: boolean;
+        };
+        AppStoreProduct: {
+            product_id: string;
+            kind: components["schemas"]["AppStoreProductKindEnum"];
+            /** Format: uuid */
+            plan_id: string | null;
+            period: string;
+            days: number | null;
+        };
+        /**
+         * @description * `HOST_PLAN` - HOST_PLAN
+         *     * `FEATURED_SLOT` - FEATURED_SLOT
+         *     * `JOB_PLAN` - JOB_PLAN
+         *     * `CONTACT_PLAN` - CONTACT_PLAN
+         * @enum {string}
+         */
+        AppStoreProductKindEnum: "HOST_PLAN" | "FEATURED_SLOT" | "JOB_PLAN" | "CONTACT_PLAN";
+        AppStorePurchase: {
+            /** Format: uuid */
+            payment_attempt_id: string;
+            product_id: string;
+        };
+        AppStoreTransactionRequest: {
+            app: components["schemas"]["PushDeviceRegisterAppEnum"];
+            signed_transaction: string;
+        };
+        AppStoreTransactionResult: {
+            /** Format: uuid */
+            payment_attempt_id: string;
+            delivered: boolean;
+        };
         Application: {
             readonly interview: components["schemas"]["Interview"] | null;
             readonly employer_name: string;
@@ -12382,6 +12512,8 @@ export interface components {
              *     * `guided` - Guided chat
              */
             mode: components["schemas"]["AssistantModeEnum"];
+            /** @description The outside companies whose AI reads this chat, by name; empty in `guided` mode. An app names them and asks the customer before sending the first message. */
+            ai_companies: string[];
         };
         AssistantConversationCreated: {
             /** @description Send as the X-Assistant-Token header. Shown once; keep it on the device. */
@@ -24519,6 +24651,12 @@ export interface components {
             reason: string;
             detail?: string;
         };
+        /** @description What is wrong with a stay listing, its photos or a guest review on it. */
+        ReportStayRequest: {
+            reason: components["schemas"]["StayReportReasonEnum"];
+            /** @default  */
+            detail: string;
+        };
         /** @description `M2-BE-711`: everything that happened to one request, in order. */
         RequestTimeline: {
             /** Format: uuid */
@@ -25998,6 +26136,11 @@ export interface components {
             size_bytes: number;
             sha256: string;
         };
+        StartAppStorePurchaseRequest: {
+            product_id: string;
+            /** Format: uuid */
+            property_id?: string | null;
+        };
         StartContactPlanPurchaseRequest: {
             /** Format: uuid */
             plan_id: string;
@@ -26532,6 +26675,19 @@ export interface components {
             booking_mode?: string;
             min_stay_nights?: number;
             max_guests?: number;
+        };
+        /**
+         * @description * `SCAM` - Scam, or asks for money before a visit
+         *     * `WRONG_DETAILS` - Wrong photos, price or details
+         *     * `OFFENSIVE_CONTENT` - Offensive words or photos
+         *     * `OFFENSIVE_REVIEW` - Offensive or fake guest review
+         *     * `UNSAFE` - Unsafe place or owner behaviour
+         *     * `OTHER` - Something else
+         * @enum {string}
+         */
+        StayReportReasonEnum: "SCAM" | "WRONG_DETAILS" | "OFFENSIVE_CONTENT" | "OFFENSIVE_REVIEW" | "UNSAFE" | "OTHER";
+        StayReportReceived: {
+            received: boolean;
         };
         StayReservation: {
             /** Format: uuid */
@@ -28020,6 +28176,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    app_store_notification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app: "customer" | "partner";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppStoreNotificationRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AppStoreNotificationRequest"];
+                "multipart/form-data": components["schemas"]["AppStoreNotificationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppStoreNotificationResult"];
+                };
+            };
+        };
+    };
+    app_store_products: {
+        parameters: {
+            query: {
+                app: "customer" | "partner";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppStoreCatalogue"];
+                };
+            };
+        };
+    };
+    app_store_purchase_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartAppStorePurchaseRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StartAppStorePurchaseRequest"];
+                "multipart/form-data": components["schemas"]["StartAppStorePurchaseRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppStorePurchase"];
+                };
+            };
+        };
+    };
+    app_store_transaction_deliver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppStoreTransactionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AppStoreTransactionRequest"];
+                "multipart/form-data": components["schemas"]["AppStoreTransactionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppStoreTransactionResult"];
                 };
             };
         };
@@ -53808,6 +54062,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StayContact"];
+                };
+            };
+        };
+    };
+    stays_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportStayRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReportStayRequest"];
+                "multipart/form-data": components["schemas"]["ReportStayRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayReportReceived"];
                 };
             };
         };

@@ -5,11 +5,19 @@ import { Text } from "@vsolve/mobile-ui";
 
 let mockStatus = "signedIn";
 const mockCheckout = jest.fn();
+const mockApple = jest.fn();
+const mockShop = { active: false, products: [] as { plan_id: string; displayPrice: string }[] };
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 jest.mock("@vsolve/mobile-core", () => ({
   useAuthStore: (select: (s: { status: string }) => string) => select({ status: mockStatus }),
   useCompleteOrOpenCheckout: () => mockCheckout,
+  buyFromAppStore: (...args: unknown[]) => mockApple(...args),
+  restoreAppStorePurchases: jest.fn(),
+  useAppStoreShop: () => ({
+    active: mockShop.active, isLoading: false, isError: false,
+    find: ({ plan_id }: { plan_id: string }) => mockShop.products.find((row) => row.plan_id === plan_id),
+  }),
   getApiClient: () => ({ GET: mockGet, POST: mockPost }),
 }));
 jest.mock("@vsolve/api-client", () => ({ request: (fn: () => unknown) => fn(), isApiRequestError: () => false }));
@@ -33,6 +41,9 @@ beforeEach(() => {
   mockGet.mockReset();
   mockPost.mockReset();
   mockCheckout.mockReset();
+  mockApple.mockReset();
+  mockShop.active = false;
+  mockShop.products = [];
 });
 
 async function renderCard() {
@@ -145,4 +156,31 @@ it("requires confirmation and refreshes the contact before showing the enquiry f
   expect(screen.getByText("Enquire")).toBeTruthy();
   await cleanup();
   client.clear();
+});
+
+it("sells contacts through Apple on iPhone, and says they do not expire", async () => {
+  const price = { base_paise: 9900, gst_paise: 1782, gst_rate_bps: 1800, total_paise: 11682 };
+  const plans = [
+    { id: "basic", name: "Basic", credits: 3, validity_days: 90, price },
+    { id: "unsold", name: "Not at Apple", credits: 9, validity_days: 90, price },
+  ];
+  let captured = false;
+  mockShop.active = true;
+  mockShop.products = [{ plan_id: "basic", displayPrice: "₹119.00" }];
+  mockGet.mockImplementation(async (url: string) => url.endsWith("contact-plans") ? plans : captured ? unlocked :
+    { unlock_state: { next_action: "BUY_PLAN", free_remaining: 0 } });
+  mockApple.mockImplementation(async () => {
+    captured = true;
+    return "delivered";
+  });
+  await renderCard();
+  await fireEvent.press(await screen.findByText("Contact Owner"));
+  expect(await screen.findByText("3 owner contacts")).toBeTruthy();
+  expect(screen.queryByText("Not at Apple")).toBeNull();
+  expect(screen.getByText(/do not expire/)).toBeTruthy();
+  await fireEvent.press(screen.getByText(/Pay ₹119.00/));
+  expect(await screen.findByText("42 Lakeview Road")).toBeTruthy();
+  expect(mockApple).toHaveBeenCalledWith(expect.objectContaining({ plan_id: "basic" }), { propertyId: "p1" });
+  expect(mockPost).not.toHaveBeenCalled();
+  expect(mockCheckout).not.toHaveBeenCalled();
 });

@@ -2,7 +2,7 @@
 
 from .gemini import GeminiChatModel
 from .openai import OpenAIChatModel
-from .router import FallbackChatModel, chat_model_from_settings
+from .router import FallbackChatModel, ai_companies, chat_model_from_settings
 from .types import (
     AssistantNotConfiguredError,
     ChatModel,
@@ -32,5 +32,6 @@ __all__ = [
     "ToolResult",
     "ToolSpec",
     "Turn",
+    "ai_companies",
     "chat_model_from_settings",
 ]

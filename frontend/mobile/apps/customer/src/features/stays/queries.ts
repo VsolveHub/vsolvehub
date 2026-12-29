@@ -261,3 +261,14 @@ export async function uploadStayReviewPhoto(
   );
   return data as unknown as { upload_id: string; url: string };
 }
+
+export type StayReportReason = Schemas["ReportStayRequest"]["reason"];
+
+export function reportStay(propertyId: string, reason: StayReportReason, detail: string) {
+  return request(() =>
+    getApiClient().POST("/api/v1/stays/{property_id}/report", {
+      params: { path: { property_id: propertyId } },
+      body: { reason, detail },
+    }),
+  );
+}

@@ -161,7 +161,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     ],
     "expo-router",
     "expo-font",
-    "expo-secure-store",
+    // Nothing is locked behind Face ID, so the app must not carry a request for it.
+    ["expo-secure-store", { faceIDPermission: false }],
     "expo-asset",
     // No background-playback service: nothing in the customer app plays audio with the app closed.
     ["expo-audio", { enableBackgroundPlayback: false }],
@@ -171,8 +172,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     [
       "expo-speech-recognition",
       {
-        microphonePermission: "V Solve Hub uses the microphone so you can search for services by voice.",
-        speechRecognitionPermission: "V Solve Hub turns your voice into text to search for services.",
+        microphonePermission: "V Solve Hub uses the microphone when you tap the mic, so you can search or write a chat message by speaking.",
+        speechRecognitionPermission: "V Solve Hub turns what you say into text, so you can search or write a chat message by speaking.",
       },
     ],
     [
@@ -189,17 +190,23 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     [
       "expo-location",
       {
-        locationWhenInUsePermission: "Vsolve Hub uses your location to set the service address.",
+        locationWhenInUsePermission:
+          "V Solve Hub uses your location to fill in your service address or pickup point, and to show stays and services near you.",
+        // Location is only ever used while the app is open: no "Always" text, so Apple never asks why.
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        motionUsagePermission: false,
+        locationFullAccuracyPermission: false,
       },
     ],
     [
       "expo-image-picker",
       {
-        photosPermission: "Choose photos of documents and work.",
-        cameraPermission: "Take photos of documents and work.",
+        photosPermission: "V Solve Hub lets you choose photos to add to your stay review.",
+        cameraPermission: "V Solve Hub uses the camera to take photos for your stay review.",
         // Not `false`: on Android that makes this plugin strip RECORD_AUDIO, which voice search
         // needs. The text is the one iOS shows for the microphone, the same as voice search's.
-        microphonePermission: "V Solve Hub uses the microphone so you can search for services by voice.",
+        microphonePermission: "V Solve Hub uses the microphone when you tap the mic, so you can search or write a chat message by speaking.",
       },
     ],
     ...firebasePlugins,

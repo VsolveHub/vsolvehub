@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { I18nProvider } from "@vsolve/mobile-ui";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 
 import { catalogs } from "../../../i18n/catalogs";
 import { PresencePanel } from "./presence-panel";
@@ -12,6 +12,8 @@ const mockPosition = jest.fn();
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockAgree = jest.fn();
+let mockPresence: { sessionId: string | null; status: string } = { sessionId: null, status: "offline" };
+let mockSnapshot: { background_reachable: boolean } | undefined;
 
 jest.mock("@vsolve/mobile-core", () => ({
   getApiClient: () => ({ GET: mockGet, POST: mockPost, DELETE: jest.fn() }),
@@ -32,10 +34,10 @@ jest.mock("../queries", () => ({
   useGoOnline: () => ({ mutateAsync: mockGoOnline, isPending: false, isError: false, error: null }),
   useGoOffline: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useHeartbeat: () => ({ mutateAsync: jest.fn() }),
-  usePresenceSnapshot: () => undefined,
+  usePresenceSnapshot: () => mockSnapshot,
 }));
 jest.mock("./partner-presence-provider", () => ({
-  usePartnerPresence: () => ({ sessionId: null, status: "offline" }),
+  usePartnerPresence: () => mockPresence,
 }));
 jest.mock("../model/stored-session", () => ({
   writeStoredSession: jest.fn(),
@@ -91,6 +93,22 @@ describe("PresencePanel", () => {
     expect(view.getByText(`${AMEERPET} +1 more`)).toBeTruthy();
     expect(view.queryByText("Choose Service Area")).toBeNull();
     expect(view.queryByText("High booking demand")).toBeNull();
+  });
+
+  it.each([
+    ["ios", true],
+    ["android", false],
+  ] as const)("while online on %s, says instant jobs pause with the app closed: %s", async (os, says) => {
+    jest.replaceProperty(Platform, "OS", os);
+    mockPresence = { sessionId: "session-1", status: "online" };
+    mockSnapshot = { background_reachable: true };
+    profileWith([KUKATPALLY]);
+    const view = await show();
+
+    expect(await view.findByText("🟢 You're online")).toBeTruthy();
+    expect(view.queryByText(/On iPhone, instant jobs pause/) !== null).toBe(says);
+    mockPresence = { sessionId: null, status: "offline" };
+    mockSnapshot = undefined;
   });
 
   it("goes online with one tap and sends no area: the server picks one of the Partner's own", async () => {

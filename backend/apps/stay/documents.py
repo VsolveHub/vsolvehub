@@ -10,6 +10,7 @@ from apps.commerce.documents.money import format_money
 from apps.commerce.documents.render import DocumentLine, DocumentSpec, render_pdf
 from apps.commerce.documents.sources import issuer_address, issuer_contact, issuer_name
 from apps.commerce.models import PaymentAttempt, Refund
+from apps.commerce.providers import APPLE_PROVIDER_CODES
 from apps.commerce.services.base import allocate_document_number
 from apps.partners.models import PartnerBusinessProfile
 from apps.pricing.tax import gst_kept_after_refund_paise, split_cgst_sgst
@@ -69,8 +70,11 @@ def stay_document_pdf(document: StayDocument) -> bytes:
 
 
 @transaction.atomic
-def issue_stay_invoice(purchase: Any) -> StayDocument:
+def issue_stay_invoice(purchase: Any) -> StayDocument | None:
     attempt = PaymentAttempt.objects.select_for_update().get(pk=purchase.payment_attempt_id)
+    if attempt.provider in APPLE_PROVIDER_CODES:
+        # Apple sold it and sends the buyer its own receipt; ours would be a second one.
+        return None
     existing = StayDocument.objects.filter(payment_attempt=attempt, kind="INVOICE").first()
     if existing:
         return existing

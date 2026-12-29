@@ -25,6 +25,7 @@ import { StayCard } from "./stay-card";
 import { StayReviewSheet } from "./stay-review-sheet";
 import { LookSwitcher } from "./look-switcher";
 import { MoreReviews } from "./more-reviews";
+import { ReportStay } from "./report-stay";
 import { NoStayPhotos } from "./no-stay-photos";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { pickLook, visibleLooks } from "../looks";
@@ -472,6 +473,10 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
               onSelectUnit={selectRoom}
             />
           </View>
+        </View>
+
+        <View className="mt-6">
+          <ReportStay propertyId={property.id} slug={property.slug || property.id} />
         </View>
 
         {/* Similar Stays You May Like Section matching Web Customer Portal */}

@@ -3,6 +3,7 @@ import { View, Linking, Pressable } from "react-native";
 import { Link } from "expo-router";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAppStoreShop } from "@vsolve/mobile-core";
 import { describeError, usePagedList } from "@vsolve/query/native";
 import { Button, Dialog, EmptyState, ErrorState, Skeleton, Text, Textarea } from "@vsolve/mobile-ui";
 import { Flag, MessageCircle, Phone } from "lucide-react-native";
@@ -49,6 +50,8 @@ export function UnlockedContacts({ enabled }: { enabled: boolean }) {
             <Text className="text-xs text-text-secondary">
               Valid till {dateText(balance.data.plan_ends_at)}. Unused contacts end with the plan.
             </Text>
+          ) : balance.data.plan_credits_remaining > 0 ? (
+            <Text className="text-xs text-text-secondary">These contacts do not expire.</Text>
           ) : (
             <Text className="text-xs text-text-secondary">
               {balance.data.free_remaining > 0 ? "Your free contacts are used first. After that, pick a plan." : "Pick a plan to see more owners' numbers."}
@@ -94,23 +97,27 @@ export function UnlockedContacts({ enabled }: { enabled: boolean }) {
  */
 function ContactPlans({ enabled }: { enabled: boolean }) {
   const plans = useContactPlans(enabled);
-  if (plans.isLoading) return <Skeleton className="h-40 w-full" />;
+  const shop = useAppStoreShop(enabled);
+  const applePrice = (planId: string) => shop.find({ kind: "CONTACT_PLAN", plan_id: planId })?.displayPrice;
+  if (plans.isLoading || shop.isLoading) return <Skeleton className="h-40 w-full" />;
   if (plans.isError) {
     return <ErrorState title="Could not load the contact plans" message="Try again in a moment." actionLabel="Retry" onAction={() => void plans.refetch()} />;
   }
-  if (!plans.data?.length) return null;
+  // On iPhone a plan shows only when Apple sells it, at Apple's price.
+  const offered = (plans.data ?? []).filter((plan) => !shop.active || applePrice(plan.id));
+  if (offered.length === 0) return null;
   return (
     <View className="gap-3 rounded-card border border-line bg-surface p-4">
       <View>
         <Text accessibilityRole="header" className="text-base font-bold text-text">Contact plans</Text>
         <Text className="mt-0.5 text-sm text-text-secondary">See more owners&apos; numbers, WhatsApp and exact addresses.</Text>
       </View>
-      {plans.data.map((plan) => (
+      {offered.map((plan) => (
         <View key={plan.id} className="rounded-control border border-line p-3">
           <Text className="text-sm font-bold text-text">{plan.name}</Text>
-          <Text className="mt-1 text-lg font-extrabold text-text">{gstLine(plan.price)}</Text>
+          <Text className="mt-1 text-lg font-extrabold text-text">{applePrice(plan.id) ?? gstLine(plan.price)}</Text>
           <Text className="text-xs text-text-secondary">
-            {plan.credits} {plan.credits === 1 ? "owner" : "owners"} · valid {plan.validity_days} days
+            {plan.credits} {plan.credits === 1 ? "owner" : "owners"} {shop.active ? "" : `· valid ${plan.validity_days} days`}
           </Text>
         </View>
       ))}

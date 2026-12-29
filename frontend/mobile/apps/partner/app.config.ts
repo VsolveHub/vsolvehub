@@ -159,11 +159,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     "expo-router",
     "expo-font",
-    "expo-secure-store",
+    // Nothing is locked behind Face ID, so the app must not carry a request for it.
+    ["expo-secure-store", { faceIDPermission: false }],
     "expo-asset",
     // The offer ringtone plays only while the app is open (shouldPlayInBackground: false); a
     // closed app rings through the OneSignal notification sound. So no background-playback service.
-    ["expo-audio", { enableBackgroundPlayback: false }],
+    ["expo-audio", { enableBackgroundPlayback: false, microphonePermission: false }],
     "expo-image",
     "expo-web-browser",
     [
@@ -181,7 +182,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "expo-location",
       {
         locationWhenInUsePermission:
-          "Vsolve Hub uses your location to find work near you and to confirm arrival.",
+          "V Solve Hub Partner uses your location to offer jobs near you, set your work or pickup address, and confirm you have arrived at a job.",
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        motionUsagePermission: false,
+        locationFullAccuracyPermission: false,
         // Rides captains on duty: a location foreground service ("You're on duty") keeps pings
         // going with the screen off. Adds FOREGROUND_SERVICE and FOREGROUND_SERVICE_LOCATION
         // only; ACCESS_BACKGROUND_LOCATION stays blocked above (Rides brief §5.13).
@@ -192,8 +197,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       "expo-image-picker",
       {
-        photosPermission: "Choose photos of documents and work.",
-        cameraPermission: "Take photos of documents and work.",
+        photosPermission: "V Solve Hub Partner lets you choose photos of your ID documents, finished work, and the rooms or equipment you list.",
+        cameraPermission: "V Solve Hub Partner uses the camera to photograph your ID documents, finished work, and the rooms or equipment you list.",
         microphonePermission: false,
       },
     ],

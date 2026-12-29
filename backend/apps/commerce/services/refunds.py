@@ -27,6 +27,7 @@ from apps.commerce.models import (
     TaxDocument,
 )
 from apps.commerce.providers import (
+    APPLE_PROVIDER_CODES,
     PaymentProviderAmbiguousError,
     PaymentProviderRejectedError,
     ProviderRefund,
@@ -163,6 +164,8 @@ def request_standalone_refund(
         return existing
     if attempt.status not in PAYMENT_FINAL_STATES:
         raise ValueError("Only a captured payment can be refunded.")
+    if attempt.provider in APPLE_PROVIDER_CODES:
+        raise ValueError("Apple collected this payment, so only Apple can refund it.")
     committed = (
         attempt.refunds.exclude(status=Refund.Status.FAILED).aggregate(total=Sum("amount_paise"))[
             "total"

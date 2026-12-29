@@ -1,6 +1,12 @@
 from django.urls import path
 
 from apps.commerce import home_money
+from apps.commerce.app_store_views import (
+    AppStoreCatalogueView,
+    AppStoreNotificationView,
+    AppStorePurchaseView,
+    AppStoreTransactionView,
+)
 from apps.commerce.financial_alerts import FinancialAlertListView, FinancialAlertResolveView
 from apps.commerce.views import (
     CheckoutPaymentView,
@@ -45,6 +51,11 @@ urlpatterns = [
     ),
     path("checkouts/<uuid:checkout_id>/payment/", CheckoutPaymentView.as_view()),
     path("payment-webhooks/razorpay/", RazorpayWebhookView.as_view()),
+    # Paid plans bought through Apple in the iPhone apps.
+    path("app-store/products", AppStoreCatalogueView.as_view()),
+    path("app-store/purchases", AppStorePurchaseView.as_view()),
+    path("app-store/transactions", AppStoreTransactionView.as_view()),
+    path("app-store/notifications/<str:app>", AppStoreNotificationView.as_view()),
     path("operations/refunds/", OperationsRefundListView.as_view()),
     path("finance/refunds/", FinanceRefundCollectionView.as_view()),
     path("finance/refunds/<uuid:refund_id>/reconcile/", FinanceRefundReconcileView.as_view()),

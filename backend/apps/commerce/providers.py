@@ -403,6 +403,14 @@ def verify_razorpay_webhook(*, body: bytes, signature: str) -> bool:
     return hmac.compare_digest(expected, signature)
 
 
+#: Purchases Apple collected inside the iPhone apps. Not a `PaymentProvider`: Apple creates no
+#: order, answers no capture call and accepts no refund from us. A sandbox purchase (App Review,
+#: TestFlight) moves no money, so it carries its own code and never looks like revenue.
+APPLE_PROVIDER = "apple"
+APPLE_SANDBOX_PROVIDER = "apple_sandbox"
+APPLE_PROVIDER_CODES = (APPLE_PROVIDER, APPLE_SANDBOX_PROVIDER)
+
+
 def get_payment_provider(*, provider_code: str | None = None) -> PaymentProvider:
     code = provider_code or settings.PAYMENT_PROVIDER
     if code == FakePaymentProvider.code:

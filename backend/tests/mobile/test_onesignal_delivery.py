@@ -79,6 +79,7 @@ def test_a_job_offer_rings_the_partner_through_onesignal() -> None:
     assert kwargs["external_ids"] == [str(user.id)]
     assert kwargs["app_id"] == "partner-app"
     assert kwargs["android_channel_id"] == "offers-channel"
+    assert kwargs["ios_sound"] == "booking_alert.wav"
     assert 0 < kwargs["ttl"] <= 45
     assert kwargs["collapse_id"] == f"offer-{OFFER_ID}"
     assert kwargs["data"]["target"] == {"kind": "PARTNER_OFFERS", "id": OFFER_ID}
@@ -273,6 +274,7 @@ def test_an_enquiry_offer_rings_on_the_loud_channel_with_both_buttons(purpose: s
 
     kwargs = send.call_args.kwargs
     assert kwargs["android_channel_id"] == "offers-channel"
+    assert kwargs["ios_sound"] == "booking_alert.wav"
     assert 0 < kwargs["ttl"] <= 600
     assert kwargs["collapse_id"] == f"offer-{OFFER_ID}"
     assert [button["id"] for button in kwargs["buttons"]] == ["accept", "decline"]
@@ -312,6 +314,7 @@ def test_an_enquiry_without_a_deadline_is_an_ordinary_notice(purpose: str) -> No
     kwargs = send.call_args.kwargs
     assert "buttons" not in kwargs
     assert "android_channel_id" not in kwargs
+    assert "ios_sound" not in kwargs
     assert "offer_id" not in kwargs["data"]
 
 

@@ -200,6 +200,8 @@ const en: Catalog = {
   "presence.state.sessionExpired.detail": "Your last online session ended.",
   "presence.state.online.title": "🟢 You're online",
   "presence.state.online.detail": "Ready to receive instant jobs.",
+  "presence.state.online.iphone":
+    "On iPhone, instant jobs pause when this app has been closed for 30 minutes. Open it now and then to keep getting them.",
   "presence.state.reconnecting.title": "Reconnecting…",
   "presence.state.reconnecting.detail": "Check your internet connection.",
   "presence.state.permissionMissing.title": "Allow location access to receive jobs",
@@ -419,6 +421,8 @@ const te: Catalog = {
   "presence.state.sessionExpired.detail": "మీ చివరి ఆన్‌లైన్ సెషన్ ముగిసింది.",
   "presence.state.online.title": "🟢 మీరు ఆన్‌లైన్‌లో ఉన్నారు",
   "presence.state.online.detail": "తక్షణ పనులు పొందడానికి సిద్ధంగా ఉన్నారు.",
+  "presence.state.online.iphone":
+    "iPhoneలో ఈ యాప్ 30 నిమిషాలు మూసి ఉంటే తక్షణ పనులు ఆగిపోతాయి. అవి వస్తూ ఉండాలంటే అప్పుడప్పుడు యాప్ తెరవండి.",
   "presence.state.reconnecting.title": "మళ్ళీ కనెక్ట్ అవుతోంది…",
   "presence.state.reconnecting.detail": "మీ ఇంటర్నెట్ కనెక్షన్ చూడండి.",
   "presence.state.permissionMissing.title": "పనులు పొందడానికి లొకేషన్ అనుమతి ఇవ్వండి",
@@ -638,6 +642,8 @@ const hi: Catalog = {
   "presence.state.sessionExpired.detail": "आपका पिछला ऑनलाइन सेशन खत्म हो गया।",
   "presence.state.online.title": "🟢 आप ऑनलाइन हैं",
   "presence.state.online.detail": "तुरंत मिलने वाले काम पाने के लिए तैयार।",
+  "presence.state.online.iphone":
+    "iPhone पर यह ऐप 30 मिनट बंद रहने पर तुरंत मिलने वाले काम रुक जाते हैं। वे मिलते रहें, इसके लिए बीच-बीच में ऐप खोलें।",
   "presence.state.reconnecting.title": "फिर से कनेक्ट हो रहे हैं…",
   "presence.state.reconnecting.detail": "अपना इंटरनेट कनेक्शन देखें।",
   "presence.state.permissionMissing.title": "काम पाने के लिए लोकेशन की अनुमति दें",

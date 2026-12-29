@@ -26,6 +26,7 @@ import {
   linkPushUser,
   MobileQueryProvider,
   onPushTap,
+  AppStorePurchaseWatcher,
   ProviderCheckoutHost,
   reportError,
   startCrashReporting,
@@ -128,6 +129,7 @@ export default function RootLayout() {
           <StatusBar style="dark" />
           <VersionGate renderUpdate={(update) => <CustomerUpdateRequired update={update} />}>
             <PushRouting />
+            <AppStorePurchaseWatcher />
             <ProviderCheckoutHost>
               <Stack screenOptions={{ headerShown: false }} />
             </ProviderCheckoutHost>

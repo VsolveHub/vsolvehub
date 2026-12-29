@@ -14,6 +14,7 @@ jest.mock("@vsolve/mobile-core", () => ({
   getApiClient: () => mockClient,
   apiBaseUrl: () => "http://localhost:8000",
   useAuthStore: { getState: () => ({ token: "session-token" }) },
+  webBaseUrl: () => "https://www.vsolvehub.com",
 }));
 
 const mockKvGet = jest.fn();
@@ -52,6 +53,7 @@ const created = {
     signed_in: true,
     has_open_booking: false,
     mode: "guided" as "ai" | "guided",
+    ai_companies: [] as string[],
   },
 };
 
@@ -437,16 +439,49 @@ describe("AssistantScreen", () => {
     expect(screen.getByPlaceholderText("Type a service, e.g. AC repair")).toBeTruthy();
   });
 
-  it("says AI when the AI answers", async () => {
-    const ai = { ...created.conversation, mode: "ai" as const };
-    mockClient.GET.mockImplementation(async (path: string) =>
-      path === "/api/v1/categories/" ? reply(categories, 200) : reply(ai, 200),
-    );
-    mockClient.POST.mockResolvedValue(reply({ ...created, conversation: ai }));
-    const screen = await renderScreen();
+  describe("when the AI answers", () => {
+    const ai = { ...created.conversation, mode: "ai" as const, ai_companies: ["Google"] };
 
-    await conversationReady();
-    expect(await screen.findByText(/Hub AI$/)).toBeTruthy();
-    expect(screen.getByPlaceholderText("e.g. AC not cooling, tomorrow evening")).toBeTruthy();
+    beforeEach(() => {
+      mockClient.GET.mockImplementation(async (path: string) =>
+        path === "/api/v1/categories/" ? reply(categories, 200) : reply(ai, 200),
+      );
+      mockClient.POST.mockResolvedValue(reply({ ...created, conversation: ai }));
+    });
+
+    it("names the AI company and sends nothing until the customer agrees", async () => {
+      const fetchMock = jest.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => undefined));
+      const screen = await renderScreen();
+      await conversationReady();
+
+      expect(await screen.findByText("This chat uses AI")).toBeTruthy();
+      expect(screen.getByText(/to Google\. AI can make mistakes/)).toBeTruthy();
+      expect(screen.queryByLabelText("Your message")).toBeNull();
+      await fireEvent.press(await screen.findByText("AC Repair"));
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      await fireEvent.press(screen.getByText("Agree and chat"));
+      expect(mockKvSet).toHaveBeenCalledWith("assistant.aiConsent", "Google");
+      expect(screen.getByLabelText("Your message")).toBeTruthy();
+      await fireEvent.press(screen.getByText("AC Repair"));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      fetchMock.mockRestore();
+    });
+
+    it("asks again when a different company would read the chat", async () => {
+      mockKvGet.mockImplementation(async (key: string) => (key === "assistant.aiConsent" ? "OpenAI" : null));
+      const screen = await renderScreen();
+      expect(await screen.findByText("This chat uses AI")).toBeTruthy();
+    });
+
+    it("says AI and does not ask twice", async () => {
+      mockKvGet.mockImplementation(async (key: string) => (key === "assistant.aiConsent" ? "Google" : null));
+      const screen = await renderScreen();
+
+      await conversationReady();
+      expect(await screen.findByText(/Hub AI$/)).toBeTruthy();
+      expect(await screen.findByPlaceholderText("e.g. AC not cooling, tomorrow evening")).toBeTruthy();
+      expect(screen.queryByText("This chat uses AI")).toBeNull();
+    });
   });
 });

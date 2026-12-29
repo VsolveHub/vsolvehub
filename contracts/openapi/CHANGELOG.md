@@ -1,5 +1,27 @@
 # API Contract Changelog
 
+## 1.165.0 - Report a stay, and who the AI is (29 December 2026)
+
+- **Added** `POST /stays/{property_id}/report` `{reason, detail?}` (signed in): `reason` is `SCAM`,
+  `WRONG_DETAILS`, `OFFENSIVE_CONTENT`, `OFFENSIVE_REVIEW`, `UNSAFE` or `OTHER`. Answers 201
+  `{received: true}` and opens one Operations case per customer, stay and day.
+- **Added** `ai_companies` to the assistant conversation: the outside companies whose AI reads the
+  chat (`["Google"]`), empty in `guided` mode. The apps name them and ask before the first message.
+
+## 1.164.0 - Apple in-app purchases (29 December 2026)
+
+Used only by the iPhone apps. Android and the website keep Razorpay; nothing existing changed.
+
+- **Added** `GET /app-store/products?app=customer|partner`: `enabled` and the `products` Apple may
+  sell (`product_id`, `kind` `HOST_PLAN`, `FEATURED_SLOT`, `JOB_PLAN` or `CONTACT_PLAN`, `plan_id`,
+  `period`, `days`). Empty while Apple purchases are off.
+- **Added** `POST /app-store/purchases` `{product_id, property_id?}`: starts a purchase. The app
+  gives `payment_attempt_id` to StoreKit as the `appAccountToken`.
+- **Added** `POST /app-store/transactions` `{app, signed_transaction}`: checks what Apple signed and
+  switches the purchase on. Safe to repeat. 409 `app_store_purchase_refused`, 503
+  `app_store_unavailable`.
+- **Added** `POST /app-store/notifications/{app}` `{signedPayload}`: called by Apple only.
+
 ## 1.163.0 - Stays configuration lands on main (22 December 2026)
 
 - No new change of its own. The contract now also carries the Stays changes listed under

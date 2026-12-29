@@ -13,6 +13,10 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT_SECONDS = 10
 
+#: The partner app's bundled ringtone. Android plays it through the offer channel; an iPhone has
+#: no channels, so each job alert must name the file or it makes only the default short sound.
+PARTNER_OFFER_IOS_SOUND = "booking_alert.wav"
+
 #: Each audience has its own OneSignal app, shared by its website and mobile app.
 Audience = Literal["PARTNER", "CUSTOMER"]
 
@@ -58,6 +62,7 @@ def send_push_to_external_ids(
     android_channel_id: str | None = None,
     buttons: list[dict[str, str]] | None = None,
     android_visibility: int | None = None,
+    ios_sound: str | None = None,
 ) -> dict[str, Any]:
     """Send a push notification to specific users identified by their external_id aliases.
 
@@ -102,6 +107,7 @@ def send_push_to_external_ids(
     optional_fields = {
         "web_url": url,
         "android_channel_id": android_channel_id,
+        "ios_sound": ios_sound,
         "collapse_id": collapse_id,
         "web_push_topic": web_push_topic,
     }

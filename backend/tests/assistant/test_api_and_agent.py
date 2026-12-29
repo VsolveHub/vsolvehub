@@ -114,6 +114,7 @@ def test_switched_off_the_chat_still_starts_and_says_it_is_guided(
 
     assert read.status_code == HTTPStatus.OK
     assert read.json()["mode"] == "guided"
+    assert read.json()["ai_companies"] == []
 
 
 def test_switched_off_a_message_is_answered_without_a_model(
@@ -154,7 +155,11 @@ def test_switched_on_without_a_key_the_guided_chat_answers_and_it_is_logged(
 
 
 @pytest.mark.usefixtures("enabled")
-def test_switched_on_the_conversation_says_it_is_the_ai(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_switched_on_the_conversation_says_it_is_the_ai(
+    settings: SettingsWrapper, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.ASSISTANT_PRIMARY_PROVIDER = "gemini"
+    settings.ASSISTANT_FALLBACK_PROVIDER = "openai"
     _use(monkeypatch, ScriptedModel([]))
     client = _customer()
     token = _start(client)
@@ -162,6 +167,7 @@ def test_switched_on_the_conversation_says_it_is_the_ai(monkeypatch: pytest.Monk
     body = client.get("/api/v1/assistant/conversation/", **{TOKEN: token}).json()
 
     assert body["mode"] == "ai"
+    assert body["ai_companies"] == ["Google", "OpenAI"]
 
 
 @pytest.mark.usefixtures("enabled")

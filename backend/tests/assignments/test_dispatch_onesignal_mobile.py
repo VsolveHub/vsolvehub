@@ -64,6 +64,7 @@ def test_offer_rides_the_job_offers_channel(settings: SettingsWrapper) -> None:
     push, _devices = _send(offer)
 
     assert push.call_args.kwargs["android_channel_id"] == "offer-channel-uuid"
+    assert push.call_args.kwargs["ios_sound"] == "booking_alert.wav"
 
 
 def test_expo_mode_still_looks_up_the_phone(settings: SettingsWrapper) -> None:

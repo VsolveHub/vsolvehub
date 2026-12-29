@@ -31,6 +31,7 @@ from apps.stay.models import (
     public_title,
 )
 from apps.stay.monetisation import has_unlocked
+from apps.stay.reports import StayReportReason
 
 
 class UnitMediaSerializer(serializers.ModelSerializer[UnitMedia]):
@@ -1767,6 +1768,19 @@ class MyStayUnlockSerializer(serializers.ModelSerializer[StayContactUnlock]):
         from apps.stay.monetisation import contact_details  # noqa: PLC0415
 
         return dict(StayOwnerContactSerializer(contact_details(obj.property)).data)
+
+
+class ReportStaySerializer(serializers.Serializer[dict[str, Any]]):
+    """What is wrong with a stay listing, its photos or a guest review on it."""
+
+    reason = serializers.ChoiceField(choices=StayReportReason.choices)
+    detail = serializers.CharField(
+        max_length=2000, allow_blank=True, required=False, default="", trim_whitespace=True
+    )
+
+
+class StayReportReceivedSerializer(serializers.Serializer[dict[str, Any]]):
+    received = serializers.BooleanField()
 
 
 class FlagUnlockSerializer(serializers.Serializer[dict[str, Any]]):

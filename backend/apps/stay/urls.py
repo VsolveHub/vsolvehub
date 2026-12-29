@@ -29,6 +29,7 @@ urlpatterns = [
     # Monetisation (before the `stays/<key>` catch-all).
     path("stays/contact-plans", mv.StayContactPlanListView.as_view()),
     path("stays/<uuid:property_id>/contact", mv.StayContactView.as_view()),
+    path("stays/<uuid:property_id>/report", views.StayReportView.as_view()),
     path("stays/<uuid:property_id>/unlock", mv.StayUnlockView.as_view()),
     path("me/stay-contact-plans", mv.MyStayContactPlanPurchaseView.as_view()),
     path("me/stay-contact-balance", mv.MyStayContactBalanceView.as_view()),

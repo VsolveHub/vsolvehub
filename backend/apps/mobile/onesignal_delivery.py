@@ -224,6 +224,7 @@ def _offer_options(
         "ttl": ttl,
         "priority": 10,
         "android_channel_id": getattr(settings, "ONESIGNAL_PARTNER_OFFER_CHANNEL_ID", "") or None,
+        "ios_sound": onesignal.PARTNER_OFFER_IOS_SOUND,
         "collapse_id": f"offer-{offer_id}" if offer_id else None,
         "android_visibility": 1,
     }

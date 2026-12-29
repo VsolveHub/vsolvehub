@@ -99,6 +99,7 @@ def test_the_test_alert_rings_like_a_job_offer() -> None:
     assert kwargs["app_id"] == "partner-app"
     # The same loud channel and priority as a real offer, or the test proves nothing.
     assert kwargs["android_channel_id"] == "offers-channel"
+    assert kwargs["ios_sound"] == "booking_alert.wav"
     assert kwargs["priority"] == 10
     assert kwargs["data"]["purpose"] == JOB_ALERT_TEST_PURPOSE
 

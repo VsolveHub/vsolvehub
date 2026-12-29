@@ -250,6 +250,7 @@ class OneSignalMessageTransport:
         priority: int | None = 10,
         expires_at: datetime | None = None,  # noqa: ARG002 - transport interface
         android_channel_id: str | None = None,
+        ios_sound: str | None = None,
         **extra: Any,  # noqa: ARG002 - transport interface
     ) -> TransportResult:
 
@@ -619,6 +620,7 @@ class OneSignalMessageTransport:
             ttl=ttl,
             priority=priority or 10,
             android_channel_id=android_channel_id,
+            ios_sound=ios_sound,
         )
 
         http_status = res.get("http_status", 200)

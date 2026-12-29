@@ -14,6 +14,7 @@
     "@tanstack/react-query": "^5.101.4",
     "@vsolve/api-client": "workspace:*",
     "@vsolve/mobile-core": "workspace:*",
+    "@vsolve/mobile-store-kit": "workspace:*",
     "@vsolve/mobile-ui": "workspace:*",
     "@vsolve/query": "workspace:*",
     "clsx": "^2.1.1",
