@@ -20,11 +20,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.carts.models import BookingGroup
 from apps.commerce.documents import order_invoice_spec, render_pdf, sample_booking_receipt_spec
 from apps.commerce.exceptions import PaymentConflictError, PaymentProviderUnavailableError
 from apps.commerce.models import Order, PaymentAttempt, Refund, TaxDocument
 from apps.commerce.providers import PaymentProviderError, verify_razorpay_webhook
 from apps.commerce.serializers import (
+    CustomerRefundSerializer,
     OrderSerializer,
     PaymentAttemptCreateSerializer,
     PaymentAttemptSerializer,
@@ -34,6 +36,7 @@ from apps.commerce.serializers import (
     RefundCreateSerializer,
     RefundPageSerializer,
     RefundSerializer,
+    RefundSummarySerializer,
     TaxDocumentSerializer,
     WebhookAcceptedSerializer,
 )
@@ -47,6 +50,7 @@ from apps.commerce.services import (
 )
 from apps.commerce.services.customer_payments import load_requested_payment
 from apps.commerce.services.payment_preview import build_payment_preview
+from apps.commerce.services.refund_summary import refund_summary
 from apps.foundation.services import execute_idempotent
 from apps.identity.models import User
 from apps.partners.permissions import (
@@ -295,6 +299,7 @@ def _normalise_webhook(payload: dict[str, object]) -> tuple[str, dict[str, objec
             "amount_paise": _positive_amount(entity.get("amount")),
             "currency": str(entity.get("currency") or "INR"),
             "status": status_by_event[event_type],
+            "receipt": str(entity.get("receipt") or "")[:64],
         }
     return event_type, {}
 
@@ -410,9 +415,24 @@ class RefundDetailView(APIView):
         )
         if has_active_session_role(request=request, role_code="operations"):
             refund = get_object_or_404(queryset, id=refund_id)
-        else:
-            refund = get_object_or_404(queryset, id=refund_id, order__customer=user)
-        return Response(RefundSerializer(refund).data)
+            return Response(RefundSerializer(refund).data)
+        refund = get_object_or_404(queryset, id=refund_id, order__customer=user)
+        return Response(CustomerRefundSerializer(refund).data)
+
+
+class BookingGroupRefundSummaryView(APIView):
+    """The refund of each visit, for the Customer who booked. Nobody else, and never by link."""
+
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        tags=["Booking Groups"],
+        operation_id="booking_group_refund_summary",
+        responses={200: RefundSummarySerializer, 404: ApiErrorSerializer},
+    )
+    def get(self, request: Request, group_id: UUID) -> Response:
+        group = get_object_or_404(BookingGroup, id=group_id, customer=cast(User, request.user))
+        return Response(RefundSummarySerializer(refund_summary(group=group)).data)
 
 
 class OperationsRefundCursorPagination(OperationsNewestFirstPagination):

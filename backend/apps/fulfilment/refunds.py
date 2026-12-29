@@ -105,12 +105,10 @@ def _split_across(parts: RefundableParts, amount_paise: int) -> list[int]:
 def _retry_key(*, attempt: PaymentAttempt, idempotency_key: str) -> str:
     """A fresh key for a refund the provider definitively rejected.
 
-    Two constraints have to hold at once. `commerce_unique_payment_refund_key` allows one row
-    per (attempt, key), so a retry cannot reuse the key. And `submit_refund` hands
-    `refund.idempotency_key` straight to `provider.create_refund` — replaying the rejected key
-    at the provider would simply be rejected again. Both are solved by suffixing the attempt's
-    rejection count, which is stable for a given number of failures and so still de-duplicates
-    a replayed retry.
+    `commerce_unique_payment_refund_key` allows one row per (attempt, key), so a retry cannot
+    reuse the key. The attempt's rejection count is added to it, which is stable for a given
+    number of failures and so still de-duplicates a replayed retry. The key sent to the provider
+    is a different one: `submit_refund` uses the new row's own id.
     """
 
     failed = attempt.refunds.filter(

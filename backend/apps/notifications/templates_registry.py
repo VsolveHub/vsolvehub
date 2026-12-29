@@ -788,6 +788,11 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "A refund of ₹{refund_amount} has been started. It usually reaches you in 5-7 working "
         "days.",
     ),
+    # In-app and push only. Sent once per refund outcome, after every part of it is processed.
+    "customer_refund_processed": (
+        "Refund processed: {service}",
+        "{refund_details}",
+    ),
     "customer_visit_no_show": (
         "Your professional did not come",
         "We are sorry. Your {service} visit is cancelled and a full refund of ₹{refund_amount} "

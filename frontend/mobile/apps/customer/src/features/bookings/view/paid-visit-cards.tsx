@@ -1,13 +1,15 @@
 // Ported from frontend/apps/customer/features/bookings/view/paid-visit-cards.tsx
 // The booking screen draws its own visit and payment cards (group-detail.tsx); the visit
 // screen still uses this payment card.
-import { Text, buttonStyles } from "@vsolve/mobile-ui";
+import { Badge, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { visitPaymentBadge } from "@vsolve/query/native";
 import { Link } from "expo-router";
 import { Pressable, View } from "react-native";
 
+import { useBookingRefunds } from "@/features/payment/refund-queries";
 import { Money } from "@/features/payment/view/money";
 
-import type { FulfilmentUnit } from "../queries";
+import type { BookingGroup, FulfilmentUnit } from "../queries";
 import { linePresentationLabel } from "./booking-format";
 
 function PaymentLineRow({ line }: { line: FulfilmentUnit["lines"][number] }) {
@@ -35,16 +37,24 @@ function ReceiptLink({ groupId, orderId }: { groupId: string; orderId: string | 
 
 export function PaidVisitPaymentCard({
   unit,
+  group,
   groupId,
   orderId,
 }: {
   unit: FulfilmentUnit;
+  group: BookingGroup | null;
   groupId: string;
   orderId: string | null;
 }) {
+  const badge = visitPaymentBadge(unit, group, useBookingRefunds(group));
   return (
     <View className="rounded-card border border-line bg-surface p-5 shadow-sm">
-      <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">Payment summary</Text>
+      <View className="flex-row items-center justify-between gap-2">
+        <Text className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-text-muted">
+          Payment summary
+        </Text>
+        {badge !== null && badge.label !== "Paid" ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}
+      </View>
       <View className="mt-4 gap-2">
         {unit.lines.map((line) => (
           <PaymentLineRow key={line.id} line={line} />

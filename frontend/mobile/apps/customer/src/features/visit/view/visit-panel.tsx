@@ -19,6 +19,7 @@ import { ProfessionalCard } from "@/features/bookings/view/professional-card";
 import { VisitStartCode } from "@/features/bookings/view/visit-start-code";
 import { Money } from "@/features/payment/view/money";
 import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
+import { RefundCard } from "@/features/payment/view/refund-card";
 import { CompletionRating } from "@/features/ratings/view/completion-rating";
 import {
   isVisitWorkComplete,
@@ -471,6 +472,7 @@ export function VisitPanel({
   const payment = unit !== null ? (
             <PaidVisitPaymentCard
               unit={unit}
+              group={group}
               groupId={groupId ?? group?.id ?? ""}
               orderId={group?.order_id ?? null}
             />
@@ -488,6 +490,7 @@ export function VisitPanel({
   return (
     <View className="gap-4">
       {deciding ? <CompletionDecision visit={data} confirm={confirm} /> : null}
+      {group !== null && unit !== null ? <RefundCard group={group} unitId={unit.id} /> : null}
       {deciding ? <Fold summary="Visit details">{details}</Fold> : details}
       {showPaymentColumn ? (deciding ? <Fold summary="Payment summary">{payment}</Fold> : payment) : null}
 

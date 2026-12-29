@@ -69,14 +69,19 @@ export function arrivalEndsAt(unit: FulfilmentUnit): string {
 }
 
 /**
- * How the booking was paid, when wallet money or V Coins were part of it.
+ * How the booking was paid, when a coupon, wallet money or V Coins were part of it.
  *
- * Null for a plain online payment, where the total already says everything.
+ * Null for a plain online payment, where the total already says everything. A coupon counts for
+ * scheduled bookings only, where the refund card also names it.
  */
-export function walletOrCoinsSplit(order: Order): PaymentSplit | null {
+export function walletOrCoinsSplit(order: Order, { showsCoupon = false } = {}): PaymentSplit | null {
   const split = order.payment_split;
   if (split == null) return null;
-  return split.wallet.amount_paise > 0 || split.coin_discount.amount_paise > 0 ? split : null;
+  const isMixed =
+    split.wallet.amount_paise > 0 ||
+    split.coin_discount.amount_paise > 0 ||
+    (showsCoupon && split.coupon.amount_paise > 0);
+  return isMixed ? split : null;
 }
 
 /** The document issued for the payment. Null until the server has issued one. */

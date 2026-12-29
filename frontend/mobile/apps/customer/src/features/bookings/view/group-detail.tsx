@@ -1,10 +1,17 @@
 // Ported from frontend/apps/customer/features/bookings/view/group-detail.tsx, redesigned for the
 // phone (owner decision 2026-11-29): one screen for every state of a booking.
 import { useQueries } from "@tanstack/react-query";
-import { describeError, useServerCountdown } from "@vsolve/query/native";
+import {
+  describeError,
+  groupPaymentBadge,
+  tracksRefunds,
+  useServerCountdown,
+  visitPaymentBadge,
+} from "@vsolve/query/native";
 import {
   ActionBar,
   AppHeader,
+  Badge,
   Button,
   COLOR_TOKENS,
   Dialog,
@@ -27,7 +34,9 @@ import { CoinsRewardRow } from "@/features/account/view/coins-reward-row";
 import { CancellationLadder } from "@/features/booking/view/cancellation-ladder";
 import { formatServiceDuration } from "@/features/checkout/view/duration";
 import { useBookingPayment, type BookingPayment } from "@/features/payment/use-booking-payment";
+import { useBookingRefunds } from "@/features/payment/refund-queries";
 import { PayBox } from "@/features/payment/view/pay-box";
+import { RefundCard } from "@/features/payment/view/refund-card";
 import { Money } from "@/features/payment/view/money";
 import { CompletedVisitsFeedback } from "@/features/ratings/view/visit-feedback-form";
 import { BookingSupport } from "@/features/support/view/booking-support";
@@ -240,6 +249,9 @@ function PaymentCard({
   payment: BookingPayment | null;
 }) {
   const isMultiVisit = group.units.length > 1;
+  const refunds = useBookingRefunds(group);
+  // Null when the visits differ (each then shows its own) or a refund is still being read.
+  const badge = isPaid ? groupPaymentBadge(group, refunds) : null;
   const currency = group.units[0]?.total.currency ?? "INR";
   // The sum of the visit totals the server sent, as the paid booking card always showed it.
   const totalPaise = group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0);
@@ -258,27 +270,31 @@ function PaymentCard({
     <View className="rounded-2xl border border-line bg-surface p-4 shadow-xs">
       <View className="flex-row items-center justify-between gap-2">
         <Text className="text-base font-bold text-text">Payment</Text>
-        {isPaid ? (
-          <View className="rounded-full bg-success-surface px-2.5 py-0.5">
-            <Text className="text-xs font-bold text-success-text">Paid</Text>
-          </View>
-        ) : null}
+        {badge !== null ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}
       </View>
 
-      {group.units.map((unit, index) => (
-        <View key={unit.id} className={index === 0 ? "mt-3 gap-2" : "mt-3 gap-2 border-t border-line/70 pt-3"}>
-          {isMultiVisit ? <Text className="text-xs font-semibold text-text-muted">Visit {index + 1}</Text> : null}
-          {unit.lines.filter(isShown).map((line) => (
-            <View key={line.id} className="flex-row items-start justify-between gap-3">
-              <Text className="min-w-0 flex-1 text-sm text-text-secondary">
-                {lineLabel(line)}
-                {line.kind === "SERVICE" && line.quantity > 1 ? ` × ${line.quantity}` : ""}
-              </Text>
-              <Money value={line.amount} className="shrink-0 text-sm tabular-nums text-text" />
-            </View>
-          ))}
-        </View>
-      ))}
+      {group.units.map((unit, index) => {
+        const visitBadge = isPaid && isMultiVisit && badge === null ? visitPaymentBadge(unit, group, refunds) : null;
+        return (
+          <View key={unit.id} className={index === 0 ? "mt-3 gap-2" : "mt-3 gap-2 border-t border-line/70 pt-3"}>
+            {isMultiVisit ? (
+              <View className="flex-row items-center justify-between gap-2">
+                <Text className="text-xs font-semibold text-text-muted">Visit {index + 1}</Text>
+                {visitBadge !== null ? <Badge tone={visitBadge.tone}>{visitBadge.label}</Badge> : null}
+              </View>
+            ) : null}
+            {unit.lines.filter(isShown).map((line) => (
+              <View key={line.id} className="flex-row items-start justify-between gap-3">
+                <Text className="min-w-0 flex-1 text-sm text-text-secondary">
+                  {lineLabel(line)}
+                  {line.kind === "SERVICE" && line.quantity > 1 ? ` × ${line.quantity}` : ""}
+                </Text>
+                <Money value={line.amount} className="shrink-0 text-sm tabular-nums text-text" />
+              </View>
+            ))}
+          </View>
+        );
+      })}
 
       <View className="mt-3 flex-row items-baseline justify-between border-t border-line pt-3">
         <Text className="text-base font-bold text-text">Total</Text>
@@ -547,6 +563,7 @@ export function GroupDetail({ groupId }: { groupId: string }) {
   const holdCountdown = useServerCountdown(payDeadline, 1000);
   const holdEnded = holdCountdown?.isExpired === true;
   const { refetch } = groupQuery;
+  const refunds = useBookingRefunds(group);
   useEffect(() => {
     if (!holdEnded) return;
     const poll = setInterval(() => void refetch(), HOLD_ENDED_POLL_MS);
@@ -591,7 +608,7 @@ export function GroupDetail({ groupId }: { groupId: string }) {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await groupQuery.refetch();
+    await Promise.all([groupQuery.refetch(), ...(tracksRefunds(group) ? [refunds.refetch()] : [])]);
     setRefreshing(false);
   };
 
@@ -609,6 +626,7 @@ export function GroupDetail({ groupId }: { groupId: string }) {
         <GroupCoinsCelebration group={group} paused={paidShowing} onShowingChange={setCoinsShowing} />
 
         <StatusHero group={group} phase={phase} />
+        <RefundCard group={group} />
 
         {group.units.map((unit, index) => (
           <VisitCard

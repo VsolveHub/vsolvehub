@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.163.0
+  version: 1.164.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -1123,6 +1123,35 @@ paths:
                 $ref: '#/components/schemas/ApiError'
           description: ''
         '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/booking-groups/{group_id}/refund-summary/:
+    get:
+      operationId: booking_group_refund_summary
+      description: The refund of each visit, for the Customer who booked. Nobody else,
+        and never by link.
+      parameters:
+      - in: path
+        name: group_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Booking Groups
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundSummary'
+          description: ''
+        '404':
           content:
             application/json:
               schema:
@@ -39364,6 +39393,14 @@ components:
           type: string
           minLength: 1
           maxLength: 16
+    KeptReasonEnum:
+      enum:
+      - CANCELLATION_FEE
+      - WORK_DONE
+      type: string
+      description: |-
+        * `CANCELLATION_FEE` - Cancellation fee
+        * `WORK_DONE` - Work that was done
     KillSwitch:
       type: object
       description: |-
@@ -47668,9 +47705,14 @@ components:
           allOf:
           - $ref: '#/components/schemas/Money'
           readOnly: true
+        coupon:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
       required:
       - coin_discount
       - coins_used
+      - coupon
       - online
       - paid
       - wallet
@@ -59403,6 +59445,101 @@ components:
       - fulfilment_unit_ids
       - order_id
       - reason_code
+    RefundDetail:
+      type: object
+      description: The refund of one visit, or of a payment that belongs to no visit.
+      properties:
+        fulfilment_unit_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/RefundStateEnum'
+          readOnly: true
+        billed:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+          description: What the visit was billed. Zero when it is not on record.
+        refund:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+          description: All money going back. Never includes a coupon or V Coins.
+        processed:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+          description: The part of `refund` that has been processed.
+        to_original_payment:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+        to_wallet:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+        coins_value:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+          description: What the V Coins share is worth. Returned as coins, never as
+            money.
+        coins_returned:
+          type: integer
+          readOnly: true
+          description: V Coins already given back. Zero until the refund is processed.
+        coupon_not_refunded:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+          description: The share a coupon paid for. Never paid out.
+        kept:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          nullable: true
+          readOnly: true
+          description: What was actually kept. Null when the records do not say why
+            it was kept.
+        kept_reason:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/KeptReasonEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        initiated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        processed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        references:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundReference'
+          readOnly: true
+      required:
+      - billed
+      - coins_returned
+      - coins_value
+      - coupon_not_refunded
+      - fulfilment_unit_id
+      - initiated_at
+      - kept
+      - kept_reason
+      - processed
+      - processed_at
+      - references
+      - refund
+      - status
+      - to_original_payment
+      - to_wallet
     RefundPage:
       type: object
       description: |-
@@ -59428,6 +59565,42 @@ components:
       - next
       - previous
       - results
+    RefundReference:
+      type: object
+      properties:
+        refund_id:
+          type: string
+          readOnly: true
+          description: The payment provider's Refund ID, which a bank can trace.
+        amount:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+        processed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - amount
+      - processed_at
+      - refund_id
+    RefundStateEnum:
+      enum:
+      - NONE
+      - IN_PROGRESS
+      - PROCESSED
+      - DELAYED
+      - NO_REFUND
+      - UNAVAILABLE
+      type: string
+      description: |-
+        * `NONE` - Nothing to refund
+        * `IN_PROGRESS` - Refund in progress
+        * `PROCESSED` - Refund processed
+        * `DELAYED` - Refund delayed
+        * `NO_REFUND` - No refund
+        * `UNAVAILABLE` - Refund details not on record
     RefundStatusEnum:
       enum:
       - REQUESTED
@@ -59444,6 +59617,43 @@ components:
         * `SUCCEEDED` - Succeeded
         * `FAILED` - Failed
         * `UNDER_REVIEW` - Under review
+    RefundSummary:
+      type: object
+      description: Where the money of a scheduled home booking is (contract 1.164.0).
+      properties:
+        booking_group_id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/RefundStateEnum'
+          readOnly: true
+          description: |-
+            The most urgent status of any visit. NONE for an Instant booking.
+
+            * `NONE` - Nothing to refund
+            * `IN_PROGRESS` - Refund in progress
+            * `PROCESSED` - Refund processed
+            * `DELAYED` - Refund delayed
+            * `NO_REFUND` - No refund
+            * `UNAVAILABLE` - Refund details not on record
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundDetail'
+          readOnly: true
+        unassigned:
+          allOf:
+          - $ref: '#/components/schemas/RefundDetail'
+          readOnly: true
+          nullable: true
+          description: A refund of a payment that never became a booking.
+      required:
+      - booking_group_id
+      - status
+      - unassigned
+      - visits
     RejectPayoutAccountRequestRequest:
       type: object
       properties:

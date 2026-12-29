@@ -71,6 +71,8 @@ TRANSACTIONAL_PURPOSES = frozenset(
         "booking.downgraded_to_scheduled",
         "payment.receipt",
         "refund.issued",
+        # Money the Customer was promised has been sent.
+        "refund.processed",
         "partner.offer",
         # A Partner who is online is telling us they want same-day work. Letting a
         # preference silently mute the only signal that work arrived would leave

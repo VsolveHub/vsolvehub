@@ -1,9 +1,9 @@
 "use client";
 
 import type { Schemas } from "@vsolve/api-client";
-import { describeError } from "@vsolve/query";
+import { describeError, groupPaymentBadge, refundsToShow, tracksRefunds } from "@vsolve/query";
 import { Button, Disclosure, ErrorState, Logo, Skeleton, useHydrated } from "@vsolve/ui";
-import { Check, CircleCheck, Clock, Copy, Download, Share2, TriangleAlert, Undo2, XCircle } from "lucide-react";
+import { CircleCheck, Clock, Download, Share2, TriangleAlert, Undo2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -25,6 +25,9 @@ import {
   walletOrCoinsSplit,
 } from "../model/receipt";
 import { useOrder, type Order, type TaxDocument } from "../queries";
+import { useBookingRefunds } from "../refund-queries";
+import { ReferenceRow } from "./reference-row";
+import { RefundCard } from "./refund-card";
 
 /**
  * The receipt for a paid booking: how much, when, for what, and the PDF to keep or send.
@@ -210,56 +213,29 @@ function DocumentRow({ document }: { document: TaxDocument }) {
   );
 }
 
-function CopyButton({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
+/** The mark beside a scheduled booking's payment status, whose words come from its refunds. */
+const REFUND_MARKS: Record<string, Order["status"]> = {
+  Paid: "CONFIRMED",
+  "Refund in progress": "REFUNDING",
+  "Refund delayed": "REFUNDING",
+  "Refund processed": "REFUNDED",
+};
 
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 2000);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-    } catch {
-      // The browser refused the clipboard. The value is on screen and selectable.
-    }
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={() => void copy()}
-      aria-label={copied ? `${label} copied` : `Copy ${label}`}
-      className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-control px-2 text-xs font-semibold text-text-link hover:bg-selected-surface"
-    >
-      {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-      {copied ? "Copied" : "Copy"}
-    </button>
-  );
-}
-
-function ReferenceRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="min-w-0">
-        <dt className="text-xs text-text-muted">{label}</dt>
-        <dd className="break-all font-mono text-xs text-text">{value}</dd>
-      </div>
-      <CopyButton value={value} label={label} />
-    </div>
-  );
-}
-
-/** Wallet money, V Coins and the online payment, so the total never hides where it came from. */
-function HowYouPaid({ split }: { split: Schemas["OrderPaymentSplit"] }) {
+/** The coupon, wallet money, V Coins and the online payment, so the total never hides where it came from. */
+function HowYouPaid({ split, showsCoupon }: { split: Schemas["OrderPaymentSplit"]; showsCoupon: boolean }) {
   const discounted = split.coin_discount.amount_paise > 0;
   return (
     <div className="mt-4 border-t border-line pt-4">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">How you paid</h3>
       <dl className="mt-3 space-y-2 text-sm text-text">
+        {showsCoupon && split.coupon.amount_paise > 0 ? (
+          <div className="flex justify-between gap-3">
+            <dt>Coupon discount</dt>
+            <dd className="shrink-0 tabular-nums text-success-text">
+              <Money value={split.coupon} />
+            </dd>
+          </div>
+        ) : null}
         {discounted ? (
           <div className="flex justify-between gap-3">
             <dt>V Coins ({split.coins_used} coins)</dt>
@@ -294,6 +270,14 @@ export function Receipt({ groupId }: { groupId: string }) {
   const group = groupQuery.data;
   const orderId = group?.order_id ?? null;
   const orderQuery = useOrder(orderId);
+  const refunds = useBookingRefunds(group);
+
+  // The credit note is issued when the refund is processed, after this page may have been opened.
+  const isRefundProcessed = refunds.summary?.status === "PROCESSED";
+  const refetchOrder = orderQuery.refetch;
+  useEffect(() => {
+    if (isRefundProcessed && orderId !== null) void refetchOrder();
+  }, [isRefundProcessed, orderId, refetchOrder]);
 
   if (groupQuery.isPending) {
     return (
@@ -318,11 +302,25 @@ export function Receipt({ groupId }: { groupId: string }) {
   }
 
   if (orderId === null) {
+    // A payment can arrive after a booking has closed. It is sent back, and there is no receipt.
+    if (refundsToShow(refunds.summary).length > 0) {
+      return (
+        <div className="mx-auto w-full max-w-xl space-y-4">
+          <h1 className="text-xl font-bold text-text sm:text-2xl">Your refund</h1>
+          <RefundCard group={group} />
+        </div>
+      );
+    }
+    const isUnchargedKnown = !tracksRefunds(group) || refunds.summary !== undefined;
     return (
       <ErrorState
         severity="info"
         title="There is no receipt yet"
-        message="A receipt appears once your payment is confirmed. You have not been charged."
+        message={
+          isUnchargedKnown
+            ? "A receipt appears once your payment is confirmed. You have not been charged."
+            : "A receipt appears once your payment is confirmed."
+        }
       />
     );
   }
@@ -345,8 +343,14 @@ export function Receipt({ groupId }: { groupId: string }) {
 
   const order = orderQuery.data;
   const document = paymentDocument(order);
-  const split = walletOrCoinsSplit(order);
-  const mark = STATUS_MARKS[order.status];
+  const isTracked = tracksRefunds(group);
+  const split = walletOrCoinsSplit(order, { showsCoupon: isTracked });
+  // The Order's own status speaks for the whole booking, so a scheduled one asks its visits. When
+  // they differ, the payment is still a payment and the refund card names the visit.
+  const status = isTracked
+    ? (groupPaymentBadge(group, refunds)?.label ?? "Payment")
+    : ORDER_STATUS_LABELS[order.status];
+  const mark = STATUS_MARKS[isTracked ? (REFUND_MARKS[status] ?? "CANCELLED") : order.status];
   const visits = group.units;
   const manyVisits = visits.length > 1;
 
@@ -384,7 +388,7 @@ export function Receipt({ groupId }: { groupId: string }) {
           {mark.icon}
         </div>
         <p id="receipt-status" className="mt-2 text-sm font-semibold text-text">
-          {ORDER_STATUS_LABELS[order.status]}
+          {status}
         </p>
         <Money
           value={order.total}
@@ -402,6 +406,8 @@ export function Receipt({ groupId }: { groupId: string }) {
           </>
         )}
       </section>
+
+      <RefundCard group={group} />
 
       <section aria-labelledby="receipt-items" className="rounded-card border border-line bg-surface p-5 shadow-xs sm:p-6">
         <h2 id="receipt-items" className="text-xs font-semibold uppercase tracking-wider text-text-muted">
@@ -443,7 +449,7 @@ export function Receipt({ groupId }: { groupId: string }) {
           <span className="text-base font-bold text-text">Total paid</span>
           <Money value={order.total} className="text-lg font-bold tabular-nums text-text" />
         </div>
-        {split !== null ? <HowYouPaid split={split} /> : null}
+        {split !== null ? <HowYouPaid split={split} showsCoupon={isTracked} /> : null}
       </section>
 
       {order.tax_documents.length > 1 ? (

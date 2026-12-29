@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render } from "@testing-library/react-native";
 
+import { noRefundDue, refundDetail, refundSummary, tracking } from "@/features/payment/refund-fixtures";
+
 import { group, money, unit, unitLine } from "../fixtures";
 import { GroupDetail } from "./group-detail";
 
 const mockCancel = jest.fn();
 let mockGroupQuery: Record<string, unknown> = {};
+let mockRefunds = tracking();
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
@@ -68,6 +71,7 @@ jest.mock("@/features/ratings/view/service-feedback-dialog", () => {
   return { ServiceFeedbackDialog: ({ id }: { id: string }) => <Text>{`Rating questions for ${id}`}</Text> };
 });
 
+jest.mock("@/features/payment/refund-queries", () => ({ useBookingRefunds: () => mockRefunds }));
 jest.mock("../queries", () => ({
   ...jest.requireActual("../queries"),
   useBookingGroup: () => mockGroupQuery,
@@ -90,6 +94,7 @@ function showing(data: ReturnType<typeof group>) {
 
 beforeEach(() => {
   mockCancel.mockClear();
+  mockRefunds = tracking();
   mockCartItems = [];
   mockVisit = undefined;
 });
@@ -246,6 +251,55 @@ test("a paid booking that was cancelled points to its receipt, not 'nothing has 
   expect(view.getByText("Booking cancelled")).toBeTruthy();
   expect(view.queryByText(/Nothing has been charged/)).toBeNull();
   expect(view.getAllByText("View receipt").length).toBeGreaterThan(0);
+});
+
+describe("the refund of a cancelled booking", () => {
+  const cancelled = () => unit({ status: "CANCELLED", booking_id: "booking-1", booking_status: "CANCELLED" });
+  const cancelledBooking = () =>
+    group({ status: "CANCELLED", recovery_action: "NONE", order_id: "order-1", units: [cancelled()] });
+
+  test("shows by itself, and Paid is gone", async () => {
+    mockRefunds = tracking({ summary: refundSummary(refundDetail()) });
+    const view = await showing(cancelledBooking());
+
+    expect(view.getByRole("header", { name: "Refund in progress" })).toBeTruthy();
+    expect(view.getByText("Usually takes 5–7 working days.")).toBeTruthy();
+    expect(view.getByText("Refresh")).toBeTruthy();
+    expect(view.queryByText("Paid")).toBeNull();
+  });
+
+  test("does not say Paid while the refund is still being read", async () => {
+    mockRefunds = tracking({ isPending: true });
+    const view = await showing(cancelledBooking());
+
+    expect(view.queryByText("Paid")).toBeNull();
+  });
+
+  test("offers a retry when the refund cannot be read", async () => {
+    const refetch = jest.fn(() => Promise.resolve());
+    mockRefunds = tracking({ isError: true, refetch });
+    const view = await showing(cancelledBooking());
+
+    expect(view.getByText("We could not load your refund details")).toBeTruthy();
+    await fireEvent.press(view.getByText("Try again"));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  test("names the cancelled visit and leaves the other one Paid", async () => {
+    mockRefunds = tracking({ summary: refundSummary(refundDetail(), noRefundDue("fu-2")) });
+    const view = await showing(
+      group({
+        status: "BOOKED",
+        recovery_action: "NONE",
+        order_id: "order-1",
+        units: [cancelled(), unit({ id: "fu-2", status: "BOOKED", booking_id: "booking-2", booking_status: "CONFIRMED" })],
+      }),
+    );
+
+    expect(view.getByText(/^Visit 1 · /)).toBeTruthy();
+    expect(view.queryByText(/^Visit 2 · /)).toBeNull();
+    expect(view.getAllByText("Paid")).toHaveLength(1);
+  });
 });
 
 test("expired: says so plainly, offers a way on, and shows no tracker", async () => {

@@ -5,13 +5,15 @@ from datetime import timedelta
 from uuid import UUID
 
 from celery import shared_task
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
 from apps.commerce.models import PaymentAttempt, Refund
-from apps.commerce.services import reconcile_payment_attempt, reconcile_refund
+from apps.commerce.services import reconcile_payment_attempt, reconcile_refund, submit_refund
 from apps.commerce.services.loyalty_funding import release_payment_funding
+from apps.commerce.services.reconciliation import abandoned_submission_cutoff
 from apps.rental.services import release_booking_for_expired_payment
 from apps.stay.services import release_reservation_for_expired_payment
 
@@ -63,13 +65,38 @@ def reconcile_one_payment(_self: object, attempt_id: str) -> None:
     reconcile_payment_attempt(attempt_id=UUID(attempt_id))
 
 
+#: Searching the provider for a lost refund reads whole lists, so it is asked less often.
+_REFUND_LOOKUP_INTERVAL_SECONDS = 15 * 60
+
+
+@shared_task
+def submit_one_refund(refund_id: str) -> None:
+    """Send one refund. Not retried here: `reconcile_refunds` decides what is safe to repeat."""
+    submit_refund(refund_id=UUID(refund_id))
+
+
 @shared_task
 def reconcile_refunds() -> int:
-    refund_ids = Refund.objects.filter(
-        status__in=(Refund.Status.REQUESTED, Refund.Status.PROCESSING, Refund.Status.UNDER_REVIEW)
-    ).values_list("id", flat=True)
+    """Chase every refund that has not finished, including one whose worker died while sending."""
+    refunds = Refund.objects.filter(
+        Q(
+            status__in=(
+                Refund.Status.REQUESTED,
+                Refund.Status.PROCESSING,
+                Refund.Status.UNDER_REVIEW,
+            )
+        )
+        | Q(status=Refund.Status.SUBMITTED, submitted_at__isnull=True)
+        | Q(status=Refund.Status.SUBMITTED, submitted_at__lt=abandoned_submission_cutoff())
+    ).values_list("id", "status", "provider_refund_id")
     count = 0
-    for refund_id in refund_ids.iterator(chunk_size=100):
+    for refund_id, status, provider_refund_id in refunds.iterator(chunk_size=100):
+        if (
+            status == Refund.Status.UNDER_REVIEW
+            and not provider_refund_id
+            and not cache.add(f"refund-lookup:{refund_id}", 1, _REFUND_LOOKUP_INTERVAL_SECONDS)
+        ):
+            continue
         reconcile_one_refund.delay(str(refund_id))
         count += 1
     return count

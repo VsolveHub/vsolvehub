@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.163.0)
- * Checksum: 39616d4bdf77443e
+ * Source:   contracts/openapi/v1.yaml (version 1.164.0)
+ * Checksum: 8aa8d16d9c66767a
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -436,6 +436,23 @@ export interface paths {
          *     than one endpoint that changes meaning depending on state.
          */
         post: operations["booked_group_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/booking-groups/{group_id}/refund-summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The refund of each visit, for the Customer who booked. Nobody else, and never by link. */
+        get: operations["booking_group_refund_summary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16357,6 +16374,12 @@ export interface components {
             visibility?: string;
         };
         /**
+         * @description * `CANCELLATION_FEE` - Cancellation fee
+         *     * `WORK_DONE` - Work that was done
+         * @enum {string}
+         */
+        KeptReasonEnum: "CANCELLATION_FEE" | "WORK_DONE";
+        /**
          * @description A switch, with both signatures and both timestamps.
          *
          *     Who engaged it and why are published rather than kept internal: the question asked during an
@@ -19490,6 +19513,7 @@ export interface components {
             readonly wallet: components["schemas"]["Money"];
             readonly online: components["schemas"]["Money"];
             readonly paid: components["schemas"]["Money"];
+            readonly coupon: components["schemas"]["Money"];
         };
         /**
          * @description * `CONFIRMED` - Confirmed
@@ -24165,6 +24189,34 @@ export interface components {
             fulfilment_unit_ids: string[];
             reason_code: string;
         };
+        /** @description The refund of one visit, or of a payment that belongs to no visit. */
+        RefundDetail: {
+            /** Format: uuid */
+            readonly fulfilment_unit_id: string | null;
+            readonly status: components["schemas"]["RefundStateEnum"];
+            /** @description What the visit was billed. Zero when it is not on record. */
+            readonly billed: components["schemas"]["Money"];
+            /** @description All money going back. Never includes a coupon or V Coins. */
+            readonly refund: components["schemas"]["Money"];
+            /** @description The part of `refund` that has been processed. */
+            readonly processed: components["schemas"]["Money"];
+            readonly to_original_payment: components["schemas"]["Money"];
+            readonly to_wallet: components["schemas"]["Money"];
+            /** @description What the V Coins share is worth. Returned as coins, never as money. */
+            readonly coins_value: components["schemas"]["Money"];
+            /** @description V Coins already given back. Zero until the refund is processed. */
+            readonly coins_returned: number;
+            /** @description The share a coupon paid for. Never paid out. */
+            readonly coupon_not_refunded: components["schemas"]["Money"];
+            /** @description What was actually kept. Null when the records do not say why it was kept. */
+            readonly kept: components["schemas"]["Money"] | null;
+            readonly kept_reason: (components["schemas"]["KeptReasonEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** Format: date-time */
+            readonly initiated_at: string | null;
+            /** Format: date-time */
+            readonly processed_at: string | null;
+            readonly references: components["schemas"]["RefundReference"][];
+        };
         /**
          * @description Cursor page envelope for Operations refund list.
          *
@@ -24179,6 +24231,23 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["Refund"][];
         };
+        RefundReference: {
+            /** @description The payment provider's Refund ID, which a bank can trace. */
+            readonly refund_id: string;
+            readonly amount: components["schemas"]["Money"];
+            /** Format: date-time */
+            readonly processed_at: string | null;
+        };
+        /**
+         * @description * `NONE` - Nothing to refund
+         *     * `IN_PROGRESS` - Refund in progress
+         *     * `PROCESSED` - Refund processed
+         *     * `DELAYED` - Refund delayed
+         *     * `NO_REFUND` - No refund
+         *     * `UNAVAILABLE` - Refund details not on record
+         * @enum {string}
+         */
+        RefundStateEnum: "NONE" | "IN_PROGRESS" | "PROCESSED" | "DELAYED" | "NO_REFUND" | "UNAVAILABLE";
         /**
          * @description * `REQUESTED` - Requested
          *     * `SUBMITTED` - Submitted
@@ -24189,6 +24258,25 @@ export interface components {
          * @enum {string}
          */
         RefundStatusEnum: "REQUESTED" | "SUBMITTED" | "PROCESSING" | "SUCCEEDED" | "FAILED" | "UNDER_REVIEW";
+        /** @description Where the money of a scheduled home booking is (contract 1.164.0). */
+        RefundSummary: {
+            /** Format: uuid */
+            readonly booking_group_id: string;
+            /**
+             * @description The most urgent status of any visit. NONE for an Instant booking.
+             *
+             *     * `NONE` - Nothing to refund
+             *     * `IN_PROGRESS` - Refund in progress
+             *     * `PROCESSED` - Refund processed
+             *     * `DELAYED` - Refund delayed
+             *     * `NO_REFUND` - No refund
+             *     * `UNAVAILABLE` - Refund details not on record
+             */
+            readonly status: components["schemas"]["RefundStateEnum"];
+            readonly visits: components["schemas"]["RefundDetail"][];
+            /** @description A refund of a payment that never became a booking. */
+            readonly unassigned: components["schemas"]["RefundDetail"] | null;
+        };
         RejectPayoutAccountRequestRequest: {
             reason: string;
         };
@@ -28931,6 +29019,35 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    booking_group_refund_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundSummary"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

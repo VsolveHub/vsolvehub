@@ -108,6 +108,16 @@ eligibility and moderation, the partner Home plan strip and the web screens. It 
 only, not a general transfer of backend ownership; the owner-run test rule still applies.
 Mobile screens stay with the Mobile developer.
 
+#### Customer refund tracking — owner directive, 29 December 2026
+
+The owner directed Claude to build refund tracking for **scheduled** home-service bookings end to
+end, **including** `backend/**`, `contracts/openapi/**`, the customer website, the customer Expo app
+and their tests: the refund summary and its screens, the "refund processed" notice (in-app and push
+only), and making refund submission, lookup and Operations replacement safe for every product that
+shares that code. Instant booking, refund amounts, fees and other products' rules and screens stay
+as they are. It is that scope only, not a general transfer of ownership; the owner-run test rule
+still applies.
+
 ### Mobile apps (Customer + Partner) — owner directive, 30 September 2026
 
 The owner assigned the native mobile apps, **including the backend work they need**, to the

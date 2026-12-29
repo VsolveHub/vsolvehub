@@ -17,6 +17,7 @@ class PaymentSplit:
     coin_discount_paise: int
     wallet_paise: int
     online_paise: int
+    coupon_paise: int = 0
 
     @property
     def paid_paise(self) -> int:
@@ -45,4 +46,5 @@ def order_payment_split(order: Order) -> PaymentSplit | None:
         coin_discount_paise=attempt.coin_discount_paise,
         wallet_paise=attempt.wallet_reserved_paise,
         online_paise=attempt.gateway_amount_paise,
+        coupon_paise=attempt.coupon_discount_paise,
     )

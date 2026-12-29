@@ -9,7 +9,8 @@ sweep never says the same thing twice.
   they are late, when a job they missed was cancelled, and when a started visit has no report.
 - The Customer hears when their professional sets off, arrives, and reports the work done — the
   last one is the prompt to confirm it, which until now nothing sent — and when the professional
-  is late, never comes, or the booking is cancelled with a refund.
+  is late, never comes, or the booking is cancelled with a refund, and once more when that
+  refund has been processed.
 
 Customer notices target the `BOOKING_GROUP`, which is what gives their WhatsApp and SMS copies
 the booking's status link (`notifications.channel_router`); partner notices target the `BOOKING`.
@@ -22,7 +23,13 @@ from uuid import UUID
 from django.conf import settings
 from django.utils import timezone
 
-from apps.commerce.models import Booking
+from apps.carts.models import FulfilmentUnitLine
+from apps.commerce.models import Booking, Refund
+from apps.commerce.services.refund_summary import (
+    RefundOutcome,
+    refund_outcome,
+    scheduled_group_of,
+)
 from apps.notifications.services import request_notification
 
 __all__ = [
@@ -33,6 +40,7 @@ __all__ = [
     "notify_customer_of_visit_step",
     "notify_customer_partner_cant_come",
     "notify_customer_professional_changed",
+    "notify_customer_refund_processed",
     "notify_customer_running_late",
     "notify_partner_booking_confirmed",
     "notify_partner_confirm_tomorrow",
@@ -295,6 +303,60 @@ def notify_customer_booking_cancelled(*, booking: Booking, refund_paise: int) ->
             **target,
         },
         idempotency_key=f"booking-cancelled:{booking.id}",
+    )
+
+
+def _refund_details(outcome: RefundOutcome) -> str:
+    """Where the money went. Processed is not the same as shown by the bank, so we say so."""
+
+    parts: list[str] = []
+    if outcome.original_paise > 0:
+        parts.append(
+            f"₹{rupees(outcome.original_paise)} has been sent to your original payment method. "
+            "Your bank may take a few more days to show it."
+        )
+    if outcome.wallet_paise > 0:
+        parts.append(f"₹{rupees(outcome.wallet_paise)} has been added to your V Solve Hub wallet.")
+    if outcome.coins_returned > 0:
+        coins = "V Coin is" if outcome.coins_returned == 1 else "V Coins are"
+        parts.append(f"{outcome.coins_returned} {coins} back in your balance.")
+    return " ".join(parts)
+
+
+def notify_customer_refund_processed(*, refund_id: UUID) -> None:
+    """Tell the Customer once, when every part of a refund is done.
+
+    One cancelled visit can be refunded through two payments, and a failed refund through a
+    replacement. Each part that succeeds comes here; only the last one finds the outcome complete,
+    and the outcome's own key stops a second notice. Unlike the other notices this one may raise:
+    nothing waits on it, and the outbox tries again.
+    """
+
+    refund = Refund.objects.select_related("payment_attempt__booking_group").get(id=refund_id)
+    group = scheduled_group_of(refund)
+    if group is None or not refund.notifies_on_completion:
+        return
+    outcome = refund_outcome(group=group, refund_id=refund.id)
+    details = _refund_details(outcome)
+    if not outcome.is_processed or not details:
+        return
+    label = ""
+    if len(outcome.unit_ids) == 1:
+        lines = FulfilmentUnitLine.objects.filter(unit_id=outcome.unit_ids[0], kind="SERVICE")
+        label = lines.order_by("position").values_list("label", flat=True).first() or ""
+    request_notification(
+        recipient_id=group.customer_id,
+        purpose="refund.processed",
+        channel="IN_APP",
+        audience="CUSTOMER",
+        template_code="customer_refund_processed",
+        context={
+            "service": label or "your booking",
+            "refund_details": details,
+            "target_kind": "BOOKING_GROUP",
+            "target_id": str(group.id),
+        },
+        idempotency_key=f"refund-processed:{outcome.anchor_id}",
     )
 
 

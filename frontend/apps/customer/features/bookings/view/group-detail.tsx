@@ -14,6 +14,7 @@ import { Money } from "@/features/checkout/view/money";
 import { CustomerPushPromptCard } from "@/features/notifications/view/CustomerPushPromptCard";
 import { useBookingPayment } from "@/features/payment/use-booking-payment";
 import { PayBox } from "@/features/payment/view/pay-box";
+import { RefundCard } from "@/features/payment/view/refund-card";
 import {
   canShowVisitFeedback,
   CompletedVisitsFeedback,
@@ -574,6 +575,7 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
       <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
         <div className="min-w-0 space-y-4 lg:col-span-8">
           <StatusHero group={group} phase={phase} />
+          <RefundCard group={group} />
 
           {isSinglePaidVisit && group.units[0] !== undefined ? (
             <SingleVisitDetailCard
@@ -610,7 +612,12 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
 
         <div className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
           {isSinglePaidVisit && group.units[0] !== undefined ? (
-            <PaidVisitPaymentCard unit={group.units[0]} groupId={group.id} orderId={group.order_id} />
+            <PaidVisitPaymentCard
+              unit={group.units[0]}
+              group={group}
+              groupId={group.id}
+              orderId={group.order_id}
+            />
           ) : isMultiPaidVisit ? (
             <PaidGroupPaymentCard group={group} />
           ) : (

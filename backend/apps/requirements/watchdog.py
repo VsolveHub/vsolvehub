@@ -143,7 +143,11 @@ def _refunds_unsettled() -> StuckWork:
     cutoff = timezone.now() - timedelta(seconds=settings.M2_STUCK_REFUND_SECONDS)
     rows = Refund.objects.filter(
         payment_attempt__purpose__in=M2_FEE_PURPOSES,
-        status__in=(Refund.Status.REQUESTED, Refund.Status.PROCESSING),
+        status__in=(
+            Refund.Status.REQUESTED,
+            Refund.Status.SUBMITTED,
+            Refund.Status.PROCESSING,
+        ),
         created_at__lt=cutoff,
     )
     return StuckWork(

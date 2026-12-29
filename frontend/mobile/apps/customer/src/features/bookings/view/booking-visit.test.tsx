@@ -18,6 +18,7 @@ jest.mock("expo-router", () => ({
   Link: ({ children }: { children: ReactNode }) => children,
 }));
 
+jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));

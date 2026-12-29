@@ -499,7 +499,7 @@ BOOKING_FEE_GST_BASIS_POINTS = 1_800
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.163.0",
+    "VERSION": "1.164.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -519,6 +519,8 @@ SPECTACULAR_SETTINGS = {
         "CommercialSupplierOfRecordEnum": (
             "apps.requirements.models.CommercialPolicy.SupplierOfRecord"
         ),
+        # Where a Customer's refund is, per visit (1.164.0). Not the `Refund` row's own status.
+        "RefundStateEnum": "apps.commerce.services.refund_summary.RefundState",
         "PartnerApplicationStatusEnum": "apps.partners.models.PartnerApplication.Status",
         "PartnerAreaPinOutcomeEnum": "apps.partners.services.area_pins.AreaPinOutcome",
         # Shared by the Operations queue row and the Partner's own work requests (1.138.0); pinned

@@ -1,5 +1,28 @@
 # API Contract Changelog
 
+## 1.164.0 - Refund tracking for scheduled home bookings (29 December 2026)
+
+- **Added** `GET /booking-groups/{group_id}/refund-summary/` (the Customer who booked; 404 for
+  anyone else): `status`, one entry in `visits` per visit, and `unassigned` (a refund of a payment
+  that never became a booking, usually null). Each entry has a `status`:
+  - `NONE`: nothing to refund. Also every visit still going ahead.
+  - `IN_PROGRESS`: started, not yet processed.
+  - `PROCESSED`: processed by the payment provider. The bank may still need days to show it.
+  - `DELAYED`: under review, refused, or not processed within 7 working days. A processed refund
+    never becomes delayed.
+  - `NO_REFUND`: cancelled, and the cancellation fee used up the whole amount.
+  - `UNAVAILABLE`: cancelled, but the records do not say what happened to the money.
+- Every amount is worked out on the server: `billed`, `refund` (money only), `processed`,
+  `to_original_payment`, `to_wallet`, `coins_value`, `coins_returned`, `coupon_not_refunded` and
+  `kept` with `kept_reason` (`CANCELLATION_FEE` or `WORK_DONE`). `kept` is null when something was
+  kept and the records do not say why. `references` lists the provider's Refund IDs.
+- An Instant booking answers `NONE` with no visits.
+- **Added** `coupon` to `Order.payment_split`: the part of the total a coupon paid for.
+- `GET /refunds/{refund_id}/` keeps its shape. For a Customer, `failure_code` is now always blank,
+  and so is `provider_refund_id` when it was our own reference for a wallet-only refund.
+- `Refund.status` can now be `SUBMITTED` for a moment, while the provider is being asked. The value
+  was already in the contract.
+
 ## 1.163.0 - Stays configuration lands on main (22 December 2026)
 
 - No new change of its own. The contract now also carries the Stays changes listed under

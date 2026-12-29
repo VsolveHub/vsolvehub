@@ -42,6 +42,7 @@ jest.mock("@/features/bookings/view/mock-professional-card", () => ({}));
 jest.mock("@/features/bookings/view/paid-visit-cards", () => ({}));
 jest.mock("@/features/bookings/view/professional-card", () => ({}));
 jest.mock("@/features/bookings/view/visit-start-code", () => ({}));
+jest.mock("@/features/payment/view/refund-card", () => ({}));
 jest.mock("@/features/payment/view/money", () => ({}));
 jest.mock("@/features/ratings/view/completion-rating", () => ({}));
 jest.mock("@/features/ratings/view/visit-feedback-form", () => ({}));

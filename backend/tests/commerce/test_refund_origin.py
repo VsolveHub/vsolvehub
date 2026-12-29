@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from apps.commerce.models import PaymentAttempt, Refund
 from apps.identity.models import Role, UserRole
+from tests.fulfilment.conftest import create_booked_group
 from tests.helpers import force_role_client
 
 User = get_user_model()
@@ -77,7 +78,7 @@ def test_each_refund_says_who_started_it() -> None:
 
 def test_a_revoked_staff_role_does_not_count_as_staff() -> None:
     former = _refund(
-        _attempt(PaymentAttempt.Purpose.BOOKING_GROUP),
+        _attempt(PaymentAttempt.Purpose.A7_RENTAL_BOOKING),
         by=_user("+919933300005", role="operations", revoked=True),
     )
 
@@ -89,7 +90,6 @@ def test_a_revoked_staff_role_does_not_count_as_staff() -> None:
 @pytest.mark.parametrize(
     "purpose",
     [
-        PaymentAttempt.Purpose.BOOKING_GROUP,
         PaymentAttempt.Purpose.A7_RENTAL_BOOKING,
         PaymentAttempt.Purpose.A9_STAY_RESERVATION,
         PaymentAttempt.Purpose.M2_STAGE_FUNDING,
@@ -101,6 +101,17 @@ def test_each_refund_says_what_the_payment_was_for(purpose: str) -> None:
     rows = _rows(_operations_client())
 
     assert rows[str(refund.id)]["paid_for"] == purpose
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_booking_refund_says_it_was_for_a_booking() -> None:
+    """A booking's payment always has a checkout behind it, so this one is really booked."""
+    booked = create_booked_group(key_prefix="refund-origin")
+    refund = _refund(PaymentAttempt.objects.get(checkout=booked.checkout))
+
+    rows = _rows(_operations_client())
+
+    assert rows[str(refund.id)]["paid_for"] == PaymentAttempt.Purpose.BOOKING_GROUP
 
 
 def test_a_refund_without_a_payment_attempt_has_no_purpose() -> None:

@@ -10,6 +10,7 @@ import {
   serviceLinesOf,
 } from "@/features/bookings/view/booking-format";
 import { PaidVisitPaymentCard } from "@/features/bookings/view/paid-visit-cards";
+import { RefundCard } from "@/features/payment/view/refund-card";
 import { ProfessionalCard } from "@/features/bookings/view/professional-card";
 import { VisitChip } from "@/features/bookings/view/group-status";
 import { MockProfessionalCard } from "@/features/bookings/view/mock-professional-card";
@@ -339,6 +340,7 @@ export function VisitPanel({
   const payment = unit !== null ? (
               <PaidVisitPaymentCard
                 unit={unit}
+                group={group}
                 groupId={groupId ?? group?.id ?? ""}
                 orderId={group?.order_id ?? null}
               />
@@ -364,6 +366,7 @@ export function VisitPanel({
       >
         <div className={showPaymentColumn ? "lg:col-span-8 min-w-0 space-y-4" : "space-y-4"}>
           {deciding ? <CompletionDecision visit={data} confirm={confirm} /> : null}
+          {group !== null && unit !== null ? <RefundCard group={group} unitId={unit.id} /> : null}
           {deciding ? (
             <div className="rounded-card border border-line bg-surface px-5 py-3 shadow-xs">
               <Disclosure summary="Visit details">{details}</Disclosure>

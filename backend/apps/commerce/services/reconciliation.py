@@ -10,6 +10,7 @@ Neither half writes payment state itself. Both delegate to `payments`, `capture`
 that a webhook and a sweep can never disagree about what capture means.
 """
 
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from django.db import transaction
@@ -23,6 +24,7 @@ from apps.commerce.models import (
 )
 from apps.commerce.providers import (
     FakePaymentProvider,
+    PaymentProviderAmbiguousError,
     PaymentProviderError,
     ProviderPayment,
     ProviderRefund,
@@ -33,7 +35,15 @@ from apps.foundation.services import enqueue_outbox_event
 from .base import _open_exception
 from .capture import apply_provider_payment
 from .payments import create_provider_order
-from .refunds import _apply_refund_provider_result, submit_refund
+from .refunds import (
+    _apply_refund_provider_result,
+    apply_known_refund_result,
+    flag_refund_for_review,
+    queue_refund_submission,
+)
+
+#: Far longer than the provider timeouts, so a submission this old is not still running.
+REFUND_SUBMISSION_GRACE = timedelta(minutes=10)
 
 
 @transaction.atomic
@@ -110,6 +120,7 @@ def process_payment_webhook(*, webhook_id: UUID) -> PaymentWebhook:
                     amount_paise=int(webhook.event_data["amount_paise"]),
                     currency=str(webhook.event_data["currency"]),
                     status=str(webhook.event_data["status"]),
+                    receipt=str(webhook.event_data.get("receipt") or ""),
                 )
             )
             webhook.status = PaymentWebhook.Status.PROCESSED
@@ -221,28 +232,66 @@ def reconcile_payment_attempt(*, attempt_id: UUID) -> PaymentAttempt:
     return PaymentAttempt.objects.get(id=attempt.id)
 
 
+def abandoned_submission_cutoff() -> datetime:
+    """A submission claimed before this moment is no longer running: its worker is gone."""
+    return timezone.now() - REFUND_SUBMISSION_GRACE
+
+
 def reconcile_refund(*, refund_id: UUID) -> Refund:
+    """Find out from the provider where a refund is. Never sends one a second time."""
     refund = Refund.objects.select_related("payment_attempt").get(id=refund_id)
-    if not refund.provider_refund_id:
-        return submit_refund(refund_id=refund.id)
     attempt = refund.payment_attempt
-    if attempt is None:
-        raise ValueError("The refund has no payment attempt.")
+    if refund.status == Refund.Status.SUCCEEDED:
+        return refund
+    if refund.status == Refund.Status.REQUESTED:
+        # Not sent yet, so sending it is safe. It goes in its own task, after this transaction.
+        queue_refund_submission(refund_id=refund.id)
+        return refund
+    if attempt is None or not attempt.provider_payment_id:
+        return refund
+    if not refund.provider_refund_id:
+        return _find_sent_refund(refund=refund, attempt=attempt)
     provider = get_payment_provider(provider_code=attempt.provider)
     try:
         provider_refund = provider.fetch_refund(provider_refund_id=refund.provider_refund_id)
+    except PaymentProviderError as exc:
+        return flag_refund_for_review(
+            refund_id=refund.id,
+            code="refund_reconciliation_failed",
+            # No answer says nothing about the refund, so it stays where it was.
+            keep_status=isinstance(exc, PaymentProviderAmbiguousError),
+        )
+    return apply_known_refund_result(provider_refund, refund_id=refund.id)
+
+
+def _find_sent_refund(*, refund: Refund, attempt: PaymentAttempt) -> Refund:
+    """Look for a refund whose answer we never got, by the receipt we sent with it.
+
+    Finding nothing does not prove that no money was sent, so it stays with Operations and is not
+    sent again.
+    """
+    if refund.status == Refund.Status.FAILED:
+        return refund
+    if (
+        refund.status == Refund.Status.SUBMITTED
+        and refund.submitted_at is not None
+        and refund.submitted_at > abandoned_submission_cutoff()
+    ):
+        # The call may still be running.
+        return refund
+    provider = get_payment_provider(provider_code=attempt.provider)
+    try:
+        matches = provider.find_refunds_by_receipt(
+            provider_payment_id=attempt.provider_payment_id, receipt=str(refund.id)
+        )
     except PaymentProviderError:
-        with transaction.atomic():
-            locked = Refund.objects.select_for_update().get(id=refund.id)
-            locked.status = Refund.Status.UNDER_REVIEW
-            locked.reconciliation_state = PaymentAttempt.ReconciliationState.NEEDS_ATTENTION
-            locked.failure_code = "refund_reconciliation_failed"
-            locked.save(update_fields=("status", "reconciliation_state", "failure_code"))
-            _open_exception(
-                kind=FinancialException.Kind.PROVIDER_AMBIGUITY,
-                code="refund_reconciliation_failed",
-                attempt=attempt,
-                refund=locked,
-            )
-            return locked
-    return _apply_refund_provider_result(provider_refund, refund_id=refund.id)
+        return flag_refund_for_review(refund_id=refund.id, code="refund_reconciliation_failed")
+    if not matches:
+        return flag_refund_for_review(refund_id=refund.id, code="provider_refund_not_found")
+    if len(matches) > 1:
+        return flag_refund_for_review(
+            refund_id=refund.id,
+            code="multiple_provider_refunds",
+            context={"provider_refund_ids": [match.provider_refund_id for match in matches]},
+        )
+    return apply_known_refund_result(matches[0], refund_id=refund.id)

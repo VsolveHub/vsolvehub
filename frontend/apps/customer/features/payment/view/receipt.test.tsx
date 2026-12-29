@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { group, money, unit, unitLine } from "@/features/bookings/fixtures";
 
+import { noRefundDue, processedRefund, refundDetail, refundSummary } from "../refund-fixtures";
+
 const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() };
 
 vi.mock("@/lib/api/browser", () => ({ getApiClient: () => client }));
@@ -72,8 +74,19 @@ const paidGroup = group({
   ],
 });
 
-function serve(groupBody: Schemas["BookingGroup"], orderBody: Schemas["Order"] | null) {
+const cancelledGroup = group({
+  ...paidGroup,
+  status: "CANCELLED",
+  units: paidGroup.units.map((item) => ({ ...item, status: "CANCELLED", booking_status: "CANCELLED" })),
+});
+
+function serve(
+  groupBody: Schemas["BookingGroup"],
+  orderBody: Schemas["Order"] | null,
+  refunds: Schemas["RefundSummary"] = refundSummary(...groupBody.units.map((item) => noRefundDue(item.id))),
+) {
   client.GET.mockImplementation((url: string) => {
+    if (url.endsWith("/refund-summary/")) return Promise.resolve(ok(refunds));
     if (url.includes("/booking-groups/")) return Promise.resolve(ok(groupBody));
     if (url.includes("/orders/") && orderBody !== null) return Promise.resolve(ok(orderBody));
     return Promise.reject(new Error(`Unexpected URL: ${url}`));
@@ -133,6 +146,7 @@ describe("Receipt", () => {
           coins_used: 0,
           coin_discount: money(0),
           wallet: money(10000),
+          coupon: money(0),
           online: money(22800),
           paid: money(32800),
         },
@@ -155,6 +169,7 @@ describe("Receipt", () => {
           coins_used: 100,
           coin_discount: money(1000),
           wallet: money(31800),
+          coupon: money(0),
           online: money(0),
           paid: money(31800),
         },
@@ -176,6 +191,7 @@ describe("Receipt", () => {
           coins_used: 0,
           coin_discount: money(0),
           wallet: money(0),
+          coupon: money(0),
           online: money(32800),
           paid: money(32800),
         },
@@ -218,7 +234,7 @@ describe("Receipt", () => {
 
   it("lists the receipt and its credit note once a refund is issued", async () => {
     serve(
-      paidGroup,
+      cancelledGroup,
       order({
         status: "REFUNDED",
         tax_documents: [
@@ -226,13 +242,66 @@ describe("Receipt", () => {
           taxDocument({ id: "doc-2", kind: "CREDIT_NOTE", title: "Credit note", number: "CRN-2026-27-3" }),
         ],
       }),
+      refundSummary(processedRefund({ fulfilment_unit_id: "unit-1" })),
     );
     renderReceipt();
 
-    expect(await screen.findByText("Refunded")).toBeInTheDocument();
+    // The status line, and the refund card's own heading.
+    expect(await screen.findAllByText("Refund processed")).toHaveLength(2);
+    expect(screen.getByText("rfnd_Abc123")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy Refund ID" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Documents" })).toBeInTheDocument();
     expect(screen.getByText("CRN-2026-27-3")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download credit note CRN-2026-27-3" })).toBeInTheDocument();
+  });
+
+  it("shows a refund on its way instead of Paid, with the fee that was kept", async () => {
+    serve(
+      cancelledGroup,
+      order({ status: "REFUNDING" }),
+      refundSummary(refundDetail({ fulfilment_unit_id: "unit-1" })),
+    );
+    renderReceipt();
+
+    expect(await screen.findByText("Usually takes 5–7 working days.")).toBeInTheDocument();
+    expect(screen.queryByText("Paid")).not.toBeInTheDocument();
+    expect(screen.getByText("₹229")).toBeInTheDocument();
+    expect(screen.getByText("₹99")).toBeInTheDocument();
+  });
+
+  it("lists the coupon in how you paid, on a scheduled booking only", async () => {
+    const withCoupon = order({
+      payment_split: {
+        coins_used: 0,
+        coin_discount: money(0),
+        wallet: money(0),
+        coupon: money(5000),
+        online: money(27800),
+        paid: money(27800),
+      },
+    });
+    serve(paidGroup, withCoupon);
+    const scheduled = renderReceipt();
+    expect(await screen.findByText("Coupon discount")).toBeInTheDocument();
+    scheduled.unmount();
+    queryClient.clear();
+
+    serve({ ...paidGroup, booking_mode: "INSTANT" }, withCoupon);
+    renderReceipt();
+    expect(await screen.findByText("Total paid")).toBeInTheDocument();
+    expect(screen.queryByText("Coupon discount")).not.toBeInTheDocument();
+  });
+
+  it("shows the refund of a payment that arrived after the booking closed", async () => {
+    serve(group({ id: "group-999", status: "EXPIRED", order_id: null }), null, {
+      ...refundSummary(noRefundDue("fu-1")),
+      status: "IN_PROGRESS",
+      unassigned: refundDetail({ fulfilment_unit_id: null, kept: money(0), kept_reason: null }),
+    });
+    renderReceipt("group-999");
+
+    expect(await screen.findByRole("heading", { name: "Your refund" })).toBeInTheDocument();
+    expect(screen.queryByText(/You have not been charged/)).not.toBeInTheDocument();
   });
 
   it("offers Download only where the browser cannot share files", async () => {

@@ -210,6 +210,7 @@ def test_every_registered_template_renders_from_its_documented_context() -> None
         "deposit_amount": "₹1,000",
         "amount_asked": "₹1,200",
         "refund_amount": "₹400",
+        "refund_details": "₹400 has been added to your V Solve Hub wallet.",
         "deducted_amount": "₹800",
         "quote_amount": "750",
         # V Coins (`apps.loyalty.services.notifications.notify_coins_ready`).

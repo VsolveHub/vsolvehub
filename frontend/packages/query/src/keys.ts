@@ -160,6 +160,12 @@ export const queryKeys = {
      */
     groups: () => [...queryKeys.booking.all, "groups"] as const,
     group: (groupId: string) => [...queryKeys.booking.groups(), groupId] as const,
+    /**
+     * Where the booking's refunds are (contract 1.164.0). Under the group, so whatever refreshes
+     * the booking refreshes this. The signature is the state of its visits.
+     */
+    refundSummary: (groupId: string, signature: string) =>
+      [...queryKeys.booking.group(groupId), "refund-summary", signature] as const,
 
     /**
      * One unit's post-payment visit — arrival through completion (contract 1.16.0).

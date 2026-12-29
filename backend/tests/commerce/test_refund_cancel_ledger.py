@@ -206,6 +206,10 @@ def test_full_rental_refund_cancels_booking_and_releases_asset_reservation() -> 
         title="T5 Drill",
         daily_rate_paise=50000,
         deposit_paise=100000,
+        image_urls=["https://storage.vsolve.in/drill.jpg"],
+        pickup_address_line="Plot 1",
+        pickup_city="Hyderabad",
+        pickup_pincode="500072",
     )
     submit_asset(asset=asset, partner=partner)
     moderate_asset(asset=asset, actor=owner, action="APPROVE", reason="ok")

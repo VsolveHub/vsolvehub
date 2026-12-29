@@ -285,6 +285,7 @@ def financial_holds(requirement: CustomerRequirement) -> list[FinancialHold]:
             payment_attempt_id__in=attempt_ids,
             status__in=(
                 Refund.Status.REQUESTED,
+                Refund.Status.SUBMITTED,
                 Refund.Status.PROCESSING,
                 Refund.Status.FAILED,
                 Refund.Status.UNDER_REVIEW,

@@ -1,6 +1,7 @@
 "use client";
 
-import { buttonStyles } from "@vsolve/ui";
+import { groupPaymentBadge, tracksRefunds, visitPaymentBadge, type RefundBadge } from "@vsolve/query";
+import { Badge, buttonStyles } from "@vsolve/ui";
 import { CalendarClock, ChevronRight, Clock } from "lucide-react";
 import Link from "next/link";
 
@@ -8,6 +9,7 @@ import { formatServiceDuration } from "@/features/checkout/view/duration";
 import { Money } from "@/features/checkout/view/money";
 import { useVisit, type Visit, type VisitStatus } from "@/features/visit/queries";
 import { CoinsRewardRow } from "@/features/coins/view/coins-reward-row";
+import { useBookingRefunds } from "@/features/payment/refund-queries";
 import { VisitActions } from "@/features/visit/view/visit-actions";
 import { bookingVisitHref } from "@/lib/routes";
 
@@ -187,6 +189,24 @@ export function MultiVisitOverviewCard({
   );
 }
 
+/** "Paid", or where the refund is. Nothing while a cancelled visit's refund is still being read. */
+function PaymentBadge({ badge }: { badge: RefundBadge | null }) {
+  if (badge === null) return null;
+  if (badge.label !== "Paid") return <Badge tone={badge.tone}>{badge.label}</Badge>;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200">
+      ✓ Paid
+    </span>
+  );
+}
+
+/** A cancelled visit can carry a fee, so a scheduled booking does not promise all of it back. */
+function refundPromise(group: BookingGroup | null): string {
+  return tracksRefunds(group)
+    ? "If you cancel, your refund follows the cancellation policy"
+    : "100% money back guarantee on cancellation";
+}
+
 function PaymentLineRow({ line }: { line: FulfilmentUnit["lines"][number] }) {
   const baseLabel = linePresentationLabel(line);
   const cleanLabel = cleanServiceLabel(baseLabel, line.quantity);
@@ -223,13 +243,16 @@ function ReceiptLink({ groupId, orderId }: { groupId: string; orderId: string | 
 /** Right-column payment summary for one paid visit. */
 export function PaidVisitPaymentCard({
   unit,
+  group,
   groupId,
   orderId,
 }: {
   unit: FulfilmentUnit;
+  group: BookingGroup | null;
   groupId: string;
   orderId: string | null;
 }) {
+  const badge = visitPaymentBadge(unit, group, useBookingRefunds(group));
   const displayLines = unit.lines.filter(
     (line) => (line.amount?.amount_paise ?? 0) > 0 || line.kind === "SERVICE",
   );
@@ -240,11 +263,9 @@ export function PaidVisitPaymentCard({
           <h2 className="text-base font-bold text-navy-900">
             Payment summary
           </h2>
-          <p className="text-xs text-text-secondary mt-0.5">Paid in full</p>
+          {badge?.label === "Paid" ? <p className="text-xs text-text-secondary mt-0.5">Paid in full</p> : null}
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200">
-          ✓ Paid
-        </span>
+        <PaymentBadge badge={badge} />
       </div>
       <ul className="space-y-2 text-sm">
         {displayLines.map((line) => (
@@ -265,7 +286,7 @@ export function PaidVisitPaymentCard({
         </div>
         <div className="flex items-center gap-2">
           <span className="text-emerald-600 font-bold">🛡️</span>
-          <span>100% money back guarantee on cancellation</span>
+          <span>{refundPromise(group)}</span>
         </div>
       </div>
     </aside>
@@ -276,6 +297,8 @@ export function PaidVisitPaymentCard({
 export function PaidGroupPaymentCard({ group }: { group: BookingGroup }) {
   const currency = group.units[0]?.total.currency ?? "INR";
   const totalPaise = group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0);
+  const refunds = useBookingRefunds(group);
+  const badge = groupPaymentBadge(group, refunds);
 
   return (
     <aside className="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-sm space-y-5 max-h-[calc(100vh-7rem)] overflow-y-auto">
@@ -285,12 +308,11 @@ export function PaidGroupPaymentCard({ group }: { group: BookingGroup }) {
             Payment summary
           </h2>
           <p className="text-xs text-text-secondary mt-0.5">
-            {group.units.length} {group.units.length === 1 ? "visit" : "visits"} · Paid in full
+            {group.units.length} {group.units.length === 1 ? "visit" : "visits"}
+            {badge?.label === "Paid" ? " · Paid in full" : null}
           </p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200">
-          ✓ Paid
-        </span>
+        <PaymentBadge badge={badge} />
       </div>
 
       <div className="space-y-3">
@@ -306,9 +328,13 @@ export function PaidGroupPaymentCard({ group }: { group: BookingGroup }) {
             >
               <div className="flex items-center justify-between font-semibold text-text border-b border-line/40 pb-1.5">
                 <span className="text-action font-bold">Visit {index + 1}</span>
-                <span className="text-[11px] text-text-secondary font-normal">
-                  {unit.arrival_window_minutes} min window
-                </span>
+                {badge === null ? (
+                  <PaymentBadge badge={visitPaymentBadge(unit, group, refunds)} />
+                ) : (
+                  <span className="text-[11px] text-text-secondary font-normal">
+                    {unit.arrival_window_minutes} min window
+                  </span>
+                )}
               </div>
               <ul className="space-y-1.5 text-text">
                 {displayLines.map((line) => (
@@ -349,7 +375,7 @@ export function PaidGroupPaymentCard({ group }: { group: BookingGroup }) {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-emerald-600 font-bold">🛡️</span>
-          <span>100% money back guarantee on cancellation</span>
+          <span>{refundPromise(group)}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-emerald-600 font-bold">💬</span>

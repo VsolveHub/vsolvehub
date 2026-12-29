@@ -10,6 +10,15 @@ from uuid import UUID
 from apps.foundation.models import OutboxEvent
 from apps.foundation.tasks import register_outbox_handler
 from apps.fulfilment.replacement import attempt_booking_replacement
+from apps.fulfilment.visit_notices import notify_customer_refund_processed
+
+
+@register_outbox_handler(event_type="refund.completed")
+def handle_refund_completed(event: OutboxEvent) -> None:
+    refund_id = event.payload.get("refund_id")
+    if not isinstance(refund_id, str) or UUID(refund_id) != event.aggregate_id:
+        raise ValueError("refund.completed requires the refund_id of its aggregate.")
+    notify_customer_refund_processed(refund_id=UUID(refund_id))
 
 
 @register_outbox_handler(event_type="booking.replacement_requested")

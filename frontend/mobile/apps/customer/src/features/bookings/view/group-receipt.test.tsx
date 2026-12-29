@@ -2,6 +2,7 @@ import type { Schemas } from "@vsolve/api-client";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 
+import { processedRefund, refundDetail, refundSummary, tracking } from "@/features/payment/refund-fixtures";
 import { sharePdf } from "@/lib/pdf-document";
 
 import { group, money, unit, unitLine } from "../fixtures";
@@ -16,6 +17,7 @@ import { GroupReceipt } from "./group-receipt";
 let mockGroupQuery: Record<string, unknown> = {};
 let mockOrderQuery: Record<string, unknown> = {};
 const mockGet = jest.fn();
+let mockRefunds = tracking();
 
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
@@ -37,6 +39,7 @@ jest.mock("@/lib/pdf-document", () => {
   return { SharingUnavailableError, sharePdf: jest.fn(() => Promise.resolve()) };
 });
 
+jest.mock("@/features/payment/refund-queries", () => ({ useBookingRefunds: () => mockRefunds }));
 jest.mock("../queries", () => ({
   ...jest.requireActual("../queries"),
   useBookingGroup: () => mockGroupQuery,
@@ -111,7 +114,14 @@ function showing(groupBody: Schemas["BookingGroup"], orderBody: Schemas["Order"]
   return render(<GroupReceipt groupId={groupBody.id} />);
 }
 
+const cancelledGroup = group({
+  ...paidGroup,
+  status: "CANCELLED",
+  units: paidGroup.units.map((item) => ({ ...item, status: "CANCELLED", booking_status: "CANCELLED" })),
+});
+
 beforeEach(() => {
+  mockRefunds = tracking();
   mockGet.mockReset();
   mockGet.mockResolvedValue({ data: new ArrayBuffer(8), error: undefined });
   jest.mocked(sharePdf).mockReset();
@@ -183,9 +193,36 @@ test("says so when the PDF could not be prepared", async () => {
   expect(await view.findByText("The PDF could not be prepared. Try again.")).toBeTruthy();
 });
 
+test("shows a refund on its way instead of Paid, with the fee that was kept", async () => {
+  mockRefunds = tracking({ summary: refundSummary(refundDetail({ fulfilment_unit_id: "unit-1" })) });
+  const view = await showing(cancelledGroup, order({ status: "REFUNDING" }));
+
+  // The status line, and the refund card's own heading.
+  expect(view.getAllByText("Refund in progress")).toHaveLength(2);
+  expect(view.getByText("Usually takes 5–7 working days.")).toBeTruthy();
+  expect(view.queryByText("Paid")).toBeNull();
+  expect(view.getByText("₹229")).toBeTruthy();
+  expect(view.getByText("₹99")).toBeTruthy();
+});
+
+test("shows the refund of a payment that arrived after the booking closed", async () => {
+  mockRefunds = tracking({
+    summary: {
+      ...refundSummary(),
+      status: "IN_PROGRESS",
+      unassigned: refundDetail({ fulfilment_unit_id: null, kept: money(0), kept_reason: null }),
+    },
+  });
+  const view = await showing(group({ id: "group-999", status: "EXPIRED", order_id: null }), null);
+
+  expect(view.getByText("Refund in progress")).toBeTruthy();
+  expect(view.queryByText(/You have not been charged/)).toBeNull();
+});
+
 test("lists the receipt and its credit note once a refund is issued", async () => {
+  mockRefunds = tracking({ summary: refundSummary(processedRefund({ fulfilment_unit_id: "unit-1" })) });
   const view = await showing(
-    paidGroup,
+    cancelledGroup,
     order({
       status: "REFUNDED",
       tax_documents: [
@@ -195,7 +232,9 @@ test("lists the receipt and its credit note once a refund is issued", async () =
     }),
   );
 
-  expect(view.getByText("Refunded")).toBeTruthy();
+  expect(view.getAllByText("Refund processed")).toHaveLength(2);
+  await fireEvent.press(view.getByLabelText("Copy Refund ID"));
+  expect(Clipboard.setStringAsync).toHaveBeenCalledWith("rfnd_Abc123");
   expect(view.getByRole("header", { name: "Documents" })).toBeTruthy();
   expect(view.getByText("CRN-2026-27-3")).toBeTruthy();
 
@@ -235,6 +274,7 @@ test("shows the wallet money and the online payment behind the total", async () 
         coins_used: 0,
         coin_discount: money(0),
         wallet: money(10000),
+        coupon: money(0),
         online: money(22800),
         paid: money(32800),
       },
@@ -257,6 +297,7 @@ test("lists V Coins as a way of paying, not as a discount", async () => {
         coins_used: 100,
         coin_discount: money(1000),
         wallet: money(0),
+        coupon: money(0),
         online: money(31800),
         paid: money(31800),
       },

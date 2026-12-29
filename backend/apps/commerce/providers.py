@@ -2,7 +2,7 @@
 
 import hashlib
 import hmac
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Any, ClassVar, Protocol, cast
 
@@ -48,6 +48,13 @@ class ProviderRefund:
     amount_paise: int
     currency: str
     status: str
+    #: The local `Refund.id` we sent with the command. It finds a refund whose answer was lost.
+    receipt: str = field(default="", compare=False)
+
+
+#: Provider refund lists are read in pages of this size, up to this many pages.
+REFUND_PAGE_SIZE = 100
+REFUND_PAGE_LIMIT = 20
 
 
 class PaymentProvider(Protocol):
@@ -82,6 +89,10 @@ class PaymentProvider(Protocol):
     ) -> ProviderRefund: ...
 
     def fetch_refund(self, *, provider_refund_id: str) -> ProviderRefund: ...
+
+    def find_refunds_by_receipt(
+        self, *, provider_payment_id: str, receipt: str
+    ) -> tuple[ProviderRefund, ...]: ...
 
     def verify_webhook(self, *, body: bytes, signature: str) -> bool: ...
 
@@ -161,6 +172,7 @@ class FakePaymentProvider:
             amount_paise,
             "INR",
             "processed",
+            receipt,
         )
         self._refunds[provider_refund_id] = refund
         return refund
@@ -170,6 +182,15 @@ class FakePaymentProvider:
             return self._refunds[provider_refund_id]
         except KeyError as exc:
             raise PaymentProviderRejectedError("The fake refund does not exist.") from exc
+
+    def find_refunds_by_receipt(
+        self, *, provider_payment_id: str, receipt: str
+    ) -> tuple[ProviderRefund, ...]:
+        return tuple(
+            refund
+            for refund in self._refunds.values()
+            if refund.provider_payment_id == provider_payment_id and refund.receipt == receipt
+        )
 
     def verify_webhook(self, *, body: bytes, signature: str) -> bool:
         secret = settings.PAYMENT_WEBHOOK_SECRET
@@ -224,6 +245,8 @@ class RazorpayPaymentProvider:
         *,
         payload: dict[str, object] | None = None,
         query: dict[str, object] | None = None,
+        headers: dict[str, str] | None = None,
+        ambiguous_statuses: frozenset[int] = frozenset(),
     ) -> dict[str, object]:
         try:
             response = requests.request(
@@ -232,6 +255,7 @@ class RazorpayPaymentProvider:
                 auth=self._auth,
                 json=cast(Any, payload),
                 params=cast(Any, query),
+                headers=headers,
                 timeout=self._timeout,
             )
         except (requests.Timeout, requests.ConnectionError) as exc:
@@ -240,6 +264,8 @@ class RazorpayPaymentProvider:
             ) from exc
         if response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
             raise PaymentProviderAmbiguousError("Razorpay returned a temporary server error.")
+        if response.status_code in ambiguous_statuses:
+            raise PaymentProviderAmbiguousError("Razorpay did not say whether it acted.")
         if response.status_code >= HTTPStatus.BAD_REQUEST:
             raise PaymentProviderRejectedError("Razorpay rejected the payment command.")
         try:
@@ -368,24 +394,62 @@ class RazorpayPaymentProvider:
                 "receipt": receipt,
                 "notes": {"idempotency_key": idempotency_key},
             },
+            # https://razorpay.com/docs/api/refunds/normal-refunds-idempotent
+            headers={"X-Refund-Idempotency": idempotency_key},
+            # A timeout, a duplicate still in progress or a rate limit does not prove that no
+            # refund was created, and a refund wrongly read as refused would be sent again.
+            ambiguous_statuses=frozenset(
+                {HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.CONFLICT, HTTPStatus.TOO_MANY_REQUESTS}
+            ),
         )
+        return self._refund(data)
+
+    @classmethod
+    def _refund(cls, data: dict[str, object]) -> ProviderRefund:
+        """Read one refund entity. A refund we cannot read may still have been made."""
+        for key in ("id", "payment_id", "status"):
+            if not isinstance(data.get(key), str) or not data[key]:
+                raise PaymentProviderAmbiguousError(f"Razorpay omitted a valid refund {key}.")
         return ProviderRefund(
             provider_refund_id=str(data["id"]),
             provider_payment_id=str(data["payment_id"]),
-            amount_paise=self._integer(data, "amount"),
+            amount_paise=cls._integer(data, "amount"),
             currency=str(data.get("currency") or "INR"),
             status=str(data["status"]),
+            receipt=str(data.get("receipt") or ""),
         )
 
     def fetch_refund(self, *, provider_refund_id: str) -> ProviderRefund:
-        data = self._request("GET", f"/refunds/{provider_refund_id}")
-        return ProviderRefund(
-            provider_refund_id=str(data["id"]),
-            provider_payment_id=str(data["payment_id"]),
-            amount_paise=self._integer(data, "amount"),
-            currency=str(data.get("currency") or "INR"),
-            status=str(data["status"]),
-        )
+        return self._refund(self._request("GET", f"/refunds/{provider_refund_id}"))
+
+    def find_refunds_by_receipt(
+        self, *, provider_payment_id: str, receipt: str
+    ) -> tuple[ProviderRefund, ...]:
+        """Every refund of this payment that carries our receipt, read page by page.
+
+        A payment with more refunds than the page limit is ambiguous, never "not found".
+        """
+        # Keyed by id: a refund made while we page can push one we have read onto the next page.
+        found: dict[str, ProviderRefund] = {}
+        for page in range(REFUND_PAGE_LIMIT):
+            data = self._request(
+                "GET",
+                f"/payments/{provider_payment_id}/refunds",
+                query={"count": REFUND_PAGE_SIZE, "skip": page * REFUND_PAGE_SIZE},
+            )
+            items = data.get("items")
+            if not isinstance(items, list):
+                raise PaymentProviderAmbiguousError("Razorpay returned an invalid refund list.")
+            for item in items:
+                if not isinstance(item, dict):
+                    raise PaymentProviderAmbiguousError("Razorpay returned an invalid refund item.")
+                entity = cast(dict[str, object], item)
+                if str(entity.get("receipt") or "") == receipt:
+                    refund = self._refund(entity)
+                    found[refund.provider_refund_id] = refund
+            if len(items) < REFUND_PAGE_SIZE:
+                return tuple(found.values())
+        raise PaymentProviderAmbiguousError("This payment has too many refunds to search.")
 
     def verify_webhook(self, *, body: bytes, signature: str) -> bool:
         return verify_razorpay_webhook(body=body, signature=signature)

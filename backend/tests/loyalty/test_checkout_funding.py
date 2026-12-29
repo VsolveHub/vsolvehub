@@ -92,7 +92,6 @@ def test_checkout_reserves_wallet_and_coins_and_charges_the_remainder(
 
 
 def test_refund_restores_the_wallet_share_and_the_coins(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     _client, customer, checkout, group = _payment_ready_group()
     # After the fixture: its slot hold is created by an outbox event.
     monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
@@ -342,6 +341,7 @@ def test_receipt_shows_wallet_coins_and_online_amounts(monkeypatch: pytest.Monke
     assert split["coins_used"] == 50
     assert {key: split[key]["amount_paise"] for key in split if key != "coins_used"} == {
         "coin_discount": 500,
+        "coupon": 0,
         "wallet": 1500,
         "online": online,
         "paid": online + 1500,

@@ -1,6 +1,7 @@
 """A7 deposit release/dispute must gateway-refund residual (not rental fee)."""
 
 from datetime import timedelta
+from typing import Any
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -32,6 +33,14 @@ from apps.rental.services import (
 )
 
 User = get_user_model()
+
+# A listing needs a photo and a full pickup address before it can be submitted.
+READY_TO_LIST: dict[str, Any] = {
+    "image_urls": ["https://storage.vsolve.in/camera.jpg"],
+    "pickup_address_line": "Plot 1",
+    "pickup_city": "Hyderabad",
+    "pickup_pincode": "500072",
+}
 
 
 @pytest.fixture
@@ -87,6 +96,7 @@ def _returned_paid_booking(world, *, deposit_paise: int = 50000, daily_rate_pais
         deposit_paise=deposit_paise,
         quantity_available=1,
         location_text="",
+        **READY_TO_LIST,
     )
     submit_asset(asset=asset, partner=world["partner"])
     moderate_asset(asset=asset, actor=world["owner"], action="APPROVE", reason="ok")
@@ -255,6 +265,7 @@ def test_release_without_payment_attempt_still_releases(rental_world):
         title="Demo Hold Cam",
         daily_rate_paise=20000,
         deposit_paise=30000,
+        **READY_TO_LIST,
     )
     submit_asset(asset=asset, partner=rental_world["partner"])
     moderate_asset(asset=asset, actor=rental_world["owner"], action="APPROVE", reason="ok")

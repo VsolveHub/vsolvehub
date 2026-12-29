@@ -479,6 +479,9 @@ class Refund(models.Model):
         default=PaymentAttempt.ReconciliationState.PENDING,
     )
     failure_code = models.SlugField(max_length=80, blank=True)
+    #: Whether the Customer is told when this refund is processed. False on every refund made
+    #: before that notice existed, so finishing or repairing an old one never sends a late message.
+    notifies_on_completion = models.BooleanField(default=True, db_default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)

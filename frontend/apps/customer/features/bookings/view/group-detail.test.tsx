@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { noRefundDue, refundDetail, refundSummary, tracking } from "@/features/payment/refund-fixtures";
+
 import { group, refusal, unit, unitLine } from "../fixtures";
 
 /**
@@ -24,6 +26,10 @@ import { group, refusal, unit, unitLine } from "../fixtures";
 const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() };
 
 vi.mock("@/lib/api/browser", () => ({ getApiClient: () => client }));
+
+// The refund read has its own tests (`@vsolve/query`); here only what the page does with it.
+let refunds = tracking();
+vi.mock("@/features/payment/refund-queries", () => ({ useBookingRefunds: () => refunds }));
 
 const { BookingGroupDetail } = await import("./group-detail");
 
@@ -64,6 +70,7 @@ function renderDetail() {
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  refunds = tracking();
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -383,6 +390,8 @@ describe("cancelling", () => {
 
   it("offers no cancellation once the booking is finished", async () => {
     client.GET.mockResolvedValue(ok(group({ status: "CANCELLED", recovery_action: "NONE" })));
+    // The page says nothing was charged only once the server has confirmed no refund is due.
+    refunds = tracking({ summary: refundSummary(noRefundDue("fu-1")) });
 
     renderDetail();
     await screen.findByText(/this booking was cancelled/i);
@@ -810,6 +819,73 @@ describe("paid booking presentation", () => {
     expect(screen.queryByRole("link", { name: /track this visit/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Suggestions for you" })).not.toBeInTheDocument();
     expect(screen.queryByText("Can I reschedule this visit?")).not.toBeInTheDocument();
+  });
+});
+
+describe("the refund of a cancelled booking", () => {
+  const cancelled = (id: string) =>
+    unit({ id, status: "CANCELLED", booking_id: `booking-${id}`, booking_status: "CANCELLED" });
+  const booked = (id: string) =>
+    unit({ id, status: "BOOKED", booking_id: `booking-${id}`, booking_status: "CONFIRMED" });
+
+  function serve(booking: ReturnType<typeof group>) {
+    client.GET.mockImplementation((path: string) =>
+      Promise.resolve(path === "/api/v1/booking-groups/{group_id}/" ? ok(booking) : refusal("not_found", 404)),
+    );
+  }
+
+  it("shows the refund by itself, and Paid is gone", async () => {
+    serve(group({ status: "CANCELLED", recovery_action: "NONE", order_id: "order-1", units: [cancelled("fu-1")] }));
+    refunds = tracking({ summary: refundSummary(refundDetail()) });
+
+    renderDetail();
+
+    const card = await screen.findByRole("region", { name: "Refund" });
+    expect(within(card).getByText("Refund in progress")).toBeInTheDocument();
+    expect(within(card).getByText("Usually takes 5–7 working days.")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+    expect(screen.queryByText("✓ Paid")).not.toBeInTheDocument();
+  });
+
+  it("does not say Paid while the refund is still being read", async () => {
+    serve(group({ status: "CANCELLED", recovery_action: "NONE", order_id: "order-1", units: [cancelled("fu-1")] }));
+    refunds = tracking({ isPending: true });
+
+    renderDetail();
+
+    expect(await screen.findByRole("heading", { name: "Booking cancelled" })).toBeInTheDocument();
+    expect(screen.queryByText("✓ Paid")).not.toBeInTheDocument();
+  });
+
+  it("offers a retry when the refund cannot be read", async () => {
+    serve(group({ status: "CANCELLED", recovery_action: "NONE", order_id: "order-1", units: [cancelled("fu-1")] }));
+    const refetch = vi.fn(() => Promise.resolve());
+    refunds = tracking({ isError: true, refetch });
+
+    renderDetail();
+
+    expect(await screen.findByText("We could not load your refund details")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("names the cancelled visit and leaves the other one Paid", async () => {
+    serve(
+      group({
+        status: "BOOKED",
+        recovery_action: "NONE",
+        order_id: "order-1",
+        units: [cancelled("fu-1"), booked("fu-2")],
+      }),
+    );
+    refunds = tracking({ summary: refundSummary(refundDetail(), noRefundDue("fu-2")) });
+
+    renderDetail();
+
+    const card = await screen.findByRole("region", { name: "Refund" });
+    expect(within(card).getByText(/^Visit 1 · /)).toBeInTheDocument();
+    expect(within(card).queryByText(/^Visit 2 · /)).not.toBeInTheDocument();
+    expect(screen.getAllByText("✓ Paid")).toHaveLength(1);
   });
 });
 

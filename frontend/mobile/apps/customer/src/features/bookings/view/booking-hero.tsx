@@ -1,4 +1,4 @@
-import { useServerCountdown } from "@vsolve/query/native";
+import { tracksRefunds, useServerCountdown } from "@vsolve/query/native";
 import { COLOR_TOKENS, Text, cn } from "@vsolve/mobile-ui";
 import { Link } from "expo-router";
 import LottieView from "lottie-react-native";
@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { useCart } from "@/features/checkout/queries";
+import { useBookingRefunds } from "@/features/payment/refund-queries";
 import { useVisit } from "@/features/visit/queries";
 import { VISIT_STATUS_DESCRIPTIONS } from "@/features/visit/view/visit-status";
 import { bookingVisitHref } from "@/lib/routes";
@@ -302,10 +303,14 @@ function ClosedHero({ group, status }: { group: BookingGroup; status: "CANCELLED
   ) : (
     <HeroAction href="/catalog" label="Browse services" />
   );
+  // "Nothing has been charged" is false when a payment arrived after the booking closed.
+  const refunds = useBookingRefunds(group);
+  const isUncharged =
+    !isPaid && (!tracksRefunds(group) || (refunds.summary !== undefined && refunds.summary.unassigned === null));
 
   return (
     <HeroFrame tone="neutral" icon={(color) => <X size={22} color={color} />} title={CLOSED_TITLES[status]} action={action}>
-      {isPaid ? null : <Body>{GROUP_STATUS_MEANING[status]}</Body>}
+      {isUncharged ? <Body>{GROUP_STATUS_MEANING[status]}</Body> : null}
     </HeroFrame>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useServerCountdown } from "@vsolve/query";
+import { tracksRefunds, useServerCountdown } from "@vsolve/query";
 import { buttonStyles, cn } from "@vsolve/ui";
 import { CalendarClock, CheckCircle2, MapPin, RotateCcw, SearchCheck, Wrench, X } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -8,6 +8,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { useCart } from "@/features/checkout/queries";
+import { useBookingRefunds } from "@/features/payment/refund-queries";
 import { useVisit } from "@/features/visit/queries";
 import { VISIT_STATUS_DESCRIPTIONS } from "@/features/visit/view/visit-status";
 import { bookingVisitHref } from "@/lib/routes";
@@ -325,10 +326,14 @@ function ClosedHero({
   ) : (
     <HeroAction href="/catalog" label="Browse services" />
   );
+  // "Nothing has been charged" is false when a payment arrived after the booking closed.
+  const refunds = useBookingRefunds(group);
+  const isUncharged =
+    !isPaid && (!tracksRefunds(group) || (refunds.summary !== undefined && refunds.summary.unassigned === null));
 
   return (
     <HeroFrame tone="neutral" icon={<X className="size-6" />} title={CLOSED_TITLES[status]} action={action}>
-      {isPaid ? null : <Body>{GROUP_STATUS_MEANING[status]}</Body>}
+      {isUncharged ? <Body>{GROUP_STATUS_MEANING[status]}</Body> : null}
     </HeroFrame>
   );
 }

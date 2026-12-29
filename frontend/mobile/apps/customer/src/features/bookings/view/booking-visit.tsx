@@ -1,9 +1,11 @@
 // Ported from frontend/apps/customer/features/bookings/view/booking-visit-screen.tsx
 import { AppHeader, Screen } from "@vsolve/mobile-ui";
+import { tracksRefunds } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 
 import { useBookingGroup } from "@/features/bookings/queries";
+import { useBookingRefunds } from "@/features/payment/refund-queries";
 import { canRespondToCompletion, useVisit } from "@/features/visit/queries";
 import { VisitPanel } from "@/features/visit/view/visit-panel";
 import { VisitStatusBadge, isVisitLate } from "@/features/visit/view/visit-status";
@@ -12,11 +14,16 @@ export function BookingVisit({ groupId, bookingId }: { groupId: string; bookingI
   const router = useRouter();
   const groupQuery = useBookingGroup(groupId);
   const visitQuery = useVisit(bookingId);
+  const refunds = useBookingRefunds(groupQuery.data);
   const [refreshing, setRefreshing] = useState(false);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([groupQuery.refetch(), visitQuery.refetch()]);
+    await Promise.all([
+      groupQuery.refetch(),
+      visitQuery.refetch(),
+      ...(tracksRefunds(groupQuery.data) ? [refunds.refetch()] : []),
+    ]);
     setRefreshing(false);
   };
 

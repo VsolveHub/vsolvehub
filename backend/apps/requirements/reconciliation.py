@@ -58,6 +58,13 @@ M2_FEE_PURPOSES = (
     PaymentAttempt.Purpose.M2_VISIT_PLAN,
 )
 
+#: Asked for, not confirmed. `SUBMITTED` is the moment between our claim and the answer.
+REFUND_ON_ITS_WAY = (
+    Refund.Status.REQUESTED,
+    Refund.Status.SUBMITTED,
+    Refund.Status.PROCESSING,
+)
+
 
 @dataclass(frozen=True, slots=True)
 class Mismatch:
@@ -268,7 +275,7 @@ def refunds_awaiting_provider(*, older_than: datetime | None = None) -> list[uui
     return list(
         Refund.objects.filter(
             payment_attempt__purpose__in=M2_FEE_PURPOSES,
-            status__in=(Refund.Status.REQUESTED, Refund.Status.PROCESSING),
+            status__in=REFUND_ON_ITS_WAY,
             created_at__lt=cutoff,
         ).values_list("id", flat=True)
     )
@@ -439,7 +446,7 @@ def _booking_fee_mismatches(fees: list[Any] | None = None) -> list[Mismatch]:
             refunded = _succeeded_refund_paise(attempt.id)
             pending = Refund.objects.filter(
                 payment_attempt=attempt,
-                status__in=(Refund.Status.REQUESTED, Refund.Status.PROCESSING),
+                status__in=REFUND_ON_ITS_WAY,
             ).exists()
             if refunded != fee.amount_paise and not pending:
                 found.append(
@@ -487,7 +494,7 @@ def _unlock_mismatches(unlocks: list[Any] | None = None) -> list[Mismatch]:
             refunded = _succeeded_refund_paise(attempt.id)
             pending = Refund.objects.filter(
                 payment_attempt=attempt,
-                status__in=(Refund.Status.REQUESTED, Refund.Status.PROCESSING),
+                status__in=REFUND_ON_ITS_WAY,
             ).exists()
             if refunded != unlock.price_paise and not pending:
                 found.append(

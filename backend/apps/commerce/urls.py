@@ -3,6 +3,7 @@ from django.urls import path
 from apps.commerce import home_money
 from apps.commerce.financial_alerts import FinancialAlertListView, FinancialAlertResolveView
 from apps.commerce.views import (
+    BookingGroupRefundSummaryView,
     CheckoutPaymentView,
     FinanceRefundCollectionView,
     FinanceRefundReconcileView,
@@ -49,6 +50,7 @@ urlpatterns = [
     path("finance/refunds/", FinanceRefundCollectionView.as_view()),
     path("finance/refunds/<uuid:refund_id>/reconcile/", FinanceRefundReconcileView.as_view()),
     path("refunds/<uuid:refund_id>/", RefundDetailView.as_view()),
+    path("booking-groups/<uuid:group_id>/refund-summary/", BookingGroupRefundSummaryView.as_view()),
     path("orders/<uuid:order_id>/", OrderDetailView.as_view()),
     path("tax-documents/<uuid:document_id>/", TaxDocumentDetailView.as_view()),
     path(
