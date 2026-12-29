@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.164.0)
- * Checksum: 8aa8d16d9c66767a
+ * Source:   contracts/openapi/v1.yaml (version 1.165.0)
+ * Checksum: e5176f73d40b54dc
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -12629,6 +12629,7 @@ export interface components {
             readonly checkout_version: number | null;
             /** Format: uuid */
             readonly order_id: string | null;
+            readonly service_address: components["schemas"]["CustomerServiceAddress"];
             readonly units: components["schemas"]["FulfilmentUnit"][];
             /** Format: date-time */
             readonly created_at: string;
@@ -14745,6 +14746,21 @@ export interface components {
             readonly slots: components["schemas"]["VisitPlanShare"][];
             /** Format: date-time */
             readonly server_now: string;
+        };
+        /**
+         * @description Where a booking is for, shown back to the Customer who booked it.
+         *
+         *     No coordinates: the Customer needs to recognise the place, not route to it.
+         */
+        CustomerServiceAddress: {
+            readonly label: string;
+            readonly line1: string;
+            readonly line2: string;
+            readonly landmark: string;
+            readonly locality: string;
+            readonly city: string;
+            readonly state: string;
+            readonly postal_code: string;
         };
         /** @description `accept` and `switch-to-pickup` start the payment, so they take a coupon and V Coins. */
         CustomerTransportActionRequest: {
@@ -17172,6 +17188,8 @@ export interface components {
             readonly expires_at: string;
             /** Format: date-time */
             readonly undo_deadline: string | null;
+            /** Format: date-time */
+            readonly payment_due_at: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */

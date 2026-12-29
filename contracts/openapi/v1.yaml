@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.164.0
+  version: 1.165.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -30049,6 +30049,10 @@ components:
           format: uuid
           nullable: true
           readOnly: true
+        service_address:
+          allOf:
+          - $ref: '#/components/schemas/CustomerServiceAddress'
+          readOnly: true
         units:
           type: array
           items:
@@ -30074,6 +30078,7 @@ components:
       - order_id
       - recovery_action
       - server_now
+      - service_address
       - status
       - units
       - updated_at
@@ -35357,6 +35362,46 @@ components:
       required:
       - server_now
       - slots
+    CustomerServiceAddress:
+      type: object
+      description: |-
+        Where a booking is for, shown back to the Customer who booked it.
+
+        No coordinates: the Customer needs to recognise the place, not route to it.
+      properties:
+        label:
+          type: string
+          readOnly: true
+        line1:
+          type: string
+          readOnly: true
+        line2:
+          type: string
+          readOnly: true
+        landmark:
+          type: string
+          readOnly: true
+        locality:
+          type: string
+          readOnly: true
+        city:
+          type: string
+          readOnly: true
+        state:
+          type: string
+          readOnly: true
+        postal_code:
+          type: string
+          readOnly: true
+      required:
+      - city
+      - label
+      - landmark
+      - line1
+      - line2
+      - locality
+      - postal_code
+      - state
     CustomerTransportActionRequest:
       type: object
       description: '`accept` and `switch-to-pickup` start the payment, so they take
@@ -41227,6 +41272,11 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        payment_due_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -41247,6 +41297,7 @@ components:
       - expires_at
       - fulfilment_unit_id
       - id
+      - payment_due_at
       - requirements
       - server_now
       - service_lines

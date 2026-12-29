@@ -15,14 +15,18 @@ from datetime import timedelta
 from http import HTTPStatus
 
 import pytest
+from django.core.management import call_command
 from django.utils import timezone
+from freezegun import freeze_time
 from rest_framework.test import APIClient
 
 from apps.assignments.group_services import accept_unit_offer, reconcile_group_dispatch
 from apps.assignments.models import PartnerOffer
+from apps.assignments.serializers import OfferSerializer
 from apps.carts.models import BookingGroup, CheckoutSession
 from apps.commerce.models import Booking
 from apps.identity.models import User
+from tests.assignments.same_day_offers import FROZEN_NOW, online_partner, same_day_offer
 from tests.assignments.test_group_dispatch import _checkout, _quote
 from tests.carts.test_fulfilment_planning import (
     _add_item,
@@ -191,3 +195,43 @@ def test_an_unbooked_unit_publishes_a_null_booking_id_rather_than_inventing_one(
     assert response.status_code == HTTPStatus.OK
     for unit in response.json()["units"]:
         assert unit["booking_id"] is None
+
+
+def test_the_group_says_where_it_is_for_without_coordinates() -> None:
+    client, checkout = _confirmed_group(suffix="68", key_prefix="entry-address")
+    group = BookingGroup.objects.select_related("address").get(id=checkout["booking_group"]["id"])
+
+    body = client.get(f"/api/v1/booking-groups/{group.id}/").json()
+
+    assert body["service_address"] == {
+        field: getattr(group.address, field)
+        for field in (
+            "label",
+            "line1",
+            "line2",
+            "landmark",
+            "locality",
+            "city",
+            "state",
+            "postal_code",
+        )
+    }
+
+
+@freeze_time(FROZEN_NOW)
+def test_an_accepted_offer_says_until_when_it_waits_for_payment() -> None:
+    call_command("seed_technician_catalog")
+    online_partner(suffix="369", variant_slugs=("switch-socket-repair",))
+    offer = same_day_offer(phone="+919876500369", key="entry-due")
+    assert OfferSerializer(offer).data["payment_due_at"] is None
+
+    accept_unit_offer(offer_id=offer.id, partner=offer.partner)
+
+    offer = PartnerOffer.objects.get(id=offer.id)
+    assert offer.reservation is not None
+    due = OfferSerializer(offer).data["payment_due_at"]
+    assert due == offer.reservation.expires_at.isoformat()
+
+    offer.reservation.release()
+    offer = PartnerOffer.objects.get(id=offer.id)
+    assert OfferSerializer(offer).data["payment_due_at"] is None

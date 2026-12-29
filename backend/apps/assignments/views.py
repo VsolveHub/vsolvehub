@@ -148,7 +148,7 @@ class PartnerOfferListView(APIView):
                     | Q(responded_at__lt=timezone.now() - ACCEPTED_OFFER_INBOX_GRACE)
                 )
             )
-            .select_related("fulfilment_unit", "fulfilment_unit__booking")
+            .select_related("fulfilment_unit", "fulfilment_unit__booking", "reservation")
             .prefetch_related("fulfilment_unit__lines")
         )
         paginator = PartnerOfferCursorPagination()
@@ -164,7 +164,9 @@ def _offer_projection(offer_id: UUID) -> dict[str, Any]:
     dispatch to the next candidate, but that candidate's offer belongs to them.
     """
     offer = (
-        PartnerOffer.objects.select_related("fulfilment_unit", "fulfilment_unit__booking")
+        PartnerOffer.objects.select_related(
+            "fulfilment_unit", "fulfilment_unit__booking", "reservation"
+        )
         .prefetch_related("fulfilment_unit__lines")
         .get(id=offer_id)
     )

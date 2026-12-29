@@ -134,7 +134,7 @@ class BookingGroupCollectionView(APIView):
             # `checkout` and `order` are reverse one-to-ones read by the payment
             # entry fields (proposal 0011); without them the list costs two extra
             # queries per row.
-            .select_related("quote", "checkout", "order")
+            .select_related("quote", "checkout", "order", "address")
             .prefetch_related(
                 "units__lines",
                 "units__offers",
@@ -161,7 +161,7 @@ class BookingGroupDetailView(APIView):
     )
     def get(self, request: Request, group_id: UUID) -> Response:
         group = get_object_or_404(
-            BookingGroup.objects.select_related("checkout", "order").prefetch_related(
+            BookingGroup.objects.select_related("checkout", "order", "address").prefetch_related(
                 "units__lines",
                 "units__offers",
                 "units__reservations",

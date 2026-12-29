@@ -76,6 +76,7 @@ import {
 } from "./booking-format";
 import { VisitChip } from "./group-status";
 import { ProfessionalCard } from "./professional-card";
+import { ServiceAddress } from "./service-address";
 import { VisitStartCode } from "./visit-start-code";
 
 const ICON_INK = COLOR_TOKENS.textMuted;
@@ -173,6 +174,8 @@ function VisitCard({
           About {formatServiceDuration(unit.estimated_duration_minutes)} of work
         </InfoRow>
       </View>
+
+      <ServiceAddress address={group.service_address} />
 
       <ProfessionalRow unit={unit} isPaid={isPaid} />
 

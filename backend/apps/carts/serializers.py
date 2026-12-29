@@ -32,6 +32,7 @@ from apps.carts.services import (
 )
 from apps.catalog.serializers import ServiceCardSerializer
 from apps.commerce.models import Booking
+from apps.locations.serializers import CustomerServiceAddressSerializer
 from apps.partners.models import PartnerProfile
 from apps.pricing.selectors import current_task_rate
 from common.serializers import MoneySerializer
@@ -1074,6 +1075,8 @@ class FulfilmentUnitSerializer(serializers.ModelSerializer[FulfilmentUnit]):
 
 class BookingGroupSerializer(serializers.ModelSerializer[BookingGroup]):
     units = FulfilmentUnitSerializer(many=True, read_only=True)
+    #: Where the visits are. Only ever served to the Customer who booked.
+    service_address = CustomerServiceAddressSerializer(source="address", read_only=True)
     server_now = serializers.SerializerMethodField()
     recovery_action = serializers.SerializerMethodField()
     next_transition_at = serializers.SerializerMethodField()
@@ -1096,6 +1099,7 @@ class BookingGroupSerializer(serializers.ModelSerializer[BookingGroup]):
             "checkout_id",
             "checkout_version",
             "order_id",
+            "service_address",
             "units",
             "created_at",
             "updated_at",

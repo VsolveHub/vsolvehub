@@ -35,6 +35,7 @@ export function offer(overrides: Partial<Schemas["Offer"]> = {}) {
     status: "OFFERED",
     expires_at: "2026-08-03T09:05:00Z",
     undo_deadline: null,
+    payment_due_at: null,
     created_at: "2026-08-03T09:00:00Z",
     server_now: "2026-08-03T09:00:00Z",
     ...overrides,

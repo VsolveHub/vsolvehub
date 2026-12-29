@@ -1,5 +1,12 @@
 # API Contract Changelog
 
+## 1.165.0 - Service address on a booking, payment deadline on an accepted offer (29 December 2026)
+
+- **Added** `BookingGroup.service_address` (read only): `label`, `line1`, `line2`, `landmark`,
+  `locality`, `city`, `state`, `postal_code`. Served only to the Customer who booked. No coordinates.
+- **Added** `Offer.payment_due_at` (read only, nullable): until when a job the Partner accepted is
+  held for the Customer to pay. Null before accepting, once the job exists, and once it is released.
+
 ## 1.164.0 - Refund tracking for scheduled home bookings (29 December 2026)
 
 - **Added** `GET /booking-groups/{group_id}/refund-summary/` (the Customer who booked; 404 for

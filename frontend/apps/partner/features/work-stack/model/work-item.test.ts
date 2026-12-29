@@ -81,6 +81,7 @@ function directOffer(overrides: Partial<Offer> = {}): Offer {
     status: "OFFERED",
     expires_at: "2026-08-19T10:03:00Z",
     undo_deadline: null,
+    payment_due_at: null,
     created_at: "2026-08-19T09:58:00Z",
     server_now: NOW,
     ...overrides,

@@ -2,13 +2,14 @@
 import { describeError, queryKeys } from "@vsolve/query/native";
 import { Button, EmptyState, ErrorState, Skeleton, Text, useT, useToast } from "@vsolve/mobile-ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import { ScrollView, Vibration, View } from "react-native";
 
 import { cancelJobAlert } from "@/features/job-alerts/native";
 
 import {
+  isAwaitingPayment,
   isCursorContractFailure,
   isCursorInvalid,
   isIdempotencyInProgress,
@@ -22,6 +23,7 @@ import {
   type Offer,
   type OfferAction,
 } from "../queries";
+import { AcceptedOffer } from "./accepted-offer";
 import { OfferCard } from "./offer-card";
 
 export function describeOfferFailure(error: unknown): string | null {
@@ -99,6 +101,24 @@ function OfferRow({
     answerRef.current(alertAction);
   }, [focused, alertAction, offer.id, offer.status]);
 
+  // The customer paid while this screen showed the wait: open the job. Only while the Partner is
+  // looking at this screen, so a tab left open behind another never pulls them away.
+  const awaiting = isAwaitingPayment(offer);
+  const onThisScreen = usePathname().startsWith("/work/offers");
+  const wasAwaiting = useRef(false);
+  useEffect(() => {
+    if (awaiting) {
+      wasAwaiting.current = true;
+      return;
+    }
+    if (!wasAwaiting.current || !onThisScreen || offer.booking_id === null) return;
+    wasAwaiting.current = false;
+    Vibration.vibrate(60);
+    router.replace(`/work/jobs/${offer.booking_id}` as never);
+  }, [awaiting, onThisScreen, offer.booking_id, router]);
+
+  if (awaiting) return <AcceptedOffer offer={offer} />;
+
   return (
     <View className={focused ? "rounded-card border-2 border-action" : undefined}>
       <OfferCard
@@ -144,6 +164,8 @@ export function OfferInbox({
     ? [...loaded.filter((offer) => offer.id === focusOfferId), ...loaded.filter((offer) => offer.id !== focusOfferId)]
     : loaded;
   const listError = offersQuery.error;
+  // Nothing to answer here, only a job to wait on: the list's own chrome would be noise.
+  const onlyAwaiting = offers.length > 0 && offers.every(isAwaitingPayment);
   const focusMissing = focusOfferId !== null && !loaded.some((offer) => offer.id === focusOfferId);
 
   if (offersQuery.isError && offers.length === 0) {
@@ -170,13 +192,15 @@ export function OfferInbox({
 
   return (
     <ScrollView contentContainerClassName="gap-4 pb-8">
-      <Text className="text-xs text-text-muted">
-        {offersQuery.isFetching && !offersQuery.isFetchingNextPage
-          ? "Checking for new offers…"
-          : livePollPaused
-            ? "Live updates are paused while you look through older offers."
-            : "New offers appear here automatically."}
-      </Text>
+      {onlyAwaiting ? null : (
+        <Text className="text-xs text-text-muted">
+          {offersQuery.isFetching && !offersQuery.isFetchingNextPage
+            ? "Checking for new offers…"
+            : livePollPaused
+              ? "Live updates are paused while you look through older offers."
+              : "New offers appear here automatically."}
+        </Text>
+      )}
       {focusMissing && !offersQuery.isFetching ? (
         // The alert was for an offer that has already gone (timed out, or the customer cancelled).
         <Text accessibilityLiveRegion="polite" className="rounded-card bg-surface-sunken p-3 text-sm font-semibold text-text">
@@ -215,9 +239,11 @@ export function OfferInbox({
           {t("money.earnings.loadMore")}
         </Button>
       ) : null}
-      <Button variant="outline" disabled={offersQuery.isFetching} onPress={() => void offersQuery.refetch()}>
-        {t("screens.refresh")}
-      </Button>
+      {onlyAwaiting ? null : (
+        <Button variant="outline" disabled={offersQuery.isFetching} onPress={() => void offersQuery.refetch()}>
+          {t("screens.refresh")}
+        </Button>
+      )}
     </ScrollView>
   );
 }

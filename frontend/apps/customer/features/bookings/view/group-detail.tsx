@@ -63,6 +63,7 @@ import {
   PaidVisitPaymentCard,
   SingleVisitDetailCard,
 } from "./paid-visit-cards";
+import { ServiceAddress, type BookingServiceAddress } from "./service-address";
 
 /**
  * One Booking Group, in every state it can be in (redesigned with the app, owner decision
@@ -113,7 +114,17 @@ function Header({ title, subtitle }: { title: string; subtitle?: string }) {
 }
 
 /** A visit before payment: what, when, and whether someone is reserved yet. */
-function UnitCard({ unit, index, total }: { unit: FulfilmentUnit; index: number; total: number }) {
+function UnitCard({
+  unit,
+  index,
+  total,
+  address,
+}: {
+  unit: FulfilmentUnit;
+  index: number;
+  total: number;
+  address: BookingServiceAddress | undefined;
+}) {
   const services = serviceLinesOf(unit);
   const isReserved = unit.professional !== null || unit.status === "HELD" || unit.status === "PAYMENT_PENDING";
 
@@ -147,6 +158,8 @@ function UnitCard({ unit, index, total }: { unit: FulfilmentUnit; index: number;
           <span>About {formatServiceDuration(unit.estimated_duration_minutes)} of work</span>
         </p>
       </div>
+
+      <ServiceAddress address={address} />
 
       {isReserved ? (
         <div className="mt-3 flex items-start gap-2.5 border-t border-line/70 pt-3">
@@ -582,6 +595,7 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
               unit={group.units[0]}
               groupId={group.id}
               isPaid={isPaid}
+              address={group.service_address}
               groupReadAt={groupQuery.dataUpdatedAt}
             />
           ) : isMultiPaidVisit ? (
@@ -594,6 +608,7 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
                   total={group.units.length}
                   groupId={group.id}
                   isPaid={isPaid}
+                  address={group.service_address}
                   groupReadAt={groupQuery.dataUpdatedAt}
                 />
               ))}
@@ -601,7 +616,13 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
           ) : (
             <ul className="flex flex-col gap-3">
               {group.units.map((unit, index) => (
-                <UnitCard key={unit.id} unit={unit} index={index} total={group.units.length} />
+                <UnitCard
+                  key={unit.id}
+                  unit={unit}
+                  index={index}
+                  total={group.units.length}
+                  address={group.service_address}
+                />
               ))}
             </ul>
           )}

@@ -188,6 +188,27 @@ def site_address_payload(address: Address) -> dict[str, str]:
     }
 
 
+class CustomerServiceAddressSerializer(serializers.ModelSerializer[Address]):
+    """Where a booking is for, shown back to the Customer who booked it.
+
+    No coordinates: the Customer needs to recognise the place, not route to it.
+    """
+
+    class Meta:
+        model = Address
+        fields = (
+            "label",
+            "line1",
+            "line2",
+            "landmark",
+            "locality",
+            "city",
+            "state",
+            "postal_code",
+        )
+        read_only_fields = fields
+
+
 class ServiceabilityResponseSerializer(serializers.Serializer[dict[str, object]]):
     is_serviceable = serializers.BooleanField(read_only=True)
     reason_code = serializers.CharField(read_only=True, allow_null=True)

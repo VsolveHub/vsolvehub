@@ -75,8 +75,15 @@ const SETTLED_STATUSES: readonly OfferStatus[] = [
   "REVOKED",
 ];
 
+/** Accepted, and held for this Partner until the customer pays. There is no job to open yet. */
+export function isAwaitingPayment(offer: Offer): boolean {
+  // `!= null`: a server not yet updated sends no `payment_due_at`.
+  return offer.status === "COMMITTED" && offer.booking_id === null && offer.payment_due_at != null;
+}
+
+/** An offer awaiting payment still moves by itself: it becomes a job, or the hold ends. */
 export function isOfferSettled(offer: Offer): boolean {
-  return SETTLED_STATUSES.includes(offer.status);
+  return SETTLED_STATUSES.includes(offer.status) && !isAwaitingPayment(offer);
 }
 
 /**

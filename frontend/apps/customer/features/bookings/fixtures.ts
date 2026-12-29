@@ -65,6 +65,16 @@ export function group(overrides: Partial<Schemas["BookingGroup"]> = {}): Schemas
     checkout_id: "checkout-1",
     checkout_version: 1,
     order_id: null,
+    service_address: {
+      label: "Home",
+      line1: "Flat 402, Lotus Residency",
+      line2: "",
+      landmark: "City bakery",
+      locality: "Gachibowli",
+      city: "Hyderabad",
+      state: "Telangana",
+      postal_code: "500032",
+    },
     units: [unit()],
     // Contract: an instant booking says so; a fixture is a scheduled one unless a test says not.
     booking_mode: "SCHEDULED",

@@ -24,6 +24,7 @@ import {
 import { VisitChip } from "./group-status";
 import { MockProfessionalCard } from "./mock-professional-card";
 import { ProfessionalCard } from "./professional-card";
+import { ServiceAddress, type BookingServiceAddress } from "./service-address";
 import { showsStartCode, VisitStartCode } from "./visit-start-code";
 
 /**
@@ -74,12 +75,14 @@ function VisitCardBody({
   unit,
   groupId,
   isPaid,
+  address,
   bookingStatus,
   visit,
 }: {
   unit: FulfilmentUnit;
   groupId: string;
   isPaid: boolean;
+  address?: BookingServiceAddress;
   bookingStatus: VisitStatus | null;
   visit: Visit | undefined;
 }) {
@@ -97,6 +100,8 @@ function VisitCardBody({
           <span>About {formatServiceDuration(unit.estimated_duration_minutes)} of work</span>
         </p>
       </div>
+
+      <ServiceAddress address={address} />
 
       {unit.booking_id && bookingStatus && showsStartCode(bookingStatus) ? (
         <VisitStartCode bookingId={unit.booking_id} status={bookingStatus} />
@@ -129,11 +134,13 @@ export function SingleVisitDetailCard({
   unit,
   groupId,
   isPaid,
+  address,
   groupReadAt,
 }: {
   unit: FulfilmentUnit;
   groupId: string;
   isPaid: boolean;
+  address?: BookingServiceAddress;
   /** When the group read this unit came from was fetched (`dataUpdatedAt`). */
   groupReadAt: number;
 }) {
@@ -146,7 +153,7 @@ export function SingleVisitDetailCard({
         <VisitChip unit={unit} bookingStatus={bookingStatus} visit={visit} />
       </div>
 
-      <VisitCardBody unit={unit} groupId={groupId} isPaid={isPaid} bookingStatus={bookingStatus} visit={visit} />
+      <VisitCardBody unit={unit} groupId={groupId} isPaid={isPaid} address={address} bookingStatus={bookingStatus} visit={visit} />
 
       {visit ? <VisitActions visit={visit} /> : null}
     </article>
@@ -160,6 +167,7 @@ export function MultiVisitOverviewCard({
   total,
   groupId,
   isPaid,
+  address,
   groupReadAt,
 }: {
   unit: FulfilmentUnit;
@@ -167,6 +175,7 @@ export function MultiVisitOverviewCard({
   total: number;
   groupId: string;
   isPaid: boolean;
+  address?: BookingServiceAddress;
   /** When the group read this unit came from was fetched (`dataUpdatedAt`). */
   groupReadAt: number;
 }) {
@@ -184,7 +193,7 @@ export function MultiVisitOverviewCard({
         <VisitChip unit={unit} bookingStatus={bookingStatus} visit={visit} />
       </div>
 
-      <VisitCardBody unit={unit} groupId={groupId} isPaid={isPaid} bookingStatus={bookingStatus} visit={visit} />
+      <VisitCardBody unit={unit} groupId={groupId} isPaid={isPaid} address={address} bookingStatus={bookingStatus} visit={visit} />
     </li>
   );
 }

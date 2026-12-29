@@ -42,6 +42,9 @@ class OfferSerializer(serializers.ModelSerializer[PartnerOffer]):
     #: away instead of leaving the Partner on a list. Null before that, and null again if
     #: Operations later moved the job to someone else.
     booking_id = serializers.SerializerMethodField()
+    #: Until when this accepted job is held for the Customer to pay. Null before accepting, once
+    #: the job exists, and once the hold is released.
+    payment_due_at = serializers.SerializerMethodField()
     server_now = serializers.SerializerMethodField()
 
     class Meta:
@@ -63,6 +66,7 @@ class OfferSerializer(serializers.ModelSerializer[PartnerOffer]):
             "status",
             "expires_at",
             "undo_deadline",
+            "payment_due_at",
             "created_at",
             "server_now",
         )
@@ -104,6 +108,21 @@ class OfferSerializer(serializers.ModelSerializer[PartnerOffer]):
         if booking is None or booking.partner_id != offer.partner_id:
             return None
         return str(booking.id)
+
+    @staticmethod
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_payment_due_at(offer: PartnerOffer) -> str | None:
+        """This Partner's own hold only: it says nothing about any other visit in the booking."""
+
+        reservation = offer.reservation
+        if (
+            offer.status != PartnerOffer.Status.COMMITTED
+            or reservation is None
+            or reservation.status != Reservation.Status.TENTATIVE
+            or getattr(offer.fulfilment_unit, "booking", None) is not None
+        ):
+            return None
+        return reservation.expires_at.isoformat()
 
     @staticmethod
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
