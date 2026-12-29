@@ -1,5 +1,16 @@
 # API Contract Changelog
 
+## 1.164.0 - Group booking coupon confirmation (29 December 2026)
+
+- **Added** `PLAN_QUOTE` to payment preview and coupon offers references for an active, fresh
+  fixed-price group quote. The existing preview and offers responses are reused without creating
+  a hold.
+- **Changed** `POST /checkouts/` to accept an optional `coupon_code` and
+  `expected_to_pay_paise`. The confirmed checkout stores its coupon and discount; payment honors
+  that choice and revalidates it after partner assignment.
+- **Added** saved coupon and discounted checkout total fields to checkout and booking group
+  responses.
+
 ## 1.163.0 - Stays configuration lands on main (22 December 2026)
 
 - No new change of its own. The contract now also carries the Stays changes listed under

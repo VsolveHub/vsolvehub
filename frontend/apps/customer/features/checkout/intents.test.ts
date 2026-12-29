@@ -82,20 +82,20 @@ describe("plan quote and checkout", () => {
     expect(planQuoteIntentKey("plan-1")).toBe(planQuoteIntentKey("plan-1"));
     expect(planQuoteIntentKey("plan-2")).not.toBe(planQuoteIntentKey("plan-1"));
 
-    expect(checkoutIntentKey("quote-1")).toBe(checkoutIntentKey("quote-1"));
-    expect(checkoutIntentKey("quote-2")).not.toBe(checkoutIntentKey("quote-1"));
+    expect(checkoutIntentKey("quote-1", "", 500)).toBe(checkoutIntentKey("quote-1", "", 500));
+    expect(checkoutIntentKey("quote-2", "", 500)).not.toBe(checkoutIntentKey("quote-1", "", 500));
   });
 
   it("never shares a key between two different commands", () => {
     // The same opaque id can identify a plan and, later, a quote. A shared
     // namespace would send one command under the other's key.
-    expect(planQuoteIntentKey("same-id")).not.toBe(checkoutIntentKey("same-id"));
+    expect(planQuoteIntentKey("same-id")).not.toBe(checkoutIntentKey("same-id", "", 500));
   });
 
   it("keeps the key after success, so a resubmit reaches the same booking", () => {
     // Clearing on success is what would allow a second Booking Group: the retry
     // would arrive under a key Django has never seen.
-    const key = checkoutIntentKey("quote-1");
-    expect(checkoutIntentKey("quote-1")).toBe(key);
+    const key = checkoutIntentKey("quote-1", "", 500);
+    expect(checkoutIntentKey("quote-1", "", 500)).toBe(key);
   });
 });

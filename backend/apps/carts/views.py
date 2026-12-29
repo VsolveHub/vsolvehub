@@ -161,7 +161,7 @@ class BookingGroupDetailView(APIView):
     )
     def get(self, request: Request, group_id: UUID) -> Response:
         group = get_object_or_404(
-            BookingGroup.objects.select_related("checkout", "order").prefetch_related(
+            BookingGroup.objects.select_related("quote", "checkout", "order").prefetch_related(
                 "units__lines",
                 "units__offers",
                 "units__reservations",
@@ -936,7 +936,13 @@ class CheckoutView(APIView):
             ),
             id=serializer.validated_data["quote_id"],
         )
-        result = _create_idempotent_checkout(request=request, customer=user, quote=quote)
+        result = _create_idempotent_checkout(
+            request=request,
+            customer=user,
+            quote=quote,
+            coupon_code=serializer.validated_data.get("coupon_code", ""),
+            expected_to_pay_paise=serializer.validated_data.get("expected_to_pay_paise"),
+        )
         response = Response(result.body, status=result.status_code)
         if result.replayed:
             response["Idempotent-Replay"] = "true"
@@ -951,6 +957,8 @@ def _create_idempotent_checkout(
     assisted_by: User | None = None,
     consent_purpose: str = "",
     consent_version: str = "",
+    coupon_code: str = "",
+    expected_to_pay_paise: int | None = None,
 ) -> CommandResult:
     key = request.headers.get("Idempotency-Key")
     if not key:
@@ -966,6 +974,8 @@ def _create_idempotent_checkout(
                 assisted_by=assisted_by,
                 consent_purpose=consent_purpose,
                 consent_version=consent_version,
+                coupon_code=coupon_code,
+                expected_to_pay_paise=expected_to_pay_paise,
             )
         except PermissionError as exc:
             raise PermissionDenied(str(exc)) from exc
@@ -980,6 +990,8 @@ def _create_idempotent_checkout(
         request_payload={
             "customer_id": str(customer.id),
             "quote_id": str(quote.id),
+            "coupon_code": coupon_code.strip().upper(),
+            "expected_to_pay_paise": expected_to_pay_paise,
             "assisted_by": str(assisted_by.id) if assisted_by else None,
         },
         command=command,

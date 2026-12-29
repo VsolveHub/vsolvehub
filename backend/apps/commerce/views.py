@@ -174,10 +174,17 @@ class PaymentPreviewView(ThrottledWriteMixin, APIView):
         user = cast(User, request.user)
         try:
             payment, started = load_requested_payment(data, customer=user)
+            coupon_code = cast(str, data["coupon_code"])
+            if data.get("kind") == "CHECKOUT":
+                from apps.carts.models import CheckoutSession  # noqa: PLC0415
+
+                coupon_code = CheckoutSession.objects.get(
+                    id=data["reference_id"], customer=user
+                ).coupon_code
             preview = build_payment_preview(
                 customer=user,
                 payment=payment,
-                coupon_code=cast(str, data["coupon_code"]),
+                coupon_code=coupon_code,
                 use_coins=bool(data["use_coins"]),
                 use_wallet=bool(data["use_wallet"]),
                 started=started,

@@ -165,6 +165,8 @@ def create_checkout(  # noqa: PLR0912, PLR0915
     assisted_by: User | None = None,
     consent_purpose: str = "",
     consent_version: str = "",
+    coupon_code: str = "",
+    expected_to_pay_paise: int | None = None,
 ) -> CheckoutSession:
     plan_cart_id, legacy_cart_id = (
         Quote.objects.filter(id=quote.id)
@@ -217,6 +219,32 @@ def create_checkout(  # noqa: PLR0912, PLR0915
             locked_quote.status = Quote.Status.EXPIRED
             locked_quote.save(update_fields=("status",))
         raise QuoteExpiredApiError
+    normalized_coupon = coupon_code.strip().upper()
+    coupon_discount_paise = 0
+    if normalized_coupon:
+        from apps.commerce.services.customer_payments import (  # noqa: PLC0415
+            ReferenceKind,
+            load_customer_payment,
+        )
+        from apps.loyalty.exceptions import CouponError  # noqa: PLC0415
+        from apps.loyalty.services.coupons import quote_coupon  # noqa: PLC0415
+
+        try:
+            payment = load_customer_payment(
+                kind=ReferenceKind.PLAN_QUOTE, reference_id=locked_quote.id, customer=customer
+            )
+            coupon_discount_paise = quote_coupon(
+                code=normalized_coupon, customer=customer, payment=payment
+            ).discount_paise
+        except CouponError as exc:
+            raise ValueError(
+                f"Coupon {normalized_coupon} is no longer available. {exc.safe_message}"
+            ) from exc
+    if (
+        expected_to_pay_paise is not None
+        and locked_quote.total_paise - coupon_discount_paise != expected_to_pay_paise
+    ):
+        raise ValueError("The checkout total changed. Review the updated total and confirm again.")
     if owning_cart.version != locked_quote.cart_version:
         locked_quote.status = Quote.Status.INVALIDATED
         locked_quote.save(update_fields=("status",))
@@ -310,6 +338,8 @@ def create_checkout(  # noqa: PLR0912, PLR0915
         customer=customer,
         quote=locked_quote,
         booking_group=booking_group,
+        coupon_code=normalized_coupon,
+        coupon_discount_paise=coupon_discount_paise,
         expires_at=now + timedelta(seconds=settings.M1_PARTNER_SEARCH_TIMEOUT_SECONDS),
         assisted_by=assisted_by,
         customer_consent_purpose=consent_purpose,

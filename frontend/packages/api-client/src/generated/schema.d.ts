@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.163.0)
- * Checksum: 39616d4bdf77443e
+ * Source:   contracts/openapi/v1.yaml (version 1.164.0)
+ * Checksum: fbeb9b12ee2e5a17
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -12610,6 +12610,9 @@ export interface components {
             /** Format: uuid */
             readonly checkout_id: string | null;
             readonly checkout_version: number | null;
+            readonly checkout_coupon_code: string | null;
+            readonly checkout_coupon_discount_paise: number;
+            readonly checkout_total_paise: number;
             /** Format: uuid */
             readonly order_id: string | null;
             readonly units: components["schemas"]["FulfilmentUnit"][];
@@ -13404,6 +13407,8 @@ export interface components {
             readonly id: string;
             readonly status: components["schemas"]["CheckoutStatusEnum"];
             readonly version: number;
+            readonly coupon_code: string;
+            readonly coupon_discount_paise: number;
             /** Format: date-time */
             readonly expires_at: string;
             readonly booking_group: components["schemas"]["BookingGroup"] | null;
@@ -13413,6 +13418,9 @@ export interface components {
         CheckoutCreateRequest: {
             /** Format: uuid */
             quote_id: string;
+            /** @default  */
+            coupon_code: string;
+            expected_to_pay_paise?: number;
         };
         /**
          * @description * `CREATED` - Created
@@ -21874,6 +21882,7 @@ export interface components {
         };
         /**
          * @description * `CHECKOUT` - CHECKOUT
+         *     * `PLAN_QUOTE` - PLAN_QUOTE
          *     * `SCOPE_AMENDMENT` - SCOPE_AMENDMENT
          *     * `CREW_BOOKING_FEE` - CREW_BOOKING_FEE
          *     * `QUOTE_UNLOCK` - QUOTE_UNLOCK
@@ -21884,7 +21893,7 @@ export interface components {
          *     * `SELF_PICKUP_RENTAL` - SELF_PICKUP_RENTAL
          * @enum {string}
          */
-        PaymentPreviewRequestKindEnum: "CHECKOUT" | "SCOPE_AMENDMENT" | "CREW_BOOKING_FEE" | "QUOTE_UNLOCK" | "VISIT_PLAN" | "STAGE" | "ENGAGEMENT_AMENDMENT" | "RENTAL_BOOKING" | "SELF_PICKUP_RENTAL";
+        PaymentPreviewRequestKindEnum: "CHECKOUT" | "PLAN_QUOTE" | "SCOPE_AMENDMENT" | "CREW_BOOKING_FEE" | "QUOTE_UNLOCK" | "VISIT_PLAN" | "STAGE" | "ENGAGEMENT_AMENDMENT" | "RENTAL_BOOKING" | "SELF_PICKUP_RENTAL";
         /** @description How a client names the payment it is about to make, for the preview and the offers list. */
         PaymentPreviewRequestRequest: {
             kind: components["schemas"]["PaymentPreviewRequestKindEnum"];
@@ -30360,6 +30369,7 @@ export interface operations {
                 end_date?: string;
                 /**
                  * @description * `CHECKOUT` - CHECKOUT
+                 *     * `PLAN_QUOTE` - PLAN_QUOTE
                  *     * `SCOPE_AMENDMENT` - SCOPE_AMENDMENT
                  *     * `CREW_BOOKING_FEE` - CREW_BOOKING_FEE
                  *     * `QUOTE_UNLOCK` - QUOTE_UNLOCK
@@ -30369,7 +30379,7 @@ export interface operations {
                  *     * `RENTAL_BOOKING` - RENTAL_BOOKING
                  *     * `SELF_PICKUP_RENTAL` - SELF_PICKUP_RENTAL
                  */
-                kind: "CHECKOUT" | "SCOPE_AMENDMENT" | "CREW_BOOKING_FEE" | "QUOTE_UNLOCK" | "VISIT_PLAN" | "STAGE" | "ENGAGEMENT_AMENDMENT" | "RENTAL_BOOKING" | "SELF_PICKUP_RENTAL";
+                kind: "CHECKOUT" | "PLAN_QUOTE" | "SCOPE_AMENDMENT" | "CREW_BOOKING_FEE" | "QUOTE_UNLOCK" | "VISIT_PLAN" | "STAGE" | "ENGAGEMENT_AMENDMENT" | "RENTAL_BOOKING" | "SELF_PICKUP_RENTAL";
                 quantity?: number;
                 reference_id?: string;
                 start_date?: string;

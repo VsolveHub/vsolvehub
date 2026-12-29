@@ -1,7 +1,7 @@
 "use client";
 
 import type { Schemas } from "@vsolve/api-client";
-import { describeError } from "@vsolve/query";
+import { describeError, usePaymentBox, type PaymentReference } from "@vsolve/query";
 import { Button, ErrorState, Spinner, buttonStyles, useHydrated } from "@vsolve/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -75,6 +75,8 @@ import { QuoteStatusNotice } from "./quote-status-notice";
 import { SlotsModal } from "./slots-modal";
 import { BookingModeToggle, type BookingMode } from "./booking-mode-toggle";
 import { AREA_PAUSED, AREA_PAUSED_MESSAGE } from "../reasons";
+import { getApiClient } from "@/lib/api/browser";
+import { CheckoutCouponPicker } from "./checkout-coupon-picker";
 
 /**
  * Checkout: where, when, what it costs, and one Confirm.
@@ -257,6 +259,10 @@ export function CheckoutWorkspace() {
   const planSet = planSetQuery.data ?? null;
   const quoteQuery = usePlanQuote(quoteId);
   const quote = quoteQuery.data ?? null;
+  const couponReference: PaymentReference | null = quote?.status === "ACTIVE"
+    ? { kind: "PLAN_QUOTE", reference_id: quote.id }
+    : null;
+  const couponBox = usePaymentBox(getApiClient(), couponReference);
 
   /**
    * A plan set the server has stopped standing behind cannot stay selected.
@@ -466,8 +472,12 @@ export function CheckoutWorkspace() {
   }
 
   function handleConfirm() {
-    if (quote === null || needsUpdatesOk) return;
-    createCheckout.mutate(quote.id, {
+    if (quote === null || needsUpdatesOk || couponBox.preview === null || !couponBox.ready) return;
+    createCheckout.mutate({
+      quoteId: quote.id,
+      couponCode: couponBox.preview.coupon?.code ?? "",
+      expectedToPayPaise: couponBox.preview.to_pay_paise,
+    }, {
       onSuccess: (result) => {
         // Confirming under the terms notice is the acceptance; record exactly what it named.
         recordLegalAcceptance(
@@ -486,6 +496,7 @@ export function CheckoutWorkspace() {
         );
       },
       onError: (error) => {
+        void couponBox.refetch();
         if (isQuoteExpired(error)) void quoteQuery.refetch();
       },
     });
@@ -752,6 +763,7 @@ export function CheckoutWorkspace() {
                   onConfirm={() => profileGate.run(handleConfirm)}
                   onReschedule={rescheduleFromScratch}
                   needsUpdatesOk={needsUpdatesOk}
+                  isCouponReady={couponBox.ready}
                   termsDocuments={termsDocuments}
                 />
                 <ConfirmBookingIllustration />
@@ -771,7 +783,10 @@ export function CheckoutWorkspace() {
               Order summary
             </h2>
             {cart ? (
-              <OrderSummary cart={cart} groups={groups} quote={quote} />
+              <>
+                <OrderSummary cart={cart} groups={groups} quote={quote} couponPreview={couponBox.preview} />
+                {quote?.status === "ACTIVE" ? <CheckoutCouponPicker box={couponBox} reference={couponReference} /> : null}
+              </>
             ) : null}
 
             <div className="mt-4 hidden lg:block">
@@ -784,6 +799,7 @@ export function CheckoutWorkspace() {
                 onConfirm={() => profileGate.run(handleConfirm)}
                 onReschedule={rescheduleFromScratch}
                 needsUpdatesOk={needsUpdatesOk}
+                isCouponReady={couponBox.ready}
                 termsDocuments={termsDocuments}
               />
             </div>
@@ -845,8 +861,10 @@ export function CheckoutWorkspace() {
           quote={quote}
           showConfirmButton={showStickyConfirm && isPlanSetUsable}
           onConfirm={() => profileGate.run(handleConfirm)}
-          isConfirmDisabled={quote === null || quote.status !== "ACTIVE" || needsUpdatesOk}
+          isConfirmDisabled={quote === null || quote.status !== "ACTIVE" || needsUpdatesOk || !couponBox.ready}
           isConfirmLoading={createCheckout.isPending || isPricing}
+          amountPaise={couponBox.preview?.to_pay_paise ?? quote?.total.amount_paise}
+          couponDiscountPaise={couponBox.preview?.coupon?.discount_paise}
           confirmLoadingLabel={isPricing ? "Working out your price" : "Confirming"}
         />
       </div>
@@ -863,6 +881,7 @@ function ConfirmBookingActions({
   onConfirm,
   onReschedule,
   needsUpdatesOk,
+  isCouponReady,
   termsDocuments,
 }: {
   quote: GroupQuote | null;
@@ -873,6 +892,7 @@ function ConfirmBookingActions({
   onConfirm: () => void;
   onReschedule: () => void;
   needsUpdatesOk: boolean;
+  isCouponReady: boolean;
   termsDocuments: readonly BookingTermsDocument[];
 }) {
   if (quote !== null && !isPlanSetUsable) {
@@ -895,7 +915,7 @@ function ConfirmBookingActions({
     <div className="min-w-0 flex-1">
       <Button
         className="w-full"
-        disabled={quote === null || quote.status !== "ACTIVE" || needsUpdatesOk}
+        disabled={quote === null || quote.status !== "ACTIVE" || needsUpdatesOk || !isCouponReady}
         loading={createCheckout.isPending || isPricing}
         loadingLabel={isPricing ? "Working out your price" : "Confirming"}
         onClick={onConfirm}

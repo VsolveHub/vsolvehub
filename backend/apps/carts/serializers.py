@@ -895,6 +895,8 @@ class QuoteSerializer(serializers.ModelSerializer[Quote]):
 
 class CheckoutCreateSerializer(serializers.Serializer[dict[str, object]]):
     quote_id = serializers.UUIDField()
+    coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    expected_to_pay_paise = serializers.IntegerField(min_value=0, required=False)
 
 
 class AssistedCheckoutCreateSerializer(serializers.Serializer[dict[str, object]]):
@@ -1079,6 +1081,9 @@ class BookingGroupSerializer(serializers.ModelSerializer[BookingGroup]):
     next_transition_at = serializers.SerializerMethodField()
     checkout_id = serializers.SerializerMethodField()
     checkout_version = serializers.SerializerMethodField()
+    checkout_coupon_code = serializers.SerializerMethodField()
+    checkout_coupon_discount_paise = serializers.SerializerMethodField()
+    checkout_total_paise = serializers.SerializerMethodField()
     order_id = serializers.SerializerMethodField()
 
     class Meta:
@@ -1095,6 +1100,9 @@ class BookingGroupSerializer(serializers.ModelSerializer[BookingGroup]):
             "next_transition_at",
             "checkout_id",
             "checkout_version",
+            "checkout_coupon_code",
+            "checkout_coupon_discount_paise",
+            "checkout_total_paise",
             "order_id",
             "units",
             "created_at",
@@ -1155,6 +1163,22 @@ class BookingGroupSerializer(serializers.ModelSerializer[BookingGroup]):
         return None if checkout is None else int(checkout.version)
 
     @staticmethod
+    def get_checkout_coupon_code(group: BookingGroup) -> str | None:
+        checkout = getattr(group, "checkout", None)
+        return None if checkout is None else checkout.coupon_code or None
+
+    @staticmethod
+    def get_checkout_coupon_discount_paise(group: BookingGroup) -> int:
+        checkout = getattr(group, "checkout", None)
+        return 0 if checkout is None else checkout.coupon_discount_paise
+
+    @staticmethod
+    def get_checkout_total_paise(group: BookingGroup) -> int:
+        checkout = getattr(group, "checkout", None)
+        discount = 0 if checkout is None else checkout.coupon_discount_paise
+        return max(0, group.quote.total_paise - discount)
+
+    @staticmethod
     @extend_schema_field(serializers.UUIDField(allow_null=True))
     def get_order_id(group: BookingGroup) -> str | None:
         """The Order created at capture, or null before it.
@@ -1209,6 +1233,8 @@ class CheckoutSerializer(serializers.ModelSerializer[CheckoutSession]):
             "id",
             "status",
             "version",
+            "coupon_code",
+            "coupon_discount_paise",
             "expires_at",
             "booking_group",
             "created_at",

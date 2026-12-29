@@ -244,6 +244,9 @@ export function bookingGroup(overrides: Partial<Schemas["BookingGroup"]> = {}) {
     // until capture, which is what makes "paid" impossible to fake in a fixture.
     checkout_id: "checkout-1",
     checkout_version: 1,
+    checkout_coupon_code: null,
+    checkout_coupon_discount_paise: 0,
+    checkout_total_paise: 31742,
     order_id: null,
     units: [fulfilmentUnit()],
     created_at: "2026-08-02T09:00:00Z",
@@ -257,6 +260,8 @@ export function checkout(overrides: Partial<Schemas["Checkout"]> = {}) {
     id: "checkout-1",
     status: "FINDING_PARTNER",
     version: 1,
+    coupon_code: "",
+    coupon_discount_paise: 0,
     expires_at: "2026-08-02T09:30:00Z",
     booking_group: bookingGroup(),
     created_at: "2026-08-02T09:00:00Z",

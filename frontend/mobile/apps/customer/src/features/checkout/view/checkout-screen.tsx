@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/checkout/view/checkout-workspace.tsx
 // Exact match with Image 1 (previous customer portal) and web specification
 import { describeError } from "@vsolve/query/native";
-import { useAuthStore } from "@vsolve/mobile-core";
+import { getApiClient, useAuthStore } from "@vsolve/mobile-core";
 import { ActionBar, AppHeader, Button, COLOR_TOKENS, Screen, Spinner, Text, cn, formatMoney } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -18,7 +18,6 @@ import {
   useCreatePlanQuote,
   useCreatePlanSet,
   usePlanQuote,
-  usePlanSet,
   useCandidateStarts,
   useSchedulingGroups,
 } from "@/features/checkout/queries";
@@ -39,6 +38,8 @@ import { OrderSummary } from "./order-summary";
 import { SlotsSheet } from "./slots-sheet";
 import { useIsDesktop } from "@/lib/responsive";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
+import { usePaymentBox, type PaymentReference } from "@vsolve/query/native";
+import { CheckoutCouponPicker } from "./checkout-coupon-picker";
 
 function CheckoutItemCover({ slug }: { slug: string }) {
   const detail = useServiceDetail(slug);
@@ -116,7 +117,6 @@ export function CheckoutScreen() {
   const [starts, setStarts] = useState<Record<string, string>>({});
   const [bookingMode, setBookingMode] = useState<BookingMode>("SCHEDULED");
 
-  const [planSetId, setPlanSetId] = useState<string | null>(null);
   const [quoteId, setQuoteId] = useState<string | null>(null);
 
   const cart = cartQuery.data;
@@ -183,10 +183,10 @@ export function CheckoutScreen() {
   const createQuote = useCreatePlanQuote();
   const createCheckout = useCreateCheckout();
 
-  const planSetQuery = usePlanSet(planSetId);
-  const planSet = planSetQuery.data ?? null;
   const quoteQuery = usePlanQuote(quoteId);
   const quote = quoteQuery.data ?? null;
+  const couponReference: PaymentReference | null = quote?.status === "ACTIVE" ? { kind: "PLAN_QUOTE", reference_id: quote.id } : null;
+  const couponBox = usePaymentBox(getApiClient(), couponReference);
 
   const isScheduled =
     bookingMode === "INSTANT"
@@ -200,7 +200,6 @@ export function CheckoutScreen() {
     (slotsOverride ?? (groups.length > 0 && Object.keys(starts).length === 0));
 
   function rescheduleFromScratch() {
-    setPlanSetId(null);
     setQuoteId(null);
     setStarts({});
     setSlotsOverride(null);
@@ -213,7 +212,6 @@ export function CheckoutScreen() {
   function handleBookingModeChange(nextMode: BookingMode) {
     if (nextMode === bookingMode) return;
     setBookingMode(nextMode);
-    setPlanSetId(null);
     setQuoteId(null);
     setStarts({});
     createPlanSet.reset();
@@ -244,7 +242,6 @@ export function CheckoutScreen() {
           {
             onSuccess: (result) => {
               if (!result) return;
-              setPlanSetId(result.id);
               const recommended =
                 result.plans.find((p) => p.is_recommended) ?? result.plans[0];
               if (!recommended) return;
@@ -288,7 +285,6 @@ export function CheckoutScreen() {
       {
         onSuccess: (result) => {
           if (!result) return;
-          setPlanSetId(result.id);
           const recommended = result.plans.find((p) => p.is_recommended) ?? result.plans[0];
           if (!recommended) return;
           createQuote.mutate(recommended.id, {
@@ -312,7 +308,12 @@ export function CheckoutScreen() {
   function handleConfirmBooking() {
     if (needsUpdatesOk) return;
     if (quote) {
-      createCheckout.mutate(quote.id, {
+      if (!couponBox.ready || couponBox.preview === null) return;
+      createCheckout.mutate({
+        quoteId: quote.id,
+        couponCode: couponBox.preview.coupon?.code ?? "",
+        expectedToPayPaise: couponBox.preview.to_pay_paise,
+      }, {
         onSuccess: (result) => {
           recordBookingTerms();
           const groupId = result.booking_group?.id;
@@ -321,6 +322,9 @@ export function CheckoutScreen() {
           } else {
             router.replace("/bookings" as never);
           }
+        },
+        onError: () => {
+          void couponBox.refetch();
         },
       });
       return;
@@ -345,19 +349,7 @@ export function CheckoutScreen() {
           const chosen = result.plans.find((p) => p.is_recommended) ?? result.plans[0];
           if (!chosen) return;
           createQuote.mutate(chosen.id, {
-            onSuccess: (priced) => {
-              createCheckout.mutate(priced.id, {
-                onSuccess: (created) => {
-                  recordBookingTerms();
-                  const groupId = created.booking_group?.id;
-                  if (groupId) {
-                    router.replace(`/bookings/${groupId}` as never);
-                  } else {
-                    router.replace("/bookings" as never);
-                  }
-                },
-              });
-            },
+            onSuccess: (priced) => setQuoteId(priced.id),
             onError: (err) => {
               if (cartVersionConflict(err) !== null) {
                 rescheduleFromScratch();
@@ -715,6 +707,13 @@ export function CheckoutScreen() {
                   </View>
                 ) : null}
 
+                {cart && quote?.status === "ACTIVE" ? (
+                  <>
+                    <OrderSummary cart={cart} groups={groups} quote={quote} couponPreview={couponBox.preview} />
+                    <CheckoutCouponPicker box={couponBox} reference={couponReference} />
+                  </>
+                ) : null}
+
                 {/* Estimate Note Box */}
                 <View className="rounded-2xl border border-info-line bg-info-surface p-4 flex-row items-start gap-3">
                   <View className="mt-0.5 size-7 items-center justify-center rounded-full bg-info-surface">
@@ -808,7 +807,6 @@ export function CheckoutScreen() {
           onSelect={(id) => {
             setAddressId(id);
             setStarts({});
-            setPlanSetId(null);
             setQuoteId(null);
           }}
         />
@@ -824,7 +822,7 @@ export function CheckoutScreen() {
   const hasActiveQuote = quote !== null && quote.status === "ACTIVE";
   const canConfirm =
     !needsUpdatesOk &&
-    (hasActiveQuote ? !isConfirming : isScheduled && !isPricing && !groupsQuery.isError);
+    (hasActiveQuote ? !isConfirming && couponBox.ready : isScheduled && !isPricing && !groupsQuery.isError);
 
   return (
     <Screen
@@ -837,7 +835,7 @@ export function CheckoutScreen() {
         // The one confirm action: the amount beside it once priced, otherwise what is still needed.
         <ActionBar
           label={hasActiveQuote && quote ? "Amount to pay" : undefined}
-          amount={hasActiveQuote && quote ? formatMoney(quote.total.amount_paise) : undefined}
+          amount={hasActiveQuote && quote ? formatMoney(couponBox.preview?.to_pay_paise ?? quote.total.amount_paise) : undefined}
           caption={
             hasActiveQuote && quote
               ? needsUpdatesOk
@@ -1036,7 +1034,8 @@ export function CheckoutScreen() {
         ) : null}
 
         {/* Card 2: what is booked and, once timed, what it costs */}
-        {cart ? <OrderSummary cart={cart} groups={groups} quote={quote} /> : null}
+        {cart ? <OrderSummary cart={cart} groups={groups} quote={quote} couponPreview={couponBox.preview} /> : null}
+        {quote?.status === "ACTIVE" ? <CheckoutCouponPicker box={couponBox} reference={couponReference} /> : null}
 
         {/* Card 3: cancellation policy */}
         <View className="flex-row items-start gap-3 rounded-2xl border border-line bg-surface p-4">
@@ -1076,7 +1075,6 @@ export function CheckoutScreen() {
         onSelect={(id) => {
           setAddressId(id);
           setStarts({});
-          setPlanSetId(null);
           setQuoteId(null);
         }}
       />

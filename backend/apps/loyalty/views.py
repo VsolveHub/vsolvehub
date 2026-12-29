@@ -156,7 +156,13 @@ class CustomerCouponOffersView(APIView):
         except ValueError as exc:
             raise PaymentConflictError(str(exc)) from exc
         # A payment that was already started keeps the coupon it has, so nothing is on offer.
-        offers = [] if started else offers_for_payment(customer=user, payment=payment)
+        # Fixed-price group coupons are chosen and confirmed with the fresh plan quote.
+        # Once assigned, payment can only honor that saved choice; it cannot introduce one.
+        offers = (
+            []
+            if started or serializer.validated_data["kind"] == "CHECKOUT"
+            else offers_for_payment(customer=user, payment=payment)
+        )
         return Response(CouponOffersSerializer({"results": offers}).data)
 
 

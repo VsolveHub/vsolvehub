@@ -661,6 +661,8 @@ class CheckoutSession(models.Model):
     )
     status = models.CharField(max_length=24, choices=Status.choices, default=Status.CREATED)
     version = models.PositiveIntegerField(default=1)
+    coupon_code = models.CharField(max_length=20, blank=True)
+    coupon_discount_paise = models.PositiveBigIntegerField(default=0)
     expires_at = models.DateTimeField()
     assisted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -672,6 +674,17 @@ class CheckoutSession(models.Model):
     customer_consent_purpose = models.SlugField(max_length=100, blank=True)
     customer_consent_version = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(coupon_code="", coupon_discount_paise=0)
+                    | (~models.Q(coupon_code="") & models.Q(coupon_discount_paise__gt=0))
+                ),
+                name="carts_checkout_coupon_pair",
+            ),
+        ]
 
     def __str__(self) -> str:
         return str(self.id)

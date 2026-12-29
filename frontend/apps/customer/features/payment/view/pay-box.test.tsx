@@ -62,7 +62,8 @@ function box(data: PaymentPreview): PaymentBox {
   } as unknown as PaymentBox;
 }
 
-const show = (value: PaymentBox) => render(<PayBox box={value} reference={reference} />);
+const editableReference: PaymentReference = { kind: "SCOPE_AMENDMENT", reference_id: "amendment-1" };
+const show = (value: PaymentBox, paymentReference = reference) => render(<PayBox box={value} reference={paymentReference} />);
 
 describe("PayBox", () => {
   it("shows the server's To pay, with no coins row for a customer with no coins", () => {
@@ -75,7 +76,7 @@ describe("PayBox", () => {
     const value = box(
       preview({ coupon: { code: "FLAT50", discount_paise: 5_000 }, to_pay_paise: 52_613 }),
     );
-    show(value);
+    show(value, editableReference);
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(value.removeCoupon).toHaveBeenCalledTimes(1);
   });
@@ -109,7 +110,7 @@ describe("PayBox", () => {
     const onSubmit = vi.fn();
     render(
       <form onSubmit={onSubmit}>
-        <PayBox box={value} reference={reference} />
+        <PayBox box={value} reference={editableReference} />
       </form>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Apply coupon" }));
@@ -134,6 +135,12 @@ describe("PayBox", () => {
     );
     expect(screen.getByText("V Coins (1000)")).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apply coupon" })).not.toBeInTheDocument();
+  });
+
+  it("does not offer coupon selection or removal on group payment", () => {
+    show(box(preview({ coupon: { code: "SAVE50", discount_paise: 5000 } })));
     expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Apply coupon" })).not.toBeInTheDocument();
   });

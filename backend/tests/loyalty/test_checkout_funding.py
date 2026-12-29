@@ -11,6 +11,7 @@ from django.db import close_old_connections
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.carts.models import CheckoutSession
 from apps.commerce.documents.sources import order_invoice_spec
 from apps.commerce.models import PaymentAllocation, PaymentAttempt, TaxDocument
 from apps.commerce.providers import FakePaymentProvider, ProviderPayment
@@ -23,13 +24,36 @@ from apps.commerce.services import (
 )
 from apps.commerce.services.loyalty_funding import split_refund_amounts
 from apps.identity.models import User
-from apps.loyalty.models import CoinBurnPolicy, CoinGrant, CoinTransaction
+from apps.loyalty.exceptions import CouponError
+from apps.loyalty.models import CoinBurnPolicy, CoinGrant, CoinTransaction, Coupon, CouponTarget
 from apps.loyalty.services.coins import expire_due_coin_grants
 from apps.wallet.models import WalletTransaction
 from apps.wallet.services import credit_wallet, get_or_create_wallet
 from tests.commerce.test_payment_capture import _payment_ready_group
 
 pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def _attach_booking_coupon(
+    *, customer: User, checkout: CheckoutSession, code: str = "GROUPSAVE"
+) -> None:
+    coupon = Coupon.objects.create(
+        code=code,
+        title="Booking offer",
+        customer_line="Save on your booking",
+        status=Coupon.Status.ACTIVE,
+        discount_type=Coupon.DiscountType.FLAT,
+        flat_paise=1_000,
+        starts_at=timezone.now() - timedelta(days=1),
+        ends_at=timezone.now() + timedelta(days=1),
+        created_by=customer,
+    )
+    CouponTarget.objects.create(
+        coupon=coupon, booking_type="FIXED_PRICE", payment_kinds=["BOOKING"]
+    )
+    checkout.coupon_code = code
+    checkout.coupon_discount_paise = 1_000
+    checkout.save(update_fields=("coupon_code", "coupon_discount_paise"))
 
 
 def test_split_refund_restores_wallet_and_separates_the_coins() -> None:
@@ -92,7 +116,6 @@ def test_checkout_reserves_wallet_and_coins_and_charges_the_remainder(
 
 
 def test_refund_restores_the_wallet_share_and_the_coins(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     _client, customer, checkout, group = _payment_ready_group()
     # After the fixture: its slot hold is created by an outbox event.
     monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
@@ -357,3 +380,37 @@ def test_receipt_shows_wallet_coins_and_online_amounts(monkeypatch: pytest.Monke
     ]
     assert spec.payment_lines[0].amount == "₹5.00"
     assert spec.payment_lines[1].amount == "₹15.00"
+
+
+def test_saved_group_coupon_rejects_a_full_price_confirmation_while_still_valid() -> None:
+    _client, customer, checkout, _group = _payment_ready_group()
+    _attach_booking_coupon(customer=customer, checkout=checkout)
+
+    with pytest.raises(CouponError) as refused:
+        initiate_payment_attempt(
+            checkout_id=checkout.id,
+            customer_id=customer.id,
+            expected_checkout_version=checkout.version,
+            idempotency_key="group-coupon-full-price-bypass",
+            expected_to_pay_paise=checkout.quote.total_paise,
+        )
+
+    assert refused.value.error_code == "payment_preview_changed"
+    assert not PaymentAttempt.objects.filter(checkout=checkout).exists()
+
+
+def test_expired_saved_group_coupon_can_be_cleared_by_confirming_fresh_full_price() -> None:
+    _client, customer, checkout, _group = _payment_ready_group()
+    _attach_booking_coupon(customer=customer, checkout=checkout)
+    Coupon.objects.filter(code="GROUPSAVE").update(status=Coupon.Status.ENDED)
+
+    attempt = initiate_payment_attempt(
+        checkout_id=checkout.id,
+        customer_id=customer.id,
+        expected_checkout_version=checkout.version,
+        idempotency_key="group-coupon-expired-confirmed",
+        expected_to_pay_paise=checkout.quote.total_paise,
+    )
+
+    assert attempt.coupon_discount_paise == 0
+    assert attempt.gateway_amount_paise == checkout.quote.total_paise

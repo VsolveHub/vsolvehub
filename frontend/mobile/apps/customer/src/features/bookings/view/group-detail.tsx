@@ -241,8 +241,7 @@ function PaymentCard({
 }) {
   const isMultiVisit = group.units.length > 1;
   const currency = group.units[0]?.total.currency ?? "INR";
-  // The sum of the visit totals the server sent, as the paid booking card always showed it.
-  const totalPaise = group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0);
+  const totalPaise = group.checkout_total_paise;
 
   const note = isPaid
     ? null
@@ -280,10 +279,12 @@ function PaymentCard({
         </View>
       ))}
 
-      <View className="mt-3 flex-row items-baseline justify-between border-t border-line pt-3">
-        <Text className="text-base font-bold text-text">Total</Text>
-        <Money value={{ amount_paise: totalPaise, currency }} className="text-lg font-extrabold tabular-nums text-text" />
-      </View>
+      {phase.kind !== "pay" || !canPay(group) ? (
+        <View className="mt-3 flex-row items-baseline justify-between border-t border-line pt-3">
+          <Text className="text-base font-bold text-text">Total</Text>
+          <Money value={{ amount_paise: totalPaise, currency }} className="text-lg font-extrabold tabular-nums text-text" />
+        </View>
+      ) : null}
 
       {note ? (
         <View className="mt-3 rounded-xl bg-surface-sunken px-3 py-2.5">

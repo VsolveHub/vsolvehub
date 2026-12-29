@@ -179,9 +179,8 @@ function lineLabel(line: Line): string {
 }
 
 function groupTotal(group: BookingGroup) {
-  // The sum of the visit totals the server sent, as the paid booking card always showed it.
   return {
-    amount_paise: group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0),
+    amount_paise: group.checkout_total_paise,
     currency: group.units[0]?.total.currency ?? "INR",
   };
 }
@@ -341,12 +340,12 @@ function PaymentCard({
           </div>
         ))}
 
-        <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
-          <dt className="text-base font-bold text-text">Total</dt>
-          <dd data-numeric className="text-lg font-extrabold tabular-nums text-text">
-            <Money value={groupTotal(group)} />
-          </dd>
-        </div>
+        {!askedToPay ? (
+          <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
+            <dt className="text-base font-bold text-text">Total</dt>
+            <dd data-numeric className="text-lg font-extrabold tabular-nums text-text"><Money value={groupTotal(group)} /></dd>
+          </div>
+        ) : null}
       </dl>
 
       {note ? <p className="mt-3 rounded-xl bg-surface-sunken px-3 py-2.5 text-xs leading-relaxed text-text-secondary">{note}</p> : null}

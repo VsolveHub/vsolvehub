@@ -64,6 +64,9 @@ export function group(overrides: Partial<Schemas["BookingGroup"]> = {}): Schemas
     // after a reload or from another device; `order_id` is null until capture.
     checkout_id: "checkout-1",
     checkout_version: 1,
+    checkout_coupon_code: null,
+    checkout_coupon_discount_paise: 0,
+    checkout_total_paise: 31742,
     order_id: null,
     units: [unit()],
     // Contract: an instant booking says so; a fixture is a scheduled one unless a test says not.

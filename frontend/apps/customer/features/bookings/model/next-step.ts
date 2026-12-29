@@ -108,7 +108,7 @@ export function nextSteps({ group, visits, canRate, holdEnded }: NextStepInput):
       code: "PAY",
       href: `${bookingGroupHref(group.id)}/pay`,
       total: {
-        amount_paise: group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0),
+        amount_paise: group.checkout_total_paise,
         currency: group.units[0]?.total.currency ?? "INR",
       },
     });

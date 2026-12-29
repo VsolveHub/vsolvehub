@@ -24,6 +24,7 @@ jest.mock("react-native-safe-area-context", () => ({
 const mockSaveWhatsApp = jest.fn((_input: unknown, options?: { onSuccess?: () => void }) => options?.onSuccess?.());
 
 jest.mock("@vsolve/mobile-core", () => ({
+  getApiClient: () => ({}),
   useAuthStore: (selector: (state: { status: string }) => unknown) => selector({ status: "signedIn" }),
   useWhatsAppUpdates: () => ({ data: null, isPending: false }),
   useSetWhatsAppUpdates: () => ({ mutate: mockSaveWhatsApp, isPending: false, isError: false, error: null }),
@@ -39,6 +40,19 @@ jest.mock("@vsolve/mobile-core", () => ({
     verifyOtp: jest.fn(),
     reset: jest.fn(),
   }),
+}));
+
+jest.mock("@vsolve/query/native", () => ({
+  ...jest.requireActual("@vsolve/query/native"),
+  usePaymentBox: () => ({
+    preview: { coupon: null, coupon_error: null, to_pay_paise: 150000 },
+    ready: true,
+    error: null,
+    applyCoupon: jest.fn(),
+    removeCoupon: jest.fn(),
+    refetch: jest.fn(),
+  }),
+  usePaymentOffers: () => ({ data: [], isPending: false, isError: false, refetch: jest.fn() }),
 }));
 
 jest.mock("@/features/addresses/queries", () => ({
