@@ -126,7 +126,7 @@ def nearest_first[Model: models.Model](
         queryset.filter(in_box | unpinned_named)
         .annotate(distance_km=distance)
         .filter(models.Q(distance_km__lte=radius) | models.Q(distance_km__isnull=True))
-        .order_by(models.F("distance_km").asc(nulls_last=True), "-id")
+        .order_by(models.F("distance_km").asc(nulls_last=True), "-pk")
     )
     return nearby
 

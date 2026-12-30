@@ -27,6 +27,10 @@ const OFFER = {
 const mockCancelAlert = jest.fn();
 jest.mock("@/features/job-alerts/native", () => ({ cancelJobAlert: (key: string) => mockCancelAlert(key) }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn() }) }));
+jest.mock("react-native-maps", () => {
+  const { View } = jest.requireActual("react-native");
+  return { __esModule: true, default: View, Marker: View, Polyline: View };
+});
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -209,7 +213,7 @@ test("a rental offer says what it is, and that there is no drop", async () => {
 
   const view = await renderOffer();
 
-  expect(view.getByText("RENTAL 4 h")).toBeTruthy();
+  expect(view.getByText("Rental")).toBeTruthy();
   expect(view.getByText("Pickup only · 4 h / 40 km")).toBeTruthy();
   expect(view.getByText("4 h · 40 km")).toBeTruthy();
 });
@@ -220,13 +224,36 @@ test("an outstation round trip booked for later says when", async () => {
     vehicle_type: "CAB",
     kind: "OUTSTATION",
     round_trip: true,
-    pickup_at: new Date(2026, 10, 28, 6, 0).toISOString(),
+    pickup_at: "2026-11-28T00:30:00Z",
+    return_at: "2026-11-29T10:30:00Z",
+    stops: [{ latitude: "17.1", longitude: "79.6", address: "Suryapet, Telangana" }],
+    fare_paise: 770_000,
+    billed_km: 550,
   };
 
   const view = await renderOffer();
 
-  expect(view.getByText("OUTSTATION · ROUND TRIP · Sat 6:00 AM")).toBeTruthy();
+  expect(view.getByText("Round trip")).toBeTruthy();
+  expect(view.getByText("Sat, 28 Nov · 6:00 AM")).toBeTruthy();
   expect(view.getByText("Hitec City")).toBeTruthy();
+  expect(view.getByText("Suryapet")).toBeTruthy();
+  expect(view.getByText("550 km · Return")).toBeTruthy();
+  expect(view.getByText("₹14 / km")).toBeTruthy();
+  expect(view.getByText("00:12")).toBeTruthy();
+
+  mockAccept.mockResolvedValue({ id: "ride-1" });
+  await fireEvent.press(view.getByText("Accept trip"));
+  await waitFor(() => expect(mockAccept).toHaveBeenCalledWith("offer-1"));
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/rides/trip"));
+});
+
+test("an outstation request can be declined", async () => {
+  mockOffer = { ...OFFER, vehicle_type: "CAB", kind: "OUTSTATION", stops: [], billed_km: 60 };
+  const view = await renderOffer();
+
+  await fireEvent.press(view.getByText("Decline"));
+
+  await waitFor(() => expect(mockDecline).toHaveBeenCalledWith("offer-1"));
 });
 
 test("stops the phone's own alert once this screen is ringing", async () => {

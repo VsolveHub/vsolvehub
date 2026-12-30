@@ -1,7 +1,9 @@
 import {
   canConfirm,
   emptyEnd,
-  guidelineLimits,
+  endExtras,
+  guidelineRows,
+  handoverCode,
   initialDraft,
   isEndComplete,
   isPhoneValid,
@@ -12,7 +14,7 @@ import {
   paymentNote,
   payerLine,
   placeLine,
-  shareableCodes,
+  sideRole,
   tenDigits,
   toRequest,
   withEnd,
@@ -97,9 +99,9 @@ describe("who pays (D9)", () => {
     expect(withMode(withPayer(initialDraft(BOOKER), "SENDER"), "RECEIVE", BOOKER).payer).toBe("SENDER");
   });
 
-  it("says where the money is paid, with the server's fare", () => {
-    expect(payerLine("SENDER", "₹51")).toBe("Sender pays ₹51 in cash or UPI to the captain at the pickup");
-    expect(payerLine("RECEIVER", "₹51")).toBe("Receiver pays ₹51 in cash or UPI to the captain at the drop");
+  it("says where the money is paid, and how", () => {
+    expect(payerLine("SENDER")).toBe("Sender pays at pickup · Cash or UPI");
+    expect(payerLine("RECEIVER")).toBe("Receiver pays at drop · Cash or UPI");
   });
 });
 
@@ -165,17 +167,26 @@ describe("limits and guidelines", () => {
       { vehicle_type: "AUTO", max_weight_grams: 50_000, size_label: "1.3 x 3.5 x 3.3 ft" },
     ];
 
-    expect(guidelineLimits(quotes, (type) => (type === "BIKE" ? "Bike" : "Auto"))).toEqual([
-      "Bike: Up to 10 kg · 40 x 30 x 20 cm",
-      "Auto: Up to 50 kg · 1.3 x 3.5 x 3.3 ft",
+    expect(guidelineRows(quotes, (type) => (type === "BIKE" ? "Bike" : "Auto"))).toEqual([
+      { vehicle: "Bike", limits: "Up to 10 kg · 40 x 30 x 20 cm" },
+      { vehicle: "Auto", limits: "Up to 50 kg · 1.3 x 3.5 x 3.3 ft" },
     ]);
   });
 
   it("describes how to meet and where", () => {
-    expect(meetLabel("DOOR")).toBe("Meet at door");
-    expect(meetLabel("CURB")).toBe("Meet at curb");
+    expect(meetLabel("DOOR")).toBe("At door");
+    expect(meetLabel("CURB")).toBe("At curb");
     expect(placeLine({ building: "Sky Towers", unit: "4B" })).toBe("Sky Towers · 4B");
     expect(placeLine({ building: "", unit: " 4B " })).toBe("4B");
+    expect(sideRole("pickup")).toBe("Sender");
+    expect(sideRole("drop")).toBe("Receiver");
+  });
+
+  it("puts one end's place and note on one line, leaving out blanks", () => {
+    expect(endExtras({ building: " Green Villas ", unit: "2nd floor", instructions: " Ring twice " })).toBe(
+      "Green Villas · 2nd floor · Ring twice",
+    );
+    expect(endExtras({ building: "", unit: "", instructions: "" })).toBe("");
   });
 });
 
@@ -197,7 +208,7 @@ describe("the tracking stages (§5.2 item 6)", () => {
   });
 });
 
-describe("the codes card and Share (D10)", () => {
+describe("the handover card and Share (D10)", () => {
   const ride = (extra: Partial<ParcelRideLike> = {}, parcel: Partial<NonNullable<ParcelRideLike["parcel"]>> = {}): ParcelRideLike => ({
     state: "CAPTAIN_ASSIGNED",
     otp: "4821",
@@ -208,55 +219,57 @@ describe("the codes card and Share (D10)", () => {
     ...extra,
   });
 
-  it("lists the pickup code and the delivery PIN, each with who it is for", () => {
-    const codes = shareableCodes(ride(), "₹51");
-
-    expect(codes.map((c) => [c.key, c.title, c.code])).toEqual([
-      ["pickup", "Pickup code", "4821"],
-      ["pin", "Delivery PIN", "7305"],
-    ]);
-    expect(codes[0]?.forWhom).toMatch(/pickup/);
-    expect(codes[1]?.forWhom).toMatch(/receiver/);
+  it("shows only the pickup PIN while the captain comes to the pickup, though the server sent both", () => {
+    for (const state of ["CAPTAIN_ASSIGNED", "CAPTAIN_ARRIVED"]) {
+      const code = handoverCode(ride({ state }), "₹51");
+      expect([code?.key, code?.title, code?.code]).toEqual(["pickup", "Pickup PIN", "4821"]);
+      expect(code?.hint).toBe("The sender gives this PIN to the captain at pickup.");
+    }
   });
 
-  it("shares the captain, the vehicle and the code, in the brief's words", () => {
-    const [pickup, pin] = shareableCodes(ride(), "₹51");
-
-    expect(pickup?.shareText).toBe("V Solve Hub Pick up & Drop: Ravi Kumar, Honda Shine TS09AB1234. Pickup code 4821");
-    expect(pin?.shareText).toBe("V Solve Hub Pick up & Drop: Ravi Kumar, Honda Shine TS09AB1234. Delivery PIN 7305");
+  it("shows the delivery PIN once the parcel is picked up, at the drop too", () => {
+    for (const arrived of [null, "2026-11-23T10:00:00Z"]) {
+      const code = handoverCode(ride({ state: "IN_TRIP", otp: null }, { arrived_at_drop_at: arrived }), "₹51");
+      expect([code?.key, code?.title, code?.code]).toEqual(["pin", "Delivery PIN", "7305"]);
+      expect(code?.hint).toBe("Share only with the receiver.");
+    }
   });
 
-  it("asks the receiver to pay first when the receiver pays", () => {
-    const [, pin] = shareableCodes(ride({}, { payer: "RECEIVER" }), "₹51");
-
-    expect(pin?.shareText).toBe(
-      "V Solve Hub Pick up & Drop: Ravi Kumar, Honda Shine TS09AB1234. Delivery PIN 7305. " +
-        "Please pay ₹51 in cash or UPI to the captain before you take the item.",
+  it("shares the captain, the vehicle and the code", () => {
+    expect(handoverCode(ride(), "₹51")?.shareText).toBe(
+      "V Solve Hub Pick up & Drop · Ravi Kumar · Honda Shine · TS09AB1234\nPickup PIN 4821",
+    );
+    expect(handoverCode(ride({ state: "IN_TRIP" }), "₹51")?.shareText).toBe(
+      "V Solve Hub Pick up & Drop · Ravi Kumar · Honda Shine · TS09AB1234\nDelivery PIN 7305",
     );
   });
 
-  it("lists only what the server sends: no PIN when PIN confirmation is off", () => {
-    const codes = shareableCodes(ride({}, { delivery_pin: null }), "₹51");
-
-    expect(codes.map((c) => c.key)).toEqual(["pickup"]);
+  it("asks the receiver to pay first when the receiver pays", () => {
+    expect(handoverCode(ride({ state: "IN_TRIP" }, { payer: "RECEIVER" }), "₹51")?.shareText).toBe(
+      "V Solve Hub Pick up & Drop · Ravi Kumar · Honda Shine · TS09AB1234\n" +
+        "Delivery PIN 7305. Pay ₹51 by cash or UPI before handover.",
+    );
   });
 
-  it("lists no pickup code once the parcel is on its way, and no PIN after delivery", () => {
-    expect(shareableCodes(ride({ state: "IN_TRIP", otp: null }), "₹51").map((c) => c.key)).toEqual(["pin"]);
-    expect(shareableCodes(ride({ state: "COMPLETED", otp: null }, { delivery_pin: null }), "₹51")).toEqual([]);
+  it("shows only what the server sends: no PIN when PIN confirmation is off", () => {
+    expect(handoverCode(ride({ state: "IN_TRIP" }, { delivery_pin: null }), "₹51")).toBeNull();
+    expect(handoverCode(ride({ otp: null }), "₹51")).toBeNull(); // no pickup PIN yet: nothing in its place
   });
 
-  it("shows the pickup code again on the way back, for taking the parcel back", () => {
-    const [code] = shareableCodes(ride({ state: "RETURNING" }, { delivery_pin: null }), "₹51");
+  it("shows nothing while searching or once the parcel is delivered", () => {
+    expect(handoverCode(ride({ state: "SEARCHING", captain: null }), "₹51")).toBeNull();
+    expect(handoverCode(ride({ state: "COMPLETED", otp: null }), "₹51")).toBeNull();
+  });
+
+  it("shows the pickup PIN again on the way back, for taking the parcel back", () => {
+    const code = handoverCode(ride({ state: "RETURNING" }), "₹51");
 
     expect(code?.key).toBe("pickup");
-    expect(code?.forWhom).toMatch(/take the parcel back/);
+    expect(code?.hint).toBe("Use this PIN to take the parcel back.");
   });
 
   it("still names the service before a captain is found", () => {
-    const [pickup] = shareableCodes(ride({ captain: null }), "₹51");
-
-    expect(pickup?.shareText).toBe("V Solve Hub Pick up & Drop. Pickup code 4821");
+    expect(handoverCode(ride({ captain: null }), "₹51")?.shareText).toBe("V Solve Hub Pick up & Drop\nPickup PIN 4821");
   });
 });
 

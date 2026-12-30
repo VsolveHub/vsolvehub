@@ -1,12 +1,14 @@
 // Ported from frontend/apps/partner/features/application/view/employer-business-step.tsx
 import type { Schemas } from "@vsolve/api-client";
-import { getCurrentPosition, PlaceSearch, useReverseGeocode, type ResolvedLocation } from "@vsolve/mobile-core";
+import { getCurrentPosition, photoTypeOf, PlaceSearch, useReverseGeocode, type ResolvedLocation } from "@vsolve/mobile-core";
 import { Badge, Button, ChoiceChips, Field, Input, Select, Text, useT } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import * as ImagePicker from "expo-image-picker";
 import { Building2, ImagePlus, MapPin, ShieldCheck, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { Alert, Image, Linking, View } from "react-native";
+
+import { GALLERY_AS_JPEG } from "@/lib/gallery-photo";
 
 import { useApplyDock } from "../model/dock-context";
 import {
@@ -427,11 +429,11 @@ function LogoField({ application }: { application: Application }) {
       setProblem(t("apply.employer.business.logo.permission"));
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85 });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85, ...GALLERY_AS_JPEG });
     if (result.canceled) return;
     const asset = result.assets[0];
     if (!asset) return;
-    const type = asset.mimeType ?? "image/jpeg";
+    const type = (await photoTypeOf(asset.uri)) ?? asset.mimeType ?? "";
     if (!(LOGO_TYPES as readonly string[]).includes(type)) {
       setProblem(t("apply.employer.business.logo.wrongType"));
     } else if ((asset.fileSize ?? 0) > LOGO_MAX_BYTES) {

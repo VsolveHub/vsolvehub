@@ -44,6 +44,9 @@ export function appChromeLayout(pathname: string): AppChromeLayout {
   if (/^\/stays\/(?!mine\/?$)[^/]+\/?$/.test(normalized)) {
     return { ...DEFAULT_CHROME_LAYOUT, hideMobileFooter: true };
   }
+  // Pick up & Drop's home and Rides history keep the bottom bar, as its preview shows (no web
+  // original: docs/rides-v3/DECISIONS.md V9). They draw their own header.
+  if (isRidesHubPath(normalized)) return DEFAULT_CHROME_LAYOUT;
   if (normalized === "/cart") return CART_CHROME_LAYOUT;
   if (normalized === "/checkout") return CHECKOUT_CHROME_LAYOUT;
   if (normalized === "/notifications") return REQUEST_CHROME_LAYOUT;
@@ -51,11 +54,19 @@ export function appChromeLayout(pathname: string): AppChromeLayout {
     normalized.startsWith("/requests") ||
     normalized.startsWith("/bookings/") ||
     normalized.startsWith("/book/") ||
-    normalized.startsWith("/rides")
+    normalized.startsWith("/rides") ||
+    // Self-drive draws its own header and its own action bar.
+    normalized.startsWith("/rentals/self-drive")
   ) {
     return REQUEST_CHROME_LAYOUT;
   }
   return DEFAULT_CHROME_LAYOUT;
+}
+
+/** The Pick up & Drop home and Rides history: the app's bottom bar, their own header. */
+export function isRidesHubPath(pathname: string): boolean {
+  const normalized = pathname.replace(/\/\([^)]+\)/g, "").replace(/\/$/, "");
+  return normalized === "/rides/start" || normalized === "/rides/history";
 }
 
 export function showFixedBackButton(pathname: string, claimed: boolean): boolean {

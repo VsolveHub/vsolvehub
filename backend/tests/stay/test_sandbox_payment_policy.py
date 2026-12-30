@@ -68,8 +68,8 @@ def test_all_flags_off_closes_new_bookings():
         assert not stay_payments_enabled()
 
 
+@pytest.mark.django_db
 def test_no_payment_attempt_is_created_with_live_keys():
-    # Raises before reaching the database or outbox.
     with (
         override_settings(**{**SANDBOX, "RAZORPAY_KEY_ID": "rzp_live_refused_fixture"}),
         pytest.raises(ImproperlyConfigured),

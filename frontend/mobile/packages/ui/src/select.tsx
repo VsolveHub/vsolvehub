@@ -79,7 +79,15 @@ export function Select({
         </Svg>
       </Pressable>
       {presentation === "dropdown" ? (
-        <Modal visible={open} transparent animationType="none" onRequestClose={() => setOpen(false)}>
+        <Modal
+          visible={open}
+          transparent
+          animationType="none"
+          // Edge to edge, as the app is, so the menu lines up with the field it was measured from.
+          statusBarTranslucent
+          navigationBarTranslucent
+          onRequestClose={() => setOpen(false)}
+        >
           <View className="flex-1">
             <Pressable
               accessibilityRole="button"

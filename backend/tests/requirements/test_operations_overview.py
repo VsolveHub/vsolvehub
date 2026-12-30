@@ -2,7 +2,7 @@
 requests and no money before."""
 
 import uuid
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 from http import HTTPStatus
 
 import pytest
@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 from apps.commerce.models import PaymentAttempt
 from apps.identity.models import Role, User, UserRole
 from apps.requirements.models import CustomerRequirement
-from apps.requirements.operations import STUCK_QUEUE_CODES, stuck_queues
+from apps.requirements.operations import STUCK_QUEUE_CODES, _stuck_definitions, stuck_queues
 from tests.helpers import force_role_client
 from tests.requirements.conftest import M2World, draft_requirement, submitted_requirement
 
@@ -99,7 +99,8 @@ def test_stuck_filter_lists_the_requests_in_one_queue(world: M2World) -> None:
     requirement = draft_requirement(world=world)
     requirement.status = CustomerRequirement.Status.MATCHING
     requirement.service_by = None
-    requirement.save(update_fields=("status", "service_by"))
+    requirement.submitted_at = timezone.now()
+    requirement.save(update_fields=("status", "service_by", "submitted_at"))
     client = _operations_client()
 
     def ids(code: str) -> set[str]:
@@ -113,6 +114,23 @@ def test_stuck_filter_lists_the_requests_in_one_queue(world: M2World) -> None:
     requirement.service_by = timezone.localdate() - timedelta(days=1)
     requirement.save(update_fields=("service_by",))
     assert str(requirement.id) in ids("sla_breached")
+
+
+def test_a_needed_by_date_passes_at_midnight_in_india(world: M2World) -> None:
+    """It used to pass at 5:30 in the morning, because the queue read the day in UTC."""
+    requirement = draft_requirement(world=world)
+    requirement.status = CustomerRequirement.Status.MATCHING
+    requirement.service_by = date(2026, 12, 30)
+    requirement.submitted_at = timezone.now()
+    requirement.save(update_fields=("status", "service_by", "submitted_at"))
+
+    def passed(at: datetime) -> bool:
+        queue = next(q for q in _stuck_definitions(at) if q.code == "sla_breached")
+        return queue.members.filter(pk=requirement.pk).exists()
+
+    # 23:55 on 30 December, then 00:05 on 31 December, in India.
+    assert not passed(datetime(2026, 12, 30, 18, 25, tzinfo=UTC))
+    assert passed(datetime(2026, 12, 30, 18, 35, tzinfo=UTC))
 
 
 def test_stuck_filter_refuses_an_unknown_queue() -> None:

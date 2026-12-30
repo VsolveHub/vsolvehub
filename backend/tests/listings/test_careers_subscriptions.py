@@ -26,6 +26,7 @@ from apps.listings.services import (
     create_listing,
     moderate_listing,
     publish_listing,
+    submit_application,
     submit_listing,
 )
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
@@ -101,10 +102,14 @@ def test_free_tier_unlimited_job_posts(careers_setup):
         variant_id=variant.id,
         title="Frontend Engineer",
         description="React developer",
-        attributes={"work_mode": "REMOTE", "job_type": "FULL_TIME", "experience_level": "MID"},
+        structured_fields={
+            "work_mode": "REMOTE",
+            "job_type": "FULL_TIME",
+            "experience_level": "MID",
+        },
     )
     submit_listing(listing=l1, actor=employer.user)
-    moderate_listing(listing=l1, actor=ops_user, action="APPROVE", reason="ok")
+    moderate_listing(listing=l1, actor=ops_user, approved=True, reason="ok")
     publish_listing(listing=l1, actor=employer.user)
     assert l1.status == Listing.Status.PUBLISHED
 
@@ -114,10 +119,14 @@ def test_free_tier_unlimited_job_posts(careers_setup):
         variant_id=variant.id,
         title="Backend Engineer",
         description="Django developer",
-        attributes={"work_mode": "REMOTE", "job_type": "FULL_TIME", "experience_level": "MID"},
+        structured_fields={
+            "work_mode": "REMOTE",
+            "job_type": "FULL_TIME",
+            "experience_level": "MID",
+        },
     )
     submit_listing(listing=l2, actor=employer.user)
-    moderate_listing(listing=l2, actor=ops_user, action="APPROVE", reason="ok")
+    moderate_listing(listing=l2, actor=ops_user, approved=True, reason="ok")
     publish_listing(listing=l2, actor=employer.user)
     assert l2.status == Listing.Status.PUBLISHED
 
@@ -137,10 +146,14 @@ def test_public_listings_orders_premium_first(careers_setup):
         variant_id=variant.id,
         title="Junior Developer",
         description="Junior Python",
-        attributes={"work_mode": "REMOTE", "job_type": "FULL_TIME", "experience_level": "ENTRY"},
+        structured_fields={
+            "work_mode": "REMOTE",
+            "job_type": "FULL_TIME",
+            "experience_level": "ENTRY",
+        },
     )
     submit_listing(listing=l1, actor=employer.user)
-    moderate_listing(listing=l1, actor=ops_user, action="APPROVE", reason="ok")
+    moderate_listing(listing=l1, actor=ops_user, approved=True, reason="ok")
     publish_listing(listing=l1, actor=employer.user)
 
     # Listing 2 is premium
@@ -149,16 +162,20 @@ def test_public_listings_orders_premium_first(careers_setup):
         variant_id=variant.id,
         title="Senior Developer",
         description="Senior Python",
-        attributes={"work_mode": "REMOTE", "job_type": "FULL_TIME", "experience_level": "SENIOR"},
+        structured_fields={
+            "work_mode": "REMOTE",
+            "job_type": "FULL_TIME",
+            "experience_level": "SENIOR",
+        },
     )
     submit_listing(listing=l2, actor=employer.user)
-    moderate_listing(listing=l2, actor=ops_user, action="APPROVE", reason="ok")
+    moderate_listing(listing=l2, actor=ops_user, approved=True, reason="ok")
     publish_listing(listing=l2, actor=employer.user)
     l2.is_premium = True
     l2.save(update_fields=("is_premium",))
 
     # Query public listings
-    results = list(public_listings(variant_id=variant.id))
+    results = list(public_listings({"service": variant.service.slug}))
     assert len(results) >= 2
     # The premium listing must be ranked before non-premium
     assert results[0].id == l2.id
@@ -175,14 +192,15 @@ def test_candidate_contact_locked_without_plan_capability(careers_setup):
         variant_id=variant.id,
         title="Sales Executive",
         description="Looking for sales executive",
-        attributes={
+        location_text="Hyderabad, Telangana",
+        structured_fields={
             "role": "Sales Executive",
             "skills": ["Sales", "Communication"],
             "city": "Hyderabad",
         },
     )
     submit_listing(listing=job, actor=employer.user)
-    moderate_listing(listing=job, actor=ops_user, action="APPROVE", reason="ok")
+    moderate_listing(listing=job, actor=ops_user, approved=True, reason="ok")
     publish_listing(listing=job, actor=employer.user)
 
     # Create job seeker with open profile
@@ -203,7 +221,13 @@ def test_candidate_contact_locked_without_plan_capability(careers_setup):
 
     client = _auth_client(employer.user, "partner")
 
-    # 1. Without plan / CANDIDATE_CONTACT capability: contacts are locked
+    # 1. Without a plan, somebody who has not applied is only counted, never listed
+    assert client.get(f"/api/v1/partner/jobs/{job.id}/matches").data == []
+    submit_application(
+        listing=job, applicant=seeker_user, applicant_snapshot={"name": "Aarav Patel"}
+    )
+
+    # ...and an applicant is listed with their contact locked
     resp = client.get(f"/api/v1/partner/jobs/{job.id}/matches")
     assert resp.status_code == status.HTTP_200_OK
     assert len(resp.data) == 1
@@ -223,7 +247,7 @@ def test_candidate_contact_locked_without_plan_capability(careers_setup):
     )
     now = timezone.now()
     VendorSubscription.objects.create(
-        vendor=employer,
+        poster=employer,
         plan=plan,
         status=VendorSubscription.Status.ACTIVE,
         starts_at=now,
@@ -252,7 +276,7 @@ def test_ops_vendor_subscription_plan_soft_delete(careers_setup):
     )
 
     client = _auth_client(ops_user, "operations")
-    resp = client.delete(f"/api/v1/ops/career-subscription-plans/{plan.id}/")
+    resp = client.delete(f"/api/v1/ops/vendor-subscription-plans/{plan.id}")
     assert resp.status_code == status.HTTP_204_NO_CONTENT
 
     plan.refresh_from_db()

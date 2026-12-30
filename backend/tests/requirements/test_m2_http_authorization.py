@@ -30,7 +30,11 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.catalog.models import ServiceVariant
-from apps.partners.models import PartnerCapability, PartnerCrewMembership
+from apps.partners.models import (
+    PartnerBusinessProfile,
+    PartnerCapability,
+    PartnerCrewMembership,
+)
 from apps.requirements import access, proposals
 from apps.requirements.models import CustomerRequirement, RequirementAttachment
 from apps.requirements.selectors import demand_preview_id
@@ -48,8 +52,10 @@ from tests.requirements.conftest import (
 pytestmark = pytest.mark.django_db
 
 SHA256 = "a" * 64
-#: `INDIVIDUAL`, `WORKFORCE_AGENCY`, `PROJECT_VENDOR`.
-BUSINESS_TYPE_COUNT = 3
+#: A fixed id nobody owns. Fixed, so that parallel test workers build the same test names.
+_ANY_ID = uuid.UUID(int=7)
+#: Every type the model knows. The screen must offer all of them, however many there are.
+BUSINESS_TYPE_COUNT = len(PartnerBusinessProfile.BusinessType.values)
 
 
 def _key() -> dict[str, str]:
@@ -66,27 +72,24 @@ def _key() -> dict[str, str]:
 ANONYMOUS_ROUTES: tuple[tuple[str, str], ...] = (
     ("get", "/api/v1/requirements/"),
     ("post", "/api/v1/requirements/"),
-    ("get", f"/api/v1/requirements/{uuid.uuid4()}/"),
-    ("patch", f"/api/v1/requirements/{uuid.uuid4()}/"),
-    ("post", f"/api/v1/requirements/{uuid.uuid4()}/submit/"),
+    ("get", f"/api/v1/requirements/{_ANY_ID}/"),
+    ("patch", f"/api/v1/requirements/{_ANY_ID}/"),
+    ("post", f"/api/v1/requirements/{_ANY_ID}/submit/"),
     ("get", "/api/v1/requirements/duplicate-check/"),
-    ("get", f"/api/v1/requirements/{uuid.uuid4()}/timeline/"),
-    ("get", f"/api/v1/requirements/{uuid.uuid4()}/quotes/teasers/"),
-    ("post", f"/api/v1/requirements/questions/{uuid.uuid4()}/answer/"),
-    ("post", f"/api/v1/requirements/{uuid.uuid4()}/attachments/uploads/"),
-    ("post", f"/api/v1/requirements/{uuid.uuid4()}/attachments/"),
-    ("delete", f"/api/v1/requirements/{uuid.uuid4()}/attachments/{uuid.uuid4()}/"),
-    ("post", f"/api/v1/site-visits/{uuid.uuid4()}/schedule/"),
-    ("post", f"/api/v1/site-visits/{uuid.uuid4()}/complete/"),
+    ("get", f"/api/v1/requirements/{_ANY_ID}/timeline/"),
+    ("get", f"/api/v1/requirements/{_ANY_ID}/quotes/teasers/"),
+    ("post", f"/api/v1/requirements/questions/{_ANY_ID}/answer/"),
+    ("post", f"/api/v1/site-visits/{_ANY_ID}/schedule/"),
+    ("post", f"/api/v1/site-visits/{_ANY_ID}/complete/"),
     ("get", "/api/v1/partner/enquiries/"),
-    ("get", f"/api/v1/partner/enquiries/{uuid.uuid4()}/"),
-    ("post", f"/api/v1/partner/enquiries/{uuid.uuid4()}/accept/"),
-    ("post", f"/api/v1/partner/enquiries/{uuid.uuid4()}/decline/"),
-    ("post", f"/api/v1/partner/enquiries/{uuid.uuid4()}/questions/"),
-    ("post", f"/api/v1/partner/enquiries/{uuid.uuid4()}/site-visits/"),
+    ("get", f"/api/v1/partner/enquiries/{_ANY_ID}/"),
+    ("post", f"/api/v1/partner/enquiries/{_ANY_ID}/accept/"),
+    ("post", f"/api/v1/partner/enquiries/{_ANY_ID}/decline/"),
+    ("post", f"/api/v1/partner/enquiries/{_ANY_ID}/questions/"),
+    ("post", f"/api/v1/partner/enquiries/{_ANY_ID}/site-visits/"),
     ("post", "/api/v1/proposals/"),
-    ("get", f"/api/v1/proposals/{uuid.uuid4()}/"),
-    ("post", f"/api/v1/proposals/{uuid.uuid4()}/withdraw/"),
+    ("get", f"/api/v1/proposals/{_ANY_ID}/"),
+    ("post", f"/api/v1/proposals/{_ANY_ID}/withdraw/"),
     ("get", "/api/v1/partner/workspaces/"),
     ("get", "/api/v1/partner/demand-preview/"),
     ("get", "/api/v1/partner/business-profile/"),
@@ -94,19 +97,19 @@ ANONYMOUS_ROUTES: tuple[tuple[str, str], ...] = (
     ("get", "/api/v1/partner/capability-options/"),
     ("get", "/api/v1/partner/capabilities/"),
     ("post", "/api/v1/partner/capabilities/"),
-    ("post", f"/api/v1/partner/capabilities/{uuid.uuid4()}/withdraw/"),
+    ("post", f"/api/v1/partner/capabilities/{_ANY_ID}/withdraw/"),
     ("get", "/api/v1/partner/insurance/"),
     ("put", "/api/v1/partner/insurance/"),
     ("get", "/api/v1/partner/gates/"),
     ("get", "/api/v1/partner/crew/"),
     ("post", "/api/v1/partner/crew/"),
-    ("patch", f"/api/v1/partner/crew/{uuid.uuid4()}/"),
-    ("post", f"/api/v1/partner/crew/{uuid.uuid4()}/archive/"),
+    ("patch", f"/api/v1/partner/crew/{_ANY_ID}/"),
+    ("post", f"/api/v1/partner/crew/{_ANY_ID}/archive/"),
 )
 
 #: Every published M2 operation is in the table above. Asserted rather than trusted, because the one
 #: failure mode of a hand-written table is a path nobody added to it.
-EXPECTED_M2_OPERATION_COUNT = 38
+EXPECTED_M2_OPERATION_COUNT = 35
 
 
 def test_the_route_table_covers_every_published_m2_path() -> None:
@@ -148,8 +151,6 @@ REQUIREMENT_SCOPED_ROUTES: tuple[tuple[str, str], ...] = (
     ("post", "/api/v1/requirements/{id}/submit/"),
     ("get", "/api/v1/requirements/{id}/timeline/"),
     ("get", "/api/v1/requirements/{id}/quotes/teasers/"),
-    ("post", "/api/v1/requirements/{id}/attachments/uploads/"),
-    ("post", "/api/v1/requirements/{id}/attachments/"),
 )
 
 
@@ -250,6 +251,7 @@ def test_a_customer_cannot_answer_a_question_on_another_customers_requirement(
     assert response.json()["error"]["code"] == "m2_requirement_not_found"
 
 
+@pytest.mark.urls("tests.requirements.attachment_urls")
 def test_a_customer_cannot_remove_another_customers_attachment(world: M2World) -> None:
     requirement = draft_requirement(world=world)
     attachment = RequirementAttachment.objects.create(
@@ -269,6 +271,7 @@ def test_a_customer_cannot_remove_another_customers_attachment(world: M2World) -
     assert RequirementAttachment.objects.filter(id=attachment.id).exists()
 
 
+@pytest.mark.urls("tests.requirements.attachment_urls")
 def test_an_attachment_id_from_another_requirement_is_a_404(world: M2World) -> None:
     """Both halves of the path are checked, not only the requirement.
 
@@ -372,14 +375,14 @@ def test_the_timeline_never_names_an_invited_vendor(world: M2World) -> None:
 
 PARTNER_ROLE_ROUTES: tuple[tuple[str, str], ...] = (
     ("get", "/api/v1/partner/enquiries/"),
-    ("get", f"/api/v1/partner/enquiries/{uuid.uuid4()}/"),
-    ("post", f"/api/v1/partner/enquiries/{uuid.uuid4()}/accept/"),
-    ("post", f"/api/v1/partner/enquiries/{uuid.uuid4()}/decline/"),
-    ("post", f"/api/v1/partner/enquiries/{uuid.uuid4()}/questions/"),
-    ("post", f"/api/v1/partner/enquiries/{uuid.uuid4()}/site-visits/"),
+    ("get", f"/api/v1/partner/enquiries/{_ANY_ID}/"),
+    ("post", f"/api/v1/partner/enquiries/{_ANY_ID}/accept/"),
+    ("post", f"/api/v1/partner/enquiries/{_ANY_ID}/decline/"),
+    ("post", f"/api/v1/partner/enquiries/{_ANY_ID}/questions/"),
+    ("post", f"/api/v1/partner/enquiries/{_ANY_ID}/site-visits/"),
     ("post", "/api/v1/proposals/"),
-    ("get", f"/api/v1/proposals/{uuid.uuid4()}/"),
-    ("post", f"/api/v1/proposals/{uuid.uuid4()}/withdraw/"),
+    ("get", f"/api/v1/proposals/{_ANY_ID}/"),
+    ("post", f"/api/v1/proposals/{_ANY_ID}/withdraw/"),
     ("get", "/api/v1/partner/workspaces/"),
     ("get", "/api/v1/partner/demand-preview/"),
     ("get", "/api/v1/partner/business-profile/"),
@@ -387,14 +390,14 @@ PARTNER_ROLE_ROUTES: tuple[tuple[str, str], ...] = (
     ("get", "/api/v1/partner/capability-options/"),
     ("get", "/api/v1/partner/capabilities/"),
     ("post", "/api/v1/partner/capabilities/"),
-    ("post", f"/api/v1/partner/capabilities/{uuid.uuid4()}/withdraw/"),
+    ("post", f"/api/v1/partner/capabilities/{_ANY_ID}/withdraw/"),
     ("get", "/api/v1/partner/insurance/"),
     ("put", "/api/v1/partner/insurance/"),
     ("get", "/api/v1/partner/gates/"),
     ("get", "/api/v1/partner/crew/"),
     ("post", "/api/v1/partner/crew/"),
-    ("patch", f"/api/v1/partner/crew/{uuid.uuid4()}/"),
-    ("post", f"/api/v1/partner/crew/{uuid.uuid4()}/archive/"),
+    ("patch", f"/api/v1/partner/crew/{_ANY_ID}/"),
+    ("post", f"/api/v1/partner/crew/{_ANY_ID}/archive/"),
 )
 
 
@@ -433,7 +436,7 @@ def test_a_partner_sees_only_their_own_enquiries(world: M2World) -> None:
 ENQUIRY_SCOPED_ROUTES: tuple[tuple[str, str, dict[str, object]], ...] = (
     ("get", "/api/v1/partner/enquiries/{id}/", {}),
     ("post", "/api/v1/partner/enquiries/{id}/accept/", {}),
-    ("post", "/api/v1/partner/enquiries/{id}/decline/", {"reason_code": "too-far"}),
+    ("post", "/api/v1/partner/enquiries/{id}/decline/", {"reason_code": "TOO_FAR"}),
     ("post", "/api/v1/partner/enquiries/{id}/questions/", {"question": "Is there a lift?"}),
     (
         "post",
@@ -738,6 +741,10 @@ CREW_MEMBER_KEYS = frozenset(
         "skill_codes",
         "documents_verified_at",
         "added_at",
+        # Shown so the Partner can fill a gap that costs them work, and the state of each
+        # document: never the file, its number or the worker's global id.
+        "gender",
+        "documents",
     }
 )
 
@@ -884,7 +891,8 @@ def test_every_list_read_a_new_partner_needs_answers_before_a_profile_exists(
 
 
 def test_capability_options_answer_a_partner_with_no_capability(world: M2World) -> None:
-    world.vendor.capabilities.all().delete()
+    # Withdrawn, not deleted: a capability that work was quoted under is protected.
+    world.vendor.capabilities.update(status=PartnerCapability.Status.WITHDRAWN)
 
     response = world.vendor_client.get("/api/v1/partner/capability-options/")
 
@@ -906,10 +914,6 @@ def test_named_routes_resolve_to_the_paths_the_tests_use(world: M2World) -> None
     assert reverse("m2-partner-crew") == "/api/v1/partner/crew/"
     assert reverse("m2-partner-demand-preview") == "/api/v1/partner/demand-preview/"
     assert reverse("m2-partner-capabilities") == "/api/v1/partner/capabilities/"
-    assert (
-        reverse("m2-requirement-attachment-upload", args=[uuid.UUID(int=1)])
-        == f"/api/v1/requirements/{uuid.UUID(int=1)}/attachments/uploads/"
-    )
     assert (
         reverse("m2-site-visit-schedule", args=[uuid.UUID(int=1)])
         == f"/api/v1/site-visits/{uuid.UUID(int=1)}/schedule/"

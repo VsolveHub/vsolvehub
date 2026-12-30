@@ -121,9 +121,10 @@ export function DocumentsStep() {
 
   // Ride captains go on to their vehicle; everyone else to the agreements.
   const isCaptain = application?.track === "RIDE_CAPTAIN";
+  const isSharedDriver = application?.track === "SHARED_DRIVER";
   const onCommit = useCallback(() => {
-    router.push(isCaptain ? "/rides/vehicle" : "/apply/review");
-  }, [router, isCaptain]);
+    router.push((isCaptain ? "/rides/vehicle" : isSharedDriver ? "/shared-rides/car" : "/apply/review") as never);
+  }, [router, isCaptain, isSharedDriver]);
 
   // The step before Documents in this partner's own list: hours for services, Business details
   // for employers, About you for stays and rentals.
@@ -135,7 +136,7 @@ export function DocumentsStep() {
     registerDock({
       label: "Continue",
       backHref,
-      nextStepName: isCaptain ? "Your vehicle" : "Agree & send",
+      nextStepName: isCaptain ? "Your vehicle" : isSharedDriver ? "Your car" : "Agree & send",
       onCommit,
       isSaving: false,
       proceedDisabled: false,
@@ -146,7 +147,7 @@ export function DocumentsStep() {
       requestId: null,
       fieldMessages: [],
     });
-  }, [registerDock, onCommit, backHref, isCaptain]);
+  }, [registerDock, onCommit, backHref, isCaptain, isSharedDriver]);
 
   useEffect(() => {
     return () => {

@@ -175,6 +175,9 @@ class PartnerApplication(models.Model):
         #: A bike, auto or cab driver for VSolve Rides. Short onboarding like ``EMPLOYER`` plus
         #: licence, RC and insurance documents; approval is the permission to go on duty.
         RIDE_CAPTAIN = "RIDE_CAPTAIN", "Drive with VSolve Rides"
+        #: A car owner sharing spare seats on trips they are already making (Outstation shared
+        #: rides). Identity, licence, RC, insurance and a car photo; never dispatched like a taxi.
+        SHARED_DRIVER = "SHARED_DRIVER", "Share seats in my car"
 
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "Draft"
@@ -235,15 +238,34 @@ class PartnerApplication(models.Model):
         """The Partner may change the application and send it: a draft, or one sent back."""
         return self.status in (self.Status.DRAFT, self.Status.CHANGES_REQUIRED)
 
-    def allows_document_change(self, latest_of_kind: "PartnerDocument | None") -> bool:
+    #: Papers that run out while the partner works. Drivers may send a new one after approval.
+    RENEWABLE_DOCUMENT_KINDS = (
+        "DRIVING_LICENCE",
+        "VEHICLE_RC",
+        "VEHICLE_INSURANCE",
+        "COMMERCIAL_PERMIT",
+    )
+
+    def allows_document_change(
+        self, latest_of_kind: "PartnerDocument | None", *, kind: str = ""
+    ) -> bool:
         """Whether a new version of one document kind may be uploaded now.
 
         The one rule behind both the upload guard and the `can_replace` flag the apps render, so
         a screen can never offer an upload the API will refuse. While a reviewer holds the
         application, only a document they rejected (or that failed its scan) may be replaced.
+        An approved driver may renew a paper that runs out, one at a time (`driving_papers`).
         """
         if self.is_editable:
             return True
+        if self.status == self.Status.APPROVED and self.track in (
+            self.Track.RIDE_CAPTAIN,
+            self.Track.SHARED_DRIVER,
+        ):
+            kind = latest_of_kind.kind if latest_of_kind is not None else kind
+            return kind in self.RENEWABLE_DOCUMENT_KINDS and (
+                latest_of_kind is None or latest_of_kind.status != PartnerDocument.Status.PENDING
+            )
         if self.status not in (self.Status.SUBMITTED, self.Status.UNDER_REVIEW):
             return False
         return latest_of_kind is not None and (
@@ -524,6 +546,10 @@ class PartnerDocument(models.Model):
         DRIVING_LICENCE = "DRIVING_LICENCE", "Driving licence"
         VEHICLE_RC = "VEHICLE_RC", "Vehicle registration certificate"
         VEHICLE_INSURANCE = "VEHICLE_INSURANCE", "Vehicle insurance"
+        #: Private outstation trips only: the taxi's commercial permit.
+        COMMERCIAL_PERMIT = "COMMERCIAL_PERMIT", "Commercial permit"
+        #: Shared rides only. Once approved, passengers see it.
+        CAR_PHOTO = "CAR_PHOTO", "Car photo"
 
     class Status(models.TextChoices):
         PENDING = "PENDING", "Pending review"

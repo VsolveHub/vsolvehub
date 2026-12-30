@@ -1,17 +1,26 @@
-import { Button, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Button, PALETTE, Text, cn, formatMoney, useT, useTranslator } from "@vsolve/mobile-ui";
 import { describeError, useServerCountdown } from "@vsolve/query/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useEffect, useRef } from "react";
-import { ActivityIndicator, AppState, Pressable, ScrollView, View } from "react-native";
+import {
+  BellRing,
+  Check,
+  CircleAlert,
+  CloudOff,
+  MapPin,
+  Package,
+  Route,
+  TimerOff,
+  type LucideIcon,
+} from "lucide-react-native";
+import { useEffect, useRef, type ReactNode } from "react";
+import { ActivityIndicator, AppState, Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { cancelJobAlert } from "@/features/job-alerts/native";
 import { shouldRing, useOfferRingtone } from "@/features/notifications/use-offer-ringtone";
 
-import { collectAtText, meetText } from "../model/parcel-trip";
-import { vehicleTypeName } from "../model/shell";
-import { tripKindLine } from "../model/taxi";
+import { ART_RATIO, tripArt } from "../art";
 import {
   acceptOffer,
   captainStatusKey,
@@ -21,28 +30,13 @@ import {
   useCurrentOffer,
   type RideOffer,
 } from "../queries";
+import { weekdayTime } from "../when";
+import { Disk, Places, Tag, vehicleLabel } from "./captain-kit";
+import { OutstationRequest } from "./outstation-offer";
+import { PlacesMap } from "./places-map";
 
 function km(metres: number): string {
   return `${(metres / 1000).toFixed(1)} km`;
-}
-
-function Place({ label, address, note }: { label: string; address: string; note?: string }) {
-  return (
-    <View className="gap-0.5">
-      <Text className="text-xs font-semibold uppercase text-white/60">{label}</Text>
-      <Text className="text-base text-white">{address}</Text>
-      {note ? <Text className="text-sm text-white/60">{note}</Text> : null}
-    </View>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <View className="flex-1 gap-0.5 rounded-2xl bg-white/10 p-3">
-      <Text className="text-xs font-semibold uppercase text-white/60">{label}</Text>
-      <Text className="text-base font-bold text-white">{value}</Text>
-    </View>
-  );
 }
 
 /** How much of the answer window is left, 0 to 1, from the server's own two timestamps. */
@@ -52,17 +46,69 @@ function shareLeft(offer: RideOffer | null, remainingMs: number): number {
   return windowMs > 0 ? Math.min(1, Math.max(0, remainingMs / windowMs)) : 0;
 }
 
+/** "Ride", "Booked ride · Sat 6:00 AM", "Rental". */
+function useKindLabel() {
+  const t = useT();
+  const { locale } = useTranslator();
+  return (offer: RideOffer) => {
+    let base: string;
+    if (offer.kind === "RENTAL") base = t("rides.offer.kind.rental");
+    else base = offer.pickup_at ? t("rides.offer.kind.booked") : t("rides.offer.kind.ride");
+    return offer.pickup_at ? `${base} · ${weekdayTime(offer.pickup_at, locale)}` : base;
+  };
+}
+
+function Stat({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+  return (
+    <View className="min-w-0 flex-1 flex-row items-center gap-2.5 rounded-2xl bg-canvas px-3 py-2.5">
+      <Icon size={19} strokeWidth={2.1} color={PALETTE.navy[700]} />
+      <View className="min-w-0 flex-1">
+        <Text className="text-xs text-text-muted">{label}</Text>
+        <Text className="text-base font-extrabold text-text">{value}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** A request that is not on screen any more, or could not be checked. */
+function Ended({
+  icon,
+  title,
+  body,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  body?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View className="flex-1 items-center justify-center gap-3 px-6 py-10">
+      <Disk icon={icon} tone="warning" size="xl" />
+      <Text accessibilityRole="header" className="mt-2 text-center text-xl font-extrabold text-text">
+        {title}
+      </Text>
+      {body ? <Text className="text-center text-base text-text-secondary">{body}</Text> : null}
+      <View className="mt-3 w-full gap-2">{children}</View>
+    </View>
+  );
+}
+
 /**
- * A ride request, full screen, with the ringtone and the server's countdown (brief §5.11). The
- * countdown runs on the server clock, so a wrong phone clock cannot stretch it.
+ * A ride request, full screen, with the ringtone and the server's countdown (brief §5.11), laid
+ * out as the approved preview's request (Partner-Captain-Premium-V3.html). The countdown runs on
+ * the server clock, so a wrong phone clock cannot stretch it.
  *
  * `action` is the button pressed on the notification (`accept` or `decline`): it is sent once, as
  * soon as the offer is loaded, exactly as the same button here would send it.
  */
 export function RideOfferScreen({ offerId, action }: { offerId: string; action?: string }) {
+  const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const queryClient = useQueryClient();
+  const kindLabel = useKindLabel();
   const current = useCurrentOffer(true);
   const offer: RideOffer | null = current.data?.offer?.id === offerId ? current.data.offer : null;
   const countdown = useServerCountdown(offer?.expires_at ?? null, 250);
@@ -119,130 +165,185 @@ export function RideOfferScreen({ offerId, action }: { offerId: string; action?:
     else sendDecline();
   }, [live, action, sendAccept, sendDecline]);
 
-  return (
-    <View className="flex-1 bg-[#00112e]" style={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }}>
-      {/* The answer window, draining. */}
-      <View className="mx-5 h-1.5 overflow-hidden rounded-full bg-white/15">
-        {live ? <View className="h-full rounded-full bg-[#f87000]" style={{ width: `${left * 100}%` }} /> : null}
-      </View>
+  const parcel = offer?.kind === "PARCEL";
+  const rental = offer?.kind === "RENTAL";
+  const title = parcel ? t("rides.offer.parcelTitle") : t("rides.offer.title");
 
-      <ScrollView className="flex-1" contentContainerStyle={{ padding: 20, gap: 20 }}>
-        <View className="flex-row items-center justify-between">
-          <Text className="text-sm font-semibold uppercase tracking-wider text-[#f87000]">
-            {offer?.kind === "PARCEL" ? "New parcel request" : "New ride request"}
-          </Text>
+  if (live && offer.kind === "OUTSTATION") {
+    return (
+      <OutstationRequest
+        offer={offer}
+        seconds={seconds}
+        accepting={accept.isPending || accept.isSuccess}
+        declining={decline.isPending}
+        error={accept.error}
+        onAccept={() => accept.mutate()}
+        onDecline={() => decline.mutate()}
+      />
+    );
+  }
+
+  let body: ReactNode;
+  if (loading) {
+    body = (
+      <View className="flex-1 items-center justify-center gap-3">
+        <ActivityIndicator color={PALETTE.navy[700]} />
+        <Text className="text-base font-semibold text-text">{t("rides.offer.checking")}</Text>
+      </View>
+    );
+  } else if (failed) {
+    body = (
+      <Ended icon={CloudOff} title={t("rides.offer.checkFailed")} body={describeError(current.error).message}>
+        <Button size="lg" block onPress={() => void current.refetch()}>
+          {t("common.tryAgain")}
+        </Button>
+        <Button size="lg" block variant="ghost" onPress={() => void leave()}>
+          {t("rides.setup.back")}
+        </Button>
+      </Ended>
+    );
+  } else if (ended) {
+    body = accept.isError ? (
+      <Ended icon={CircleAlert} title={t("rides.offer.acceptFailed")} body={describeError(accept.error, "mutation").message}>
+        <Button size="lg" block onPress={() => void leave()}>
+          {t("rides.wallet.backHome")}
+        </Button>
+      </Ended>
+    ) : (
+      <Ended icon={TimerOff} title={t("rides.offer.ended")} body={t("rides.offer.endedHint")}>
+        <Button size="lg" block onPress={() => void leave()}>
+          {t("rides.wallet.backHome")}
+        </Button>
+      </Ended>
+    );
+  } else if (offer) {
+    const artWidth = Math.min(130, width * 0.28);
+    body = (
+      <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1 }} bounces={false}>
+        <View style={{ height: Math.max(150, width * 0.42) }}>
+          <PlacesMap pickup={offer.pickup} drop={rental ? null : offer.drop} />
+        </View>
+        <View className="-mt-6 flex-1 gap-4 rounded-t-3xl bg-surface px-5 pb-4 pt-5 shadow-md">
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="min-w-0 flex-1 gap-1">
+              <View className="flex-row flex-wrap items-center gap-1.5">
+                {parcel ? (
+                  <Tag label={t("rides.trip.parcel")} tone="warning" icon={Package} />
+                ) : (
+                  <Text className="text-sm font-extrabold text-signal-700">{kindLabel(offer)}</Text>
+                )}
+                <Text className="text-sm font-extrabold text-signal-700">·</Text>
+                <Text className="text-sm font-extrabold text-signal-700">{vehicleLabel(t, offer.vehicle_type)}</Text>
+              </View>
+              <Text className="text-5xl font-extrabold tracking-tight text-text">{formatMoney(offer.fare_paise)}</Text>
+              <Text className="text-sm font-semibold text-text-secondary">
+                {offer.parcel
+                  ? t(offer.parcel.payment_point === "DROP" ? "rides.offer.collectDrop" : "rides.offer.collectPickup")
+                  : t("rides.offer.cash")}
+              </Text>
+            </View>
+            <Image
+              source={tripArt(offer)}
+              resizeMode="contain"
+              style={{ width: artWidth, height: artWidth / ART_RATIO }}
+              accessibilityIgnoresInvertColors
+            />
+          </View>
+          <View className="flex-row gap-2.5">
+            <Stat icon={MapPin} label={t("rides.places.pickup")} value={t("rides.offer.away", { distance: km(offer.pickup_distance_m) })} />
+            <Stat
+              icon={Route}
+              label={rental ? t("rides.offer.package") : t("rides.offer.trip")}
+              value={
+                rental
+                  ? `${offer.rental_hours} h · ${Math.round(offer.trip_distance_m / 1000)} km`
+                  : `${km(offer.trip_distance_m)} · ${Math.round(offer.trip_duration_s / 60)} min`
+              }
+            />
+          </View>
+          <Places
+            pickup={offer.pickup.address}
+            drop={
+              // A rental has no destination (Taxi brief D10): its package km come from the quote.
+              rental
+                ? t("rides.offer.pickupOnly", {
+                    hours: offer.rental_hours ?? 0,
+                    km: Math.round(offer.trip_distance_m / 1000),
+                  })
+                : offer.drop.address
+            }
+            pickupNote={offer.parcel ? t(offer.parcel.pickup_meet_at === "DOOR" ? "rides.offer.door" : "rides.offer.curb") : undefined}
+            dropNote={offer.parcel ? t(offer.parcel.drop_meet_at === "DOOR" ? "rides.offer.door" : "rides.offer.curb") : undefined}
+          />
+          {accept.isError ? (
+            <Text accessibilityRole="alert" className="text-center text-sm font-semibold text-danger-text">
+              {describeError(accept.error, "mutation").message}
+            </Text>
+          ) : null}
+        </View>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <View className="flex-1 bg-surface" style={{ paddingTop: insets.top }}>
+      <View className="px-5 pb-3.5 pt-3">
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
+            <View className="h-9 w-9 items-center justify-center rounded-full bg-action-surface">
+              <BellRing size={18} strokeWidth={2.2} color={PALETTE.signal[700]} />
+            </View>
+            <Text accessibilityRole="header" className="min-w-0 flex-1 text-xl font-extrabold text-text">
+              {title}
+            </Text>
+          </View>
           {live ? (
-            <Text accessibilityLabel={`${seconds} seconds left`} className="text-base font-bold text-white">
+            <Text
+              accessibilityLabel={t("rides.offer.secondsLeft", { count: seconds })}
+              className="text-lg font-extrabold text-text"
+            >
               {`${seconds} s`}
             </Text>
           ) : null}
         </View>
+        {/* The answer window, draining. */}
+        <View className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-sunken">
+          {live ? <View className="h-full rounded-full bg-action" style={{ width: `${left * 100}%` }} /> : null}
+        </View>
+      </View>
 
-        {loading ? (
-          <ActivityIndicator color="#ffffff" />
-        ) : failed ? (
-          <View className="gap-4">
-            <Text accessibilityRole="alert" className="text-center text-base text-white">
-              {describeError(current.error).message}
-            </Text>
-            <Button size="lg" block onPress={() => void current.refetch()}>
-              Try again
-            </Button>
-            <Button size="lg" block variant="outline" onPress={() => void leave()}>
-              Back
-            </Button>
-          </View>
-        ) : ended ? (
-          <View className="gap-4">
-            <Text className="text-center text-xl font-bold text-white">
-              {accept.isError ? describeError(accept.error, "mutation").message : "This ride request has ended."}
-            </Text>
-            <Button size="lg" block variant="outline" onPress={() => void leave()}>
-              Back
-            </Button>
-          </View>
-        ) : offer ? (
-          <>
-            <View className="items-center gap-2">
-              {offer.parcel ? (
-                <View className="rounded-full bg-[#f87000] px-3 py-1">
-                  <Text className="text-xs font-bold uppercase tracking-wider text-white">Pick up &amp; Drop</Text>
-                </View>
-              ) : null}
-              <View className="rounded-full bg-white/10 px-3 py-1">
-                <Text className="text-xs font-bold uppercase tracking-wider text-white">
-                  {vehicleTypeName(offer.vehicle_type)}
-                </Text>
-              </View>
-              {tripKindLine(offer) ? (
-                <Text className="text-xs font-bold uppercase tracking-wider text-[#f87000]">{tripKindLine(offer)}</Text>
-              ) : null}
-              <Text className="text-5xl font-extrabold text-white">{formatMoney(offer.fare_paise)}</Text>
-              <Text className="text-sm text-white/60">
-                {offer.parcel ? collectAtText(offer.parcel.payment_point) : "Cash or UPI from the rider"}
-              </Text>
-            </View>
-
-            <View className="flex-row gap-3">
-              <Stat label="Pickup" value={`${km(offer.pickup_distance_m)} away`} />
-              <Stat
-                label="Trip"
-                value={
-                  offer.kind === "RENTAL"
-                    ? `${offer.rental_hours} h · ${Math.round(offer.trip_distance_m / 1000)} km`
-                    : `${km(offer.trip_distance_m)} · ${Math.round(offer.trip_duration_s / 60)} min`
-                }
-              />
-            </View>
-
-            <View className="flex-row gap-3 rounded-2xl bg-white/10 p-4">
-              {/* Pickup dot, the way, the drop square. */}
-              <View className="items-center py-1.5">
-                <View className="h-2.5 w-2.5 rounded-full bg-[#22c55e]" />
-                <View className="my-1 w-0.5 flex-1 bg-white/25" />
-                <View className="h-2.5 w-2.5 bg-white" />
-              </View>
-              <View className="flex-1 gap-4">
-                <Place
-                  label="Pickup"
-                  address={offer.pickup.address}
-                  note={offer.parcel ? meetText(offer.parcel.pickup_meet_at) : undefined}
-                />
-                <Place
-                  label="Drop"
-                  address={
-                    // A rental has no destination (Taxi brief D10): its package km come from the quote.
-                    offer.kind === "RENTAL"
-                      ? `Pickup only · ${offer.rental_hours} h / ${Math.round(offer.trip_distance_m / 1000)} km`
-                      : offer.drop.address
-                  }
-                  note={offer.parcel ? meetText(offer.parcel.drop_meet_at) : undefined}
-                />
-              </View>
-            </View>
-
-            {accept.isError ? (
-              <Text accessibilityRole="alert" className="text-center text-sm text-[#ffb4a8]">
-                {describeError(accept.error, "mutation").message}
-              </Text>
-            ) : null}
-          </>
-        ) : null}
-      </ScrollView>
+      {body}
 
       {live ? (
-        <View className="gap-1 px-5 pt-2">
-          <Button size="lg" block loading={accept.isPending} disabled={busy} onPress={() => accept.mutate()}>
-            Accept
-          </Button>
+        <View
+          className="flex-row gap-2.5 border-t border-line bg-surface px-4 pt-3"
+          style={{ paddingBottom: Math.max(12, insets.bottom) }}
+        >
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: busy, busy: decline.isPending }}
             disabled={busy}
             onPress={() => decline.mutate()}
-            className="min-h-12 items-center justify-center active:opacity-60"
+            className={cn(
+              "min-h-cta flex-1 items-center justify-center rounded-2xl border border-danger-line bg-surface px-3 active:bg-danger-surface",
+              busy && "opacity-60",
+            )}
           >
-            <Text className="text-base font-semibold text-white/80">{decline.isPending ? "Declining…" : "Decline"}</Text>
+            <Text className="text-base font-extrabold text-danger-text">
+              {decline.isPending ? t("rides.offer.declining") : t("rides.offer.decline")}
+            </Text>
           </Pressable>
+          <Button
+            size="xl"
+            className="flex-[1.5]"
+            loading={accept.isPending}
+            loadingLabel={t("rides.offer.accepting")}
+            disabled={busy}
+            icon={<Check size={20} strokeWidth={2.6} color={PALETTE.navy[900]} />}
+            onPress={() => accept.mutate()}
+          >
+            {t("rides.offer.accept")}
+          </Button>
         </View>
       ) : null}
     </View>

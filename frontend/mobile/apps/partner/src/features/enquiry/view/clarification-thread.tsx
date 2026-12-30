@@ -1,9 +1,9 @@
 // Ported from frontend/apps/partner/features/enquiry/view/clarification-thread.tsx
 import { describeError } from "@vsolve/query/native";
-import { Button, ErrorState, Text, cn, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
+import { Button, cn, ErrorState, FluidTextInput, MAX_FONT_SCALE, Text, useT } from "@vsolve/mobile-ui";
 import { ArrowLeft, CheckCheck, Lock, MessageCircle, Send, User, X } from "lucide-react-native";
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
 
 import type { EnquiryRecord } from "../model/wire";
 import { useAnswerQuestion, useAskQuestion } from "../queries";
@@ -116,7 +116,7 @@ export function ClarificationThread({ enquiry, open, onOpenChange }: Clarificati
               <Text className="text-xs font-medium text-text-muted">{t("enquiry.thread.maxChars", { max: 2000 })}</Text>
             </View>
             <View className="flex-row items-center gap-2">
-              <TextInput
+              <FluidTextInput
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 multiline
                 maxLength={2000}
@@ -158,7 +158,7 @@ function AnswerBox({ onAnswer, pending }: { onAnswer: (text: string) => void; pe
   const [text, setText] = useState("");
   return (
     <View className="mt-2 flex-col gap-2">
-      <TextInput
+      <FluidTextInput
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         multiline
         maxLength={2000}

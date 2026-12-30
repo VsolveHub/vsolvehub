@@ -29,6 +29,7 @@ function booking(
     status: "AWAITING_TRANSPORT_QUOTE",
     start_date: "2026-10-20",
     end_date: "2026-10-22",
+    vehicle: null,
     quantity: 1,
     price_paise: 100000,
     platform_fee_percent: 0,

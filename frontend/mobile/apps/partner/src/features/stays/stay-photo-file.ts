@@ -4,7 +4,7 @@ import type { ImagePickerAsset } from "expo-image-picker";
 
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
-export async function prepareNativeStayPhoto(asset: ImagePickerAsset) {
+export async function prepareNativeStayPhoto(asset: Pick<ImagePickerAsset, "uri">) {
   // The picker can report metadata for the original image instead of the exported copy.
   const file = new File(asset.uri);
   if (!file.exists || file.size <= 0) throw new Error("The selected photo could not be read. Select it again.");

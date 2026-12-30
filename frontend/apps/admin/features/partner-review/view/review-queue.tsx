@@ -45,6 +45,7 @@ const TYPE_OPTIONS: { value: ApplicantTrack; label: string }[] = [
   { value: "RENTAL_OWNER", label: "Rental owners" },
   { value: "EMPLOYER", label: "Employers" },
   { value: "RIDE_CAPTAIN", label: "Ride captains" },
+  { value: "SHARED_DRIVER", label: "Car owners" },
 ];
 
 /** What a row says about the applicant's kind, in the singular. */
@@ -54,6 +55,7 @@ const TYPE_BADGE: Record<ApplicantTrack, string> = {
   RENTAL_OWNER: "Rental owner",
   EMPLOYER: "Employer",
   RIDE_CAPTAIN: "Ride captain",
+  SHARED_DRIVER: "Car owner",
 };
 
 const STATUS_TONE: Record<string, "info" | "warning" | "success" | "danger" | "neutral"> = {

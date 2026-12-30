@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from apps.commerce.serializers import funding_from_validated
 from apps.commerce.services.customer_payments import load_self_pickup_rental_payment
 from apps.foundation.slugs import lookup_by_slug_or_id
+from apps.identity.services import record_access_event
 from apps.locations.nearby import NEARBY_PARAMETERS, point_from
 from apps.partners.models import PartnerProfile
 from apps.partners.permissions import IsOperationsUser, IsPartnerUser
@@ -39,6 +40,8 @@ from apps.rental.serializers import (
     CreateAssetSerializer,
     CreateBookingSerializer,
     CustomerTransportActionSerializer,
+    OpsRentalAssetSerializer,
+    OpsRentalBookingCancelSerializer,
     OpsRentalBookingSerializer,
     OpsRentalDisputeDecisionSerializer,
     OpsRentalDisputeSerializer,
@@ -88,6 +91,7 @@ from apps.rental.services import (
     update_asset,
     withdraw_platform_fee_version,
 )
+from apps.rental.vehicles.bookings import id_start_from_reference
 from common.errors.serializers import ApiErrorSerializer
 from common.pagination import (
     BROWSE_PARAMETERS,
@@ -99,6 +103,9 @@ from common.pagination import (
     page_serializer,
     paginated,
 )
+
+#: Everything but self-drive vehicles, which have their own endpoints and rules.
+TOOLS = RentalAsset.objects.filter(vehicle__isnull=True)
 
 
 def _partner(user: Any) -> PartnerProfile:
@@ -169,6 +176,9 @@ BOOKING_RELATED = (
     "asset__partner",
     "deposit",
     "deposit__payment_attempt",
+    # Empty for tools.
+    "asset__vehicle",
+    "vehicle_rental",
 )
 BOOKING_PREFETCH = (
     "lines",
@@ -435,7 +445,7 @@ class PartnerAssetCollectionView(APIView):
     def get(self, request: Any) -> Response:
         partner = _partner(request.user)
         rows = (
-            RentalAsset.objects.filter(partner=partner)
+            RentalAsset.objects.filter(partner=partner, vehicle__isnull=True)
             .select_related("partner", "variant")
             .prefetch_related("media")
         )
@@ -466,7 +476,7 @@ class PartnerAssetDetailView(APIView):
     @extend_schema(request=UpdateAssetSerializer, responses=RentalAssetSerializer)
     def patch(self, request: Any, asset_id: UUID) -> Response:
         partner = _partner(request.user)
-        asset = get_object_or_404(RentalAsset, id=asset_id, partner=partner)
+        asset = get_object_or_404(TOOLS, id=asset_id, partner=partner)
         ser = UpdateAssetSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         try:
@@ -478,7 +488,7 @@ class PartnerAssetDetailView(APIView):
     @extend_schema(responses=RentalAssetSerializer)
     def delete(self, request: Any, asset_id: UUID) -> Response:
         partner = _partner(request.user)
-        asset = get_object_or_404(RentalAsset, id=asset_id, partner=partner)
+        asset = get_object_or_404(TOOLS, id=asset_id, partner=partner)
         try:
             asset = delete_asset(asset=asset, partner=partner)
         except (RentalStateError, PermissionError) as exc:
@@ -496,7 +506,7 @@ class PartnerAssetActionView(APIView):
     )
     def post(self, request: Any, asset_id: UUID, action: str) -> Response:
         partner = _partner(request.user)
-        asset = get_object_or_404(RentalAsset, id=asset_id, partner=partner)
+        asset = get_object_or_404(TOOLS, id=asset_id, partner=partner)
         try:
             if action == "submit":
                 asset = submit_asset(asset=asset, partner=partner)
@@ -519,7 +529,7 @@ class PartnerAssetMediaDeleteView(APIView):
     @extend_schema(responses={204: None})
     def delete(self, request: Any, asset_id: UUID, media_id: UUID) -> Response:
         partner = _partner(request.user)
-        asset = get_object_or_404(RentalAsset, id=asset_id, partner=partner)
+        asset = get_object_or_404(TOOLS, id=asset_id, partner=partner)
         try:
             remove_media(asset=asset, partner=partner, media_id=media_id)
         except (RentalStateError, PermissionError) as exc:
@@ -670,6 +680,7 @@ class OpsRentalDisputeCollectionView(APIView):
         rows = (
             RentalBooking.objects.filter(status=RentalBooking.Status.DISPUTED)
             .select_related("asset", "asset__partner", "deposit")
+            .exclude(asset__vehicle__isnull=False)
             .prefetch_related("dispute_photos")
             .order_by("-updated_at")
         )
@@ -786,15 +797,17 @@ class OpsRentalCollectionView(APIView):
             ),
             CURSOR_PARAMETER,
         ],
-        responses=page_serializer(RentalAssetSerializer, "RentalAssetPage"),
+        responses=page_serializer(OpsRentalAssetSerializer, "OpsRentalAssetPage"),
     )
     def get(self, request: Any) -> Response:
-        rows = RentalAsset.objects.select_related("partner__user", "variant").prefetch_related(
-            "media"
-        )
+        rows = TOOLS.select_related("partner__user", "variant").prefetch_related("media")
         rows = _filter_moderation_statuses(rows, request)
         return paginated(
-            request, self, rows, RentalAssetSerializer, pagination=OperationsNewestFirstPagination
+            request,
+            self,
+            rows,
+            OpsRentalAssetSerializer,
+            pagination=OperationsNewestFirstPagination,
         )
 
 
@@ -816,7 +829,7 @@ def _filter_moderation_statuses(rows: Any, request: Any) -> Any:
 class OpsRentalModerateView(APIView):
     permission_classes = (IsOperationsUser,)
 
-    @extend_schema(request=RentalModerationSerializer, responses=RentalAssetSerializer)
+    @extend_schema(request=RentalModerationSerializer, responses=OpsRentalAssetSerializer)
     def post(self, request: Any, asset_id: UUID) -> Response:
         ser = RentalModerationSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
@@ -830,14 +843,14 @@ class OpsRentalModerateView(APIView):
             )
         except RentalStateError as exc:
             _raise_domain_error(exc)
-        return Response(RentalAssetSerializer(asset).data)
+        return Response(OpsRentalAssetSerializer(asset).data)
 
 
 class OpsRentalBookingCollectionView(APIView):
     """Every rental booking, so Operations can see delivery requests, payments and cancellations.
 
     `?status=` narrows to one state or several (comma list); `?q=` matches the customer's name or
-    phone, the owner's name, the equipment title, or a booking id.
+    phone, the owner's name, the equipment title, a booking id, or a vehicle booking's number.
     """
 
     permission_classes = (IsOperationsUser,)
@@ -863,6 +876,8 @@ class OpsRentalBookingCollectionView(APIView):
             )
             if _is_uuid(query):
                 match |= Q(id=query)
+            if id_start := id_start_from_reference(query):
+                match |= Q(id__startswith=id_start, vehicle_rental__isnull=False)
             rows = rows.filter(match)
         return paginated(
             request,
@@ -884,16 +899,31 @@ def _is_uuid(value: str) -> bool:
 class OpsRentalBookingCancelView(APIView):
     permission_classes = (IsOperationsUser,)
 
-    @extend_schema(request=None, responses=RentalBookingSerializer)
+    @extend_schema(
+        request=OpsRentalBookingCancelSerializer,
+        responses={200: RentalBookingSerializer, 400: ApiErrorSerializer},
+    )
     def post(self, request: Any, booking_id: UUID) -> Response:
+        serializer = OpsRentalBookingCancelSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        reason = serializer.validated_data["reason"]
         booking = get_object_or_404(
             RentalBooking.objects.select_related("asset", "deposit", "deposit__payment_attempt"),
             id=booking_id,
         )
         try:
-            booking = cancel_booking(booking=booking, is_ops=True, reason="Ops force-cancel")
+            booking = cancel_booking(booking=booking, is_ops=True, reason=reason)
         except (RentalStateError, PermissionError) as exc:
             _raise_domain_error(exc)
+        # Only a vehicle rental keeps the reason on its own row; this keeps it for every rental.
+        record_access_event(
+            actor=request.user,
+            subject_user=booking.customer,
+            action="operations.rental_booking_cancelled",
+            object_type="rental_booking",
+            object_id=booking.id,
+            metadata={"reason": reason},
+        )
 
         return Response(
             RentalBookingSerializer(

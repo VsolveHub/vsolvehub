@@ -7,6 +7,8 @@ describe("customer navigation", () => {
     expect(requiresCustomerSignIn("/notifications")).toBe(true);
     expect(requiresCustomerSignIn("/bookings/abc")).toBe(true);
     expect(requiresCustomerSignIn("/requests")).toBe(true);
+    expect(requiresCustomerSignIn("/rentals/self-drive/licence/status")).toBe(true);
+    expect(requiresCustomerSignIn("/rentals/self-drive")).toBe(false);
     expect(requiresCustomerSignIn("/")).toBe(false);
     expect(requiresCustomerSignIn("/catalog")).toBe(false);
     expect(requiresCustomerSignIn("/login")).toBe(false);

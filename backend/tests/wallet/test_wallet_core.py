@@ -1,7 +1,5 @@
 """Unit and API tests for customer prepaid wallet (ADR-0010, M3-BE-211..215)."""
 
-# ruff: noqa: S106
-
 from http import HTTPStatus
 
 import pytest
@@ -9,7 +7,7 @@ from django.test import override_settings
 from rest_framework.test import APIClient
 
 from apps.commerce.services.simulation import simulate_capture
-from apps.identity.models import User
+from apps.identity.models import Role, User, UserRole
 from apps.wallet.models import WalletTransaction
 from apps.wallet.services import (
     InsufficientWalletBalanceError,
@@ -22,6 +20,7 @@ from apps.wallet.services import (
     reserve_wallet,
     validate_top_up_amount,
 )
+from tests.helpers import force_role_client
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -196,13 +195,14 @@ def test_customer_wallet_transactions_api() -> None:
 
 
 def test_ops_wallet_liability_api() -> None:
-    admin = User.objects.create_superuser(phone_number="+919999900001", password="password")
+    admin = User.objects.create_user(phone_number="+919999900001")
+    role, _ = Role.objects.get_or_create(code="operations", defaults={"name": "Operations"})
+    UserRole.objects.create(user=admin, role=role)
     user = _user("108")
     wallet = get_or_create_wallet(user)
     credit_wallet(wallet=wallet, amount_paise=75000, kind=WalletTransaction.Kind.TOP_UP)
 
-    client = APIClient()
-    client.force_authenticate(admin)
+    client = force_role_client(user=admin, role_code="operations")
     response = client.get("/api/v1/ops/wallet/liability/")
     assert response.status_code == HTTPStatus.OK
     data = response.json()

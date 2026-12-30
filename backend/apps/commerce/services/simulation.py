@@ -106,6 +106,22 @@ def _standalone_attempt_belongs_to(*, attempt: PaymentAttempt, customer_id: UUID
         owned = RentalDeposit.objects.filter(
             payment_attempt=attempt, booking__customer_id=customer_id
         ).exists()
+    elif purpose == PaymentAttempt.Purpose.A7_RENTAL_CHARGE:
+        from apps.rental.vehicles.models import VehicleBooking  # noqa: PLC0415
+
+        owned = VehicleBooking.objects.filter(
+            balance_attempt=attempt, booking__customer_id=customer_id
+        ).exists()
+    elif purpose == PaymentAttempt.Purpose.A7_RENTAL_EXTENSION:
+        from apps.rental.vehicles.models import RentalExtension  # noqa: PLC0415
+
+        owned = RentalExtension.objects.filter(
+            payment_attempt=attempt, rental__booking__customer_id=customer_id
+        ).exists()
+    elif purpose == PaymentAttempt.Purpose.SHARED_TRIP:
+        from apps.shared_trips.models import SharedBooking  # noqa: PLC0415
+
+        owned = SharedBooking.objects.filter(payment_attempt=attempt, rider_id=customer_id).exists()
     elif purpose == PaymentAttempt.Purpose.A9_STAY_RESERVATION:
         from apps.stay.models import StayReservation  # noqa: PLC0415
 

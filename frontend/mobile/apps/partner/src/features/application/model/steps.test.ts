@@ -127,6 +127,11 @@ describe("which ways of joining a device offers", () => {
     }
   });
 
+  it("offers the rides track on iOS in the development preview, still only when Rides is open", () => {
+    expect(isTrackOffered("RIDE_CAPTAIN", "ios", true, true)).toBe(true);
+    expect(isTrackOffered("RIDE_CAPTAIN", "ios", false, true)).toBe(false);
+  });
+
   it("hides the rides track while Rides is not open to this person (RIDES_ACCESS)", () => {
     expect(isTrackOffered("RIDE_CAPTAIN", "android", false)).toBe(false);
     for (const track of ["SERVICES", "STAY_HOST", "RENTAL_OWNER", "EMPLOYER"] as const) {

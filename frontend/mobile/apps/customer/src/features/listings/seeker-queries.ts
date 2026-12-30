@@ -1,5 +1,5 @@
 import { request } from "@vsolve/api-client";
-import { getApiClient } from "@vsolve/mobile-core";
+import { getApiClient, pickedFilePart } from "@vsolve/mobile-core";
 import type { Listing } from "./queries";
 
 export interface JobProfile {
@@ -80,17 +80,16 @@ export function saveMyJobProfile(body: JobProfileWrite): Promise<JobProfile> {
   return request(() => getApiClient().PUT("/api/v1/me/job-profile", { body })) as Promise<JobProfile>;
 }
 
-export function uploadProfileResume(file: {
+export async function uploadProfileResume(file: {
   uri: string;
   name: string;
   type?: string;
 }): Promise<JobProfile> {
   const formData = new FormData();
-  formData.append("file", {
-    uri: file.uri,
-    name: file.name,
-    type: file.type || "application/pdf",
-  } as any);
+  formData.append(
+    "file",
+    await pickedFilePart({ ...file, type: file.type || "application/pdf" }),
+  );
 
   return request(() =>
     getApiClient().POST("/api/v1/me/job-profile/resume", {

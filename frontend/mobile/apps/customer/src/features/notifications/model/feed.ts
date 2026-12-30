@@ -1,5 +1,8 @@
+import { bookingPath as sharedBookingPath, ridePath } from "@/features/outstation/routes";
 // Ported from frontend/apps/customer/features/notifications/model/feed.ts
 import type { Schemas } from "@vsolve/api-client";
+import { LICENCE_STATUS_PATH } from "@vsolve/query/driving-licence";
+import { bookingPath } from "@vsolve/query/vehicle-booking";
 
 import { bookingGroupHref, engagementHref, requestHref, requestQuotesHref } from "@/lib/routes";
 
@@ -51,6 +54,12 @@ const HREF_BY_KIND: Record<string, (id: string) => string> = {
   REQUIREMENT: requestHref,
   REQUIREMENT_QUOTES: requestQuotesHref,
   RENTAL: () => "/activity",
+  // Every rental notice: confirmed, a delivery price, cancelled, overdue.
+  RENTAL_BOOKING: () => "/activity?type=rentals",
+  // The same for a self-drive vehicle, which has its own page.
+  RENTAL_VEHICLE_BOOKING: (id) => bookingPath(id),
+  // No longer sent: older notices about a licence check still open its page.
+  RENTAL_LICENCE: () => LICENCE_STATUS_PATH,
   BOOKING: () => "/activity",
   // A booked visit moved (1.96.0): on the way, arrived, work reported done.
   BOOKING_GROUP: bookingGroupHref,
@@ -61,6 +70,9 @@ const HREF_BY_KIND: Record<string, (id: string) => string> = {
   COINS: () => "/account/coins",
   // Rides and Pick up & Drop (`apps.rides.notify`): the ride itself.
   RIDE: (id) => `/rides/ride/${id}`,
+  // Outstation shared trips (`apps.shared_trips`): the booking, or an alerted ride.
+  SHARED_BOOKING: (id) => sharedBookingPath(id),
+  SHARED_SEARCH: (id) => ridePath({ rideId: id, from: "", to: "" }),
 };
 
 /**

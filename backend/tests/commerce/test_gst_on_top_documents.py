@@ -11,6 +11,7 @@ import pytest
 from django.core.management import call_command
 from django.db import transaction
 from django.db.models import Sum
+from freezegun import freeze_time
 
 from apps.commerce.documents.sources import order_invoice_spec
 from apps.commerce.models import Booking, TaxDocument, TaxDocumentLine
@@ -85,6 +86,27 @@ def test_a_full_refund_credit_note_reverses_the_whole_invoice_tax(
     credit = _document(booked, TaxDocument.Kind.CREDIT_NOTE)
     assert credit.total_paise == TOTAL_PAISE
     assert credit.tax_snapshot["tax_paise"] == TOTAL_TAX_PAISE
+
+
+def test_a_credit_note_made_just_after_midnight_on_1_april_is_in_the_new_financial_year(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The year changes at midnight in India, five and a half hours before UTC gets there."""
+    booked = _booked("gst-doc-april", monkeypatch)
+
+    with freeze_time("2027-03-31 18:35:00"):  # 00:05 on 1 April in India
+        refund = request_unit_refund(
+            order_id=booked.order.id,
+            unit_ids=list(booked.group.units.values_list("id", flat=True)),
+            reason_code="ops_full_refund_cancel",
+            idempotency_key="gst-doc-april-refund",
+            requested_by_id=booked.customer.id,
+        )
+        submit_refund(refund_id=refund.id)
+
+    credit = _document(booked, TaxDocument.Kind.CREDIT_NOTE)
+    assert credit.financial_year == "2027-28"
+    assert credit.series == "CRN-2027-28"
 
 
 def test_a_refund_after_a_kept_fee_leaves_the_gst_inside_the_fee(

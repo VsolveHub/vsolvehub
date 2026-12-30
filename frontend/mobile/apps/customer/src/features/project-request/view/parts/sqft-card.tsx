@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/project-request/view/parts/sqft-card.tsx
-import { Button, Sheet, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Button, FluidTextInput, MAX_FONT_SCALE, Sheet, Text } from "@vsolve/mobile-ui";
 import { useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 /**
  * A quantity as one large number, typed on a keypad in a sheet — the one thing the brief lets
@@ -76,7 +76,7 @@ export function SqftCard({ label, value, onChange, hint, unit }: SqftCardProps) 
         }
       >
         <View className="flex-row items-baseline gap-2 py-2">
-          <TextInput
+          <FluidTextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             autoFocus
             keyboardType="number-pad"

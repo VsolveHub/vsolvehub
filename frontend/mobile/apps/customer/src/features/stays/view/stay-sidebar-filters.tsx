@@ -1,8 +1,8 @@
 import {ExtraFilters} from "./extra-filters";
-import { COLOR_TOKENS, Text, useMaxFontScale } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, FluidTextInput, Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { ChevronDown, Coffee, RotateCcw, Search, Wind, X } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import type { PlaceFilterValue } from "@/features/browse/nearby";
 import { hasPoint } from "@/features/browse/nearby";
@@ -230,7 +230,7 @@ export function StaySidebarFilters({
       <View className="gap-2">
         <View className="flex-row items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2">
           <Search size={14} color={COLOR_TOKENS.textSecondary} />
-          <TextInput
+          <FluidTextInput
             maxFontSizeMultiplier={maxFontScale}
             accessibilityLabel="Search stays"
             value={draftQuery}

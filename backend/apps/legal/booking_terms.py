@@ -29,6 +29,7 @@ SERVICE_TERMS_BY_CATEGORY: Final[dict[str, str]] = {
     "manpower": "manpower-terms",
     "career-jobs": "jobs-terms",
     "rental-services": "rentals-terms",
+    "self-drive-vehicles": "rentals-terms",
     "rooms-pg-hostel-hotels": "rooms-pg-terms",
 }
 

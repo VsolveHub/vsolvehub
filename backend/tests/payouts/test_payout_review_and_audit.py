@@ -168,8 +168,9 @@ def test_cancelling_logs_what_went_back_to_balances() -> None:
 def test_a_partner_skipped_at_send_time_is_logged_as_the_system() -> None:
     item = _reserved_item("send-skip")
     batch = PayoutBatch.objects.get(id=item.batch_id)
-    start_paying_batch(batch_id=batch.id, expected_version=batch.version, actor=_operator())
+    # Rejected after approval and before the transfer goes: starting the run sends it at once here.
     _make_unpayable(item)
+    start_paying_batch(batch_id=batch.id, expected_version=batch.version, actor=_operator())
 
     submitted = submit_payout_item(item_id=item.id)
 

@@ -63,7 +63,7 @@ pytestmark = [
     pytest.mark.django_db(transaction=True),
     # Walks visits booked for tomorrow through en route and arrival; the clock gates on those
     # steps are tested in tests/fulfilment/test_partner_time_gates.py.
-    pytest.mark.usefixtures("partner_gates_open"),
+    pytest.mark.usefixtures("partner_gates_open", "replacement_search_waits"),
 ]
 
 TWO_UNITS = 2
@@ -302,6 +302,11 @@ def test_a_late_partner_makes_a_short_notice_reschedule_free() -> None:
 
 def test_customer_unavailable_wait_then_visit_fee_cancellation_settles_the_group() -> None:
     booked = create_booked_group(key_prefix="fo-unavailable")
+    # The visit is booked for tomorrow. Run just after midnight, that is more than 24 hours away
+    # and free to cancel, so put it inside the fee window.
+    unit = booked.unit
+    unit.requested_start = timezone.now() + timedelta(minutes=30)
+    unit.save(update_fields=("requested_start",))
     booking = _arrive(booked)
     booking = mark_customer_unavailable_wait_started(
         booking_id=booking.id, partner_id=booked.partner.id, expected_version=booking.version

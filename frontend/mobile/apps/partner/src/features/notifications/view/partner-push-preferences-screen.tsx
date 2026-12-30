@@ -34,8 +34,31 @@ function screenState(permission: PushPermission): "granted" | "denied" | "defaul
   return permission === "undetermined" ? "default" : permission;
 }
 
-export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: boolean }) {
+const JOB_WORDS = {
+  intro: "screens.configureRealTimeAlertsForIncoming",
+  on: "screens.yourDeviceIsRegisteredToReceive",
+  off: "screens.enableDevicePushNotificationsToReceive",
+  enable: "screens.enableJobAlerts",
+  blocked: "screens.toReceiveJobAlertsGoTo",
+  offTitle: "screens.disableJobDispatchAlerts",
+  offBody: "screens.disablingJobAlertsMeansYouWill",
+} as const;
+
+/** A car owner has no jobs or dispatch: the same switch carries their shared ride alerts. */
+const RIDE_WORDS = {
+  intro: "owner.notify.intro",
+  on: "owner.notify.on",
+  off: "owner.notify.off",
+  enable: "owner.notify.enable",
+  blocked: "owner.notify.blocked",
+  offTitle: "owner.notify.offTitle",
+  offBody: "owner.notify.offBody",
+} as const;
+
+/** `sharing`: a car owner with no other work, who reads about rides instead of jobs. */
+export function PartnerPushPreferencesScreen({ embedded = false, sharing = false }: { embedded?: boolean; sharing?: boolean }) {
   const t = useT();
+  const words = sharing ? RIDE_WORDS : JOB_WORDS;
   const router = useRouter();
   const [diagnostics, setDiagnostics] = useState(false);
   const query = usePartnerPushPreferences();
@@ -98,7 +121,13 @@ export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: 
     );
   }
 
-  const prefs = query.data?.preferences ?? [];
+  const all = query.data?.preferences ?? [];
+  // Owners never go online for shifts, and no shared ride notice uses that category.
+  const prefs = !sharing ? all : all
+    .filter((p) => p.category !== "SHIFT_AND_AVAILABILITY_REMINDERS")
+    .map((p) => p.category === "JOB_AND_DISPATCH_ALERTS"
+      ? { ...p, label: t("owner.notify.label"), description: t("owner.notify.about") }
+      : p);
 
   const Container = embedded ? View : ScrollView;
   return (
@@ -111,7 +140,7 @@ export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: 
             <Text accessibilityRole="header" className="text-sm font-bold text-navy-900">{t("screens.pushNotificationSettings")}</Text>
           </View>
           <Text className="mt-1 text-xs text-text-secondary">
-            {t("screens.configureRealTimeAlertsForIncoming")}
+            {t(words.intro)}
           </Text>
         </View>
 
@@ -137,7 +166,7 @@ export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: 
                   <Badge tone="success">{t("screens.liveAlertsActive")}</Badge>
                 </View>
                 <Text className="mt-1 text-xs text-text-secondary leading-relaxed">
-                  {t("screens.yourDeviceIsRegisteredToReceive")}
+                  {t(words.on)}
                 </Text>
               </View>
             </View>
@@ -151,7 +180,7 @@ export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: 
                   <Badge tone="neutral">{t("screens.off")}</Badge>
                 </View>
                 <Text className="mt-1 text-xs text-text-secondary leading-relaxed">
-                  {t("screens.enableDevicePushNotificationsToReceive")}
+                  {t(words.off)}
                 </Text>
               </View>
               <Button
@@ -160,7 +189,7 @@ export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: 
                 loadingLabel={t("screens.enabling")}
                 onPress={() => void handleManualEnable()}
               >
-                {t("screens.enableJobAlerts")}
+                {t(words.enable)}
               </Button>
             </View>
           )}
@@ -177,7 +206,7 @@ export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: 
                     <Badge tone="warning">{t("screens.blockedInDeviceSettings")}</Badge>
                   </View>
                   <Text className="mt-1 text-xs text-amber-900/90 leading-relaxed">
-                    {t("screens.toReceiveJobAlertsGoTo")}
+                    {t(words.blocked)}
                   </Text>
                 </View>
               </View>
@@ -248,13 +277,13 @@ export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: 
       <Dialog
         open={warningModalOpen}
         onOpenChange={(open) => setWarningModalOpen(open)}
-        title={t("screens.disableJobDispatchAlerts")}
+        title={t(words.offTitle)}
       >
         <View className="gap-4">
           <View className="flex-row items-start gap-3 rounded-xl bg-amber-50 p-3 border border-amber-200">
             <AlertTriangle size={18} color={COLOR_TOKENS.warning} className="shrink-0 mt-0.5" />
             <Text className="text-xs text-amber-900 leading-relaxed flex-1">
-              {t("screens.disablingJobAlertsMeansYouWill")}
+              {t(words.offBody)}
             </Text>
           </View>
 
@@ -297,7 +326,7 @@ export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: 
           </View>
         </View>
       </Dialog>
-      {embedded && process.env.EXPO_PUBLIC_WHATSAPP_UPDATES_ENABLED === "true" && <WhatsAppUpdatesCard />}
+      {embedded && process.env.EXPO_PUBLIC_WHATSAPP_UPDATES_ENABLED === "true" && <WhatsAppUpdatesCard sharing={sharing} />}
       {!embedded && <View className="gap-2"><Button variant="outline" onPress={() => router.push("/job-alerts" as never)}>{t("jobAlerts.title")}</Button><Button variant="outline" onPress={() => setDiagnostics(true)}>{t("screens.pushNotificationDiagnostics")}</Button><Button variant="outline" onPress={() => router.push("/me/delete-account")}>{t("screens.deleteAccount")}</Button>
         <Button variant="ghost" onPress={() => openPartnerLegalPage("/terms")}>{t("me.home.terms")}</Button>
         <Button variant="ghost" onPress={() => openPartnerLegalPage("/privacy")}>{t("me.home.privacy")}</Button>
@@ -335,7 +364,7 @@ function WhatsAppSettings() {
  * The website's WhatsApp card on the account page: a green icon, one line of what it sends, and
  * a checkbox. Hidden until the choice has loaded, as on the website.
  */
-function WhatsAppUpdatesCard() {
+function WhatsAppUpdatesCard({ sharing }: { sharing: boolean }) {
   const t = useT();
   const choice = useWhatsAppUpdates();
   const save = useSetWhatsAppUpdates();
@@ -356,7 +385,7 @@ function WhatsAppUpdatesCard() {
       </View>
       <View className="min-w-0 flex-1">
         <Text className="text-sm font-semibold text-text">{t("notifications.whatsapp.cardTitle")}</Text>
-        <Text className="mt-0.5 text-xs text-text-secondary">{t("notifications.whatsapp.cardBody")}</Text>
+        <Text className="mt-0.5 text-xs text-text-secondary">{t(sharing ? "owner.notify.whatsapp" : "notifications.whatsapp.cardBody")}</Text>
         {save.isError ? (
           <Text accessibilityRole="alert" className="mt-1 text-xs font-medium text-danger-text">
             {describeError(save.error, "mutation").message}

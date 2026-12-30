@@ -139,8 +139,9 @@ def test_crew_terms_come_from_the_frozen_snapshot(world: M2World) -> None:
 
 def test_a_quote_flow_engagement_has_no_crew_terms(world: M2World) -> None:
     engagement = _crew_engagement(world=world)
-    engagement.terms_snapshot = {"source": "proposal"}
-    engagement.save(update_fields=("terms_snapshot",))
+    # The terms of an agreement never change once saved, so the row is written as if made this way.
+    type(engagement).objects.filter(id=engagement.id).update(terms_snapshot={"source": "proposal"})
+    engagement.refresh_from_db()
 
     assert EngagementSerializer(engagement).data["crew_terms"] is None
 
@@ -154,6 +155,7 @@ def test_each_day_carries_its_own_summary(world: M2World) -> None:
         status=ShiftAttendance.Status.CUSTOMER_CONFIRMED,
         expected_count=3,
         present_count=2,
+        standard_day_hours=8,
         arrival_confirmed_at=timezone.now(),
     )
     DaySettlement.objects.create(
@@ -165,6 +167,9 @@ def test_each_day_carries_its_own_summary(world: M2World) -> None:
         workers_expected=3,
         extras_paise=0,
         amount_paise=170_000,
+        supervisor_confirmed_at=timezone.now(),
+        customer_confirmed_at=timezone.now(),
+        settled_at=timezone.now(),
     )
 
     stages = {row["position"]: row for row in EngagementSerializer(engagement).data["stages"]}

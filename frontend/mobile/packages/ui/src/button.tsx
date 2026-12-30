@@ -1,10 +1,10 @@
 // Ported from frontend/packages/ui/src/button.tsx
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, View, type PressableProps } from "react-native";
 
 import { cn } from "./cn";
 import { Spinner } from "./spinner";
-import { Text } from "./text";
+import { Text, fitScale, fluidTextStyle, useFluidType, useMaxFontScale } from "./text";
 
 type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "accent";
 type Size = "sm" | "md" | "lg" | "xl";
@@ -18,6 +18,8 @@ export interface ButtonProps extends Omit<PressableProps, "children" | "disabled
   block?: boolean;
   disabled?: boolean;
   className?: string;
+  /** The label's size, when it is not the button's: the Rides' main buttons are xl with an lg label. */
+  labelSize?: Size;
   /** Web call sites use onClick. Mapped to press. */
   onClick?: () => void;
   children: ReactNode;
@@ -58,12 +60,25 @@ const sizes: Record<Size, string> = {
   xl: "min-h-cta px-7 py-3.5",
 };
 
-const labelSize: Record<Size, string> = {
+const LABEL_CLASSES: Record<Size, string> = {
   sm: "text-xs font-semibold",
   md: "text-sm font-semibold",
   lg: "text-base font-bold",
   xl: "text-lg font-bold",
 };
+
+/** Each size's padding on one side (`sizes`), and an icon's room beside the label (`gap-2`). */
+const SIDE_PADDING: Record<Size, number> = { sm: 14, md: 20, lg: 28, xl: 28 };
+const ICON_ROOM = 28;
+
+/** A label of plain words, or null for one with its own parts. */
+function plainLabel(children: ReactNode): string | null {
+  if (typeof children === "string" || typeof children === "number") return String(children);
+  if (Array.isArray(children) && children.every((part) => typeof part === "string" || typeof part === "number")) {
+    return children.join("");
+  }
+  return null;
+}
 
 export function buttonStyles({
   variant = "primary",
@@ -93,14 +108,29 @@ export function Button({
   icon,
   block = false,
   className,
+  labelSize,
   disabled,
   onClick,
   onPress,
+  onLayout,
   children,
   ...props
 }: ButtonProps) {
   const isBlocked = disabled === true || loading;
   const ink = isBlocked ? "text-warm-600" : labelTone[variant];
+  const labelClasses = cn("shrink text-center", LABEL_CLASSES[labelSize ?? size], ink);
+  // Under a FluidType, a label of plain words stays on one line: the phone's large text grows it
+  // only while it still fits the button, which is measured (Rides: docs/rides-v3/DECISIONS.md V24).
+  const fluid = useFluidType();
+  const cap = useMaxFontScale();
+  const [width, setWidth] = useState(0);
+  const label = fluid ? plainLabel(children) : null;
+  let labelScale: number | undefined;
+  if (fluid && label !== null) {
+    const shown = fluidTextStyle(labelClasses, undefined, fluid)?.fontSize ?? 14;
+    const room = width - SIDE_PADDING[size] * 2 - (icon ? ICON_ROOM : 0);
+    labelScale = width > 0 ? fitScale(room, shown, label, cap) : 1;
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -109,6 +139,14 @@ export function Button({
       disabled={isBlocked}
       hitSlop={props.hitSlop ?? (size === "sm" ? { top: 8, bottom: 8, left: 6, right: 6 } : undefined)}
       onPress={onPress ?? onClick}
+      onLayout={
+        labelScale === undefined
+          ? onLayout
+          : (event) => {
+              setWidth(event.nativeEvent.layout.width);
+              onLayout?.(event);
+            }
+      }
       className={cn(buttonStyles({ variant, size, block }), className)}
       {...props}
     >
@@ -121,7 +159,9 @@ export function Button({
           label would run past the button's edge instead of wrapping inside it. */}
       <View className={cn("shrink flex-row items-center gap-2", loading && "opacity-0")}>
         {icon}
-        <Text className={cn("shrink text-center", labelSize[size], ink)}>{children}</Text>
+        <Text maxFontSizeMultiplier={labelScale} className={labelClasses}>
+          {children}
+        </Text>
       </View>
     </Pressable>
   );

@@ -1,4 +1,4 @@
-import { cn, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
+import { cn, FluidTextInput, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, TextInput, View } from "react-native";
 
@@ -99,7 +99,7 @@ export function CodeBoxes({
     <View accessibilityLabel={label ?? t("work.visitJob.startCode")}>
       <Animated.View className="flex-row justify-center gap-2.5" style={{ transform: [{ translateX: shake }] }}>
         {digits.map((digit, index) => (
-          <TextInput
+          <FluidTextInput
             // Position is the identity: box 2 is always box 2.
             key={index}
             ref={(node) => {

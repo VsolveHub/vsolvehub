@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 
 import { Button } from "./button";
+import { useBottomInset } from "./dialog";
 import { Text } from "./text";
 import { useTranslator } from "./i18n";
 
@@ -68,15 +69,27 @@ export function TouchDatePicker({
 
   const [selected, setSelected] = usePickerSelection(value, open, dates.find((d) => !d.disabled)?.dateString || dates[0]?.dateString || "");
 
+  const bottomInset = useBottomInset();
   const handleConfirm = () => {
     onChange(selected);
     onOpenChange(false);
   };
 
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={() => onOpenChange(false)}>
+    <Modal
+      visible={open}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={() => onOpenChange(false)}
+    >
       <View className="flex-1 justify-end bg-black/60">
-        <View className="rounded-t-3xl border-t border-line bg-surface p-5 pb-8 shadow-2xl">
+        <View
+          className="rounded-t-3xl border-t border-line bg-surface p-5 shadow-2xl"
+          // Edge to edge: the sheet reaches the screen's foot, so it clears the navigation bar itself.
+          style={{ paddingBottom: Math.max(32, bottomInset + 16) }}
+        >
           <View className="flex-row items-center justify-between pb-3 border-b border-line">
             <Text className="text-base font-bold text-text">{title}</Text>
             <Pressable accessibilityRole="button" onPress={() => onOpenChange(false)}>
@@ -176,15 +189,27 @@ export function TouchTimePicker({
     return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
   };
 
+  const bottomInset = useBottomInset();
   const handleConfirm = () => {
     onChange(selected);
     onOpenChange(false);
   };
 
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={() => onOpenChange(false)}>
+    <Modal
+      visible={open}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={() => onOpenChange(false)}
+    >
       <View className="flex-1 justify-end bg-black/60">
-        <View className="rounded-t-3xl border-t border-line bg-surface p-5 pb-8 shadow-2xl">
+        <View
+          className="rounded-t-3xl border-t border-line bg-surface p-5 shadow-2xl"
+          // Edge to edge: the sheet reaches the screen's foot, so it clears the navigation bar itself.
+          style={{ paddingBottom: Math.max(32, bottomInset + 16) }}
+        >
           <View className="flex-row items-center justify-between pb-3 border-b border-line">
             <Text className="text-base font-bold text-text">{title}</Text>
             <Pressable accessibilityRole="button" onPress={() => onOpenChange(false)}>

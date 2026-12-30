@@ -329,8 +329,8 @@ def accept_fixed_visit_offer(*, invitation_id: uuid.UUID) -> VisitSlotConfirmati
         invitation=invitation,
         defaults={
             "partner": invitation.partner,
-            "starts_on": choice.starts_at.date(),
-            "ends_on": choice.starts_at.date(),
+            "starts_on": timezone.localdate(choice.starts_at),
+            "ends_on": timezone.localdate(choice.starts_at),
             "crew_size": 1,
             "strength": CapacityHold.Strength.HARD,
             "status": CapacityHold.Status.ACTIVE,

@@ -4,6 +4,7 @@ from typing import Any
 import uuid
 import pytest
 from django.utils import timezone
+from freezegun import freeze_time
 from tests.helpers import force_role_client
 
 from apps.cases.models import OperationsCase
@@ -404,6 +405,35 @@ def test_m3_a10_07_contact_reveal_rate_limit_and_audit(poster, a10_variant):
     )
     with pytest.raises(ListingStateError, match="reveal limit reached for today"):
         reveal_contact(application=app_extra, actor=poster.user)
+
+
+@pytest.mark.django_db
+def test_the_daily_contact_limit_starts_again_at_midnight_in_india(
+    poster, a10_variant, monkeypatch
+):
+    monkeypatch.setattr("apps.listings.services.CONTACT_REVEALS_PER_DAY_LIMIT", 1)
+    listing = Listing.objects.create(
+        poster=poster,
+        variant=a10_variant,
+        title="Warehouse Associate",
+        description="Logistics hub",
+        status=Listing.Status.PUBLISHED,
+        moderation_status=Listing.ModerationStatus.APPROVED,
+    )
+    before, late, after = (
+        Application.objects.create(listing=listing, applicant=_create_user(f"+91979100000{i}"))
+        for i in range(3)
+    )
+
+    with freeze_time("2026-12-31 18:20:00"):  # 23:50 on 31 December in India
+        reveal_contact(application=before, actor=poster.user)
+        with pytest.raises(ListingStateError, match="reveal limit reached for today"):
+            reveal_contact(application=late, actor=poster.user)
+    with freeze_time("2026-12-31 18:35:00"):  # 00:05 on 1 January in India
+        reveal_contact(application=after, actor=poster.user)
+
+    after.refresh_from_db()
+    assert after.contact_revealed_at is not None
 
 
 @pytest.mark.django_db
@@ -1192,17 +1222,18 @@ def test_ops_vendor_subscription_plans_are_scoped_per_service(a10_variant):
         format="json",
     )
     assert create_res.status_code == 201, create_res.data
-    assert create_res.data["service"] == str(a10_variant.service_id)
+    created = create_res.json()
+    assert created["service"] == str(a10_variant.service_id)
     assert create_res.data["service_name"] == a10_variant.service.name
     assert create_res.data["details"] == "Featured job posts for the Career service only."
 
     catalog = op_client.get("/api/v1/ops/vendor-subscription-plans")
     assert catalog.status_code == 200
-    service_ids = {item["id"] for item in catalog.data["services"]}
+    service_ids = {item["id"] for item in catalog.json()["services"]}
     assert str(rental_service.id) in service_ids
     assert str(a10_variant.service_id) not in service_ids
-    plan_ids = {item["id"] for item in catalog.data["plans"]}
-    assert create_res.data["id"] in plan_ids
+    plan_ids = {item["id"] for item in catalog.json()["plans"]}
+    assert created["id"] in plan_ids
 
     patch_res = op_client.patch(
         f"/api/v1/ops/vendor-subscription-plans/{create_res.data['id']}",
@@ -1215,11 +1246,8 @@ def test_ops_vendor_subscription_plans_are_scoped_per_service(a10_variant):
 
 
 @pytest.mark.django_db
-def test_free_tier_max_one_listing(poster, a10_variant):
-    """M3: Poster with no active subscription can publish 1 listing, but second is blocked."""
-    # No subscription created
-
-    # 1st listing published
+def test_posting_without_a_plan_has_no_limit(poster, a10_variant):
+    """Free posting is unlimited; only a paid plan carries a number of active listings."""
     l1 = create_listing(
         poster=poster, variant_id=a10_variant.id, title="Free Role 1", description="desc"
     )
@@ -1227,21 +1255,32 @@ def test_free_tier_max_one_listing(poster, a10_variant):
     moderate_listing(listing=l1, actor=poster.user, approved=True)
     publish_listing(listing=l1, actor=poster.user)
 
-    # 2nd listing approved but publish blocked by free tier cap
     l2 = create_listing(
         poster=poster, variant_id=a10_variant.id, title="Free Role 2", description="desc"
     )
     submit_listing(listing=l2, actor=poster.user)
     moderate_listing(listing=l2, actor=poster.user, approved=True)
+    publish_listing(listing=l2, actor=poster.user)
 
-    with pytest.raises(ListingPlanCapError, match="Active listing limit reached"):
-        publish_listing(listing=l2, actor=poster.user)
+    live = Listing.objects.filter(poster=poster, status=Listing.Status.PUBLISHED)
+    assert set(live.values_list("id", flat=True)) == {l1.id, l2.id}
 
 
 @pytest.mark.django_db
 def test_listing_plan_cap_api_error(poster, a10_variant):
     """API returns 409 listing_plan_cap when publish quota is exceeded."""
-    # Free tier: 1st listing published
+    plan = VendorSubscriptionPlan.objects.create(
+        code=f"cap-api-{uuid.uuid4().hex[:6]}",
+        name="Single Listing Plan",
+        price_paise=49900,
+        duration_days=30,
+        max_active_listings=1,
+    )
+    sub = start_subscription_purchase(poster=poster, plan=plan, idempotency_key="sub-tx-cap-api")
+    assert sub.payment_attempt is not None
+    complete_subscription_payment(payment_attempt_id=sub.payment_attempt.id)
+
+    # 1st listing published
     l1 = create_listing(
         poster=poster, variant_id=a10_variant.id, title="API Role 1", description="desc"
     )

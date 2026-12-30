@@ -7,7 +7,7 @@ Celery beat schedule drives. Decisions on the application *row* live in `review`
 """
 
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.db import transaction
@@ -53,7 +53,7 @@ def _assert_application_editable(application: PartnerApplication, kind: str) -> 
         .order_by("-version")
         .first()
     )
-    if not application.allows_document_change(latest):
+    if not application.allows_document_change(latest, kind=kind):
         raise PartnerTransitionError(
             "Documents cannot be changed in the current application state."
         )
@@ -76,6 +76,10 @@ def _create_document_upload_intent(
     suffix = DOCUMENT_CONTENT_TYPE_SUFFIXES.get(normalized_content_type)
     if suffix is None:
         raise PartnerDocumentUploadError("Choose a supported document file type.")
+    if kind == PartnerDocument.Kind.CAR_PHOTO and normalized_content_type == "application/pdf":
+        raise PartnerDocumentUploadError(
+            "The car photo must be a JPEG or PNG.", code="document_car_photo_image_only"
+        )
     if kind == PartnerDocument.Kind.SELFIE and normalized_content_type == "application/pdf":
         raise PartnerDocumentUploadError(
             "A selfie must be a JPEG or PNG photo.",
@@ -359,6 +363,32 @@ def cleanup_stale_partner_document_uploads(
     return deleted_count
 
 
+def _is_renewal(document: PartnerDocument) -> bool:
+    """A paper an approved driver renewed. Its application is not up for review, so there is
+    nothing to claim: any reviewer but the driver may check it."""
+    return (
+        document.application.status == PartnerApplication.Status.APPROVED
+        and document.kind in PartnerApplication.RENEWABLE_DOCUMENT_KINDS
+    )
+
+
+def _check_last_day(document: PartnerDocument, *, decision: str, expires_on: date | None) -> None:
+    """A shared-ride driver's licence and car papers, and every permit, need their last valid day:
+    rides after it are refused, so nobody may approve one without reading it off the paper."""
+    if decision != PartnerDocument.Status.APPROVED:
+        return
+    dated = document.kind == PartnerDocument.Kind.COMMERCIAL_PERMIT or (
+        document.application.track == PartnerApplication.Track.SHARED_DRIVER
+        and document.kind in PartnerApplication.RENEWABLE_DOCUMENT_KINDS
+    )
+    if expires_on is None:
+        if dated:
+            raise PartnerTransitionError("Enter the last valid day shown on this document.")
+        return
+    if expires_on < timezone.localdate():
+        raise PartnerTransitionError("This document has already expired. Ask for a new one.")
+
+
 def create_partner_document_review_access(
     *,
     reviewer: User,
@@ -377,7 +407,7 @@ def create_partner_document_review_access(
         raise PartnerApplicationNotFoundError
     if document.application.partner.user_id == reviewer.id:
         raise PartnerSelfReviewError(object_type="partner_document", object_id=document.id)
-    if document.application.review_assigned_to_id != reviewer.id:
+    if not _is_renewal(document) and document.application.review_assigned_to_id != reviewer.id:
         raise PartnerReviewOwnershipError(
             "Claim this Partner application before reviewing its documents.",
         )
@@ -431,6 +461,7 @@ def review_partner_document(
     document_id: uuid.UUID,
     decision: str,
     reason: str = "",
+    expires_on: date | None = None,
 ) -> PartnerDocument:
     document = (
         PartnerDocument.objects.select_for_update(of=("self",))
@@ -442,7 +473,7 @@ def review_partner_document(
         raise PartnerApplicationNotFoundError
     if document.application.partner.user_id == reviewer.id:
         raise PartnerSelfReviewError(object_type="partner_document", object_id=document.id)
-    if document.application.review_assigned_to_id != reviewer.id:
+    if not _is_renewal(document) and document.application.review_assigned_to_id != reviewer.id:
         raise PartnerReviewOwnershipError(
             "Claim this Partner application before reviewing its documents.",
         )
@@ -452,6 +483,7 @@ def review_partner_document(
         raise PartnerTransitionError("Choose an approved or rejected document decision.")
     if decision == PartnerDocument.Status.REJECTED and not reason.strip():
         raise PartnerTransitionError("A rejection reason is required.")
+    _check_last_day(document, decision=decision, expires_on=expires_on)
 
     if decision == PartnerDocument.Status.APPROVED:
         PartnerDocument.objects.filter(
@@ -463,8 +495,10 @@ def review_partner_document(
     document.reviewed_by = reviewer
     document.reviewed_at = timezone.now()
     document.review_reason = reason
+    if decision == PartnerDocument.Status.APPROVED and expires_on is not None:
+        document.expires_on = expires_on
     document.save(
-        update_fields=("status", "reviewed_by", "reviewed_at", "review_reason"),
+        update_fields=("status", "reviewed_by", "reviewed_at", "review_reason", "expires_on"),
     )
     PartnerApplication.objects.filter(pk=document.application_id).update(
         version=document.application.version + 1,

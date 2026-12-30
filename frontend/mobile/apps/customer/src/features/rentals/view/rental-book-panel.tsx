@@ -2,19 +2,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
   COLOR_TOKENS,
+  ErrorAnchor,
+  FluidTextInput,
   QuantityStepper,
   Text,
   TouchDatePicker,
   useMaxFontScale,
-  useToast,
-  ErrorAnchor,
   useShowFirstError,
-  formatMoney,
+  useToast,
 } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { AlertCircle, Calendar, CheckCircle2, ShieldCheck, Store, Truck } from "lucide-react-native";
 import { type MutableRefObject, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { isApiRequestError } from "@vsolve/api-client";
 import {
@@ -702,7 +702,7 @@ export function RentalBookPanel({
                 <Text className="text-xs font-semibold text-navy-900">
                   Contact Phone for Delivery
                 </Text>
-                <TextInput
+                <FluidTextInput
                   maxFontSizeMultiplier={maxFontScale}
                   placeholder="10-digit mobile number"
                   placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -764,7 +764,7 @@ export function RentalBookPanel({
         <Text className="text-xs font-bold text-navy-900">
           Notes / Special Instructions (Optional)
         </Text>
-        <TextInput
+        <FluidTextInput
           maxFontSizeMultiplier={maxFontScale}
           placeholder="e.g. Need masonry drill bits, planning concrete anchor installation"
           placeholderTextColor={COLOR_TOKENS.placeholderText}

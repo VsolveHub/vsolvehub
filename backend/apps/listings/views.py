@@ -48,6 +48,7 @@ from apps.listings.seekers import (
     match_for,
     matches_for_job,
     quick_apply,
+    resume_display_name,
     save_profile,
     set_profile_resume,
     set_saved,
@@ -292,7 +293,7 @@ class ListingResumeUploadView(APIView):
         row = ListingResumeUpload.objects.create(
             listing=listing,
             applicant=request.user,
-            original_name=upload.name[:180],
+            original_name=resume_display_name(upload),
             content_type=content_type,
             size_bytes=upload.size,
             stored_file=upload,

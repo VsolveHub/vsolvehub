@@ -24,7 +24,10 @@ from tests.carts.test_fulfilment_planning import (
 )
 from tests.helpers import force_role_client
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = [
+    pytest.mark.django_db(transaction=True),
+    pytest.mark.usefixtures("instant_bookings"),
+]
 EXPECTED_SERVICE_LINES = 2
 EXPECTED_PARALLEL_UNITS = 2
 
@@ -224,7 +227,9 @@ def test_partner_offer_projection_publishes_server_now_for_clock_calibration() -
     undo_deadline = parse_datetime(accepted.json()["undo_deadline"])
     assert accepted_server_now is not None
     assert undo_deadline is not None
-    assert accepted_server_now < undo_deadline
+    # Accepting is final (owner, 5 November 2026), so nothing is left on the undo clock.
+    assert accepted.json()["status"] == PartnerOffer.Status.COMMITTED
+    assert undo_deadline <= accepted_server_now
 
 
 def test_empty_partner_inbox_still_publishes_a_calibration_instant() -> None:

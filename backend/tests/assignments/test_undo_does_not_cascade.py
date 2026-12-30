@@ -30,6 +30,7 @@ from freezegun import freeze_time
 
 from apps.assignments.group_services import (
     _compensate_group,
+    _local_when,
     accept_unit_offer,
     commit_unit_offer,
     decline_or_undo_unit_offer,
@@ -154,6 +155,8 @@ def test_a_partner_who_loses_committed_work_is_told() -> None:
         "fulfilment_unit_id": str(unit.id),
         "requested_start": unit.requested_start.isoformat(),
         "reason": BookingGroup.Status.REPLAN_REQUIRED,
+        "service": unit.lines.get(kind="SERVICE").label,
+        "when": _local_when(unit.requested_start),
     }
 
 

@@ -1,114 +1,169 @@
-import { EmptyState, ErrorState, Text, formatMoney } from "@vsolve/mobile-ui";
+import { EmptyState, ErrorState, PALETTE, Text, cn, formatMoney, useT, useTranslator } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useQueryClient } from "@tanstack/react-query";
-import { ActivityIndicator, FlatList, RefreshControl, View } from "react-native";
+import { useRouter } from "expo-router";
+import { CalendarDays, ChevronRight, Sun } from "lucide-react-native";
+import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, View } from "react-native";
 
-import { parcelStateLabel } from "../model/parcel-trip";
+import { ART_RATIO, tripArt } from "../art";
 import { useCaptainHistory, useEarnings, type RideHistoryRow } from "../queries";
-import { TripThumb } from "./trip-thumb";
+import { whenText } from "../when";
+import { FailLine, NightPanel, Panel, Places } from "./captain-kit";
+import { EARNING_STATES, LIVE_STATES, RouteSketch, StateTag, Stars, useTripName } from "./trip-parts";
 
-const STATE_LABEL: Record<string, string> = {
-  SEARCHING: "Searching",
-  CAPTAIN_ASSIGNED: "On the way",
-  CAPTAIN_ARRIVED: "At pickup",
-  IN_TRIP: "In trip",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-  NO_CAPTAIN_FOUND: "No captain",
-  RETURNING: "Returning",
-  RETURNED: "Returned",
-};
+/** "Today, 9:12 AM" or "27 Dec, 8:05 PM". */
+export function useTripDate() {
+  const t = useT();
+  const { locale } = useTranslator();
+  return (iso: string) => {
+    const text = whenText(iso, new Date(), t, locale);
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
+}
 
-const EARNING_STATES = ["COMPLETED", "RETURNED"];
-
-function Row({ ride }: { ride: RideHistoryRow }) {
-  const parcel = ride.kind === "PARCEL";
-  // A parcel is "Delivered" or "Returned" where a ride is "Completed".
-  const label = (parcel ? parcelStateLabel(ride.state) : null) ?? STATE_LABEL[ride.state] ?? ride.state;
-  const earned = EARNING_STATES.includes(ride.state);
-  const who = [
-    ride.rider_first_name || null,
-    ride.rating_received != null ? `★ ${ride.rating_received}` : null,
-  ].filter(Boolean);
+/** One trip in the list (the preview's `.record`); a trip still on opens the trip screen. */
+function TripRecord({ trip }: { trip: RideHistoryRow }) {
+  const t = useT();
+  const router = useRouter();
+  const tripName = useTripName();
+  const tripDate = useTripDate();
+  const parcel = trip.kind === "PARCEL";
+  const rental = trip.kind === "RENTAL";
+  const earned = EARNING_STATES.includes(trip.state);
+  const live = LIVE_STATES.includes(trip.state);
   return (
-    <View className="rounded-2xl bg-surface p-4 gap-2">
-      <TripThumb polyline={ride.route_polyline} />
-      {parcel ? <Text className="text-xs font-semibold uppercase text-[#c25600]">Pick up &amp; Drop</Text> : null}
-      <View className="flex-row justify-between">
-        <Text className="text-sm font-semibold text-text">{label}</Text>
-        {earned ? <Text className="text-sm font-bold text-text">{formatMoney(ride.earned_paise)}</Text> : null}
-      </View>
-      <Text className="text-sm text-text" numberOfLines={1}>
-        {ride.pickup_address} → {ride.drop_address}
-      </Text>
-      <Text className="text-xs text-text-muted">
-        {[
-          new Date(ride.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
-          ...who,
-        ].join(" · ")}
-      </Text>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={live ? t("rides.history.openTrip") : t("rides.history.openDetails")}
+      onPress={() =>
+        router.push(live ? "/rides/trip" : { pathname: "/rides/trip-details", params: { id: trip.id } })
+      }
+      className="active:opacity-90"
+    >
+      <Panel className="gap-3.5">
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="min-w-0 flex-1 flex-row items-center gap-3">
+            <Image
+              source={tripArt(trip)}
+              resizeMode="contain"
+              style={{ width: 46, height: 46 / ART_RATIO }}
+              accessibilityIgnoresInvertColors
+            />
+            <View className="min-w-0 flex-1">
+              <Text className={cn("text-base font-extrabold", parcel ? "text-signal-700" : "text-text")}>
+                {tripName(trip)}
+              </Text>
+              <Text className="text-sm text-text-muted">{tripDate(trip.created_at)}</Text>
+            </View>
+          </View>
+          {earned ? (
+            <View className="items-end">
+              <Text className="text-lg font-extrabold text-text">{formatMoney(trip.earned_paise)}</Text>
+              <Text className="text-xs text-text-muted">{t("rides.home.earned")}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View className="flex-row items-center gap-3">
+          <View className="min-w-0 flex-1">
+            <Places
+              bare
+              labels={false}
+              pickup={trip.pickup_address}
+              drop={rental ? t("rides.home.pickupOnly", { hours: trip.rental_hours ?? 0 }) : trip.drop_address}
+            />
+          </View>
+          <RouteSketch polyline={trip.route_polyline} single={rental} />
+        </View>
+        <View className="flex-row items-center justify-between gap-3 border-t border-line pt-2.5">
+          <StateTag trip={trip} />
+          <View className="flex-row items-center gap-2">
+            {trip.rider_first_name ? <Text className="text-sm text-text-secondary">{trip.rider_first_name}</Text> : null}
+            {trip.rating_received != null ? <Stars count={trip.rating_received} /> : null}
+            <ChevronRight size={18} color={PALETTE.warm[500]} />
+          </View>
+        </View>
+      </Panel>
+    </Pressable>
   );
 }
 
 /** Today's and this week's totals: the same numbers as the Earnings card in Wallet. */
 function Totals() {
+  const t = useT();
   const today = useEarnings("today");
   const week = useEarnings("week");
+  const tiles = [
+    { title: t("rides.home.today"), query: today, icon: Sun, night: true },
+    { title: t("rides.history.week"), query: week, icon: CalendarDays, night: false },
+  ];
   return (
-    <View className="gap-2">
+    <View className="gap-3">
       <View className="flex-row gap-3">
-        {[
-          ["Today", today],
-          ["This week", week],
-        ].map(([title, query]) => {
-          const earnings = (query as typeof today).data;
+        {tiles.map(({ title, query, icon: Icon, night }) => {
+          const Box = night ? NightPanel : Panel;
+          const data = query.data;
           return (
-            <View key={title as string} className="flex-1 rounded-2xl bg-surface p-4">
-              <Text className="text-xs font-semibold uppercase text-text-muted">{title as string}</Text>
-              <Text className="text-xl font-extrabold text-text">
-                {earnings ? formatMoney(earnings.earned_paise) : "—"}
+            <Box key={title} className="flex-1 gap-1">
+              <View className="mb-1 flex-row items-center gap-1.5">
+                <Icon size={17} strokeWidth={2.2} color={night ? PALETTE.signal[300] : PALETTE.signal[700]} />
+                <Text className={cn("text-sm font-bold", night ? "text-white" : "text-text")}>{title}</Text>
+              </View>
+              <Text className={cn("text-2xl font-extrabold", night ? "text-white" : "text-text")}>
+                {data ? formatMoney(data.earned_paise) : "—"}
               </Text>
-              <Text className="text-xs text-text-muted">{earnings ? `${earnings.rides} trips` : " "}</Text>
-            </View>
+              <Text className={cn("text-xs", night ? "text-navy-100" : "text-text-muted")}>
+                {data ? t("rides.history.trips", { count: data.rides }) : t("rides.history.noCount")}
+              </Text>
+            </Box>
           );
         })}
       </View>
-      {today.isError || week.isError ? (
-        <Text className="text-xs text-danger">{"Couldn't load your totals. Pull to refresh."}</Text>
-      ) : null}
+      {today.isError || week.isError ? <FailLine>{t("rides.history.totalsFailed")}</FailLine> : null}
     </View>
   );
 }
 
 /** The captain's trips, newest first, with the day's and week's totals above. */
 export function RideHistory() {
+  const t = useT();
   const history = useCaptainHistory();
   const queryClient = useQueryClient();
 
   if (history.isPending) {
     return (
-      <View className="flex-1 items-center justify-center">
-        <ActivityIndicator />
+      <View className="flex-1 items-center justify-center gap-3 bg-canvas">
+        <ActivityIndicator color={PALETTE.navy[700]} />
+        <Text className="text-sm font-semibold text-text-muted">{t("rides.history.loading")}</Text>
       </View>
     );
   }
   if (history.isError) {
     return (
       <ErrorState
-        title="We couldn't load your trips"
+        title={t("rides.history.loadFailed")}
         message={describeError(history.error).message}
-        actionLabel="Try again"
+        actionLabel={t("common.tryAgain")}
         onAction={() => void history.refetch()}
       />
     );
   }
+  const trips = history.data.results;
   return (
     <FlatList
-      data={history.data.results}
-      keyExtractor={(ride) => ride.id}
-      renderItem={({ item }) => <Row ride={item} />}
-      ListHeaderComponent={<Totals />}
+      className="flex-1 bg-canvas"
+      data={trips}
+      keyExtractor={(trip) => trip.id}
+      renderItem={({ item }) => <TripRecord trip={item} />}
+      ListHeaderComponent={
+        <View className="gap-4">
+          <Totals />
+          {trips.length > 0 ? (
+            <Text accessibilityRole="header" className="text-base font-extrabold text-text">
+              {t("rides.history.recent")}
+            </Text>
+          ) : null}
+        </View>
+      }
       contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
       refreshControl={
         <RefreshControl
@@ -119,7 +174,11 @@ export function RideHistory() {
           }}
         />
       }
-      ListEmptyComponent={<EmptyState title="No trips yet" description="Trips you drive show up here." />}
+      ListEmptyComponent={
+        <View className="flex-1 justify-center">
+          <EmptyState title={t("rides.history.empty")} description={t("rides.history.emptyHint")} />
+        </View>
+      }
     />
   );
 }

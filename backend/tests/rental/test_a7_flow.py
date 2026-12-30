@@ -17,6 +17,7 @@ from apps.catalog.models import (
     ServiceVariant,
     Subcategory,
 )
+from apps.commerce.models import PaymentAttempt
 from apps.identity.models import Role, UserRole
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 from apps.rental import models as rental_models
@@ -35,6 +36,7 @@ from apps.rental.services import (
     submit_asset,
 )
 from tests.helpers import force_role_client
+from tests.rental.conftest import with_listing_basics
 
 User = get_user_model()
 
@@ -102,7 +104,7 @@ def test_rental_happy_path_handover_return_release(rental_world):
         daily_rate_paise=50000,
         deposit_paise=100000,
     )
-    submit_asset(asset=asset, partner=rental_world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=rental_world["partner"])
     moderate_asset(asset=asset, actor=rental_world["owner"], action="APPROVE", reason="ok for test")
     start = timezone.localdate() + timedelta(days=1)
     booking = create_booking(
@@ -118,8 +120,11 @@ def test_rental_happy_path_handover_return_release(rental_world):
     assert booking.price_paise == 100000
 
     mark_deposit_held(payment_attempt_id=booking.deposit.payment_attempt_id)
-    booking.refresh_from_db()
-    booking.deposit.refresh_from_db()
+    # The capture that comes with it: only captured money can be sent back at the end.
+    PaymentAttempt.objects.filter(id=booking.deposit.payment_attempt_id).update(
+        status=PaymentAttempt.Status.CAPTURED, captured_at=timezone.now()
+    )
+    booking = RentalBooking.objects.get(id=booking.id)
     assert booking.status == RentalBooking.Status.CONFIRMED
     assert booking.deposit.status == RentalDeposit.Status.HELD
     handover_booking(
@@ -149,7 +154,7 @@ def test_mark_deposit_held_avoids_for_update_on_outer_join(rental_world):
         daily_rate_paise=50000,
         deposit_paise=100000,
     )
-    submit_asset(asset=asset, partner=rental_world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=rental_world["partner"])
     moderate_asset(asset=asset, actor=rental_world["owner"], action="APPROVE", reason="ok for test")
     start = timezone.localdate() + timedelta(days=3)
     booking = create_booking(
@@ -192,7 +197,7 @@ def test_rental_filters(rental_world):
         daily_rate_paise=35000,
         deposit_paise=80000,
     )
-    submit_asset(asset=asset, partner=rental_world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=rental_world["partner"])
     moderate_asset(
         asset=asset, actor=rental_world["owner"], action="APPROVE", reason="test approve"
     )
@@ -232,7 +237,7 @@ def test_delivery_is_refused_when_the_owner_does_not_offer_it(rental_world):
         daily_rate_paise=25000,
         deposit_paise=0,
     )
-    submit_asset(asset=asset, partner=rental_world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=rental_world["partner"])
     moderate_asset(asset=asset, actor=rental_world["owner"], action="APPROVE", reason="ok for test")
     start = timezone.localdate() + timedelta(days=5)
     with pytest.raises(RentalStateError) as refused:

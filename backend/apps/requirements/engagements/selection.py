@@ -193,7 +193,9 @@ def _assert_vendor_can_still_take_it(
         variant=requirement.variant,
         service_area=requirement.service_area,
         on_day=(
-            requirement.requested_start.date() if requirement.requested_start is not None else None
+            timezone.localdate(requirement.requested_start)
+            if requirement.requested_start is not None
+            else None
         ),
     )
     # The vendor's own diary. `committed_capacity_partner_ids` reads both notions of busy — M2
@@ -335,7 +337,9 @@ def reconfirm_selection(*, selection_id: uuid.UUID) -> Engagement:
         variant=requirement.variant,
         service_area=requirement.service_area,
         on_day=(
-            requirement.requested_start.date() if requirement.requested_start is not None else None
+            timezone.localdate(requirement.requested_start)
+            if requirement.requested_start is not None
+            else None
         ),
     )
     # The vendor's own diary, at the moment of commitment. `committed_capacity_partner_ids` reads

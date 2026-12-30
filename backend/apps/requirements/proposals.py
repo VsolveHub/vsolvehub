@@ -324,7 +324,7 @@ def assert_rate_meets_derived_wage_floor(
         state_code=state_code,
         skill=skill,
         on_day=(
-            requirement.requested_start.date()
+            timezone.localdate(requirement.requested_start)
             if requirement.requested_start
             else timezone.localdate()
         ),

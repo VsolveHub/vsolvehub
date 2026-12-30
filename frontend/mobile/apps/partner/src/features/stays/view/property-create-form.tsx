@@ -16,7 +16,7 @@ import {
 } from "@vsolve/mobile-ui";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
-import { BackHandler, Pressable, View, type ScrollView } from "react-native";
+import { BackHandler, Platform, Pressable, View, type ScrollView } from "react-native";
 
 import { FindOnMap } from "@/features/application/view/employer-business-step";
 
@@ -243,6 +243,7 @@ function PropertyCreateFlow() {
   // The phone's back button steps back one page, as the website's history does.
   useFocusEffect(
     useCallback(() => {
+      if (Platform.OS === "web") return undefined;
       const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
         if (step === "type") return false;
         goTo(DETAIL_STEPS[DETAIL_STEPS.indexOf(step) - 1]!);

@@ -372,7 +372,7 @@ def demand_preview(partner: PartnerProfile) -> tuple[list[DemandSummary], int]:
             headline=requirement_summary_text(requirement),
             area_label=requirement_area_label(requirement),
             starts_on=(
-                requirement.requested_start.date()
+                timezone.localdate(requirement.requested_start)
                 if requirement.requested_start is not None
                 else None
             ),

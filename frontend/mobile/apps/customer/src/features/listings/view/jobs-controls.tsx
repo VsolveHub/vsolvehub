@@ -8,7 +8,7 @@ import {
   toggleJobFilter,
   type JobFilters,
 } from "@vsolve/query/native";
-import { COLOR_TOKENS, MAX_FONT_SCALE, Sheet, Text, cn } from "@vsolve/mobile-ui";
+import { cn, COLOR_TOKENS, FluidTextInput, MAX_FONT_SCALE, Sheet, Text } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   Bookmark,
@@ -21,7 +21,7 @@ import {
   Search,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 
@@ -277,7 +277,7 @@ export function JobsControls(props: JobsControlsProps) {
       <View>
         <View className="min-h-[50px] flex-row items-center gap-2.5 rounded-2xl border border-line bg-surface pl-3.5 pr-2">
           <Search size={18} color={COLOR_TOKENS.textMuted} />
-          <TextInput
+          <FluidTextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={text}
             onChangeText={type}

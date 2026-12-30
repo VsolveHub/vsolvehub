@@ -58,6 +58,23 @@ export function offDutyMessage(reason: string | null | undefined): string | null
   }
 }
 
+/** The phone makers battery help has its own steps for, in the order its picker lists them. */
+export const BATTERY_MAKERS = ["samsung", "xiaomi", "oppo", "vivo", "other"] as const;
+export type BatteryMaker = (typeof BATTERY_MAKERS)[number];
+
+/** How many steps each maker's battery help has (`batterySteps`). */
+export const BATTERY_STEP_COUNT: Record<BatteryMaker, number> = { samsung: 2, xiaomi: 2, oppo: 2, vivo: 2, other: 1 };
+
+/** Which maker's steps this phone gets; the captain can pick another in the sheet. */
+export function batteryMaker(manufacturer: string | null | undefined): BatteryMaker {
+  const maker = (manufacturer ?? "").toLowerCase();
+  if (maker.includes("xiaomi") || maker.includes("redmi") || maker.includes("poco")) return "xiaomi";
+  if (maker.includes("oppo") || maker.includes("realme") || maker.includes("oneplus")) return "oppo";
+  if (maker.includes("vivo")) return "vivo";
+  if (maker.includes("samsung")) return "samsung";
+  return "other";
+}
+
 /** Battery steps for the phone's maker, written from dontkillmyapp.com (brief §5.13). */
 export function batterySteps(manufacturer: string | null | undefined): readonly string[] {
   const maker = (manufacturer ?? "").toLowerCase();

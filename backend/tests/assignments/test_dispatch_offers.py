@@ -90,7 +90,7 @@ def test_already_accepted_offer_cannot_be_accepted_again() -> None:
 
     response = client.post(f"/api/v1/partner/dispatch-offers/{offer.id}/accept/")
     assert response.status_code == HTTPStatus.BAD_REQUEST
-    assert "not pending" in str(response.json()).lower()
+    assert "not active (current status: accepted)" in str(response.json()).lower()
 
 
 def test_partner_decline_triggers_reassignment() -> None:

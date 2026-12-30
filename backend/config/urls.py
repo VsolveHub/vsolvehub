@@ -35,6 +35,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/health/", include("apps.health.urls")),
     path("api/v1/", include("apps.mobile.urls")),
     path("api/v1/", include("apps.rides.urls")),
+    path("api/v1/", include("apps.shared_trips.urls")),
 ]
 
 if settings.API_DOCS_ENABLED:

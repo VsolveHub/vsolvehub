@@ -290,6 +290,7 @@ class PartnerEarningHold(models.Model):
         QUALITY_DISPUTE = "QUALITY_DISPUTE", "Customer opened a quality dispute"
         OPERATIONS_CASE = "OPERATIONS_CASE", "Operations case holding payouts"
         RENTAL_DEPOSIT_DISPUTE = "RENTAL_DEPOSIT_DISPUTE", "Rental deposit dispute"
+        SHARED_TRIP_DISPUTE = "SHARED_TRIP_DISPUTE", "Passenger disputed a shared trip charge"
 
     class Status(models.TextChoices):
         ACTIVE = "ACTIVE", "Active"

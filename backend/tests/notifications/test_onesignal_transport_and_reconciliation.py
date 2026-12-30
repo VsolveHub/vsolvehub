@@ -348,7 +348,7 @@ def test_audit_intent_and_delivery_created_on_success(
         assert intent.deep_link == "/bookings/444"
 
         # Verify Delivery
-        delivery = NotificationDelivery.objects.get(intent=intent)
+        delivery = NotificationDelivery.objects.get(intent=intent, provider="onesignal")
         assert delivery.provider == "onesignal"
         assert delivery.provider_message_id == "onesignal-nid-8888"
         assert delivery.status == NotificationDelivery.Status.ACCEPTED
@@ -809,7 +809,8 @@ def test_dispatch_task_uses_transport_and_creates_intent_delivery(
         assert intent is not None
         assert intent.status == NotificationIntent.Status.SENT
 
-        delivery = NotificationDelivery.objects.filter(intent=intent).first()
+        # The mobile push service keeps its own row beside this one.
+        delivery = NotificationDelivery.objects.filter(intent=intent, provider="onesignal").first()
         assert delivery is not None
         assert delivery.provider == "onesignal"
         assert delivery.provider_message_id == "dispatch-onesignal-nid-999"

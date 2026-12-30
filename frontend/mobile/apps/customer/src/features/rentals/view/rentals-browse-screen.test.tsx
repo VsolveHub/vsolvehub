@@ -28,6 +28,7 @@ jest.mock("../queries", () => ({
   fetchRentals: () => Promise.resolve(mockRentals),
   fetchRentalTaxonomy: () => Promise.resolve([]),
 }));
+jest.mock("@/features/self-drive/self-drive-gate", () => ({ SelfDriveEntry: () => null }));
 jest.mock("../use-saved-items", () => ({
   useSavedItems: () => ({ isSaved: () => false, toggle: jest.fn() }),
 }));

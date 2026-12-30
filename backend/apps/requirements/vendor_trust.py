@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from django.db.models import Avg, Count
+from django.utils import timezone
 
 from apps.partners.models import PartnerProfile
 from apps.ratings.models import ServiceRating
@@ -48,5 +49,5 @@ def trust_for(partner: PartnerProfile) -> VendorTrust:
         ).count(),
         experience_years=partner.experience_years,
         experience_band=partner.experience_band,
-        active_since=partner.created_at.date(),
+        active_since=timezone.localdate(partner.created_at),
     )

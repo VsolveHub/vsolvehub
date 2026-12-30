@@ -86,6 +86,7 @@ describe("the type filter", () => {
       "Rental owners",
       "Employers",
       "Ride captains",
+      "Car owners",
     ]);
   });
 

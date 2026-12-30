@@ -60,3 +60,24 @@ def test_resume_opens_through_its_signed_link_only(poster, a10_variant):  # noqa
 
     tampered = client.get(link.split("testserver", 1)[-1][:-2] + "xx")
     assert tampered.status_code == status.HTTP_404_NOT_FOUND
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("sent", "shown"),
+    [
+        ("cv.pdf", "cv.pdf"),
+        ("My%20Resume%20(2).pdf", "My Resume (2).pdf"),
+        ("%E0%A4%B0%E0%A4%BE%E0%A4%AE.pdf", "राम.pdf"),
+        ("a%00b%2Fc.pdf", "a_b_c.pdf"),
+    ],
+)
+def test_resume_from_the_phone_app_keeps_its_readable_name(sent, shown):
+    client = _client_for(_create_user(f"+9197{uuid.uuid4().int % 10**8:08d}"), "customer")
+    saved = client.post(
+        "/api/v1/me/job-profile/resume",
+        {"file": SimpleUploadedFile(sent, PDF, content_type="application/pdf")},
+        format="multipart",
+    )
+    assert saved.status_code == status.HTTP_200_OK
+    assert saved.data["resume_name"] == shown

@@ -5,11 +5,13 @@ import uuid
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.utils import timezone
 from pytest_django.fixtures import SettingsWrapper
 
 from apps.identity.models import UserRole
 from apps.locations.models import ServiceArea
-from apps.partners.models import PartnerProfile
+from apps.partners.driving_papers import valid_paper_filter
+from apps.partners.models import PartnerDocument, PartnerProfile
 from apps.rides.management.commands.seed_rides_demo import AREA_SLUG, TEST_CAPTAINS
 from apps.rides.models import (
     KIND_VEHICLE_TYPES,
@@ -209,6 +211,24 @@ def test_three_approved_test_captains_ready_for_duty(
         assert CaptainVehicle.objects.get(partner=partner).vehicle_type == vehicle_type
         assert CaptainPass.objects.filter(partner=partner, status="ACTIVE").count() == 1
         assert UserRole.objects.filter(user=partner.user, role__code="partner").exists()
+
+
+def test_outstation_captains_get_one_permit_that_is_good_today(
+    settings: SettingsWrapper, area: ServiceArea
+) -> None:
+    del area
+    settings.DEBUG = True
+    seed()
+    seed()  # twice: still one permit each
+
+    kind = PartnerDocument.Kind.COMMERCIAL_PERMIT
+    good = valid_paper_filter(kind, on_day=timezone.localdate())
+    for phone, _, vehicle_type, _ in TEST_CAPTAINS:
+        permits = PartnerDocument.objects.filter(
+            good, application__partner__user__phone_number=phone
+        )
+        goes_outstation = vehicle_type in KIND_VEHICLE_TYPES[RideKind.OUTSTATION]
+        assert permits.count() == (1 if goes_outstation else 0), vehicle_type
 
 
 def test_every_allowed_vehicle_and_kind_has_one_card(

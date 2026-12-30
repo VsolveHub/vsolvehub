@@ -30,7 +30,12 @@ from tests.requirements.conftest import (
     submitted_requirement,
 )
 
-pytestmark = pytest.mark.django_db
+# The upload routes left the published API in contract 1.44.0; the views behind them stay. This
+# URL list mounts them again for these tests only.
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.urls("tests.requirements.attachment_urls"),
+]
 
 SHA256 = "c" * 64
 OTHER_SHA256 = "d" * 64

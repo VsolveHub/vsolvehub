@@ -136,7 +136,13 @@ export function targetHref(
   // detail route is keyed by — and the offer is on a two-minute clock, so this
   // is the one notice where landing anywhere but the answer button is a loss.
   if (target.kind === "CREW_OFFER") return `/work/offers/${target.id}`;
+  // A vehicle that was approved, needs changes, or has a paper running out.
+  if ((target as { kind: string }).kind === "RENTAL_VEHICLE") return `/rentals/vehicles/${target.id}/status`;
+  // Every notice about a booking of a vehicle, which has its own page.
+  if ((target as { kind: string }).kind === "RENTAL_VEHICLE_BOOKING") return `/rentals/vehicles/bookings/${target.id}`;
   if ((target as { kind: string; id: string }).kind === "DISPATCH_OFFER") return `/dispatch/${target.id}`;
+  // A shared ride the car owner posted (`apps.shared_trips`).
+  if ((target as { kind: string }).kind === "SHARED_RIDE") return `/shared-rides/ride/${target.id}`;
   return null;
 }
 

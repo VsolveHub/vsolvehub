@@ -22,6 +22,9 @@ JSON column. The first was UUIDs in an idempotency response body; see
 """
 
 from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
 
 import pytest
 from django.utils import timezone
@@ -37,6 +40,7 @@ from tests.requirements.conftest import (
     site_visit_for,
     submitted_requirement,
 )
+from tests.requirements.test_overall_discount import _commercial_policy
 
 pytestmark = pytest.mark.django_db(transaction=True)
 STAGE_DURATION_DAYS = 4
@@ -50,7 +54,8 @@ def _completed_visit(world: M2World) -> tuple[object, SiteVisit]:
     invitation = invitation_for(requirement=requirement, partner=world.vendor, accepted=True)
     visit = site_visit_for(invitation=invitation)
     visit.status = SiteVisit.Status.SCHEDULED
-    visit.save(update_fields=("status", "updated_at"))
+    visit.scheduled_for = timezone.now() + timedelta(hours=2)
+    visit.save(update_fields=("status", "scheduled_for", "updated_at"))
     arrival_code = access.issue_visit_arrival_code(
         site_visit_id=visit.id,
         customer=world.customer,
@@ -65,20 +70,41 @@ def _completed_visit(world: M2World) -> tuple[object, SiteVisit]:
     return invitation, visit
 
 
+def _submit(world: M2World, *, stages: list[dict[str, Any]]) -> Proposal:
+    """An itemised estimate, priced by the server under an approved policy."""
+
+    _commercial_policy(world)
+    invitation, visit = _completed_visit(world)
+    return _send(invitation_id=invitation.id, site_visit_id=visit.id, stages=stages)
+
+
+def _send(*, invitation_id: UUID, site_visit_id: UUID, stages: list[dict[str, Any]]) -> Proposal:
+    return proposals.submit_proposal(
+        invitation_id=invitation_id,
+        site_visit_id=site_visit_id,
+        estimate_type=Proposal.EstimateType.ITEM_WISE,
+        item_lines=[
+            {
+                "category": "Interior",
+                "title": "Strip out and fit out",
+                "unit": "job",
+                "quantity": Decimal("1.000"),
+                "rate_paise": sum(stage["amount_paise"] for stage in stages),
+            }
+        ],
+        stages=stages,
+    )
+
+
 def test_a_dated_stage_can_actually_be_submitted(world: M2World) -> None:
     """The regression itself. A `date` in a stage used to take the whole command down."""
 
-    invitation, visit = _completed_visit(world)
-
-    proposal = proposals.submit_proposal(
-        invitation_id=invitation.id,
-        total_paise=300_000,
-        tax_basis="EXCLUSIVE",
+    proposal = _submit(
+        world,
         stages=[
             {"title": "Strip out", "amount_paise": 120_000, "ends_on": date(2026, 9, 10)},
             {"title": "Fit out", "amount_paise": 180_000, "ends_on": date(2026, 9, 30)},
         ],
-        site_visit_id=visit.id,
     )
 
     assert proposal.status == Proposal.Status.SUBMITTED
@@ -91,13 +117,9 @@ def test_the_date_is_stored_as_the_string_the_api_publishes(world: M2World) -> N
     assigned, and only a round trip proves the *column* accepted it.
     """
 
-    invitation, visit = _completed_visit(world)
-    proposal = proposals.submit_proposal(
-        invitation_id=invitation.id,
-        total_paise=120_000,
-        tax_basis="EXCLUSIVE",
+    proposal = _submit(
+        world,
         stages=[{"title": "Strip out", "amount_paise": 120_000, "ends_on": date(2026, 9, 10)}],
-        site_visit_id=visit.id,
     )
 
     proposal.refresh_from_db()
@@ -112,13 +134,9 @@ def test_an_undated_stage_still_works(world: M2World) -> None:
     bug — which is exactly why the endpoint looked healthy while half its callers could not use it.
     """
 
-    invitation, visit = _completed_visit(world)
-    proposal = proposals.submit_proposal(
-        invitation_id=invitation.id,
-        total_paise=120_000,
-        tax_basis="EXCLUSIVE",
+    proposal = _submit(
+        world,
         stages=[{"title": "Strip out", "amount_paise": 120_000}],
-        site_visit_id=visit.id,
     )
 
     proposal.refresh_from_db()
@@ -159,44 +177,29 @@ def test_stage_deadline_cannot_disagree_with_its_start_and_duration() -> None:
 
 
 def test_a_customer_rejected_estimate_cannot_be_revised(world: M2World) -> None:
-    invitation, visit = _completed_visit(world)
-    estimate = proposals.submit_proposal(
-        invitation_id=invitation.id,
-        total_paise=120_000,
-        tax_basis="EXCLUSIVE",
-        stages=[{"title": "Strip out", "amount_paise": 120_000}],
-        site_visit_id=visit.id,
+    estimate = _submit(world, stages=[{"title": "Strip out", "amount_paise": 120_000}])
+    Proposal.objects.filter(pk=estimate.id).update(
+        status=Proposal.Status.REJECTED, rejection_reason=Proposal.RejectionReason.NOT_CHOSEN
     )
-    Proposal.objects.filter(pk=estimate.id).update(status=Proposal.Status.REJECTED)
 
     with pytest.raises(RequirementTransitionError, match="can no longer be revised"):
-        proposals.submit_proposal(
-            invitation_id=invitation.id,
-            total_paise=125_000,
-            tax_basis="EXCLUSIVE",
+        _send(
+            invitation_id=estimate.invitation_id,
+            site_visit_id=estimate.site_visit_id,
             stages=[{"title": "Strip out", "amount_paise": 125_000}],
-            site_visit_id=visit.id,
         )
 
 
-def test_a_project_estimate_revision_closes_after_five_minutes(world: M2World) -> None:
-    invitation, visit = _completed_visit(world)
-    estimate = proposals.submit_proposal(
-        invitation_id=invitation.id,
-        total_paise=120_000,
-        tax_basis="EXCLUSIVE",
-        stages=[{"title": "Strip out", "amount_paise": 120_000}],
-        site_visit_id=visit.id,
-    )
-    Proposal.objects.filter(pk=estimate.id).update(
-        submitted_at=timezone.now() - timedelta(minutes=6)
+def test_a_project_estimate_can_be_revised_long_after_it_was_sent(world: M2World) -> None:
+    """The five-minute limit ended with contract 1.61.0: only the Customer's decision closes it."""
+    estimate = _submit(world, stages=[{"title": "Strip out", "amount_paise": 120_000}])
+    Proposal.objects.filter(pk=estimate.id).update(submitted_at=timezone.now() - timedelta(days=2))
+
+    revised = _send(
+        invitation_id=estimate.invitation_id,
+        site_visit_id=estimate.site_visit_id,
+        stages=[{"title": "Strip out", "amount_paise": 125_000}],
     )
 
-    with pytest.raises(RequirementTransitionError, match="first 5 minutes"):
-        proposals.submit_proposal(
-            invitation_id=invitation.id,
-            total_paise=125_000,
-            tax_basis="EXCLUSIVE",
-            stages=[{"title": "Strip out", "amount_paise": 125_000}],
-            site_visit_id=visit.id,
-        )
+    assert revised.revision == estimate.revision + 1
+    assert revised.supersedes_id == estimate.id

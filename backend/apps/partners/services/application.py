@@ -588,7 +588,10 @@ def update_work_preferences(
 def _require_rides_open_for_captain(user: User, application: PartnerApplication) -> None:
     """Captains join only while Rides is open to them (`RIDES_ACCESS`): before launch, testers.
     Raised inside the caller's transaction, so a refused first save leaves no profile behind."""
-    if application.track != PartnerApplication.Track.RIDE_CAPTAIN:
+    if application.track not in (
+        PartnerApplication.Track.RIDE_CAPTAIN,
+        PartnerApplication.Track.SHARED_DRIVER,
+    ):
         return
     from apps.rides.access import rides_open_to  # noqa: PLC0415
 
@@ -754,6 +757,7 @@ def submit_partner_application(
         PartnerApplication.Track.STAY_HOST,
         PartnerApplication.Track.RENTAL_OWNER,
         PartnerApplication.Track.RIDE_CAPTAIN,
+        PartnerApplication.Track.SHARED_DRIVER,
         # Same short application as a stay host: who they are and the agreements. Without this
         # an employer was asked for trades, areas and hours that this track never shows.
         PartnerApplication.Track.EMPLOYER,
@@ -798,6 +802,13 @@ def submit_partner_application(
 
         if not CaptainVehicle.objects.filter(partner=partner).exists():
             raise PartnerApplicationIncompleteError("Add your vehicle details before submitting.")
+    if application.track == PartnerApplication.Track.SHARED_DRIVER:
+        from apps.shared_trips.models import SharedCar  # noqa: PLC0415
+
+        if not SharedCar.objects.filter(partner=partner, terms_accepted_at__isnull=False).exists():
+            raise PartnerApplicationIncompleteError(
+                "Add your car details and accept the owner terms before submitting."
+            )
 
     # Team and project work goes into review with the application: one send, one review.
     send_draft_work_requests(partner=partner, actor=user)

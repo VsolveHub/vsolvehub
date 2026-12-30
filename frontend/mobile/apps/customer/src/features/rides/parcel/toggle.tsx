@@ -1,7 +1,11 @@
-import { SegmentedTrack, Text, segmentStyles } from "@vsolve/mobile-ui";
-import { Pressable } from "react-native";
+import type { LucideIcon } from "lucide-react-native";
 
-/** Two or three choices side by side, one selected: "I'm sending | I'm receiving", "Sender | Receiver". */
+import { BookingTabs } from "@/features/pickup-drop";
+
+/**
+ * Two or three choices side by side, one selected: "I'm sending | I'm receiving", "Sender |
+ * Receiver". An option may carry the preview's icon before its words.
+ */
 export function Toggle<T extends string>({
   label,
   value,
@@ -10,28 +14,8 @@ export function Toggle<T extends string>({
 }: {
   label: string;
   value: T;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; icon?: LucideIcon }[];
   onChange: (value: T) => void;
 }) {
-  return (
-    <SegmentedTrack label={label}>
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="tab"
-            accessibilityLabel={option.label}
-            accessibilityState={{ selected }}
-            onPress={() => onChange(option.value)}
-            className={segmentStyles({ selected })}
-          >
-            <Text className={selected ? "text-sm font-bold text-text" : "text-sm font-medium text-text-muted"}>
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </SegmentedTrack>
-  );
+  return <BookingTabs<T> label={label} chosen={value} options={options} onChoose={onChange} />;
 }

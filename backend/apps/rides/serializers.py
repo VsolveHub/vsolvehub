@@ -1,6 +1,7 @@
 import re
 from datetime import datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from typing import Any
 
 from django.conf import settings
@@ -8,13 +9,15 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.partners.models import PartnerProfile
+from apps.partners.driving_papers import PAPER_STATES, paper_state
+from apps.partners.models import PartnerDocument, PartnerProfile
 from apps.partners.photos import partner_photo_url
 from apps.rides.engine import (
     CAPTAIN_CANCEL_REASONS,
     DELIVERY_PIN_VISIBLE_STATES,
     OTP_VISIBLE_STATES,
     RIDER_CANCEL_REASONS,
+    ROUND_TRIP_STEPS,
     parcel_delivery_pin,
     receiver_unavailable_allowed_at,
     ride_otp,
@@ -28,6 +31,7 @@ from apps.rides.fares import (
 )
 from apps.rides.models import (
     CARD_FIELDS_BY_KIND,
+    KIND_VEHICLE_TYPES,
     OPEN_RIDE_STATES,
     PARCEL_LIMIT_FIELDS,
     RATE_FIELDS,
@@ -48,6 +52,7 @@ from apps.rides.models import (
     RideSosEvent,
     RideState,
     RideTrackPoint,
+    RoundTripStage,
     VehicleType,
 )
 from apps.rides.selectors import (
@@ -219,6 +224,22 @@ class LastDutyEndSerializer(serializers.Serializer[Any]):
     ended_at = serializers.DateTimeField()
 
 
+class PaperStateSerializer(serializers.Serializer[Any]):
+    """Where one driving paper stands today (`apps.partners.driving_papers`)."""
+
+    kind = serializers.CharField()
+    status = serializers.ChoiceField(choices=PAPER_STATES)
+    expires_on = serializers.DateField(allow_null=True)
+    renewal_checking = serializers.BooleanField(
+        help_text="A newer version is being checked while this one still works."
+    )
+    review_reason = serializers.CharField(help_text="Why the newest version was refused, if so.")
+
+
+class RoundTripStageSerializer(serializers.Serializer[Any]):
+    stage = serializers.ChoiceField(choices=ROUND_TRIP_STEPS)
+
+
 class CaptainStatusSerializer(serializers.Serializer[CaptainStatus]):
     approval = serializers.CharField(
         help_text="The application status, or NOT_STARTED before a captain application exists."
@@ -250,6 +271,12 @@ class CaptainStatusSerializer(serializers.Serializer[CaptainStatus]):
     last_duty_end = LastDutyEndSerializer(
         allow_null=True,
         help_text="While off duty: why and when the last duty ended, so the app can explain it.",
+    )
+
+    permit = PaperStateSerializer(
+        allow_null=True,
+        help_text="The commercial permit private outstation trips need: without a valid one the "
+        "captain gets no outstation requests. Null for a vehicle that can't take them.",
     )
 
     def get_takes_parcels(self, obj: CaptainStatus) -> bool:
@@ -353,9 +380,34 @@ class AvailabilitySerializer(serializers.Serializer[Any]):
     book_ahead = BookAheadSerializer()
 
 
+def check_stops(
+    kind: str, stops: list[dict[str, Any]], *, ends: tuple[dict[str, Any], dict[str, Any] | None]
+) -> None:
+    """Stops are for outstation trips, and no two places in a row may be the same."""
+    if not stops:
+        return
+    if kind != RideKind.OUTSTATION:
+        raise serializers.ValidationError({"stops": "Only an outstation trip can have stops."})
+    if len(stops) > int(settings.RIDES_OUTSTATION_MAX_STOPS):
+        raise serializers.ValidationError(
+            {"stops": f"Add up to {settings.RIDES_OUTSTATION_MAX_STOPS} stops."}
+        )
+    path = [ends[0], *stops, *([ends[1]] if ends[1] else [])]
+    for a, b in pairwise((place["latitude"], place["longitude"]) for place in path):
+        if a == b:
+            raise serializers.ValidationError(
+                {"stops": "Two places in a row are the same. Remove one."}
+            )
+
+
 class FareQuoteRequestSerializer(serializers.Serializer[Any]):
     pickup = TripPointSerializer()
     drop = TripPointSerializer(required=False, help_text="Required, except for a rental.")
+    stops = TripPointSerializer(
+        many=True,
+        required=False,
+        help_text="Outstation only: places to stop at on the way out, in order. At most 5.",
+    )
     kind = serializers.ChoiceField(
         choices=RideKind.choices,
         default=RideKind.RIDE,
@@ -382,6 +434,8 @@ class FareQuoteRequestSerializer(serializers.Serializer[Any]):
         attrs.setdefault("round_trip", False)
         kind = attrs["kind"]
         drop = attrs.get("drop")
+        stops = attrs.get("stops") or []
+        check_stops(kind, stops, ends=(attrs["pickup"], drop))
         if kind == RideKind.RENTAL:
             if drop is not None:
                 raise serializers.ValidationError({"drop": "A rental has no drop."})
@@ -407,7 +461,25 @@ class FareQuoteRequestSerializer(serializers.Serializer[Any]):
         return attrs
 
 
+def _toll_estimate(quote: FareQuote) -> int | None:
+    """Both ways for a round trip. None when nobody knows; the app then shows no amount."""
+    if quote.toll_paise is None:
+        return None
+    return quote.toll_paise * (2 if quote.round_trip else 1)
+
+
 class FareQuoteSerializer(serializers.ModelSerializer[FareQuote]):
+    stops = TripPointSerializer(many=True, read_only=True, help_text="Outstation stops, in order.")
+    toll_estimate_paise = serializers.SerializerMethodField(
+        help_text="Outstation only: what tolls usually come to, paid by the rider on the way and "
+        "not part of the fare. Null when not known."
+    )
+    waiting_per_minute_paise = serializers.IntegerField(
+        source="rate_card.waiting_per_minute_paise", read_only=True
+    )
+    free_waiting_minutes = serializers.IntegerField(
+        source="rate_card.free_waiting_minutes", read_only=True
+    )
     max_weight_grams = serializers.IntegerField(
         source="rate_card.max_parcel_weight_grams",
         read_only=True,
@@ -457,9 +529,17 @@ class FareQuoteSerializer(serializers.ModelSerializer[FareQuote]):
             "billed_km",
             "days",
             "min_km_per_day",
+            "stops",
+            "toll_estimate_paise",
+            "free_waiting_minutes",
+            "waiting_per_minute_paise",
             "expires_at",
         )
         read_only_fields = fields
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_toll_estimate_paise(self, obj: FareQuote) -> int | None:
+        return _toll_estimate(obj)
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_included_km(self, obj: FareQuote) -> int | None:
@@ -599,6 +679,8 @@ class RentalUsageSerializer(serializers.Serializer[Any]):
     included_km = serializers.IntegerField()
     used_minutes = serializers.IntegerField(help_text="Minutes since the start code, so far.")
     used_km = serializers.IntegerField(help_text="Whole km so far, from the GPS track.")
+    extra_km_paise = serializers.IntegerField(help_text="Per km after the package.")
+    extra_minute_paise = serializers.IntegerField(help_text="Per minute after the package.")
 
 
 def fare_lines(ride: Ride) -> list[dict[str, Any]]:
@@ -652,6 +734,8 @@ def rental_usage(ride: Ride) -> dict[str, Any] | None:
         "included_km": rental_included_km(ride.rental_hours),
         "used_minutes": int((now - ride.started_at).total_seconds() // 60),
         "used_km": track_metres(points) // 1000,
+        "extra_km_paise": ride.quote.rate_card.per_km_paise,
+        "extra_minute_paise": ride.quote.rate_card.per_minute_paise,
     }
 
 
@@ -738,6 +822,20 @@ class RideRiderSerializer(serializers.Serializer[Any]):
         return str(obj.phone_number) if ride.state in PHONE_VISIBLE_STATES else None
 
 
+def _trip_billed_km(ride: Ride) -> int | None:
+    """The km an outstation trip's fixed price is for; None for any other ride."""
+    if ride.kind != RideKind.OUTSTATION:
+        return None
+    return outstation_billed_km(
+        ride.quote.rate_card,
+        road_metres=ride.quote.distance_m,
+        round_trip=ride.round_trip,
+        days=outstation_days(ride.pickup_at or ride.quote.created_at, ride.return_at)
+        if ride.return_at is not None
+        else 1,
+    )
+
+
 class _RideBaseSerializer(serializers.ModelSerializer[Ride]):
     pickup = serializers.SerializerMethodField()
     drop = serializers.SerializerMethodField()
@@ -750,6 +848,26 @@ class _RideBaseSerializer(serializers.ModelSerializer[Ride]):
     )
     rental = serializers.SerializerMethodField(
         help_text="A rental in trip: time and km used against its package. Else null."
+    )
+    stops = TripPointSerializer(
+        source="quote.stops",
+        many=True,
+        read_only=True,
+        help_text="Outstation only: stops on the way.",
+    )
+    toll_estimate_paise = serializers.SerializerMethodField(
+        help_text="Outstation only: usual tolls, paid on the way. Null when not known."
+    )
+    round_trip_stage = serializers.ChoiceField(
+        choices=RoundTripStage.choices,
+        read_only=True,
+        allow_null=True,
+        help_text="A round trip in progress: where it has got to. Else null.",
+    )
+    trip_distance_m = serializers.IntegerField(source="quote.distance_m", read_only=True)
+    trip_duration_s = serializers.IntegerField(source="quote.duration_s", read_only=True)
+    billed_km = serializers.SerializerMethodField(
+        help_text="Outstation only: the km the fixed price is for."
     )
 
     class Meta:
@@ -781,8 +899,25 @@ class _RideBaseSerializer(serializers.ModelSerializer[Ride]):
             "return_at",
             "fare_lines",
             "rental",
+            "stops",
+            "toll_estimate_paise",
+            "round_trip_stage",
+            "destination_reached_at",
+            "return_wait_at",
+            "return_started_at",
+            "trip_distance_m",
+            "trip_duration_s",
+            "billed_km",
         )
         read_only_fields = fields
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_toll_estimate_paise(self, obj: Ride) -> int | None:
+        return _toll_estimate(obj.quote)
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_billed_km(self, obj: Ride) -> int | None:
+        return _trip_billed_km(obj)
 
     @extend_schema_field(FareLineSerializer(many=True))
     def get_fare_lines(self, obj: Ride) -> list[dict[str, Any]]:
@@ -951,10 +1086,35 @@ class CaptainRideSerializer(_RideBaseSerializer):
     my_rating = serializers.SerializerMethodField(
         help_text="The stars the captain gave the rider, or null."
     )
+    free_waiting_ends_at = serializers.SerializerMethodField(
+        help_text="At the pickup only: when the free waiting minutes are over. Else null."
+    )
+    waiting_per_minute_paise = serializers.SerializerMethodField(
+        help_text="At the pickup only: what each minute after the free ones adds. Else null."
+    )
 
     class Meta(_RideBaseSerializer.Meta):
-        fields = (*_RideBaseSerializer.Meta.fields, "rider", "parcel", "my_rating")
+        fields = (
+            *_RideBaseSerializer.Meta.fields,
+            "rider",
+            "parcel",
+            "my_rating",
+            "free_waiting_ends_at",
+            "waiting_per_minute_paise",
+        )
         read_only_fields = fields
+
+    def get_free_waiting_ends_at(self, obj: Ride) -> datetime | None:
+        if obj.state != RideState.CAPTAIN_ARRIVED or obj.captain_arrived_at is None:
+            return None
+        # As `start_trip` charges it: a booked trip's free wait starts at the booked time.
+        wait_from = max(obj.captain_arrived_at, obj.pickup_at or obj.captain_arrived_at)
+        return wait_from + timedelta(minutes=obj.quote.rate_card.free_waiting_minutes)
+
+    def get_waiting_per_minute_paise(self, obj: Ride) -> int | None:
+        if obj.state != RideState.CAPTAIN_ARRIVED:
+            return None
+        return obj.quote.rate_card.waiting_per_minute_paise
 
     @extend_schema_field(CaptainParcelSerializer(allow_null=True))
     def get_parcel(self, obj: Ride) -> dict[str, Any] | None:
@@ -1344,6 +1504,19 @@ class OpsCaptainSerializer(serializers.Serializer[Any]):
         allow_null=True, default=0, help_text="Rides this captain accepted and then cancelled."
     )
 
+    permit = serializers.SerializerMethodField(
+        help_text="The commercial permit, or null for a vehicle that can't take outstation trips."
+    )
+
+    @extend_schema_field(PaperStateSerializer(allow_null=True))
+    def get_permit(self, obj: PartnerProfile) -> dict[str, Any] | None:
+        vehicle = getattr(obj, "ride_vehicle", None)
+        if vehicle is None or vehicle.vehicle_type not in KIND_VEHICLE_TYPES[RideKind.OUTSTATION]:
+            return None
+        return dict(
+            PaperStateSerializer(paper_state(obj, PartnerDocument.Kind.COMMERCIAL_PERMIT)).data
+        )
+
     def to_representation(self, instance: Any) -> dict[str, Any]:
         data = dict(super().to_representation(instance))
         data["rides_completed"] = data["rides_completed"] or 0
@@ -1437,6 +1610,10 @@ class RideOfferSerializer(serializers.ModelSerializer[RideOffer]):
     )
     round_trip = serializers.BooleanField(source="ride.round_trip", read_only=True)
     return_at = serializers.DateTimeField(source="ride.return_at", read_only=True, allow_null=True)
+    stops = TripPointSerializer(source="ride.quote.stops", many=True, read_only=True)
+    billed_km = serializers.SerializerMethodField(
+        help_text="Outstation only: the km the fixed price is for."
+    )
 
     class Meta:
         model = RideOffer
@@ -1456,6 +1633,8 @@ class RideOfferSerializer(serializers.ModelSerializer[RideOffer]):
             "rental_hours",
             "round_trip",
             "return_at",
+            "stops",
+            "billed_km",
             "offered_at",
             "expires_at",
         )
@@ -1468,6 +1647,9 @@ class RideOfferSerializer(serializers.ModelSerializer[RideOffer]):
     @extend_schema_field(RideDropSerializer)
     def get_drop(self, obj: RideOffer) -> dict[str, Any]:
         return _drop(obj.ride)
+
+    def get_billed_km(self, obj: RideOffer) -> int | None:
+        return _trip_billed_km(obj.ride)
 
     @extend_schema_field(ParcelOfferSerializer(allow_null=True))
     def get_parcel(self, obj: RideOffer) -> dict[str, Any] | None:

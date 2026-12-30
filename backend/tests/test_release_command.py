@@ -25,7 +25,7 @@ def test_release_migrates_then_publishes_reference_data(monkeypatch: pytest.Monk
 
     call_command("release")
 
-    assert calls == ["migrate", "seed_partner_reference_data"]
+    assert calls == ["migrate", "seed_partner_reference_data", "scan_pending_partner_documents"]
 
 
 @pytest.mark.django_db

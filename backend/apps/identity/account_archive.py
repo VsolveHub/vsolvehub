@@ -34,17 +34,23 @@ CUSTOMER_OWNED: tuple[tuple[str, str], ...] = (
     ("locations.Address", "customer"),
     ("loyalty.CoinGrant", "customer"),
     ("loyalty.CoinTransaction", "customer"),
+    ("loyalty.CouponUse", "customer"),
     ("loyalty.CustomerCompletion", "customer"),
     ("loyalty.ReferralAttribution", "referee"),
     ("loyalty.ReferralAttribution", "referrer"),
     ("loyalty.ReferralCode", "user"),
     ("loyalty.ReferralReward", "recipient"),
     ("ratings.PlatformFeedback", "customer"),
+    ("rental.DrivingLicence", "customer"),
+    ("rental.LicencePhoto", "customer"),
     ("rental.RentalBooking", "customer"),
     ("requirements.CustomerRequirement", "customer"),
     ("requirements.Engagement", "customer"),
     ("rides.FareQuote", "rider"),
     ("rides.Ride", "rider"),
+    ("shared_trips.SharedBooking", "rider"),
+    ("stay.StayContactPass", "customer"),
+    ("stay.StayContactUnlock", "customer"),
     ("stay.StayEnquiry", "customer"),
     ("stay.StayReservation", "customer"),
     ("stay.StayReview", "customer"),
@@ -80,8 +86,10 @@ def move_to_archive(*, user: User, scope: AccountScope) -> User:
 
     from apps.notifications.models import NotificationIntent  # noqa: PLC0415
     from apps.ratings.models import ServiceRating  # noqa: PLC0415
+    from apps.shared_trips.erasure import move_people  # noqa: PLC0415
 
     archive = _create_archive_user()
+    move_people(user, archive, as_rider=scope == AccountScope.CUSTOMER)
     owned = CUSTOMER_OWNED if scope == AccountScope.CUSTOMER else PARTNER_OWNED
     for label, field in owned:
         apps.get_model(label)._default_manager.filter(**{field: user}).update(**{field: archive})

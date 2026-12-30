@@ -44,6 +44,7 @@ from apps.rental.services import (
     _require_rental_capability,
     _rupees,
     initiate_rental_booking_payment,
+    is_vehicle,
 )
 
 #: How long the owner has to quote, and then the customer to answer.
@@ -354,10 +355,18 @@ def switch_to_pickup(
     if reservation.status == AssetReservation.Status.RELEASED:
         # The dates were let go when the request was declined or expired. Take them again only
         # if the stock is still free.
-        line = booking.lines.order_by("id").first()
-        _check_stock(
-            booking.asset, booking.start_date, booking.end_date, int(line.quantity) if line else 1
-        )
+        if is_vehicle(booking.asset):
+            from apps.rental.vehicles.bookings import require_still_free  # noqa: PLC0415
+
+            require_still_free(booking)
+        else:
+            line = booking.lines.order_by("id").first()
+            _check_stock(
+                booking.asset,
+                booking.start_date,
+                booking.end_date,
+                int(line.quantity) if line else 1,
+            )
     reservation.status = AssetReservation.Status.CONFIRMED
     reservation.save(update_fields=("status", "updated_at"))
     if request.status not in (
@@ -398,7 +407,11 @@ def mark_out_for_delivery(*, booking: RentalBooking, partner: Any) -> RentalTran
     _notify(
         recipient_id=booking.customer_id,
         audience="CUSTOMER",
-        template_code="rental_out_for_delivery",
+        template_code=(
+            "rental_vehicle_out_for_delivery"
+            if is_vehicle(booking.asset)
+            else "rental_out_for_delivery"
+        ),
         booking=booking,
         key=f"rental-out-for-delivery:{request.id}",
     )

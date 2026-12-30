@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.169.0)
- * Checksum: 6c96c199914cb083
+ * Source:   contracts/openapi/v1.yaml (version 1.182.0)
+ * Checksum: 3c5ae3d6d96b4413
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -2693,6 +2693,384 @@ export interface paths {
          *     ``deposit.payment_attempt_id`` opens checkout. ``switch-to-pickup`` starts the pickup payment.
          */
         post: operations["me_rentals_transport_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_rentals_vehicles_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_rentals_vehicles_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/after": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_rentals_vehicles_after_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cancel before the handover. Whatever was paid goes back in full, once. */
+        post: operations["me_rentals_vehicles_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["me_rentals_vehicles_incident_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/cases/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["me_rentals_vehicles_incident_photo_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Answer the partner's delivery price, or collect the vehicle yourself instead. */
+        post: operations["me_rentals_vehicles_delivery_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/extension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_rentals_vehicles_extension_quote"];
+        put?: never;
+        post: operations["me_rentals_vehicles_extension_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/extension/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Start, or continue, the payment for the agreed days. */
+        post: operations["me_rentals_vehicles_extension_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/fines/{fine_id}/dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["me_rentals_vehicles_fine_dispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/fines/{fine_id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["me_rentals_vehicles_fine_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/fines/{fine_id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["me_rentals_vehicles_fine_photo_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The record to check, and the collection code once it is confirmed. */
+        get: operations["me_rentals_vehicles_handover_retrieve"];
+        put?: never;
+        /** @description Confirm the record, which makes the collection code, or report a difference. */
+        post: operations["me_rentals_vehicles_handover_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/handover/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["me_rentals_vehicles_handover_photo_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The registration and insurance, only while the vehicle is with the customer. */
+        get: operations["me_rentals_vehicles_papers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_rentals_vehicles_receipt_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/receipt/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_rentals_vehicles_receipt_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_rentals_vehicles_return_retrieve"];
+        put?: never;
+        /** @description I have brought it back. */
+        post: operations["me_rentals_vehicles_return_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/return/charges/{charge_id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Accept a charge, or dispute it. */
+        post: operations["me_rentals_vehicles_return_charge_reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/return/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Start, or continue, the payment of what is above the deposit. */
+        post: operations["me_rentals_vehicles_return_balance_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/return/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A photo to go with a dispute. */
+        post: operations["me_rentals_vehicles_return_photo_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["me_rentals_vehicles_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rentals/vehicles/{booking_id}/road": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_rentals_vehicles_road_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5666,6 +6044,425 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/shared-trips/blocked/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description People who can't use shared trips now. */
+        get: operations["operations_shared_trips_blocked_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/blocked/{suspension_id}/lift/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["operations_shared_trips_blocked_lift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/bookings/{booking_id}/unlock-pin/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Give the driver new tries at a boarding PIN, after checking who the passenger is. */
+        post: operations["operations_shared_trips_bookings_unlock_pin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/car-owners/{partner_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A car owner's car and agreement, for the partner review. */
+        get: operations["operations_shared_trips_car_owners_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/car-owners/{partner_id}/woman-check/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Confirm, or take back, that a car owner is a woman and may offer women-only rides. */
+        post: operations["operations_shared_trips_car_owners_woman_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/counts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How many things wait in each Rides tab. */
+        get: operations["operations_shared_trips_counts_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/disputes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_shared_trips_disputes_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/disputes/{dispute_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_shared_trips_disputes_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/disputes/{dispute_id}/decide/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Refund the passenger in full, or keep the charge and release the driver's money. */
+        post: operations["operations_shared_trips_disputes_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/no-shows/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_shared_trips_no_shows_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/refunds/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_shared_trips_refunds_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/refunds/{refund_id}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send a failed refund again. */
+        post: operations["operations_shared_trips_refunds_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/reports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_shared_trips_reports_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/reports/{report_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_shared_trips_reports_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/reports/{report_id}/block/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Block the person a report is about: their upcoming rides and bookings are cancelled and
+         *     refunded.
+         */
+        post: operations["operations_shared_trips_reports_block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/reports/{report_id}/decide/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Close a report, with or without a warning to the person it is about. */
+        post: operations["operations_shared_trips_reports_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/rides/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Shared rides. Coming ones soonest first; finished ones latest first. */
+        get: operations["operations_shared_trips_rides_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/rides/{ride_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_shared_trips_rides_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/rides/{ride_id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Force cancel. Everyone waiting or travelling is refunded in full. */
+        post: operations["operations_shared_trips_rides_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/routes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The routes suggested to drivers and shown as popular. */
+        get: operations["operations_shared_trips_routes_list"];
+        put?: never;
+        /** @description The routes suggested to drivers and shown as popular. */
+        post: operations["operations_shared_trips_routes_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/routes/{route_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["operations_shared_trips_routes_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/rules/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The rules in force and every earlier version. */
+        get: operations["operations_shared_trips_rules_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/rules/save/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Save a new version. Bookings already made keep theirs. */
+        post: operations["operations_shared_trips_rules_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/sos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description SOS alerts from shared rides, oldest first. */
+        get: operations["operations_shared_trips_sos_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/shared-trips/sos/{sos_id}/resolve/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["operations_shared_trips_sos_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/unpayable-partners/": {
         parameters: {
             query?: never;
@@ -6359,7 +7156,7 @@ export interface paths {
          * @description Every rental booking, so Operations can see delivery requests, payments and cancellations.
          *
          *     `?status=` narrows to one state or several (comma list); `?q=` matches the customer's name or
-         *     phone, the owner's name, the equipment title, or a booking id.
+         *     phone, the owner's name, the equipment title, a booking id, or a vehicle booking's number.
          */
         get: operations["ops_rentals_bookings_retrieve"];
         put?: never;
@@ -6480,6 +7277,275 @@ export interface paths {
         post?: never;
         /** @description Withdraw a fee version that has not taken effect yet. */
         delete: operations["ops_rentals_platform_fee_withdraw"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Vehicles waiting for a check, longest waiting first. */
+        get: operations["ops_rentals_vehicles_queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/{vehicle_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Approve a vehicle and its papers, send it back, or ask for a new paper. */
+        post: operations["ops_rentals_vehicles_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/bookings/{booking_id}/licence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Only while a licence mismatch is waiting. Each call is recorded. */
+        get: operations["ops_rentals_vehicles_reported_licence_open"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/bookings/{booking_id}/licence-mismatch/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The mismatch is settled. The partner checks the licence again and goes on. */
+        post: operations["ops_rentals_vehicles_licence_mismatch_clear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Open cases, the most urgent first, then the last resolved ones. */
+        get: operations["ops_rentals_vehicles_cases_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/cases/{incident_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ops_rentals_vehicles_case_note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/cases/{incident_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ops_rentals_vehicles_case_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/cases/{incident_id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ops_rentals_vehicles_case_take"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Disputed and unanswered charges, oldest first. */
+        get: operations["ops_rentals_vehicles_charges_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/charges/{charge_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Approve anything from nothing up to what was asked. */
+        post: operations["ops_rentals_vehicles_charge_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/fines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Disputed fines and tolls, oldest first. */
+        get: operations["ops_rentals_vehicles_fines_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/fines/{fine_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Approve anything from nothing up to what was asked. */
+        post: operations["ops_rentals_vehicles_fine_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The newest reviews, hidden ones included. */
+        get: operations["ops_rentals_vehicles_reviews_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/reviews/{review_id}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ops_rentals_vehicles_review_visibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The self-drive rules, versioned: what is in force, what is scheduled, and history. */
+        get: operations["ops_rentals_vehicles_rules_retrieve"];
+        put?: never;
+        /** @description The self-drive rules, versioned: what is in force, what is scheduled, and history. */
+        post: operations["ops_rentals_vehicles_rules_schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/rentals/vehicles/rules/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Withdraw a version of the rules that has not started yet. */
+        delete: operations["ops_rentals_vehicles_rules_withdraw"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8885,6 +9951,495 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/partner/rentals/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The partner's vehicles, newest first, and adding one as a draft. */
+        get: operations["partner_rentals_vehicles_list"];
+        put?: never;
+        /** @description The partner's vehicles, newest first, and adding one as a draft. */
+        post: operations["partner_rentals_vehicles_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/{vehicle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_rentals_vehicles_retrieve"];
+        put?: never;
+        post?: never;
+        delete: operations["partner_rentals_vehicles_delete"];
+        options?: never;
+        head?: never;
+        patch: operations["partner_rentals_vehicles_update"];
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/{vehicle_id}/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send a vehicle to Operations, or switch an approved one on or off sale. */
+        post: operations["partner_rentals_vehicles_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/{vehicle_id}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The days one vehicle is booked or blocked, and changing the blocked ones. */
+        get: operations["partner_rentals_vehicles_calendar"];
+        put?: never;
+        /** @description The days one vehicle is booked or blocked, and changing the blocked ones. */
+        post: operations["partner_rentals_vehicles_calendar_change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/{vehicle_id}/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Declare a paper's file and get a private address to PUT it to. */
+        post: operations["partner_rentals_vehicles_paper_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/{vehicle_id}/papers/{paper_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The file has been sent. It is checked against what was declared. */
+        post: operations["partner_rentals_vehicles_paper_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Add or correct the expiry date of a paper Operations has not approved yet. */
+        patch: operations["partner_rentals_vehicles_paper_expiry"];
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The bookings of the partner's vehicles.
+         *
+         *     A delivery price, a decline, sending the vehicle out and cancelling use the addresses every
+         *     rental has, under `/partner/rentals/bookings/{booking_id}`.
+         */
+        get: operations["partner_rentals_vehicles_bookings_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_rentals_vehicles_bookings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/after": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_rentals_vehicles_after_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/cases/{incident_id}/helping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description I am arranging help. */
+        post: operations["partner_rentals_vehicles_incident_helping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/customer-rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_rentals_vehicles_customer_rating"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/extensions/{extension_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_rentals_vehicles_extension_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/fines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_rentals_vehicles_fine_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/fines/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A photo of the notice. */
+        post: operations["partner_rentals_vehicles_fine_photo_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_rentals_vehicles_handover_retrieve"];
+        put?: never;
+        /** @description Start the rental with the customer's code. Refused until every step is done. */
+        post: operations["partner_rentals_vehicles_handover_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/handover/condition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send the vehicle's condition to the customer, or update it after a difference. */
+        post: operations["partner_rentals_vehicles_handover_condition_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/handover/licence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Only from the payment until the handover. Each call is recorded. */
+        get: operations["partner_rentals_vehicles_handover_licence_open"];
+        put?: never;
+        post: operations["partner_rentals_vehicles_handover_licence_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/handover/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_rentals_vehicles_handover_photo_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/overdue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Tell Operations that a late vehicle has not come back. */
+        post: operations["partner_rentals_vehicles_not_returned_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_rentals_vehicles_return_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/return/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send the charges to the customer, or with none, refund the whole deposit. */
+        post: operations["partner_rentals_vehicles_return_charges_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/return/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A photo, or a repair bill's photo, to go with a charge. */
+        post: operations["partner_rentals_vehicles_return_evidence_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/return/inspection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The vehicle is back. Ends the rental; the deposit stays held. */
+        post: operations["partner_rentals_vehicles_return_inspect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/return/not-returned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The customer says it is back and it is not. Stops the inspection time. */
+        post: operations["partner_rentals_vehicles_return_not_returned"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/return/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description One photo of each side, for the inspection. */
+        post: operations["partner_rentals_vehicles_return_photo_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/bookings/{booking_id}/road": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_rentals_vehicles_road_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_rentals_vehicles_dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_rentals_vehicles_reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rentals/vehicles/reviews/{review_id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_rentals_vehicles_review_reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/partner/required-consents/": {
         parameters: {
             query?: never;
@@ -9068,6 +10623,23 @@ export interface paths {
         put?: never;
         /** @description The parcel is back at the pickup: the sender gives the pickup code again. */
         post: operations["partner_rides_returned"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rides/{ride_id}/round-trip/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A round trip: reached the destination, waiting there, or heading back. */
+        post: operations["partner_rides_round_trip_stage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9341,6 +10913,379 @@ export interface paths {
         /** @description Save the captain's vehicle. Allowed only while the application is still editable. */
         put: operations["partner_rides_vehicle_update"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/bookings/{booking_id}/approve/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_shared_trips_requests_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/bookings/{booking_id}/board/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Check the group's PIN and how many came. A network retry never costs a try. */
+        post: operations["partner_shared_trips_bookings_board"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/bookings/{booking_id}/decline/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_shared_trips_requests_decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/bookings/{booking_id}/drop-off/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_shared_trips_bookings_drop_off"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/bookings/{booking_id}/messages/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_shared_trips_bookings_messages_list"];
+        put?: never;
+        post: operations["partner_shared_trips_bookings_messages_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/bookings/{booking_id}/no-show/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The group did not come within the wait. The driver is still paid. */
+        post: operations["partner_shared_trips_bookings_no_show"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/bookings/{booking_id}/rating/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_shared_trips_bookings_rate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/bookings/{booking_id}/report/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Tell us about a passenger. */
+        post: operations["partner_shared_trips_bookings_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/car/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Save the car while the application can still be edited. */
+        put: operations["partner_shared_trips_car_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/earnings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What shared trips earned today, this week or this month. */
+        get: operations["partner_shared_trips_earnings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/home/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Everything on the car owner's home page, before and after approval. */
+        get: operations["partner_shared_trips_home_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/plan/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Times, fares and suggested stops for a journey. Nothing is saved. */
+        post: operations["partner_shared_trips_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requests waiting for an answer on any ride, the most urgent first; or those missed. */
+        get: operations["partner_shared_trips_requests_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/rides/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The driver's rides, and posting one. */
+        get: operations["partner_shared_trips_rides_list"];
+        put?: never;
+        /** @description The driver's rides, and posting one. */
+        post: operations["partner_shared_trips_rides_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/rides/{ride_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One ride with everyone on it. The app polls it during the trip. */
+        get: operations["partner_shared_trips_rides_retrieve"];
+        /** @description One ride with everyone on it. The app polls it during the trip. */
+        put: operations["partner_shared_trips_rides_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/rides/{ride_id}/arrive/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The car reached the next stop. Refused when it is not near the meeting point. */
+        post: operations["partner_shared_trips_rides_arrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/rides/{ride_id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cancel a ride. Every passenger is refunded in full. */
+        post: operations["partner_shared_trips_rides_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/rides/{ride_id}/complete/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_shared_trips_rides_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/rides/{ride_id}/leave-stop/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Drive on from this stop, or past the next one when nobody needs it. */
+        post: operations["partner_shared_trips_rides_leave_stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/rides/{ride_id}/position/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Where the car is, every few seconds during the trip. 409 once it is not under way, so the
+         *     phone stops sending.
+         */
+        post: operations["partner_shared_trips_rides_position"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/rides/{ride_id}/set-off/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Go to the first pickup. Passengers can follow the car from now on. */
+        post: operations["partner_shared_trips_rides_set_off"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/shared-trips/rides/{ride_id}/sos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Alert Operations. Never refused for a missing location. */
+        post: operations["partner_shared_trips_rides_sos"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10626,6 +12571,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rentals/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Vehicles on sale and free for the asked times. 403 while self-drive is closed. */
+        get: operations["rentals_vehicles_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rentals/vehicles/{vehicle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One vehicle on sale. 404 once it is taken off, even for somebody holding its link. */
+        get: operations["rentals_vehicles_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rentals/vehicles/{vehicle_id}/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Book for collection and pay (`deposit` included), or ask for a delivery price.
+         *
+         *     Sending the same times again returns the same booking, never a second one.
+         */
+        post: operations["rentals_vehicles_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rentals/vehicles/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether self-drive is open to the caller. Signed out: open only at launch. */
+        get: operations["rentals_vehicles_access_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rentals/vehicles/licence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Where the customer's licence stands for a rental, and adding one. */
+        get: operations["rentals_vehicles_licence_retrieve"];
+        put?: never;
+        /** @description Both photos have been sent. They are checked against what was declared. */
+        post: operations["rentals_vehicles_licence_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rentals/vehicles/licence/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Declare the front or back photo and get a private address to PUT it to. */
+        post: operations["rentals_vehicles_licence_photo_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/requirements/": {
         parameters: {
             query?: never;
@@ -11605,6 +13657,342 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shared-trips/alerts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Tell me when someone posts a ride like this. Setting the same one again updates it. */
+        get: operations["shared_trips_alerts_list"];
+        put?: never;
+        /** @description Tell me when someone posts a ride like this. Setting the same one again updates it. */
+        post: operations["shared_trips_alerts_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/alerts/{alert_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["shared_trips_alerts_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The customer's shared trips, and reserving seats. */
+        get: operations["shared_trips_bookings_list"];
+        put?: never;
+        /** @description The customer's shared trips, and reserving seats. */
+        post: operations["shared_trips_bookings_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/{booking_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One booking. The app polls it while a request, a payment or a trip is running. */
+        get: operations["shared_trips_bookings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/{booking_id}/accept-change/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The new pickup time or place works for the passenger. */
+        post: operations["shared_trips_bookings_accept_change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/{booking_id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["shared_trips_bookings_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/{booking_id}/cancel-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What giving up some or all seats returns right now. */
+        get: operations["shared_trips_bookings_cancel_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/{booking_id}/dispute/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Question a charge, for a day after the trip or a no-show. */
+        post: operations["shared_trips_bookings_dispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/{booking_id}/messages/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["shared_trips_bookings_messages_list"];
+        put?: never;
+        post: operations["shared_trips_bookings_messages_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/{booking_id}/pay/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Start paying for held seats, or carry on with the payment already open. */
+        post: operations["shared_trips_bookings_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/{booking_id}/rating/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["shared_trips_bookings_rate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/{booking_id}/report/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Tell us about the driver. */
+        post: operations["shared_trips_bookings_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/{booking_id}/sos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Alert Operations. Never throttled, never refused for a missing location. */
+        post: operations["shared_trips_bookings_sos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/bookings/{booking_id}/withdraw/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Take back a request, or let go of seats that were not paid for. */
+        post: operations["shared_trips_bookings_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/home/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What the Outstation page needs before a search. Closed: only private trips are shown. */
+        get: operations["shared_trips_home_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/rides/{ride_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One ride, on the part the passenger chose. Booking it needs an account; looking does not. */
+        get: operations["shared_trips_rides_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/rides/{ride_id}/driver/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The driver of a ride: their record, car and what passengers said. */
+        get: operations["shared_trips_rides_driver_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/saved-routes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["shared_trips_saved_routes_list"];
+        put?: never;
+        post: operations["shared_trips_saved_routes_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/saved-routes/{route_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["shared_trips_saved_routes_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared-trips/search/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Rides that pass both places on the chosen day. People can look before they sign in. */
+        get: operations["shared_trips_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/site-visits/{site_visit_id}/arrival-code/": {
         parameters: {
             query?: never;
@@ -12286,6 +14674,17 @@ export interface components {
             quantity: number;
             amount_paise?: number | null;
         };
+        /**
+         * @description * `FRONT` - FRONT
+         *     * `REAR` - REAR
+         *     * `LEFT` - LEFT
+         *     * `RIGHT` - RIGHT
+         *     * `INTERIOR` - INTERIOR
+         *     * `DASHBOARD` - DASHBOARD
+         *     * `OTHER` - OTHER
+         * @enum {string}
+         */
+        AngleEnum: "FRONT" | "REAR" | "LEFT" | "RIGHT" | "INTERIOR" | "DASHBOARD" | "OTHER";
         ApiError: {
             readonly error: components["schemas"]["ApiErrorDetail"];
         };
@@ -12574,6 +14973,14 @@ export interface components {
         AvailableFromEnum: "IMMEDIATE" | "WEEK" | "FORTNIGHT" | "MONTH";
         /** @enum {unknown} */
         BlankEnum: "";
+        /**
+         * @description * `HATCHBACK` - Hatchback
+         *     * `SEDAN` - Sedan
+         *     * `SUV` - SUV
+         *     * `MPV` - MPV
+         * @enum {string}
+         */
+        BodyTypeEnum: "HATCHBACK" | "SEDAN" | "SUV" | "MPV";
         BookAhead: {
             /** @description The earliest later pickup, from now. */
             min_minutes: number;
@@ -12581,6 +14988,17 @@ export interface components {
             max_days: number;
             /** @description Later pickup times are on these steps. */
             step_minutes: number;
+        };
+        BookedVehicle: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind: components["schemas"]["SelfDriveVehicleKindEnum"];
+            fuel: components["schemas"]["SelfDriveVehicleFuelEnum"];
+            gearbox: components["schemas"]["SelfDriveVehicleGearboxEnum"];
+            seats: number | null;
+            engine_cc: number | null;
+            readonly cover_url: string;
         };
         Booking: {
             /** Format: uuid */
@@ -12749,9 +15167,10 @@ export interface components {
          *     * `CREW` - Crew
          *     * `PROJECT` - Project
          *     * `RENTAL` - Rental
+         *     * `SHARED_TRIP` - Shared trip
          * @enum {string}
          */
-        BookingTypeEnum: "FIXED_PRICE" | "CREW" | "PROJECT" | "RENTAL";
+        BookingTypeEnum: "FIXED_PRICE" | "CREW" | "PROJECT" | "RENTAL" | "SHARED_TRIP";
         BookingWindow: {
             readonly id: string;
             /** Format: date-time */
@@ -13057,7 +15476,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly kind: components["schemas"]["KindB9cEnum"];
-            readonly state: components["schemas"]["StateEnum"];
+            readonly state: components["schemas"]["StateC59Enum"];
             readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
             readonly pickup: components["schemas"]["RidePlace"];
             readonly drop: components["schemas"]["RideDrop"];
@@ -13091,11 +15510,41 @@ export interface components {
             readonly fare_lines: components["schemas"]["FareLine"][];
             /** @description A rental in trip: time and km used against its package. Else null. */
             readonly rental: components["schemas"]["RentalUsage"] | null;
+            /** @description Outstation only: stops on the way. */
+            readonly stops: components["schemas"]["TripPoint"][];
+            /** @description Outstation only: usual tolls, paid on the way. Null when not known. */
+            readonly toll_estimate_paise: number | null;
+            /**
+             * @description A round trip in progress: where it has got to. Else null.
+             *
+             *     * `OUTBOUND` - On the way out
+             *     * `REACHED` - Reached the destination
+             *     * `WAITING` - Waiting for the rider
+             *     * `RETURNING` - On the way back
+             */
+            readonly round_trip_stage: (components["schemas"]["RoundTripStageEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** Format: date-time */
+            readonly destination_reached_at: string | null;
+            /** Format: date-time */
+            readonly return_wait_at: string | null;
+            /** Format: date-time */
+            readonly return_started_at: string | null;
+            readonly trip_distance_m: number;
+            readonly trip_duration_s: number;
+            /** @description Outstation only: the km the fixed price is for. */
+            readonly billed_km: number | null;
             readonly rider: components["schemas"]["RideRider"];
             /** @description Pick up & Drop only; null for a ride. */
             readonly parcel: components["schemas"]["CaptainParcel"] | null;
             /** @description The stars the captain gave the rider, or null. */
             readonly my_rating: number | null;
+            /**
+             * Format: date-time
+             * @description At the pickup only: when the free waiting minutes are over. Else null.
+             */
+            readonly free_waiting_ends_at: string | null;
+            /** @description At the pickup only: what each minute after the free ones adds. Else null. */
+            readonly waiting_per_minute_paise: number | null;
         };
         CaptainStatus: {
             /** @description The application status, or NOT_STARTED before a captain application exists. */
@@ -13118,13 +15567,15 @@ export interface components {
             server_now: string;
             /** @description While off duty: why and when the last duty ended, so the app can explain it. */
             last_duty_end: components["schemas"]["LastDutyEnd"] | null;
+            /** @description The commercial permit private outstation trips need: without a valid one the captain gets no outstation requests. Null for a vehicle that can't take them. */
+            permit: components["schemas"]["PaperState"] | null;
         };
         /** @description The captain's Trips row: earnings, route, the rider's first name and the rating received. */
         CaptainTrip: {
             /** Format: uuid */
             readonly id: string;
             readonly kind: components["schemas"]["KindB9cEnum"];
-            readonly state: components["schemas"]["StateEnum"];
+            readonly state: components["schemas"]["StateC59Enum"];
             readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
             pickup_address: string;
             drop_address: string;
@@ -13166,6 +15617,14 @@ export interface components {
             registration_number: string;
             make_model: string;
             colour: string;
+        };
+        CarriedPaper: {
+            kind: components["schemas"]["SelfDrivePaperKindEnum"];
+            /** Format: date */
+            expires_on: string;
+            content_type: string;
+            /** @description Works for 10 minutes. Null when storage is down. */
+            url: string | null;
         };
         Cart: {
             /** Format: uuid */
@@ -13333,6 +15792,11 @@ export interface components {
         CaseAppealRequestRequest: {
             reason: string;
         };
+        CaseEntry: {
+            text: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         CaseEvidenceRecord: {
             /** Format: uuid */
             id: string;
@@ -13359,6 +15823,9 @@ export interface components {
             requirement_attachment_id?: string | null;
             /** Format: uuid */
             stage_evidence_id?: string | null;
+        };
+        CaseNoteRequest: {
+            text: string;
         };
         CaseNoteRequestRequest: {
             body: string;
@@ -13398,6 +15865,11 @@ export interface components {
             mine_due_soon: number;
             holding_payout: number;
             teams: components["schemas"]["TeamQueue"][];
+        };
+        CaseResolveRequest: {
+            resolution: components["schemas"]["VehicleCaseResolutionEnum"];
+            /** @default  */
+            note: string;
         };
         /** @description `M2-BE-712`'s deadline extension, applied to a case's party window. Forward only. */
         CaseResponseDeadlineRequestRequest: {
@@ -13451,6 +15923,26 @@ export interface components {
          * @enum {string}
          */
         ChannelEnum: "SMS" | "EMAIL" | "PUSH" | "WHATSAPP";
+        ChargeClaimRequest: {
+            kind: components["schemas"]["VehicleChargeClaimKindEnum"];
+            amount_paise: number;
+            /** @default  */
+            note: string;
+            photo_ids?: string[];
+        };
+        ChargeDecisionRequest: {
+            approved_paise: number;
+            /** @default  */
+            note: string;
+        };
+        ChargeReplyRequest: {
+            accept: boolean;
+            /** @default  */
+            reason: components["schemas"]["VehicleDisputeReasonEnum"] | components["schemas"]["BlankEnum"];
+            /** @default  */
+            note: string;
+            photo_ids?: string[];
+        };
         /**
          * @description `M2-BE-708`. The provider reference is required: a chargeback with no bank reference cannot
          *     be represented or reconciled, and recording one would be recording a rumour.
@@ -13831,12 +16323,89 @@ export interface components {
             readonly response: components["schemas"]["CompletionResponse"] | null;
         };
         /**
+         * @description * `WAITING` - Waiting
+         *     * `CONFIRMED` - Confirmed
+         *     * `DIFFERENT` - Different
+         * @enum {string}
+         */
+        ConditionAnswerEnum: "WAITING" | "CONFIRMED" | "DIFFERENT";
+        ConditionAnswerRequest: {
+            /**
+             * Format: uuid
+             * @description The record on the customer's screen.
+             */
+            record_id: string;
+            matches: boolean;
+            /**
+             * @description Needed when it does not match.
+             * @default
+             */
+            difference: string;
+            /** @description Anything the partner missed. */
+            photo_ids?: string[];
+        };
+        /**
          * @description * `NEW` - New
          *     * `GOOD` - Good
          *     * `FAIR` - Fair
          * @enum {string}
          */
         ConditionGradeEnum: "NEW" | "GOOD" | "FAIR";
+        ConditionPhoto: {
+            /** Format: uuid */
+            id: string;
+            angle: components["schemas"]["AngleEnum"];
+            taken_by: components["schemas"]["ConditionPhotoTakenByEnum"];
+            /** @description Works for 10 minutes. Null when storage is down. */
+            url: string | null;
+        };
+        /**
+         * @description * `PARTNER` - Partner
+         *     * `CUSTOMER` - Customer
+         * @enum {string}
+         */
+        ConditionPhotoTakenByEnum: "PARTNER" | "CUSTOMER";
+        ConditionPhotoUploadGrant: {
+            /** Format: uuid */
+            photo_id: string;
+            /** @description PUT the photo here. */
+            upload_url: string;
+            /** Format: date-time */
+            expires_at: string;
+            max_bytes: number;
+        };
+        /** @description The photo about to be sent, declared first so that what arrives can be compared with it. */
+        ConditionPhotoUploadRequest: {
+            /** @description JPEG or PNG. */
+            content_type: string;
+            size_bytes: number;
+            sha256: string;
+        };
+        ConditionRecord: {
+            /** Format: uuid */
+            id: string;
+            /** @description Goes up when the partner updates the record. */
+            revision: number;
+            odometer_km: number;
+            fuel_percent: number;
+            marks: string;
+            items: components["schemas"]["VehicleHandoverItemEnum"][];
+            /** Format: date-time */
+            recorded_at: string;
+            answer: components["schemas"]["ConditionAnswerEnum"];
+            difference: string;
+            readonly photos: components["schemas"]["ConditionPhoto"][];
+        };
+        ConditionRecordRequestRequest: {
+            odometer_km: number;
+            /** @description Fuel, or battery for an electric vehicle. */
+            fuel_percent: number;
+            /** @default  */
+            marks: string;
+            items?: components["schemas"]["VehicleHandoverItemEnum"][];
+            /** @description One for each of `angles`. An update may send photos of the last record again. */
+            photo_ids: string[];
+        };
         ConfirmEnquiryRequest: {
             /** Format: uuid */
             room_id?: string | null;
@@ -14645,6 +17214,24 @@ export interface components {
          * @enum {string}
          */
         CustomerEligibilityEnum: "ALL_CUSTOMERS" | "NEW_CUSTOMER" | "EXISTING_CUSTOMER" | "REACTIVATED_CUSTOMER";
+        /** @description Needs `record`, the newest condition record or None, in the context. */
+        CustomerHandover: {
+            /** @description What has to happen next. */
+            readonly step: components["schemas"]["VehicleHandoverStepEnum"];
+            /** @description The newest record. */
+            readonly condition: components["schemas"]["ConditionRecord"] | null;
+            /** Format: date-time */
+            handed_over_at: string;
+            /** @description Support is looking at a problem with the licence check. */
+            readonly on_hold: boolean;
+            /** @description The collection code. Empty until the condition is confirmed, and once used. */
+            readonly code: string;
+            /** @description Empty unless the vehicle is with the customer. */
+            readonly registration_number: string;
+            /** @description For the whole rental. Null: unlimited. */
+            readonly km_included: number | null;
+            extra_km_paise: number;
+        };
         /**
          * @description Running late, as the Customer sees it.
          *
@@ -14769,6 +17356,9 @@ export interface components {
             /** Format: date-time */
             readonly server_now: string;
         };
+        CustomerRatingRequestRequest: {
+            score: number;
+        };
         CustomerReferralSummary: {
             code: string;
             share_url: string;
@@ -14873,6 +17463,64 @@ export interface components {
             coupon_code?: string;
             coin_burn_amount?: number;
             expected_to_pay_paise?: number;
+        };
+        /** @description The customer's own rental. The address and the partner's phone come after payment. */
+        CustomerVehicleRental: {
+            /** Format: uuid */
+            id: string;
+            /** @description The number to read out: "VR1A2B3C4D". */
+            readonly reference: string;
+            status: components["schemas"]["RentalBookingStatusEnum"];
+            mode: components["schemas"]["RentalBookingModeEnum"];
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            days: number;
+            vehicle: components["schemas"]["BookedVehicle"];
+            daily_rate_paise: number;
+            rent_paise: number;
+            platform_fee_percent: number;
+            platform_fee_paise: number;
+            deposit_paise: number;
+            /** @description The accepted delivery price, or the one waiting for an answer. Else 0. */
+            readonly delivery_paise: number;
+            /** @description Rent, fee, deposit and `delivery_paise`, before any coupon or V Coins. */
+            readonly total_paise: number;
+            readonly delivery_address: components["schemas"]["DeliveryAddress"] | null;
+            readonly delivery: components["schemas"]["RentalTransport"] | null;
+            /** Format: date-time */
+            readonly paid_at: string | null;
+            readonly can_cancel: boolean;
+            readonly ended: components["schemas"]["VehicleRentalEnd"] | null;
+            readonly refund: components["schemas"]["VehicleRefund"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            payment_attempt_id: string | null;
+            /**
+             * Format: date-time
+             * @description Set while a payment is waiting.
+             */
+            readonly pay_by: string | null;
+            /** @description For a waiting payment: what is left after any coupon and V Coins. Else 0. */
+            readonly to_pay_paise: number;
+            /** @description Money the customer paid, without a coupon or V Coins. */
+            readonly paid_paise: number;
+            partner_name: string;
+            /** @description Empty until it is paid for. */
+            readonly partner_phone: string;
+            area: string;
+            city: string;
+            /** @description The exact place. Null until it is paid for. */
+            readonly collection: components["schemas"]["PickupAddress"] | null;
+        };
+        CustomerVehicleRentalPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["CustomerVehicleRental"][];
         };
         /** @description Exactly one signed grid token per estimate requested by the Customer. */
         CustomerVisitSlotChoiceRequest: {
@@ -14993,6 +17641,18 @@ export interface components {
              * @default
              */
             external_url: string;
+        };
+        DeliveryAddress: {
+            line: string;
+            /** @default  */
+            area: string;
+            city: string;
+            pincode: string;
+            contact_phone: string;
+            /** Format: decimal */
+            latitude?: string | null;
+            /** Format: decimal */
+            longitude?: string | null;
         };
         DeliveryAddressRequest: {
             line: string;
@@ -15163,6 +17823,30 @@ export interface components {
             /** @default  */
             note: string;
         };
+        /**
+         * @description * `LMV` - Car
+         *     * `MCWG` - Two-wheeler with gear
+         *     * `MCWOG` - Two-wheeler without gear
+         * @enum {string}
+         */
+        DrivingLicenceClassEnum: "LMV" | "MCWG" | "MCWOG";
+        /**
+         * @description * `MISSING` - MISSING
+         *     * `ADDED` - ADDED
+         *     * `NOT_VALID` - NOT_VALID
+         * @enum {string}
+         */
+        DrivingLicenceStateEnum: "MISSING" | "ADDED" | "NOT_VALID";
+        /**
+         * @description * `MISSING` - MISSING
+         *     * `CHECKING` - CHECKING
+         *     * `APPROVED` - APPROVED
+         *     * `EXPIRES_SOON` - EXPIRES_SOON
+         *     * `EXPIRED` - EXPIRED
+         *     * `REJECTED` - REJECTED
+         * @enum {string}
+         */
+        DrivingPaperStatusEnum: "MISSING" | "CHECKING" | "APPROVED" | "EXPIRES_SOON" | "EXPIRED" | "REJECTED";
         /**
          * @description * `CURB` - Meet at curb
          *     * `DOOR` - Meet at door
@@ -15747,6 +18431,20 @@ export interface components {
          * @enum {string}
          */
         ExperienceBandEnum: "NEW" | "ONE_TWO" | "THREE_FIVE" | "SIX_TEN" | "ELEVEN_PLUS";
+        ExtensionAnswerRequest: {
+            approve: boolean;
+        };
+        ExtensionQuote: {
+            days: number;
+            /** Format: date-time */
+            ends_at: string;
+            rent_paise: number;
+            fee_paise: number;
+            total_paise: number;
+        };
+        ExtensionRequestRequest: {
+            days: number;
+        };
         FareLine: {
             /** @description FARE, PACKAGE, WAITING, EXTRA_KM or EXTRA_TIME. */
             code: string;
@@ -15782,6 +18480,12 @@ export interface components {
             readonly days: number | null;
             /** @description Outstation round trips only: the fewest km a day the price counts. */
             readonly min_km_per_day: number | null;
+            /** @description Outstation stops, in order. */
+            readonly stops: components["schemas"]["TripPoint"][];
+            /** @description Outstation only: what tolls usually come to, paid by the rider on the way and not part of the fare. Null when not known. */
+            readonly toll_estimate_paise: number | null;
+            readonly free_waiting_minutes: number;
+            readonly waiting_per_minute_paise: number;
             /** Format: date-time */
             readonly expires_at: string;
         };
@@ -15793,6 +18497,8 @@ export interface components {
             pickup: components["schemas"]["TripPointRequest"];
             /** @description Required, except for a rental. */
             drop?: components["schemas"]["TripPointRequest"];
+            /** @description Outstation only: places to stop at on the way out, in order. At most 5. */
+            stops?: components["schemas"]["TripPointRequest"][];
             /**
              * @description PARCEL for Pick up & Drop; RENTAL and OUTSTATION for Taxi.
              *
@@ -15824,6 +18530,13 @@ export interface components {
              */
             pickup_at?: string;
         };
+        /**
+         * @description * `AIR_CONDITIONING` - AIR_CONDITIONING
+         *     * `BLUETOOTH` - BLUETOOTH
+         *     * `AIRBAGS` - AIRBAGS
+         * @enum {string}
+         */
+        FeaturesEnum: "AIR_CONDITIONING" | "BLUETOOTH" | "AIRBAGS";
         FinancialAlert: {
             /** Format: uuid */
             readonly id: string;
@@ -15868,6 +18581,25 @@ export interface components {
             /** Format: uri */
             previous: string | null;
             results: components["schemas"]["FinancialAlert"][];
+        };
+        /**
+         * @description * `TOO_HIGH` - TOO_HIGH
+         *     * `INCORRECT` - INCORRECT
+         * @enum {string}
+         */
+        FineDisputeReasonEnum: "TOO_HIGH" | "INCORRECT";
+        FineDisputeRequest: {
+            reason: components["schemas"]["FineDisputeReasonEnum"];
+            note: string;
+            photo_ids?: string[];
+        };
+        FineRequestRequest: {
+            kind: components["schemas"]["VehicleFineKindEnum"];
+            /** Format: date-time */
+            occurred_at: string;
+            place: string;
+            amount_paise: number;
+            photo_ids: string[];
         };
         FlagUnlockRequest: {
             /** @default  */
@@ -16121,6 +18853,30 @@ export interface components {
             /** Format: date-time */
             server_now: string;
         };
+        HandoverCodeRequest: {
+            /** @description The customer's collection code. */
+            code: string;
+        };
+        /** @description What the customer typed and sent, for the partner to compare with the original licence. */
+        HandoverLicence: {
+            name: string;
+            /** @description Part of it: "TS 09 •••• 2481". */
+            number: string;
+            /**
+             * @description What this vehicle needs.
+             *
+             *     * `LMV` - Car
+             *     * `MCWG` - Two-wheeler with gear
+             *     * `MCWOG` - Two-wheeler without gear
+             */
+            licence_class: components["schemas"]["DrivingLicenceClassEnum"];
+            /** Format: date */
+            expires_on: string;
+            /** Format: date */
+            date_of_birth: string;
+            /** @description The front. Works for 10 minutes. Null when storage is down. */
+            photo_url: string | null;
+        };
         HandoverSubmitRequest: {
             /** @default  */
             note: string;
@@ -16277,6 +19033,19 @@ export interface components {
          * @enum {string}
          */
         IdDocumentTypeEnum: "AADHAAR_MASKED" | "PAN" | "DRIVING_LICENCE" | "VOTER_ID" | "PASSPORT";
+        IncidentReportRequest: {
+            kind: components["schemas"]["VehicleReportKindEnum"];
+            description: string;
+            /** @default  */
+            report_number: string;
+            /** @default  */
+            place: string;
+            /** Format: decimal */
+            latitude?: string | null;
+            /** Format: decimal */
+            longitude?: string | null;
+            photo_ids?: string[];
+        };
         InstantAvailability: {
             readonly is_available: boolean;
             /** Format: date-time */
@@ -16725,6 +19494,84 @@ export interface components {
          * @enum {string}
          */
         LevelEnum: "OK" | "WARN";
+        LicenceCheckRequest: {
+            /** @description False puts the handover on hold and tells Operations. */
+            matches: boolean;
+        };
+        LicencePhotoUploadGrant: {
+            /** Format: uuid */
+            photo_id: string;
+            /** @description PUT the photo here. */
+            upload_url: string;
+            /** Format: date-time */
+            expires_at: string;
+            max_bytes: number;
+        };
+        /** @description The photo about to be sent, declared first so that what arrives can be compared with it. */
+        LicencePhotoUploadRequest: {
+            side: components["schemas"]["SideEnum"];
+            /** @description JPEG or PNG. */
+            content_type: string;
+            size_bytes: number;
+            sha256: string;
+        };
+        LicenceStatus: {
+            /**
+             * @description `NOT_VALID`: there is a licence, but it does not cover this rental.
+             *
+             *     * `MISSING` - MISSING
+             *     * `ADDED` - ADDED
+             *     * `NOT_VALID` - NOT_VALID
+             */
+            state: components["schemas"]["DrivingLicenceStateEnum"];
+            /**
+             * @description Only for `NOT_VALID`.
+             *
+             *     * `licence_expired` - licence_expired
+             *     * `licence_expires_before_return` - licence_expires_before_return
+             *     * `licence_under_age` - licence_under_age
+             *     * `licence_wrong_class` - licence_wrong_class
+             *     * `licence_mismatch` - licence_mismatch
+             */
+            problem: (components["schemas"]["ProblemEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description What to do, for `NOT_VALID`. Else empty. */
+            message: string;
+            needed_class: (components["schemas"]["DrivingLicenceClassEnum"] | components["schemas"]["NullEnum"]) | null;
+            minimum_age: number | null;
+            /** Format: date */
+            expires_on: string | null;
+            vehicle: components["schemas"]["LicenceVehicle"] | null;
+            /** Format: date-time */
+            starts_at: string | null;
+            days: number | null;
+        };
+        LicenceSubmitRequest: {
+            /** Format: uuid */
+            vehicle_id: string;
+            /** Format: date-time */
+            starts_at: string;
+            days: number;
+            /** Format: uuid */
+            front_id: string;
+            /** Format: uuid */
+            back_id: string;
+            licence_number: string;
+            /** Format: date */
+            expires_on: string;
+            /** Format: date */
+            date_of_birth: string;
+        };
+        LicenceVehicle: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind: components["schemas"]["SelfDriveVehicleKindEnum"];
+            fuel: components["schemas"]["SelfDriveVehicleFuelEnum"];
+            gearbox: components["schemas"]["SelfDriveVehicleGearboxEnum"];
+            seats: number | null;
+            engine_cc: number | null;
+            readonly cover_url: string;
+        };
         /**
          * @description * `DRAFT` - Draft
          *     * `ACTIVE` - Active
@@ -17198,6 +20045,18 @@ export interface components {
          * @enum {string}
          */
         MoreTimeRequestStatusEnum: "TOLD" | "PENDING" | "ALLOWED" | "DECLINED" | "EXPIRED" | "WITHDRAWN";
+        MyAfter: {
+            /** @description The receipt is ready. */
+            completed: boolean;
+            can_review: boolean;
+            review: components["schemas"]["MyRentalReview"] | null;
+            fines: components["schemas"]["RentalFine"][];
+        };
+        MyRentalReview: {
+            vehicle_score: number;
+            partner_score: number;
+            comment: string;
+        };
         MyStayUnlock: {
             /** Format: uuid */
             readonly id: string;
@@ -18100,6 +20959,11 @@ export interface components {
             decision: components["schemas"]["OperationsDocumentReviewDecisionEnum"];
             /** @default  */
             reason: string;
+            /**
+             * Format: date
+             * @description The last valid day printed on the document. Required to approve a commercial permit, and a shared-ride driver's licence, registration certificate or insurance.
+             */
+            expires_on?: string | null;
         };
         /** @description One of `more_time_options[].minutes`, and how the Customer agreed. */
         OperationsMoreTimeRequestRequest: {
@@ -18736,6 +21600,8 @@ export interface components {
              * @default 0
              */
             cancels: number | null;
+            /** @description The commercial permit, or null for a vehicle that can't take outstation trips. */
+            readonly permit: components["schemas"]["PaperState"] | null;
         };
         OpsCoinTransaction: {
             /** Format: uuid */
@@ -18980,6 +21846,27 @@ export interface components {
             /** @description List of tile IDs pinned by the operator. e.g. ['open_cases', 'overdue_bookings', 'captured_today', 'wallet_liability'] */
             pinned_tiles?: unknown;
         };
+        /** @description What the customer typed and sent. Needs `photos` in the context: each side's link. */
+        OpsLicence: {
+            customer_name: string;
+            licence_number: string;
+            /** Format: date */
+            expires_on: string;
+            /** Format: date */
+            date_of_birth: string;
+            /**
+             * @description What the vehicle needs.
+             *
+             *     * `LMV` - Car
+             *     * `MCWG` - Two-wheeler with gear
+             *     * `MCWOG` - Two-wheeler without gear
+             */
+            licence_class: components["schemas"]["DrivingLicenceClassEnum"];
+            /** @description Works for 10 minutes. Null when storage is down. */
+            readonly front_url: string | null;
+            /** @description As `front_url`. */
+            readonly back_url: string | null;
+        };
         OpsListingApplicationPage: {
             /** Format: uri */
             next: string | null;
@@ -19149,6 +22036,58 @@ export interface components {
             /** Format: date-time */
             readonly paid_at: string;
         };
+        /**
+         * @description Operations' view of a listing: adds the owner's phone.
+         *
+         *     The phone lives only here. The base serializer answers signed-out browsers.
+         */
+        OpsRentalAsset: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly slug: string;
+            readonly title: string;
+            readonly description: string;
+            readonly location_text: string;
+            readonly daily_rate_paise: number;
+            readonly deposit_paise: number;
+            readonly quantity_available: number;
+            readonly condition_grade: components["schemas"]["ConditionGradeEnum"];
+            readonly current_status: components["schemas"]["CurrentStatusEnum"];
+            readonly moderation_status: components["schemas"]["RentalAssetModerationStatusEnum"];
+            readonly public_state: string;
+            /** Format: uuid */
+            readonly partner_id: string;
+            readonly partner_name: string;
+            /** Format: uuid */
+            readonly variant: string;
+            readonly structured_fields: unknown;
+            readonly media: components["schemas"]["RentalAssetMedia"][];
+            readonly reserved_ranges: {
+                [key: string]: string;
+            }[];
+            readonly pickup_address_line: string;
+            readonly pickup_area: string;
+            readonly pickup_city: string;
+            readonly pickup_pincode: string;
+            /** Format: decimal */
+            readonly pickup_latitude: string | null;
+            /** Format: decimal */
+            readonly pickup_longitude: string | null;
+            readonly pickup_address: components["schemas"]["PickupAddress"];
+            readonly delivery_available: boolean;
+            /** Format: double */
+            readonly distance_km: number | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            readonly partner_phone: string;
+        };
+        OpsRentalAssetPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsRentalAsset"][];
+        };
         /** @description Operations' view of a booking: both parties, so a cancel or a dispute call has a name. */
         OpsRentalBooking: {
             /** Format: uuid */
@@ -19175,6 +22114,8 @@ export interface components {
             readonly deposit: components["schemas"]["RentalDeposit"];
             /** @description Plaintext PIN for the customer only, once the booking is paid/active. */
             readonly handover_pin: string | null;
+            /** @description Null for tools and appliances. */
+            readonly vehicle: components["schemas"]["RentalVehicleTimes"] | null;
             /** Format: date-time */
             readonly created_at: string;
             readonly customer_name: string;
@@ -19184,6 +22125,12 @@ export interface components {
             /** Format: uuid */
             readonly partner_id: string;
             readonly partner_name: string;
+            /** @description Null for tools and appliances. */
+            readonly vehicle_details: components["schemas"]["OpsRentalVehicle"] | null;
+        };
+        OpsRentalBookingCancelRequest: {
+            /** @description Why Operations cancelled. Kept in the access log. */
+            reason: string;
         };
         OpsRentalBookingPage: {
             /** Format: uri */
@@ -19226,6 +22173,19 @@ export interface components {
             upcoming: components["schemas"]["RentalPlatformFeeVersion"][];
             /** @description Earlier versions, newest first. */
             history: components["schemas"]["RentalPlatformFeeVersion"][];
+        };
+        /** @description What Operations sees of a self-drive rental beside the ordinary booking. */
+        OpsRentalVehicle: {
+            /** @description The number the customer and partner see. */
+            reference: string;
+            registration_number: string;
+            /** @description The customer paid with a licence. */
+            licence_added: boolean;
+            /** @description The partner says the original does not match. The handover is on hold. */
+            licence_mismatch: boolean;
+            /** @description CUSTOMER, PARTNER, OPERATIONS, PAYMENT_TIME or REQUEST_ENDED. Blank: not ended. */
+            ended_by: string;
+            cancel_reason: string;
         };
         OpsReportCatalogItem: {
             id: string;
@@ -19313,6 +22273,20 @@ export interface components {
          * @enum {string}
          */
         OpsReportTotalKindEnum: "money" | "number";
+        OpsReview: {
+            /** Format: uuid */
+            id: string;
+            readonly name: string;
+            score: number;
+            comment: string;
+            reply: string;
+            /** Format: date-time */
+            created_at: string;
+            vehicle_title: string;
+            partner_name: string;
+            readonly hidden: boolean;
+            hidden_reason: string;
+        };
         OpsReviewActionRequest: {
             /** @default  */
             reason: string;
@@ -19322,7 +22296,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly kind: components["schemas"]["KindB9cEnum"];
-            readonly state: components["schemas"]["StateEnum"];
+            readonly state: components["schemas"]["StateC59Enum"];
             readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
             readonly pickup: components["schemas"]["RidePlace"];
             readonly drop: components["schemas"]["RideDrop"];
@@ -19356,6 +22330,29 @@ export interface components {
             readonly fare_lines: components["schemas"]["FareLine"][];
             /** @description A rental in trip: time and km used against its package. Else null. */
             readonly rental: components["schemas"]["RentalUsage"] | null;
+            /** @description Outstation only: stops on the way. */
+            readonly stops: components["schemas"]["TripPoint"][];
+            /** @description Outstation only: usual tolls, paid on the way. Null when not known. */
+            readonly toll_estimate_paise: number | null;
+            /**
+             * @description A round trip in progress: where it has got to. Else null.
+             *
+             *     * `OUTBOUND` - On the way out
+             *     * `REACHED` - Reached the destination
+             *     * `WAITING` - Waiting for the rider
+             *     * `RETURNING` - On the way back
+             */
+            readonly round_trip_stage: (components["schemas"]["RoundTripStageEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** Format: date-time */
+            readonly destination_reached_at: string | null;
+            /** Format: date-time */
+            readonly return_wait_at: string | null;
+            /** Format: date-time */
+            readonly return_started_at: string | null;
+            readonly trip_distance_m: number;
+            readonly trip_duration_s: number;
+            /** @description Outstation only: the km the fixed price is for. */
+            readonly billed_km: number | null;
             /** Format: uuid */
             readonly service_area_id: string;
             readonly rider: components["schemas"]["OpsPerson"];
@@ -19378,7 +22375,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly kind: components["schemas"]["KindB9cEnum"];
-            readonly state: components["schemas"]["StateEnum"];
+            readonly state: components["schemas"]["StateC59Enum"];
             readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
             /** Format: uuid */
             readonly service_area_id: string;
@@ -19392,6 +22389,42 @@ export interface components {
             readonly cancelled_by: components["schemas"]["CancelledByEnum"];
             /** Format: date-time */
             readonly pickup_at: string | null;
+        };
+        OpsRoadCase: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            kind: components["schemas"]["VehicleCaseKindEnum"];
+            status: components["schemas"]["VehicleCaseStatusEnum"];
+            description: string;
+            report_number: string;
+            place: string;
+            /** Format: decimal */
+            latitude: string | null;
+            /** Format: decimal */
+            longitude: string | null;
+            /** Format: date-time */
+            partner_helping_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            photos: components["schemas"]["ConditionPhoto"][];
+            /** Format: uuid */
+            booking_id: string;
+            reference: string;
+            vehicle_title: string;
+            registration_number: string;
+            customer_name: string;
+            customer_phone: string;
+            partner_name: string;
+            partner_phone: string;
+            /** Format: uuid */
+            owner_id: string | null;
+            owner_name: string;
+            resolution: components["schemas"]["VehicleCaseResolutionEnum"] | components["schemas"]["BlankEnum"];
+            closing_note: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+            entries: components["schemas"]["CaseEntry"][];
         };
         OpsSafetyStory: {
             /** Format: uuid */
@@ -19428,6 +22461,422 @@ export interface components {
             display_order: number;
             /** @default true */
             is_published: boolean;
+        };
+        OpsSelfDriveRules: {
+            current: components["schemas"]["SelfDriveRulesVersion"] | null;
+            /** @description Scheduled, not yet started. Soonest first; can be withdrawn. */
+            upcoming: components["schemas"]["SelfDriveRulesVersion"][];
+            /** @description Earlier, newest first. */
+            history: components["schemas"]["SelfDriveRulesVersion"][];
+        };
+        OpsSharedBlockEffect: {
+            /** @description Upcoming rides that would be cancelled. */
+            rides: number;
+            /** @description Their own bookings that would be cancelled. */
+            bookings: number;
+            refund_paise: number;
+            driving_now: boolean;
+        };
+        OpsSharedBlocked: {
+            /** Format: uuid */
+            id: string;
+            person: components["schemas"]["OpsSharedContact"];
+            is_driver: boolean;
+            reason: string;
+            /** Format: date-time */
+            created_at: string;
+            created_by_name: string;
+        };
+        /** @description The car and agreement of a car owner, beside their papers in the review. */
+        OpsSharedCarOwner: {
+            make_model: string;
+            colour: string;
+            registration_number: string;
+            passenger_seats: number;
+            has_ac: boolean;
+            /** Format: date-time */
+            terms_accepted_at: string | null;
+            wants_women_only: boolean;
+            /** Format: date-time */
+            woman_verified_at: string | null;
+        };
+        OpsSharedContact: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            phone_number: string;
+        };
+        OpsSharedCounts: {
+            sos: number;
+            disputes: number;
+            reports: number;
+        };
+        OpsSharedDecideDisputeRequest: {
+            note: string;
+            /** @description True refunds everything; false keeps the charge. */
+            refund: boolean;
+        };
+        /**
+         * @description * `CLOSED` - CLOSED
+         *     * `WARNED` - WARNED
+         * @enum {string}
+         */
+        OpsSharedDecideReportOutcomeEnum: "CLOSED" | "WARNED";
+        OpsSharedDecideReportRequest: {
+            note: string;
+            outcome: components["schemas"]["OpsSharedDecideReportOutcomeEnum"];
+        };
+        OpsSharedDecisionNoteRequest: {
+            note: string;
+        };
+        OpsSharedDispute: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            kind: components["schemas"]["SharedProblemKindEnum"];
+            status: components["schemas"]["SharedDisputeStatusEnum"];
+            /** Format: uuid */
+            ride_id: string;
+            ride_code: string;
+            passenger_name: string;
+            driver_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description What refunding would return. */
+            readonly refund_paise: number;
+            details: string;
+            booking_code: string;
+            booking_status: components["schemas"]["SharedBookingStatusEnum"];
+            passenger: components["schemas"]["OpsSharedContact"];
+            driver: components["schemas"]["OpsSharedContact"];
+            readonly fare_paise: number;
+            platform_fee_paise: number;
+            /** @description The driver's money that waits. */
+            readonly held_paise: number;
+            readonly facts: components["schemas"]["OpsSharedDisputeFacts"];
+            /** Format: date-time */
+            decided_at: string | null;
+            decided_by_name?: string | null;
+            decision_note: string;
+        };
+        /** @description What the records show, so a decision never rests on one side's word. */
+        OpsSharedDisputeFacts: {
+            pickup_town: string;
+            meeting_point: string;
+            /** Format: date-time */
+            planned_at: string;
+            /** Format: date-time */
+            arrived_at: string | null;
+            arrived_distance_m: number | null;
+            waited_minutes: number | null;
+            wait_needed_minutes: number;
+            boarded_seats: number | null;
+            seats: number;
+            wrong_pins: number;
+            messages_from_passenger: number;
+            messages_from_driver: number;
+            paid_paise: number;
+        };
+        OpsSharedDisputeRow: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            kind: components["schemas"]["SharedProblemKindEnum"];
+            status: components["schemas"]["SharedDisputeStatusEnum"];
+            /** Format: uuid */
+            ride_id: string;
+            ride_code: string;
+            passenger_name: string;
+            driver_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description What refunding would return. */
+            readonly refund_paise: number;
+        };
+        OpsSharedEvent: {
+            /** Format: date-time */
+            at: string;
+            event: string;
+            side: components["schemas"]["SharedSideEnum"];
+            by?: string | null;
+            /** @description The passenger the change was about. Null for the ride itself. */
+            about?: string | null;
+        };
+        OpsSharedNoShow: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            /** Format: uuid */
+            ride_id: string;
+            passenger_name: string;
+            /** @description Where the ride starts. */
+            readonly from_town: string;
+            readonly to_town: string;
+            /** Format: date-time */
+            departs_at: string;
+            driver_name: string;
+            /** Format: uuid */
+            dispute_id?: string | null;
+            dispute_status?: (components["schemas"]["SharedDisputeStatusEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly driver_paid_paise: number;
+        };
+        OpsSharedPassenger: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            status: components["schemas"]["SharedBookingStatusEnum"];
+            person: components["schemas"]["OpsSharedContact"];
+            /** @description The traveller's own number when someone booked for them. */
+            traveller_phone: string;
+            from_town: string;
+            to_town: string;
+            seats: number;
+            boarded_seats: number | null;
+            readonly children: number;
+            readonly fare_paise: number;
+            platform_fee_paise: number;
+            readonly refunded: boolean;
+            /** @description Too many wrong PINs. Unlock it after checking who the passenger is. */
+            readonly pin_locked: boolean;
+        };
+        OpsSharedReasonRequest: {
+            reason: string;
+        };
+        OpsSharedRefund: {
+            /** Format: uuid */
+            id: string;
+            readonly reference: string;
+            passenger_name: string | null;
+            booking_code: string | null;
+            /** Format: uuid */
+            ride_id: string | null;
+            ride_code: string | null;
+            reason_code: string;
+            readonly state: components["schemas"]["OpsSharedRefundStateEnum"];
+            amount_paise: number;
+            /** Format: date-time */
+            created_at: string;
+            readonly can_retry: boolean;
+        };
+        /**
+         * @description * `SENT` - SENT
+         *     * `RECEIVED` - RECEIVED
+         *     * `FAILED` - FAILED
+         *     * `CHECKING` - CHECKING
+         * @enum {string}
+         */
+        OpsSharedRefundStateEnum: "SENT" | "RECEIVED" | "FAILED" | "CHECKING";
+        OpsSharedReport: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            kind: components["schemas"]["SharedProblemKindEnum"];
+            status: components["schemas"]["SharedReportStatusEnum"];
+            about_name: string;
+            /** @description RIDER or DRIVER. */
+            readonly about_side: string;
+            reported_by_name: string;
+            by_side: string;
+            earlier_reports: number;
+            /** Format: date-time */
+            created_at: string;
+            details: string;
+            /** Format: uuid */
+            ride_id: string;
+            ride_code: string;
+            about: components["schemas"]["OpsSharedContact"];
+            reported_by: components["schemas"]["OpsSharedContact"];
+            readonly is_blocked: boolean;
+            readonly block_effect: components["schemas"]["OpsSharedBlockEffect"];
+            /** Format: date-time */
+            decided_at: string | null;
+            decided_by_name?: string | null;
+            decision_note: string;
+        };
+        OpsSharedReportRow: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            kind: components["schemas"]["SharedProblemKindEnum"];
+            status: components["schemas"]["SharedReportStatusEnum"];
+            about_name: string;
+            /** @description RIDER or DRIVER. */
+            readonly about_side: string;
+            reported_by_name: string;
+            by_side: string;
+            earlier_reports: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        OpsSharedRide: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            status: components["schemas"]["SharedRideStatusEnum"];
+            readonly from_town: string;
+            readonly to_town: string;
+            readonly stops_between: number;
+            /** Format: date-time */
+            departs_at: string;
+            women_only: boolean;
+            driver_name: string;
+            car_name: string;
+            seats_offered: number;
+            /** @description On the fullest part. */
+            readonly seats_booked: number;
+            readonly bookings: number;
+            readonly driver_earns_paise: number;
+            /** Format: date-time */
+            arrives_at: string;
+            driver: components["schemas"]["OpsSharedContact"];
+            car_colour: string;
+            car_registration: string;
+            readonly car_photo_url: string | null;
+            instant: boolean;
+            pets: boolean;
+            smoking: boolean;
+            large_bags: boolean;
+            meeting_note: string;
+            readonly stops: components["schemas"]["SharedStop"][];
+            readonly sections: components["schemas"]["OpsSharedSection"][];
+            readonly passengers: components["schemas"]["OpsSharedPassenger"][];
+            history: components["schemas"]["OpsSharedEvent"][];
+            cancel_reason: string;
+            /** @description DRIVER, OPERATIONS or SYSTEM. Empty unless cancelled. */
+            readonly cancelled_by: string;
+            readonly open_sos: components["schemas"]["OpsSharedSos"][];
+            /** @description What a force cancel would refund now. */
+            readonly refund_if_cancelled_paise: number;
+        };
+        OpsSharedRideRow: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            status: components["schemas"]["SharedRideStatusEnum"];
+            readonly from_town: string;
+            readonly to_town: string;
+            readonly stops_between: number;
+            /** Format: date-time */
+            departs_at: string;
+            women_only: boolean;
+            driver_name: string;
+            car_name: string;
+            seats_offered: number;
+            /** @description On the fullest part. */
+            readonly seats_booked: number;
+            readonly bookings: number;
+            readonly driver_earns_paise: number;
+        };
+        OpsSharedRoute: {
+            /** Format: uuid */
+            id: string;
+            road_name: string;
+            is_active: boolean;
+            /** @description Both ends included, in order. */
+            stops: components["schemas"]["OpsSharedRouteStop"][];
+        };
+        OpsSharedRouteStop: {
+            readonly town: string;
+            readonly meeting_point: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            readonly km_from_start: number;
+            /** @description Per seat from the first town. Null until the rules are saved. */
+            readonly suggested_paise: number | null;
+            readonly maximum_paise: number | null;
+        };
+        OpsSharedRouteStopWriteRequest: {
+            town: string;
+            meeting_point: string;
+            /** Format: decimal */
+            latitude: string;
+            /** Format: decimal */
+            longitude: string;
+            km_from_start: number;
+        };
+        OpsSharedRouteWriteRequest: {
+            /** @default  */
+            road_name: string;
+            /** @default true */
+            is_active: boolean;
+            stops: components["schemas"]["OpsSharedRouteStopWriteRequest"][];
+        };
+        OpsSharedRules: {
+            readonly version: number;
+            readonly is_active: boolean;
+            readonly platform_fee_paise: number;
+            readonly fare_per_km_paise: number;
+            readonly max_over_percent: number;
+            readonly full_refund_hours: number;
+            readonly no_refund_hours: number;
+            readonly partial_refund_percent: number;
+            readonly reply_minutes: number;
+            readonly payment_minutes: number;
+            readonly wait_minutes: number;
+            readonly pin_tries: number;
+            readonly max_delay_minutes: number;
+            readonly book_ahead_days: number;
+            readonly note: string;
+            created_by_name: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        OpsSharedRulesPage: {
+            current: components["schemas"]["OpsSharedRules"] | null;
+            history: components["schemas"]["OpsSharedRules"][];
+        };
+        /** @description Only what changes; the first version needs every value. */
+        OpsSharedRulesWriteRequest: {
+            /** @description The version on screen. 0 when there is none yet. */
+            base_version: number;
+            platform_fee_paise?: number;
+            fare_per_km_paise?: number;
+            max_over_percent?: number;
+            full_refund_hours?: number;
+            no_refund_hours?: number;
+            partial_refund_percent?: number;
+            reply_minutes?: number;
+            payment_minutes?: number;
+            wait_minutes?: number;
+            pin_tries?: number;
+            max_delay_minutes?: number;
+            book_ahead_days?: number;
+        };
+        OpsSharedSection: {
+            from_town: string;
+            to_town: string;
+            seats_booked: number;
+        };
+        OpsSharedSos: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ride_id: string;
+            ride_code: string;
+            ride_status: components["schemas"]["SharedRideStatusEnum"];
+            raised_by: components["schemas"]["OpsSharedContact"];
+            readonly by_driver: boolean;
+            driver: components["schemas"]["OpsSharedContact"];
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+            status: components["schemas"]["StatusD1aEnum"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+            resolved_by_name?: string | null;
+            resolution_note: string;
+        };
+        OpsSharedSosNoteRequest: {
+            /** @description What you did. */
+            note: string;
+        };
+        OpsSharedWomanCheckRequest: {
+            verified: boolean;
         };
         /** @description One SOS in the Operations queue. */
         OpsSos: {
@@ -19616,6 +23065,111 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        /** @description One vehicle waiting for a check, with links to its papers. */
+        OpsVehicle: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind: components["schemas"]["SelfDriveVehicleKindEnum"];
+            make: string;
+            model: string;
+            year: number;
+            readonly registration_number: string;
+            colour: string;
+            fuel: components["schemas"]["SelfDriveVehicleFuelEnum"];
+            gearbox: components["schemas"]["SelfDriveVehicleGearboxEnum"];
+            /**
+             * @description Empty for a bike.
+             *
+             *     * `HATCHBACK` - Hatchback
+             *     * `SEDAN` - Sedan
+             *     * `SUV` - SUV
+             *     * `MPV` - MPV
+             */
+            body_type: components["schemas"]["BodyTypeEnum"] | components["schemas"]["BlankEnum"];
+            seats: number | null;
+            engine_cc: number | null;
+            features: components["schemas"]["FeaturesEnum"][];
+            helmet_count: number;
+            helmet_sizes: string;
+            readonly photos: components["schemas"]["VehiclePhoto"][];
+            description: string;
+            daily_rate_paise: number;
+            deposit_paise: number;
+            km_limit_per_day: number | null;
+            extra_km_paise: number;
+            late_fee_per_hour_paise: number;
+            location_text: string;
+            pickup_address_line: string;
+            pickup_area: string;
+            pickup_city: string;
+            pickup_pincode: string;
+            /** Format: decimal */
+            pickup_latitude: string | null;
+            /** Format: decimal */
+            pickup_longitude: string | null;
+            delivery_available: boolean;
+            go_live_when_approved: boolean;
+            /** Format: date-time */
+            submitted_at: string | null;
+            /** @description Send it back with the decision: refused if the partner changed something since. */
+            revision: number;
+            /** Format: uuid */
+            partner_id: string;
+            partner_name: string;
+            partner_phone: string;
+            readonly papers: components["schemas"]["OpsVehiclePaper"][];
+        };
+        /** @description One disputed charge with what each side saw. */
+        OpsVehicleCharge: {
+            /** Format: uuid */
+            booking_id: string;
+            reference: string;
+            vehicle_title: string;
+            registration_number: string;
+            customer_name: string;
+            partner_name: string;
+            deposit_paise: number;
+            charge: components["schemas"]["RentalCharge"];
+            before: components["schemas"]["ConditionRecord"] | null;
+            after: components["schemas"]["ConditionRecord"] | null;
+        };
+        OpsVehicleFine: {
+            /** Format: uuid */
+            booking_id: string;
+            reference: string;
+            vehicle_title: string;
+            registration_number: string;
+            customer_name: string;
+            partner_name: string;
+            /** Format: date-time */
+            handed_over_at: string | null;
+            /** Format: date-time */
+            returned_at: string | null;
+            fine: components["schemas"]["RentalFine"];
+        };
+        OpsVehiclePage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsVehicle"][];
+        };
+        /** @description Where one of the four papers stands. All four are always listed, missing ones too. */
+        OpsVehiclePaper: {
+            kind: components["schemas"]["SelfDrivePaperKindEnum"];
+            name: string;
+            state: components["schemas"]["State026Enum"];
+            /** Format: uuid */
+            paper_id: string | null;
+            /** Format: date */
+            expires_on: string | null;
+            /** @description What to fix, when rejected. Else empty. */
+            reason: string;
+            /** @description Works for 10 minutes. Null when storage is down. */
+            view_url: string | null;
+            content_type: string;
+        };
         OpsVendorPlanServiceOption: {
             /** Format: uuid */
             id: string;
@@ -19714,6 +23268,13 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["CaptainTrip"][];
         };
+        PaginatedDriverSharedRides: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["SharedDriverRideRow"][];
+        };
         PaginatedOperationsCaptains: {
             /** Format: uri */
             next: string | null;
@@ -19735,6 +23296,55 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["OpsRideRow"][];
         };
+        PaginatedOperationsSharedBlocked: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsSharedBlocked"][];
+        };
+        PaginatedOperationsSharedDisputes: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsSharedDisputeRow"][];
+        };
+        PaginatedOperationsSharedNoShows: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsSharedNoShow"][];
+        };
+        PaginatedOperationsSharedRefunds: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsSharedRefund"][];
+        };
+        PaginatedOperationsSharedReports: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsSharedReportRow"][];
+        };
+        PaginatedOperationsSharedRides: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsSharedRideRow"][];
+        };
+        PaginatedOperationsSharedSos: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsSharedSos"][];
+        };
         PaginatedRiderBookedRides: {
             /** Format: uri */
             next: string | null;
@@ -19748,6 +23358,13 @@ export interface components {
             /** Format: uri */
             previous: string | null;
             results: components["schemas"]["RiderRideHistory"][];
+        };
+        PaginatedSharedBookings: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["SharedBookingRow"][];
         };
         /**
          * @description * `BOOKING_GROUP` - Booking group
@@ -19765,13 +23382,27 @@ export interface components {
          *     * `A7_RENTAL_DEPOSIT` - A7 rental deposit
          *     * `A9_STAY_RESERVATION` - A9 stay reservation
          *     * `A7_RENTAL_BOOKING` - A7 rental booking
+         *     * `A7_RENTAL_CHARGE` - A7 rental charge
+         *     * `A7_RENTAL_EXTENSION` - A7 rental extension
+         *     * `SHARED_TRIP` - Shared trip
          *     * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
          *     * `RIDE_CAPTAIN_PASS` - Ride captain pass
          *     * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
          *     * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
          * @enum {string}
          */
-        PaidForEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS" | "A9_STAY_CONTACT_PLAN" | "A9_STAY_FEATURED_SLOT";
+        PaidForEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A7_RENTAL_CHARGE" | "A7_RENTAL_EXTENSION" | "SHARED_TRIP" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS" | "A9_STAY_CONTACT_PLAN" | "A9_STAY_FEATURED_SLOT";
+        /** @description Where one driving paper stands today (`apps.partners.driving_papers`). */
+        PaperState: {
+            kind: string;
+            status: components["schemas"]["DrivingPaperStatusEnum"];
+            /** Format: date */
+            expires_on: string | null;
+            /** @description A newer version is being checked while this one still works. */
+            renewal_checking: boolean;
+            /** @description Why the newest version was refused, if so. */
+            review_reason: string;
+        };
         /** @description The parcel block on a ride, as the booker sees it. */
         Parcel: {
             mode: string;
@@ -19853,6 +23484,29 @@ export interface components {
         ParcelRules: {
             value_cap_paise: number;
             prohibited_items: string[];
+        };
+        PartnerAfter: {
+            completed: boolean;
+            /** @description Rent, charges and fines received so far. */
+            earned_paise: number;
+            /**
+             * Format: date-time
+             * @description When the rent clears.
+             */
+            payable_at: string | null;
+            deposit_returned_paise: number;
+            listing_live: boolean;
+            customer_name: string;
+            can_rate_customer: boolean;
+            customer_score: number | null;
+            can_add_fine: boolean;
+            /** Format: date-time */
+            fine_until: string | null;
+            /** Format: date-time */
+            handed_over_at: string | null;
+            /** Format: date-time */
+            returned_at: string | null;
+            fines: components["schemas"]["RentalFine"][];
         };
         PartnerApplication: {
             /** Format: uuid */
@@ -20318,6 +23972,14 @@ export interface components {
             /** Format: date-time */
             readonly server_now: string;
         };
+        /** @description The photo about to be sent, declared first so that what arrives can be compared with it. */
+        PartnerConditionPhotoUploadRequest: {
+            /** @description JPEG or PNG. */
+            content_type: string;
+            size_bytes: number;
+            sha256: string;
+            angle: components["schemas"]["AngleEnum"];
+        };
         PartnerConsent: {
             /** Format: uuid */
             readonly id: string;
@@ -20431,9 +24093,11 @@ export interface components {
          *     * `DRIVING_LICENCE` - Driving licence
          *     * `VEHICLE_RC` - Vehicle registration certificate
          *     * `VEHICLE_INSURANCE` - Vehicle insurance
+         *     * `COMMERCIAL_PERMIT` - Commercial permit
+         *     * `CAR_PHOTO` - Car photo
          * @enum {string}
          */
-        PartnerDocumentKindEnum: "GOVERNMENT_ID" | "ADDRESS_PROOF" | "TAX" | "BANK" | "BACKGROUND_CHECK" | "SELFIE" | "BUSINESS_PROOF" | "AUTHORIZATION_LETTER" | "OTHER" | "DRIVING_LICENCE" | "VEHICLE_RC" | "VEHICLE_INSURANCE";
+        PartnerDocumentKindEnum: "GOVERNMENT_ID" | "ADDRESS_PROOF" | "TAX" | "BANK" | "BACKGROUND_CHECK" | "SELFIE" | "BUSINESS_PROOF" | "AUTHORIZATION_LETTER" | "OTHER" | "DRIVING_LICENCE" | "VEHICLE_RC" | "VEHICLE_INSURANCE" | "COMMERCIAL_PERMIT" | "CAR_PHOTO";
         PartnerDocumentReviewAccess: {
             /** Format: uri */
             readonly review_url: string;
@@ -20485,6 +24149,21 @@ export interface components {
              * @description When the device took this fix, in server time. Omitted by older clients, whose fix is then taken as read just now. A fix older than the freshness window, or ahead of the server clock, is never recorded as the live location.
              */
             captured_at?: string;
+        };
+        /** @description Needs `record`, the newest condition record or None, in the context. */
+        PartnerHandover: {
+            /** @description What has to happen next. */
+            readonly step: components["schemas"]["VehicleHandoverStepEnum"];
+            /** @description The newest record. */
+            readonly condition: components["schemas"]["ConditionRecord"] | null;
+            /** Format: date-time */
+            handed_over_at: string;
+            /** @description Why the handover can't go on now: `handover_too_early`, `handover_too_late`, `handover_not_out`, `vehicle_papers_expired`, `licence_mismatch` or `handover_not_open`. Empty when it can. */
+            readonly blocked: string;
+            /** @description The photos this vehicle needs, in order. */
+            readonly angles: components["schemas"]["AngleEnum"][];
+            /** @description What can be handed over with it. */
+            readonly items: components["schemas"]["VehicleHandoverItemEnum"][];
         };
         PartnerImportCellError: {
             column: string;
@@ -20630,6 +24309,16 @@ export interface components {
             rental_booking_id: string | null;
             /** Format: uuid */
             engagement_id: string | null;
+            /** Format: uuid */
+            shared_ride_id: string | null;
+            /**
+             * @description For a self-drive rental: what was rented. Null for any other line.
+             *
+             *     * `CAR` - Car
+             *     * `BIKE` - Bike
+             *     * `SCOOTER` - Scooter
+             */
+            vehicle_kind: (components["schemas"]["SelfDriveVehicleKindEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         /**
          * @description * `HOME_VISIT` - Home-service visit
@@ -20642,11 +24331,12 @@ export interface components {
          *     * `WITHDRAWAL_FEE` - Withdrawal fee
          *     * `WITHDRAWAL_FEE_REFUND` - Withdrawal fee refunded
          *     * `CANCELLATION_FEE_SHARE` - Share of a cancellation fee
+         *     * `SHARED_RIDE` - Seats on a shared ride
          *     * `TDS` - Income tax held back (TDS)
          *     * `OTHER` - Other
          * @enum {string}
          */
-        PartnerLedgerSourceTypeEnum: "HOME_VISIT" | "RENTAL" | "PROJECT_STAGE" | "PROJECT_RETENTION" | "BOOKING_FEE" | "SITE_VISIT" | "ADJUSTMENT" | "WITHDRAWAL_FEE" | "WITHDRAWAL_FEE_REFUND" | "CANCELLATION_FEE_SHARE" | "TDS" | "OTHER";
+        PartnerLedgerSourceTypeEnum: "HOME_VISIT" | "RENTAL" | "PROJECT_STAGE" | "PROJECT_RETENTION" | "BOOKING_FEE" | "SITE_VISIT" | "ADJUSTMENT" | "WITHDRAWAL_FEE" | "WITHDRAWAL_FEE_REFUND" | "CANCELLATION_FEE_SHARE" | "SHARED_RIDE" | "TDS" | "OTHER";
         PartnerListing: {
             description: string;
             /** Format: uuid */
@@ -21035,6 +24725,8 @@ export interface components {
             readonly deposit: components["schemas"]["RentalDeposit"];
             /** @description Plaintext PIN for the customer only, once the booking is paid/active. */
             readonly handover_pin: string | null;
+            /** @description Null for tools and appliances. */
+            readonly vehicle: components["schemas"]["RentalVehicleTimes"] | null;
             /** Format: date-time */
             readonly created_at: string;
             readonly customer_name: string;
@@ -21054,6 +24746,12 @@ export interface components {
             deposit_return_paise?: number;
             /** @default  */
             deposit_deduction_reason: string;
+        };
+        PartnerReviews: {
+            /** @description For the vehicle chosen, or all of them. */
+            vehicle: components["schemas"]["Score"];
+            partner: components["schemas"]["Score"];
+            reviews: components["schemas"]["PublicReview"][];
         };
         /** @description Where the Partner is now. Used for this one route and not stored. */
         PartnerRouteOriginRequest: {
@@ -21265,6 +24963,123 @@ export interface components {
             readonly upcoming_booking_count: number;
             readonly rooms: components["schemas"]["Room"][];
         };
+        /** @description A vehicle as its owner and Operations see it, with its number. */
+        PartnerVehicle: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind: components["schemas"]["SelfDriveVehicleKindEnum"];
+            make: string;
+            model: string;
+            year: number;
+            readonly registration_number: string;
+            colour: string;
+            fuel: components["schemas"]["SelfDriveVehicleFuelEnum"];
+            gearbox: components["schemas"]["SelfDriveVehicleGearboxEnum"];
+            /**
+             * @description Empty for a bike.
+             *
+             *     * `HATCHBACK` - Hatchback
+             *     * `SEDAN` - Sedan
+             *     * `SUV` - SUV
+             *     * `MPV` - MPV
+             */
+            body_type: components["schemas"]["BodyTypeEnum"] | components["schemas"]["BlankEnum"];
+            seats: number | null;
+            engine_cc: number | null;
+            features: components["schemas"]["FeaturesEnum"][];
+            helmet_count: number;
+            helmet_sizes: string;
+            readonly photos: components["schemas"]["VehiclePhoto"][];
+            description: string;
+            daily_rate_paise: number;
+            deposit_paise: number;
+            km_limit_per_day: number | null;
+            extra_km_paise: number;
+            late_fee_per_hour_paise: number;
+            location_text: string;
+            pickup_address_line: string;
+            pickup_area: string;
+            pickup_city: string;
+            pickup_pincode: string;
+            /** Format: decimal */
+            pickup_latitude: string | null;
+            /** Format: decimal */
+            pickup_longitude: string | null;
+            delivery_available: boolean;
+            go_live_when_approved: boolean;
+            /** Format: date-time */
+            submitted_at: string | null;
+            readonly state: components["schemas"]["PartnerVehicleStateEnum"];
+            readonly papers: components["schemas"]["VehiclePaper"][];
+            /** @description What is still missing before it can be sent for a check. */
+            readonly todo: string[];
+            /** @description What Operations asked to change, while state is CHANGES_NEEDED. */
+            reason: string;
+            /** @description A vehicle with one cannot be deleted. */
+            readonly has_open_booking: boolean;
+        };
+        /** @description The partner's side: their vehicle's number, who is coming and what they earn. */
+        PartnerVehicleRental: {
+            /** Format: uuid */
+            id: string;
+            /** @description The number to read out: "VR1A2B3C4D". */
+            readonly reference: string;
+            status: components["schemas"]["RentalBookingStatusEnum"];
+            mode: components["schemas"]["RentalBookingModeEnum"];
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            days: number;
+            vehicle: components["schemas"]["BookedVehicle"];
+            daily_rate_paise: number;
+            rent_paise: number;
+            platform_fee_percent: number;
+            platform_fee_paise: number;
+            deposit_paise: number;
+            /** @description The accepted delivery price, or the one waiting for an answer. Else 0. */
+            readonly delivery_paise: number;
+            /** @description Rent, fee, deposit and `delivery_paise`, before any coupon or V Coins. */
+            readonly total_paise: number;
+            readonly delivery_address: components["schemas"]["DeliveryAddress"] | null;
+            readonly delivery: components["schemas"]["RentalTransport"] | null;
+            /** Format: date-time */
+            readonly paid_at: string | null;
+            readonly can_cancel: boolean;
+            readonly ended: components["schemas"]["VehicleRentalEnd"] | null;
+            readonly refund: components["schemas"]["VehicleRefund"] | null;
+            /** Format: date-time */
+            created_at: string;
+            readonly registration_number: string;
+            readonly customer_name: string;
+            customer_phone: string;
+            /** @description The customer paid with a licence. The partner checks the original. */
+            readonly licence_added: boolean;
+            /** @description The rent and the accepted delivery price, less any commission on delivery. */
+            readonly earn_paise: number;
+            /** @description The partner's own address. */
+            readonly collection: components["schemas"]["PickupAddress"];
+            /** @description A route to the customer's pin. Empty without one. */
+            readonly delivery_directions_url: string;
+        };
+        PartnerVehicleRentalPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["PartnerVehicleRental"][];
+        };
+        /**
+         * @description * `DRAFT` - DRAFT
+         *     * `IN_REVIEW` - IN_REVIEW
+         *     * `LIVE` - LIVE
+         *     * `PAUSED` - PAUSED
+         *     * `CHANGES_NEEDED` - CHANGES_NEEDED
+         *     * `PAPERS_EXPIRED` - PAPERS_EXPIRED
+         * @enum {string}
+         */
+        PartnerVehicleStateEnum: "DRAFT" | "IN_REVIEW" | "LIVE" | "PAUSED" | "CHANGES_NEEDED" | "PAPERS_EXPIRED";
         /**
          * @description The road route to the visit, for the Partner's map.
          *
@@ -21888,6 +25703,55 @@ export interface components {
             };
             is_active?: boolean;
         };
+        PatchedVehiclePaperExpiryRequest: {
+            /** Format: date */
+            expires_on?: string;
+        };
+        /** @description What a partner types about a vehicle. On an edit, only the fields sent are changed. */
+        PatchedVehicleWriteRequest: {
+            /** Format: decimal */
+            pickup_latitude?: string | null;
+            /** Format: decimal */
+            pickup_longitude?: string | null;
+            kind?: components["schemas"]["SelfDriveVehicleKindEnum"];
+            make?: string;
+            model?: string;
+            year?: number;
+            registration_number?: string;
+            colour?: string;
+            fuel?: components["schemas"]["SelfDriveVehicleFuelEnum"];
+            gearbox?: components["schemas"]["SelfDriveVehicleGearboxEnum"];
+            /**
+             * @description Cars only, and required for one.
+             *
+             *     * `HATCHBACK` - Hatchback
+             *     * `SEDAN` - Sedan
+             *     * `SUV` - SUV
+             *     * `MPV` - MPV
+             */
+            body_type?: components["schemas"]["BodyTypeEnum"] | components["schemas"]["BlankEnum"];
+            seats?: number | null;
+            engine_cc?: number | null;
+            features?: components["schemas"]["FeaturesEnum"][];
+            helmet_count?: number;
+            helmet_sizes?: string;
+            /** @description Up to 8. Replaces every photo; the first one is the cover. */
+            photos?: components["schemas"]["VehiclePhotoRequest"][];
+            description?: string;
+            daily_rate_paise?: number;
+            deposit_paise?: number;
+            /** @description Null: unlimited distance. */
+            km_limit_per_day?: number | null;
+            extra_km_paise?: number;
+            /** @description Left out of a new vehicle: the platform's starting late fee. */
+            late_fee_per_hour_paise?: number;
+            pickup_address_line?: string;
+            pickup_area?: string;
+            pickup_city?: string;
+            pickup_pincode?: string;
+            delivery_available?: boolean;
+            go_live_when_approved?: boolean;
+        };
         /** @description A partial edit. Every field optional — Operations edits one thing at a time. */
         PatchedWorkItemUpdateRequest: {
             name?: string;
@@ -21983,9 +25847,10 @@ export interface components {
          *     * `STAGE_PAYMENT` - Stage payment
          *     * `MATERIAL_ADVANCE` - Material advance
          *     * `RENT` - Rent
+         *     * `PLATFORM_FEE` - Platform fee
          * @enum {string}
          */
-        PaymentKindEnum: "BOOKING" | "EXTRA_WORK" | "BOOKING_FEE" | "VISIT_PLAN" | "STAGE_PAYMENT" | "MATERIAL_ADVANCE" | "RENT";
+        PaymentKindEnum: "BOOKING" | "EXTRA_WORK" | "BOOKING_FEE" | "VISIT_PLAN" | "STAGE_PAYMENT" | "MATERIAL_ADVANCE" | "RENT" | "PLATFORM_FEE";
         /**
          * @description * `BOOKING` - Booking
          *     * `EXTRA_WORK` - Extra work
@@ -21994,9 +25859,10 @@ export interface components {
          *     * `STAGE_PAYMENT` - Stage payment
          *     * `MATERIAL_ADVANCE` - Material advance
          *     * `RENT` - Rent
+         *     * `PLATFORM_FEE` - Platform fee
          * @enum {string}
          */
-        PaymentKindsEnum: "BOOKING" | "EXTRA_WORK" | "BOOKING_FEE" | "VISIT_PLAN" | "STAGE_PAYMENT" | "MATERIAL_ADVANCE" | "RENT";
+        PaymentKindsEnum: "BOOKING" | "EXTRA_WORK" | "BOOKING_FEE" | "VISIT_PLAN" | "STAGE_PAYMENT" | "MATERIAL_ADVANCE" | "RENT" | "PLATFORM_FEE";
         /**
          * @description * `CASH_OR_UPI` - Cash or UPI to the captain
          * @enum {string}
@@ -22058,10 +25924,12 @@ export interface components {
          *     * `STAGE` - STAGE
          *     * `ENGAGEMENT_AMENDMENT` - ENGAGEMENT_AMENDMENT
          *     * `RENTAL_BOOKING` - RENTAL_BOOKING
+         *     * `RENTAL_BOOKING_COLLECT` - RENTAL_BOOKING_COLLECT
+         *     * `SHARED_TRIP` - SHARED_TRIP
          *     * `SELF_PICKUP_RENTAL` - SELF_PICKUP_RENTAL
          * @enum {string}
          */
-        PaymentPreviewRequestKindEnum: "CHECKOUT" | "PLAN_QUOTE" | "SCOPE_AMENDMENT" | "CREW_BOOKING_FEE" | "QUOTE_UNLOCK" | "VISIT_PLAN" | "STAGE" | "ENGAGEMENT_AMENDMENT" | "RENTAL_BOOKING" | "SELF_PICKUP_RENTAL";
+        PaymentPreviewRequestKindEnum: "CHECKOUT" | "PLAN_QUOTE" | "SCOPE_AMENDMENT" | "CREW_BOOKING_FEE" | "QUOTE_UNLOCK" | "VISIT_PLAN" | "STAGE" | "ENGAGEMENT_AMENDMENT" | "RENTAL_BOOKING" | "RENTAL_BOOKING_COLLECT" | "SHARED_TRIP" | "SELF_PICKUP_RENTAL";
         /** @description How a client names the payment it is about to make, for the preview and the offers list. */
         PaymentPreviewRequestRequest: {
             kind: components["schemas"]["PaymentPreviewRequestKindEnum"];
@@ -22737,6 +26605,15 @@ export interface components {
         ProbableDuplicateList: {
             readonly probable_duplicates: components["schemas"]["ProbableDuplicate"][];
         };
+        /**
+         * @description * `licence_expired` - licence_expired
+         *     * `licence_expires_before_return` - licence_expires_before_return
+         *     * `licence_under_age` - licence_under_age
+         *     * `licence_wrong_class` - licence_wrong_class
+         *     * `licence_mismatch` - licence_mismatch
+         * @enum {string}
+         */
+        ProblemEnum: "licence_expired" | "licence_expires_before_return" | "licence_under_age" | "licence_wrong_class" | "licence_mismatch";
         /**
          * @description * `PENDING` - Pending scan
          *     * `CLEAN` - Clean
@@ -23651,6 +27528,16 @@ export interface components {
             /** Format: date-time */
             period_end: string;
         };
+        PublicReview: {
+            /** Format: uuid */
+            id: string;
+            readonly name: string;
+            score: number;
+            comment: string;
+            reply: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         PublicSafetyStory: {
             /** Format: uuid */
             readonly id: string;
@@ -23665,6 +27552,72 @@ export interface components {
             /** Format: date-time */
             readonly expires_at: string;
             readonly time_remaining_seconds: number;
+        };
+        /** @description The vehicle page. Needs the card's context, and `host`, `available`, `busy`, `rules`. */
+        PublicVehicle: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind: components["schemas"]["SelfDriveVehicleKindEnum"];
+            body_type: components["schemas"]["BodyTypeEnum"] | components["schemas"]["BlankEnum"];
+            fuel: components["schemas"]["SelfDriveVehicleFuelEnum"];
+            gearbox: components["schemas"]["SelfDriveVehicleGearboxEnum"];
+            seats: number | null;
+            engine_cc: number | null;
+            readonly cover_url: string;
+            daily_rate_paise: number;
+            /** @description For all the days asked for. */
+            readonly rent_paise: number;
+            /** @description On the rent. */
+            readonly platform_fee_paise: number;
+            deposit_paise: number;
+            /** @description Null: unlimited distance. */
+            km_limit_per_day: number | null;
+            delivery_available: boolean;
+            area: string;
+            city: string;
+            /**
+             * Format: double
+             * @description From the searched point to the vehicle's area. Null without a point.
+             */
+            readonly distance_km: number | null;
+            /**
+             * Format: double
+             * @description Null until somebody has rated it.
+             */
+            readonly rating: number | null;
+            readonly rating_count: number;
+            year: number;
+            colour: string;
+            readonly photos: components["schemas"]["VehiclePhoto"][];
+            features: components["schemas"]["FeaturesEnum"][];
+            helmet_count: number;
+            helmet_sizes: string;
+            description: string;
+            extra_km_paise: number;
+            late_fee_per_hour_paise: number;
+            /** @description Free for the times asked for. */
+            readonly available: boolean;
+            readonly host: components["schemas"]["VehicleHost"];
+            /** @description Collection and return must both be inside these. */
+            readonly hours: components["schemas"]["PickupHours"];
+            /** @description Times already taken, including the gap between rentals. */
+            readonly busy: components["schemas"]["VehicleBusyTime"][];
+            readonly blocked_days: string[];
+            readonly terms: components["schemas"]["VehicleRentalTerms"] | null;
+            /**
+             * Format: double
+             * @description The middle of the area, about 1 km wide. Never the exact place.
+             */
+            readonly area_latitude: number | null;
+            /** Format: double */
+            readonly area_longitude: number | null;
+            /** @description Of this vehicle. */
+            readonly ratings: components["schemas"]["Score"];
+            /** @description Of everything they rent. */
+            readonly partner_ratings: components["schemas"]["Score"];
+            /** @description The newest ten of this vehicle. */
+            readonly reviews: components["schemas"]["PublicReview"][];
         };
         PublishedCancellationBand: {
             readonly code: string;
@@ -23703,13 +27656,16 @@ export interface components {
          *     * `A7_RENTAL_DEPOSIT` - A7 rental deposit
          *     * `A9_STAY_RESERVATION` - A9 stay reservation
          *     * `A7_RENTAL_BOOKING` - A7 rental booking
+         *     * `A7_RENTAL_CHARGE` - A7 rental charge
+         *     * `A7_RENTAL_EXTENSION` - A7 rental extension
+         *     * `SHARED_TRIP` - Shared trip
          *     * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
          *     * `RIDE_CAPTAIN_PASS` - Ride captain pass
          *     * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
          *     * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
          * @enum {string}
          */
-        PurposeEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS" | "A9_STAY_CONTACT_PLAN" | "A9_STAY_FEATURED_SLOT";
+        PurposeEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A7_RENTAL_CHARGE" | "A7_RENTAL_EXTENSION" | "SHARED_TRIP" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS" | "A9_STAY_CONTACT_PLAN" | "A9_STAY_FEATURED_SLOT";
         PushDevice: {
             /** Format: uuid */
             readonly id: string;
@@ -24199,6 +28155,12 @@ export interface components {
          */
         Reason463Enum: "ROOM_UNAVAILABLE" | "DATE_MISMATCH" | "ALREADY_OCCUPIED" | "OTHER";
         /**
+         * @description * `SERVICING` - Servicing
+         *     * `PERSONAL_USE` - Personal use
+         * @enum {string}
+         */
+        Reason7f1Enum: "SERVICING" | "PERSONAL_USE";
+        /**
          * @description * `PARTNER_UNREACHABLE` - Partner unreachable
          *     * `CUSTOMER_REQUEST` - Customer request
          *     * `SAFETY_CONCERN` - Safety concern
@@ -24218,6 +28180,10 @@ export interface components {
         ReasonedCommandRequest: {
             expected_version: number;
             reason: string;
+        };
+        ReceiptLine: {
+            title: string;
+            amount_paise: number;
         };
         /**
          * @description * `PENDING` - Pending
@@ -24385,6 +28351,9 @@ export interface components {
              *     * `A7_RENTAL_DEPOSIT` - A7 rental deposit
              *     * `A9_STAY_RESERVATION` - A9 stay reservation
              *     * `A7_RENTAL_BOOKING` - A7 rental booking
+             *     * `A7_RENTAL_CHARGE` - A7 rental charge
+             *     * `A7_RENTAL_EXTENSION` - A7 rental extension
+             *     * `SHARED_TRIP` - Shared trip
              *     * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
              *     * `RIDE_CAPTAIN_PASS` - Ride captain pass
              *     * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
@@ -24534,7 +28503,6 @@ export interface components {
             /** Format: uuid */
             readonly partner_id: string;
             readonly partner_name: string;
-            readonly partner_phone: string;
             /** Format: uuid */
             readonly variant: string;
             readonly structured_fields: unknown;
@@ -24575,7 +28543,6 @@ export interface components {
             /** Format: uuid */
             readonly partner_id: string;
             readonly partner_name: string;
-            readonly partner_phone: string;
             /** Format: uuid */
             readonly variant: string;
             readonly structured_fields: unknown;
@@ -24621,13 +28588,6 @@ export interface components {
          * @enum {string}
          */
         RentalAssetModerationStatusEnum: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED" | "REMOVED" | "PAUSED";
-        RentalAssetPage: {
-            /** Format: uri */
-            next: string | null;
-            /** Format: uri */
-            previous: string | null;
-            results: components["schemas"]["RentalAsset"][];
-        };
         RentalAvailability: {
             vehicle_type: components["schemas"]["VehicleTypeEnum"];
             /** @description Only the packages offered, shortest first. */
@@ -24659,6 +28619,8 @@ export interface components {
             readonly deposit: components["schemas"]["RentalDeposit"];
             /** @description Plaintext PIN for the customer only, once the booking is paid/active. */
             readonly handover_pin: string | null;
+            /** @description Null for tools and appliances. */
+            readonly vehicle: components["schemas"]["RentalVehicleTimes"] | null;
             /** Format: date-time */
             readonly created_at: string;
             readonly price_lines: components["schemas"]["PriceLine"][];
@@ -24688,6 +28650,38 @@ export interface components {
          * @enum {string}
          */
         RentalBookingStatusEnum: "AWAITING_TRANSPORT_QUOTE" | "PENDING_PAYMENT" | "CONFIRMED" | "HANDOVER" | "RETURNED" | "CANCELLED" | "DISPUTED";
+        RentalCharge: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["RentalChargeKindEnum"];
+            amount_paise: number;
+            note: string;
+            status: components["schemas"]["RentalChargeStatusEnum"];
+            approved_paise: number | null;
+            /** @description Empty unless disputed. */
+            dispute_reason: string;
+            dispute_note: string;
+            decision_note: string;
+            evidence: components["schemas"]["ConditionPhoto"][];
+        };
+        /**
+         * @description * `EXTRA_KM` - Extra distance
+         *     * `FUEL` - Fuel short
+         *     * `DAMAGE` - Damage
+         *     * `CLEANING` - Cleaning
+         *     * `MISSING_ITEM` - Missing item
+         *     * `LATE_FEE` - Late return
+         * @enum {string}
+         */
+        RentalChargeKindEnum: "EXTRA_KM" | "FUEL" | "DAMAGE" | "CLEANING" | "MISSING_ITEM" | "LATE_FEE";
+        /**
+         * @description * `WAITING` - Waiting for the customer
+         *     * `ACCEPTED` - Accepted
+         *     * `DISPUTED` - Disputed
+         *     * `DECIDED` - Decided
+         * @enum {string}
+         */
+        RentalChargeStatusEnum: "WAITING" | "ACCEPTED" | "DISPUTED" | "DECIDED";
         RentalDeposit: {
             /** Format: uuid */
             readonly id: string;
@@ -24715,6 +28709,35 @@ export interface components {
         RentalEstimate: {
             lines: components["schemas"]["PriceLine"][];
             total_paise: number;
+        };
+        RentalExtension: {
+            days: number;
+            /** Format: date-time */
+            ends_at: string;
+            rent_paise: number;
+            fee_paise: number;
+            total_paise: number;
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["VehicleExtensionStatusEnum"];
+            /** Format: date-time */
+            expires_at: string;
+        };
+        RentalFine: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["VehicleFineKindEnum"];
+            /** Format: date-time */
+            occurred_at: string;
+            place: string;
+            amount_paise: number;
+            status: components["schemas"]["VehicleFineStatusEnum"];
+            /** @description What the customer can pay now. */
+            due_paise: number;
+            approved_paise: number | null;
+            dispute_note: string;
+            decision_note: string;
+            photos: components["schemas"]["ConditionPhoto"][];
         };
         /**
          * @description * `2` - 2 h
@@ -24766,6 +28789,43 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        RentalReceipt: {
+            reference: string;
+            /** Format: date-time */
+            issued_at: string;
+            vehicle_title: string;
+            registration_number: string;
+            partner_name: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** @description Everything paid. */
+            lines: components["schemas"]["ReceiptLine"][];
+            paid_paise: number;
+            /** @description Approved after the return. */
+            charges: components["schemas"]["ReceiptLine"][];
+            deposit_returned_paise: number;
+            final_cost_paise: number;
+            /** @description Charges above the deposit not yet paid. */
+            due_paise: number;
+            refund_state: components["schemas"]["VehicleRefundStateEnum"];
+        };
+        RentalReviewRequestRequest: {
+            vehicle_score: number;
+            partner_score: number;
+            tags?: components["schemas"]["RentalReviewRequestTagsEnum"][];
+            /** @default  */
+            comment: string;
+        };
+        /**
+         * @description * `CLEAN` - CLEAN
+         *     * `EASY_PICKUP` - EASY_PICKUP
+         *     * `HELPFUL` - HELPFUL
+         *     * `ON_TIME` - ON_TIME
+         * @enum {string}
+         */
+        RentalReviewRequestTagsEnum: "CLEAN" | "EASY_PICKUP" | "HELPFUL" | "ON_TIME";
         RentalTaxonomyService: {
             /** Format: uuid */
             id: string;
@@ -24836,6 +28896,20 @@ export interface components {
             used_minutes: number;
             /** @description Whole km so far, from the GPS track. */
             used_km: number;
+            /** @description Per km after the package. */
+            extra_km_paise: number;
+            /** @description Per minute after the package. */
+            extra_minute_paise: number;
+        };
+        /** @description Set on a self-drive rental, which has its own page (`/me/rentals/vehicles/{id}`). */
+        RentalVehicleTimes: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            days: number;
         };
         ReportRequest: {
             reason: string;
@@ -25146,6 +29220,15 @@ export interface components {
          * @enum {string}
          */
         ResultEnum: "PASS" | "FAIL";
+        ReturnChargesRequestRequest: {
+            /** @description Empty: nothing to ask for. The extra distance is added by the server. */
+            claims: components["schemas"]["ChargeClaimRequest"][];
+        };
+        ReturnInspectionRequestRequest: {
+            odometer_km: number;
+            fuel_percent: number;
+            photo_ids: string[];
+        };
         ReverseGeocodeRequestRequest: {
             /** Format: decimal */
             latitude: string;
@@ -25165,6 +29248,14 @@ export interface components {
             /** Format: decimal */
             readonly longitude: string;
             readonly provider: string;
+        };
+        ReviewReplyRequest: {
+            reply: string;
+        };
+        ReviewVisibilityRequest: {
+            hidden: boolean;
+            /** @default  */
+            reason: string;
         };
         /**
          * @description A Customer's ask for a different estimate, as both sides read it.
@@ -25241,7 +29332,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly kind: components["schemas"]["KindB9cEnum"];
-            readonly state: components["schemas"]["StateEnum"];
+            readonly state: components["schemas"]["StateC59Enum"];
             readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
             readonly pickup: components["schemas"]["RidePlace"];
             readonly drop: components["schemas"]["RideDrop"];
@@ -25275,6 +29366,29 @@ export interface components {
             readonly fare_lines: components["schemas"]["FareLine"][];
             /** @description A rental in trip: time and km used against its package. Else null. */
             readonly rental: components["schemas"]["RentalUsage"] | null;
+            /** @description Outstation only: stops on the way. */
+            readonly stops: components["schemas"]["TripPoint"][];
+            /** @description Outstation only: usual tolls, paid on the way. Null when not known. */
+            readonly toll_estimate_paise: number | null;
+            /**
+             * @description A round trip in progress: where it has got to. Else null.
+             *
+             *     * `OUTBOUND` - On the way out
+             *     * `REACHED` - Reached the destination
+             *     * `WAITING` - Waiting for the rider
+             *     * `RETURNING` - On the way back
+             */
+            readonly round_trip_stage: (components["schemas"]["RoundTripStageEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** Format: date-time */
+            readonly destination_reached_at: string | null;
+            /** Format: date-time */
+            readonly return_wait_at: string | null;
+            /** Format: date-time */
+            readonly return_started_at: string | null;
+            readonly trip_distance_m: number;
+            readonly trip_duration_s: number;
+            /** @description Outstation only: the km the fixed price is for. */
+            readonly billed_km: number | null;
             /** @description Pick up & Drop only; null for a ride. */
             readonly parcel: components["schemas"]["Parcel"] | null;
             readonly captain: components["schemas"]["RideCaptain"] | null;
@@ -25347,6 +29461,9 @@ export interface components {
             readonly round_trip: boolean;
             /** Format: date-time */
             readonly return_at: string | null;
+            readonly stops: components["schemas"]["TripPoint"][];
+            /** @description Outstation only: the km the fixed price is for. */
+            readonly billed_km: number | null;
             /** Format: date-time */
             readonly offered_at: string;
             /** Format: date-time */
@@ -25401,7 +29518,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly kind: components["schemas"]["KindB9cEnum"];
-            readonly state: components["schemas"]["StateEnum"];
+            readonly state: components["schemas"]["StateC59Enum"];
             readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
             pickup_address: string;
             drop_address: string;
@@ -25435,6 +29552,34 @@ export interface components {
         RidesAccess: {
             /** @description Whether Rides (rides, Pick up & Drop, Rental, Outstation) is open to the caller: false hides every Rides entry. Before launch only listed testers get true. */
             open: boolean;
+        };
+        RoadCase: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            kind: components["schemas"]["VehicleCaseKindEnum"];
+            status: components["schemas"]["VehicleCaseStatusEnum"];
+            description: string;
+            report_number: string;
+            place: string;
+            /** Format: decimal */
+            latitude: string | null;
+            /** Format: decimal */
+            longitude: string | null;
+            /** Format: date-time */
+            partner_helping_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            photos: components["schemas"]["ConditionPhoto"][];
+        };
+        RoadLate: {
+            /** @description Past the return time. 0 while on time. */
+            minutes: number;
+            grace_minutes: number;
+            per_hour_paise: number;
+            /** @description Hours charged for, after the free time. */
+            hours: number;
+            fee_paise: number;
         };
         /**
          * @description One role, as booked against as named.
@@ -25517,6 +29662,32 @@ export interface components {
          * @enum {string}
          */
         RoomStatusEnum: "AVAILABLE" | "UNAVAILABLE" | "BOOKED";
+        /**
+         * @description * `OUTBOUND` - On the way out
+         *     * `REACHED` - Reached the destination
+         *     * `WAITING` - Waiting for the rider
+         *     * `RETURNING` - On the way back
+         * @enum {string}
+         */
+        RoundTripStageEnum: "OUTBOUND" | "REACHED" | "WAITING" | "RETURNING";
+        RoundTripStageRequest: {
+            stage: components["schemas"]["RoundTripStepEnum"];
+        };
+        /**
+         * @description * `REACHED` - REACHED
+         *     * `WAITING` - WAITING
+         *     * `RETURNING` - RETURNING
+         * @enum {string}
+         */
+        RoundTripStepEnum: "REACHED" | "WAITING" | "RETURNING";
+        Rules: {
+            book_ahead_days: number;
+            reply_minutes: number;
+            payment_minutes: number;
+            wait_minutes: number;
+            max_delay_minutes: number;
+            readonly max_stops: number;
+        };
         /**
          * @description A first-class safety record (`M2-BE-530`). **Never a cancellation reason.**
          *
@@ -25676,6 +29847,13 @@ export interface components {
          * @enum {string}
          */
         ScopeAmendmentStatusEnum: "PROPOSED" | "CUSTOMER_APPROVED" | "CUSTOMER_DECLINED" | "PAYMENT_PENDING" | "AUTHORIZED" | "EXPIRED";
+        Score: {
+            /** Format: double */
+            average: number | null;
+            count: number;
+            /** @description Five stars first. */
+            stars: number[];
+        };
         SearchCategory: {
             readonly slug: string;
             readonly name: string;
@@ -25702,6 +29880,93 @@ export interface components {
         SelectionDeclineRequest: {
             reason_code: string;
         };
+        SelfDriveAccess: {
+            /** @description Whether self-drive rentals are open to the caller. False hides every self-drive entry; before launch only listed testers get true. */
+            open: boolean;
+        };
+        /**
+         * @description * `REGISTRATION` - Registration certificate
+         *     * `INSURANCE` - Insurance
+         *     * `POLLUTION` - Pollution certificate
+         *     * `PERMIT` - Rental permit
+         * @enum {string}
+         */
+        SelfDrivePaperKindEnum: "REGISTRATION" | "INSURANCE" | "POLLUTION" | "PERMIT";
+        SelfDriveRulesScheduleRequest: {
+            /** @description Free time after the return time before the late fee starts. */
+            grace_minutes: number;
+            /** @description Starting late fee filled in for partners. They can change it per vehicle. */
+            late_fee_per_hour_paise: number;
+            /** @description Free cancellation ends this many hours before collection. 0: at handover. */
+            free_cancel_hours: number;
+            /** @description Share of the rent refunded once free cancellation has ended. */
+            late_cancel_refund_percent: number;
+            minimum_age_car: number;
+            minimum_age_two_wheeler: number;
+            /** @description Time kept free between two bookings of the same vehicle. */
+            booking_gap_minutes: number;
+            /** @description The partner must inspect within this many hours of the return. */
+            inspection_hours: number;
+            /** @description The customer must reply to a charge within this many hours. */
+            charge_reply_hours: number;
+            approval_reference: string;
+            /**
+             * Format: date-time
+             * @description When the rules start. Leave out to start now.
+             */
+            effective_from?: string;
+        };
+        SelfDriveRulesVersion: {
+            /** @description Free time after the return time before the late fee starts. */
+            grace_minutes: number;
+            /** @description Starting late fee filled in for partners. They can change it per vehicle. */
+            late_fee_per_hour_paise: number;
+            /** @description Free cancellation ends this many hours before collection. 0: at handover. */
+            free_cancel_hours: number;
+            /** @description Share of the rent refunded once free cancellation has ended. */
+            late_cancel_refund_percent: number;
+            minimum_age_car: number;
+            minimum_age_two_wheeler: number;
+            /** @description Time kept free between two bookings of the same vehicle. */
+            booking_gap_minutes: number;
+            /** @description The partner must inspect within this many hours of the return. */
+            inspection_hours: number;
+            /** @description The customer must reply to a charge within this many hours. */
+            charge_reply_hours: number;
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** Format: date-time */
+            effective_from: string;
+            approval_reference: string;
+            readonly created_by_name: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /**
+         * @description * `PETROL` - Petrol
+         *     * `DIESEL` - Diesel
+         *     * `ELECTRIC` - Electric
+         *     * `CNG` - CNG
+         *     * `HYBRID` - Hybrid
+         * @enum {string}
+         */
+        SelfDriveVehicleFuelEnum: "PETROL" | "DIESEL" | "ELECTRIC" | "CNG" | "HYBRID";
+        /**
+         * @description * `MANUAL` - Manual
+         *     * `AUTOMATIC` - Automatic
+         *     * `GEARED` - Geared
+         *     * `GEARLESS` - Gearless
+         * @enum {string}
+         */
+        SelfDriveVehicleGearboxEnum: "MANUAL" | "AUTOMATIC" | "GEARED" | "GEARLESS";
+        /**
+         * @description * `CAR` - Car
+         *     * `BIKE` - Bike
+         *     * `SCOOTER` - Scooter
+         * @enum {string}
+         */
+        SelfDriveVehicleKindEnum: "CAR" | "BIKE" | "SCOOTER";
         /**
          * @description * `customer` - customer
          *     * `assistant` - assistant
@@ -25946,6 +30211,867 @@ export interface components {
             slots: components["schemas"]["VisitSlotInputRequest"][];
             blocked_dates?: string[];
         };
+        SharedBoardRequest: {
+            pin: string;
+            seats: number;
+        };
+        /** @description One booking, with everything its screens show. The app polls it during the trip. */
+        SharedBooking: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            status: components["schemas"]["SharedBookingStatusEnum"];
+            /** Format: uuid */
+            ride_id: string;
+            ride_status: components["schemas"]["SharedRideStatusEnum"];
+            from_town: string;
+            to_town: string;
+            /** Format: date-time */
+            pickup_at: string;
+            seats: number;
+            /** @description Money paid, after discounts. */
+            readonly paid_paise: number;
+            driver_name: string;
+            car_name: string;
+            readonly car_photo_url: string | null;
+            /** @description The driver changed the pickup and it needs an answer. */
+            readonly has_change: boolean;
+            readonly refund: components["schemas"]["SharedRefundState"] | null;
+            /** Format: date-time */
+            readonly server_now: string;
+            seats_at_start: number;
+            start: components["schemas"]["SharedStop"];
+            end: components["schemas"]["SharedStop"];
+            /** @description From pickup to drop. */
+            readonly stops: components["schemas"]["SharedStop"][];
+            passengers: components["schemas"]["SharedBookingPassenger"][];
+            seat_price_paise: number;
+            platform_fee_paise: number;
+            tax_paise: number;
+            readonly coupon_discount_paise: number;
+            readonly coin_discount_paise: number;
+            total_paise: number;
+            kept_fare_paise: number;
+            /** Format: date-time */
+            reply_by: string | null;
+            /** Format: date-time */
+            pay_by: string | null;
+            decline_reason: string;
+            /** @description Shown only between paying and boarding. */
+            readonly boarding_pin: string | null;
+            meeting_note: string;
+            /** @description The whole route. */
+            polyline: string;
+            readonly driver: components["schemas"]["SharedPerson"];
+            readonly car: components["schemas"]["SharedCarView"];
+            readonly car_position: components["schemas"]["SharedCarPosition"] | null;
+            /** @description The town the car is at. Empty while it drives. */
+            readonly current_town: string;
+            /** @description The next stop. Empty when unknown. */
+            readonly next_town: string;
+            /** @description To the pickup, then to the drop. Null when not known; never guessed. */
+            readonly eta_seconds: number | null;
+            readonly change: components["schemas"]["SharedChange"] | null;
+            policy: components["schemas"]["SharedRefundPolicy"];
+            readonly refund_window: (components["schemas"]["SharedRefundWindowEnum"] | components["schemas"]["NullEnum"]) | null;
+            cancelled_by: string;
+            readonly can_cancel: boolean;
+            readonly can_chat: boolean;
+            readonly can_dispute: boolean;
+            readonly can_rate: boolean;
+            readonly dispute: components["schemas"]["SharedBookingDispute"] | null;
+            readonly unread_messages: number;
+        };
+        SharedBookingDispute: {
+            code: string;
+            status: components["schemas"]["SharedDisputeStatusEnum"];
+        };
+        SharedBookingPassenger: {
+            position: number;
+            name: string;
+            is_child: boolean;
+            luggage: components["schemas"]["SharedLuggageEnum"];
+            readonly cancelled: boolean;
+        };
+        /** @description A booking in a list. */
+        SharedBookingRow: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            status: components["schemas"]["SharedBookingStatusEnum"];
+            /** Format: uuid */
+            ride_id: string;
+            ride_status: components["schemas"]["SharedRideStatusEnum"];
+            from_town: string;
+            to_town: string;
+            /** Format: date-time */
+            pickup_at: string;
+            seats: number;
+            /** @description Money paid, after discounts. */
+            readonly paid_paise: number;
+            driver_name: string;
+            car_name: string;
+            readonly car_photo_url: string | null;
+            /** @description The driver changed the pickup and it needs an answer. */
+            readonly has_change: boolean;
+            readonly refund: components["schemas"]["SharedRefundState"] | null;
+        };
+        /**
+         * @description * `REQUESTED` - Waiting for the driver
+         *     * `TO_PAY` - Waiting for payment
+         *     * `BOOKED` - Booked
+         *     * `ON_BOARD` - On board
+         *     * `DROPPED` - Dropped off
+         *     * `NO_SHOW` - Did not come
+         *     * `CANCELLED` - Cancelled
+         *     * `WITHDRAWN` - Withdrawn by the passenger
+         *     * `DECLINED` - Declined by the driver
+         *     * `EXPIRED` - No reply in time
+         *     * `RELEASED` - Not paid in time
+         *     * `SOLD_OUT` - Seats sold
+         * @enum {string}
+         */
+        SharedBookingStatusEnum: "REQUESTED" | "TO_PAY" | "BOOKED" | "ON_BOARD" | "DROPPED" | "NO_SHOW" | "CANCELLED" | "WITHDRAWN" | "DECLINED" | "EXPIRED" | "RELEASED" | "SOLD_OUT";
+        SharedCancelPreview: {
+            window: components["schemas"]["SharedRefundWindowEnum"];
+            fare_refund_paise: number;
+            fee_refunded: boolean;
+            refund_paise: number;
+        };
+        SharedCancelRideRequest: {
+            reason: components["schemas"]["SharedDriverCancelReasonEnum"];
+        };
+        SharedCancelSeatsRequest: {
+            passengers: number[];
+            /** @default  */
+            reason: string;
+        };
+        SharedCarPosition: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /** Format: double */
+            heading: number | null;
+            /** Format: date-time */
+            at: string;
+        };
+        SharedCarView: {
+            name: string;
+            colour: string;
+            seats: number;
+            has_ac: boolean;
+            photo_url: string | null;
+            /** @description Empty until the passenger has paid. */
+            registration: string;
+        };
+        SharedChange: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly old_pickup_at: string;
+            /** Format: date-time */
+            readonly new_pickup_at: string;
+            readonly old_meeting_point: string;
+            readonly new_meeting_point: string;
+        };
+        SharedDeclineRequest: {
+            /** @default  */
+            reason: string;
+        };
+        /**
+         * @description * `OPEN` - Open
+         *     * `REFUNDED` - Refunded
+         *     * `KEPT` - Charge kept
+         * @enum {string}
+         */
+        SharedDisputeStatusEnum: "OPEN" | "REFUNDED" | "KEPT";
+        /**
+         * @description * `VEHICLE_PROBLEM` - VEHICLE_PROBLEM
+         *     * `EMERGENCY` - EMERGENCY
+         *     * `PLANS_CHANGED` - PLANS_CHANGED
+         *     * `OTHER` - OTHER
+         * @enum {string}
+         */
+        SharedDriverCancelReasonEnum: "VEHICLE_PROBLEM" | "EMERGENCY" | "PLANS_CHANGED" | "OTHER";
+        SharedDriverCar: {
+            readonly make_model: string;
+            readonly colour: string;
+            readonly registration_number: string;
+            readonly passenger_seats: number;
+            readonly has_ac: boolean;
+            readonly wants_women_only: boolean;
+            readonly woman_verified: boolean;
+            readonly terms_accepted: boolean;
+        };
+        SharedDriverCarWriteRequest: {
+            make_model: string;
+            colour: string;
+            registration_number: string;
+            passenger_seats: number;
+            has_ac: boolean;
+            /** @default false */
+            wants_women_only: boolean;
+            accept_terms: boolean;
+        };
+        SharedDriverEarnings: {
+            earned_paise: number;
+            paid_paise: number;
+            rides: number;
+            passengers: number;
+            bars: components["schemas"]["SharedEarningsBar"][];
+        };
+        SharedDriverHome: {
+            open: boolean;
+            is_approved: boolean;
+            is_suspended: boolean;
+            has_payout_account: boolean;
+            person: components["schemas"]["SharedPerson"];
+            car: components["schemas"]["SharedDriverCar"] | null;
+            papers: components["schemas"]["SharedDriverPaper"][];
+            week_earned_paise: number;
+            rides_done: number;
+            live_ride: components["schemas"]["SharedDriverRideRow"] | null;
+            next_ride: components["schemas"]["SharedDriverRideRow"] | null;
+            upcoming_rides: number;
+            requests_waiting: number;
+            /** @description People with an alert for the next ride's route. */
+            waiting_people: number;
+            readonly rules: components["schemas"]["Rules"] | null;
+        };
+        SharedDriverPaper: {
+            kind: string;
+            /** @description MISSING, CHECKING, APPROVED, EXPIRES_SOON, EXPIRED or REJECTED. */
+            status: string;
+            /** Format: date */
+            expires_on: string | null;
+            review_reason: string;
+        };
+        /** @description One booking or request, as the driver sees it. Needs `rider_stats` in the context. */
+        SharedDriverPassenger: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            status: components["schemas"]["SharedBookingStatusEnum"];
+            readonly person: components["schemas"]["SharedPerson"];
+            /** Format: uuid */
+            from_stop_id: string;
+            /** Format: uuid */
+            to_stop_id: string;
+            from_town: string;
+            to_town: string;
+            pickup_point: string;
+            drop_point: string;
+            /** Format: date-time */
+            pickup_at: string;
+            seats: number;
+            boarded_seats: number | null;
+            readonly children: number;
+            readonly large_bags: number;
+            /** @description What the driver earns from it. */
+            readonly share_paise: number;
+            /** @description Seats free on this part. A request needs `seats` of them. */
+            readonly seats_left: number;
+            /** Format: date-time */
+            reply_by: string | null;
+            /** Format: date-time */
+            pay_by: string | null;
+            readonly pin_tries_left: number;
+            /**
+             * Format: date-time
+             * @description When a no-show may be marked. Null until the car has arrived.
+             */
+            readonly no_show_from: string | null;
+            readonly rated: boolean;
+            readonly unread_messages: number;
+            /** @description The last try to pay failed. They can try again until `pay_by`. */
+            readonly payment_failed: boolean;
+        };
+        SharedDriverProfile: {
+            driver: components["schemas"]["SharedPerson"];
+            /** Format: date-time */
+            member_since: string;
+            car: components["schemas"]["SharedCarView"];
+            smoking: boolean;
+            pets: boolean;
+            reviews: components["schemas"]["SharedReview"][];
+        };
+        /** @description A request in the Requests tab, which mixes rides. */
+        SharedDriverRequest: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            status: components["schemas"]["SharedBookingStatusEnum"];
+            readonly person: components["schemas"]["SharedPerson"];
+            /** Format: uuid */
+            from_stop_id: string;
+            /** Format: uuid */
+            to_stop_id: string;
+            from_town: string;
+            to_town: string;
+            pickup_point: string;
+            drop_point: string;
+            /** Format: date-time */
+            pickup_at: string;
+            seats: number;
+            boarded_seats: number | null;
+            readonly children: number;
+            readonly large_bags: number;
+            /** @description What the driver earns from it. */
+            readonly share_paise: number;
+            /** @description Seats free on this part. A request needs `seats` of them. */
+            readonly seats_left: number;
+            /** Format: date-time */
+            reply_by: string | null;
+            /** Format: date-time */
+            pay_by: string | null;
+            readonly pin_tries_left: number;
+            /**
+             * Format: date-time
+             * @description When a no-show may be marked. Null until the car has arrived.
+             */
+            readonly no_show_from: string | null;
+            readonly rated: boolean;
+            readonly unread_messages: number;
+            /** @description The last try to pay failed. They can try again until `pay_by`. */
+            readonly payment_failed: boolean;
+            /** Format: uuid */
+            ride_id: string;
+            readonly ride_from: string;
+            readonly ride_to: string;
+        };
+        /** @description One of the driver's rides, with everyone on it. The app polls it during the trip. */
+        SharedDriverRide: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            status: components["schemas"]["SharedRideStatusEnum"];
+            readonly from_town: string;
+            readonly to_town: string;
+            /** Format: date-time */
+            departs_at: string;
+            /** Format: date-time */
+            arrives_at: string;
+            seats_offered: number;
+            /** @description On the fullest part. */
+            readonly seats_booked: number;
+            readonly requests_waiting: number;
+            /** @description 0 until the trip has ended. */
+            readonly earned_paise: number;
+            readonly can_start: boolean;
+            /** Format: date-time */
+            readonly start_opens_at: string;
+            car_name: string;
+            readonly car_photo_url: string | null;
+            /** Format: date-time */
+            cancelled_at: string | null;
+            /** Format: date-time */
+            readonly server_now: string;
+            car_colour: string;
+            car_registration: string;
+            car_seats: number;
+            has_ac: boolean;
+            meeting_note: string;
+            instant: boolean;
+            women_only: boolean;
+            smoking: boolean;
+            large_bags: boolean;
+            pets: boolean;
+            distance_m: number;
+            duration_s: number;
+            polyline: string;
+            readonly stops: components["schemas"]["SharedStop"][];
+            /** @description Price and free seats on each part. */
+            readonly sections: components["schemas"]["SharedRideSection"][];
+            /** @description Booked stops: their place, price and use can't be taken away. */
+            readonly locked_stop_ids: string[];
+            /** @description Someone has booked or asked, so the route and date are fixed. */
+            readonly is_booked: boolean;
+            /** @description The stop the car is at, or left last. */
+            current_stop: number;
+            readonly next_eta_seconds: number | null;
+            readonly position: components["schemas"]["SharedCarPosition"] | null;
+            /** @description Paid bookings, by pickup. */
+            readonly passengers: components["schemas"]["SharedDriverPassenger"][];
+            /** @description Requests and holds not paid yet. */
+            readonly requests: components["schemas"]["SharedDriverPassenger"][];
+            cancel_reason: string;
+            readonly fare_if_full_paise: number;
+        };
+        SharedDriverRideRow: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            status: components["schemas"]["SharedRideStatusEnum"];
+            readonly from_town: string;
+            readonly to_town: string;
+            /** Format: date-time */
+            departs_at: string;
+            /** Format: date-time */
+            arrives_at: string;
+            seats_offered: number;
+            /** @description On the fullest part. */
+            readonly seats_booked: number;
+            readonly requests_waiting: number;
+            /** @description 0 until the trip has ended. */
+            readonly earned_paise: number;
+            readonly can_start: boolean;
+            /** Format: date-time */
+            readonly start_opens_at: string;
+            car_name: string;
+            readonly car_photo_url: string | null;
+            /** Format: date-time */
+            cancelled_at: string | null;
+        };
+        SharedEarningsBar: {
+            /** Format: date */
+            day: string;
+            earned_paise: number;
+        };
+        SharedHome: {
+            /** @description False: shared trips are not open to this person, so show private trips only. */
+            open: boolean;
+            platform_fee_paise: number | null;
+            book_ahead_days: number | null;
+            max_seats: number;
+            popular_routes: components["schemas"]["SharedPopularRoute"][];
+        };
+        /** @description The route as the driver has it so far. Empty times and prices come back suggested. */
+        SharedJourneyPlanRequest: {
+            start: components["schemas"]["SharedStopWriteRequest"];
+            end: components["schemas"]["SharedStopWriteRequest"];
+            stops?: components["schemas"]["SharedStopWriteRequest"][];
+            /** Format: date-time */
+            departs_at: string;
+            /**
+             * Format: uuid
+             * @description The posted ride being changed, so agreed times and prices are kept.
+             */
+            ride_id?: string | null;
+        };
+        SharedLeaveStopRequest: {
+            /** @description The position of the stop on screen, so a double tap skips nothing. */
+            from_stop: number;
+        };
+        /**
+         * @description * `NONE` - No bag
+         *     * `CABIN` - Cabin bag
+         *     * `LARGE` - Large bag
+         * @enum {string}
+         */
+        SharedLuggageEnum: "NONE" | "CABIN" | "LARGE";
+        SharedMessage: {
+            /** Format: uuid */
+            readonly id: string;
+            body: string;
+            readonly mine: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        SharedMessageCreateRequest: {
+            body: string;
+        };
+        SharedMessageThread: {
+            can_send: boolean;
+            messages: components["schemas"]["SharedMessage"][];
+        };
+        SharedPassengerRequest: {
+            name: string;
+            /** @default false */
+            is_child: boolean;
+            /** @default CABIN */
+            luggage: components["schemas"]["SharedLuggageEnum"];
+        };
+        /** @description Someone on a shared ride, as the other side may see them. Never a phone number. */
+        SharedPerson: {
+            name: string;
+            photo_url: string | null;
+            trips: number;
+            /**
+             * Format: double
+             * @description Null until someone rated them.
+             */
+            rating: number | null;
+            ratings: number;
+        };
+        SharedPlace: {
+            town: string;
+            meeting_point: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+        };
+        SharedPlan: {
+            /** @description Start, stops in road order, end. */
+            stops: components["schemas"]["SharedPlannedStop"][];
+            /** Format: date-time */
+            departs_at: string;
+            /** Format: date-time */
+            arrives_at: string;
+            distance_m: number;
+            duration_s: number;
+            polyline: string;
+            detour_warning_m: number;
+            /** @description Towns on the way that are not stops yet. */
+            suggestions: components["schemas"]["SharedPlace"][];
+            /** @description People with an alert for this route. */
+            waiting_people: number;
+            /** @description The driver's other ride at that time, as 'A to B'. Or empty. */
+            clash: string;
+            /** @description Why this can't be posted yet, or null. */
+            problem: components["schemas"]["SharedPlanProblem"] | null;
+        };
+        SharedPlanProblem: {
+            code: string;
+            message: string;
+        };
+        SharedPlannedStop: {
+            id: string | null;
+            town: string;
+            meeting_point: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            use: components["schemas"]["SharedStopUseEnum"];
+            /** Format: date-time */
+            planned_at: string;
+            price_paise: number;
+            suggested_paise: number;
+            maximum_paise: number;
+            distance_m: number;
+            /** @description Extra metres this stop adds. */
+            detour_m: number;
+            detour_s: number;
+        };
+        SharedPopularRoute: {
+            start: components["schemas"]["SharedPlace"];
+            end: components["schemas"]["SharedPlace"];
+            /** @description The lowest fare on sale now. Null when nobody has posted. */
+            from_paise: number | null;
+        };
+        SharedPositionRequest: {
+            /** Format: decimal */
+            latitude: string;
+            /** Format: decimal */
+            longitude: string;
+            /** Format: double */
+            heading?: number | null;
+        };
+        /**
+         * @description * `SAFETY` - Safety concern
+         *     * `BEHAVIOUR` - Behaviour
+         *     * `DIFFERENT_PERSON` - Different driver or car
+         *     * `MISSED_PICKUP` - Missed pickup
+         *     * `PAYMENT` - Payment issue
+         *     * `OTHER` - Other
+         * @enum {string}
+         */
+        SharedProblemKindEnum: "SAFETY" | "BEHAVIOUR" | "DIFFERENT_PERSON" | "MISSED_PICKUP" | "PAYMENT" | "OTHER";
+        SharedProblemReceipt: {
+            code: string;
+        };
+        SharedProblemRequest: {
+            kind: components["schemas"]["SharedProblemKindEnum"];
+            details: string;
+            /** @default false */
+            block: boolean;
+        };
+        SharedRateTripRequest: {
+            stars: number;
+            /** @default  */
+            comment: string;
+        };
+        SharedRefundPolicy: {
+            full_refund_hours: number;
+            no_refund_hours: number;
+            partial_refund_percent: number;
+        };
+        SharedRefundState: {
+            step: components["schemas"]["SharedRefundStepEnum"];
+            amount_paise: number;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            sent_at: string | null;
+            /** Format: date-time */
+            received_at: string | null;
+            reference: string;
+        };
+        /**
+         * @description * `STARTED` - STARTED
+         *     * `SENT` - SENT
+         *     * `RECEIVED` - RECEIVED
+         * @enum {string}
+         */
+        SharedRefundStepEnum: "STARTED" | "SENT" | "RECEIVED";
+        /**
+         * @description * `FULL` - FULL
+         *     * `PART` - PART
+         *     * `NONE` - NONE
+         * @enum {string}
+         */
+        SharedRefundWindowEnum: "FULL" | "PART" | "NONE";
+        /**
+         * @description * `OPEN` - Open
+         *     * `CLOSED` - No action
+         *     * `WARNED` - Warned
+         *     * `BLOCKED` - Person blocked
+         * @enum {string}
+         */
+        SharedReportStatusEnum: "OPEN" | "CLOSED" | "WARNED" | "BLOCKED";
+        SharedReserveRequest: {
+            /** Format: uuid */
+            ride_id: string;
+            /** Format: uuid */
+            from_stop_id: string;
+            /** Format: uuid */
+            to_stop_id: string;
+            /** @description The fare shown. */
+            seat_price_paise: number;
+            passengers: components["schemas"]["SharedPassengerRequest"][];
+            /** @default false */
+            women_confirmed: boolean;
+            /** @default  */
+            traveller_phone: string;
+        };
+        SharedReview: {
+            name: string;
+            stars: number;
+            comment: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SharedRideAlert: {
+            from_town: string;
+            /** Format: double */
+            from_latitude: number;
+            /** Format: double */
+            from_longitude: number;
+            to_town: string;
+            /** Format: double */
+            to_latitude: number;
+            /** Format: double */
+            to_longitude: number;
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            travel_on: string;
+            /** @default 1 */
+            seats: number;
+            /** @default false */
+            women_only: boolean;
+        };
+        SharedRideAlertRequest: {
+            from_town: string;
+            /** Format: double */
+            from_latitude: number;
+            /** Format: double */
+            from_longitude: number;
+            to_town: string;
+            /** Format: double */
+            to_latitude: number;
+            /** Format: double */
+            to_longitude: number;
+            /** Format: date */
+            travel_on: string;
+            /** @default 1 */
+            seats: number;
+            /** @default false */
+            women_only: boolean;
+        };
+        /** @description One ride for one searcher. Needs `stats` in the context. */
+        SharedRideMatch: {
+            /** Format: uuid */
+            ride_id: string;
+            start: components["schemas"]["SharedStop"];
+            end: components["schemas"]["SharedStop"];
+            readonly towns_between: string[];
+            /** @description Where the whole ride starts. */
+            readonly trip_from: string;
+            readonly trip_to: string;
+            /** @description The passenger joins or leaves partway. */
+            is_part: boolean;
+            seat_price_paise: number;
+            seats_left: number;
+            pickup_away_m: number | null;
+            instant: boolean;
+            women_only: boolean;
+            smoking: boolean;
+            large_bags: boolean;
+            pets: boolean;
+            platform_fee_paise: number;
+            readonly driver: components["schemas"]["SharedPerson"];
+            readonly car: components["schemas"]["SharedCarView"];
+        };
+        SharedRideSearchResult: {
+            rides: components["schemas"]["SharedRideMatch"][];
+        };
+        SharedRideSection: {
+            from_town: string;
+            to_town: string;
+            price_paise: number;
+            seats_left: number;
+        };
+        /**
+         * @description * `OPEN` - Posted
+         *     * `HEADING` - Going to the first pickup
+         *     * `AT_STOP` - At a stop
+         *     * `ON_ROAD` - On the road
+         *     * `COMPLETED` - Completed
+         *     * `CANCELLED` - Cancelled
+         * @enum {string}
+         */
+        SharedRideStatusEnum: "OPEN" | "HEADING" | "AT_STOP" | "ON_ROAD" | "COMPLETED" | "CANCELLED";
+        /** @description One ride for one searcher. Needs `stats` in the context. */
+        SharedRideView: {
+            /** Format: uuid */
+            ride_id: string;
+            start: components["schemas"]["SharedStop"];
+            end: components["schemas"]["SharedStop"];
+            readonly towns_between: string[];
+            /** @description Where the whole ride starts. */
+            readonly trip_from: string;
+            readonly trip_to: string;
+            /** @description The passenger joins or leaves partway. */
+            is_part: boolean;
+            seat_price_paise: number;
+            seats_left: number;
+            pickup_away_m: number | null;
+            instant: boolean;
+            women_only: boolean;
+            smoking: boolean;
+            large_bags: boolean;
+            pets: boolean;
+            platform_fee_paise: number;
+            readonly driver: components["schemas"]["SharedPerson"];
+            readonly car: components["schemas"]["SharedCarView"];
+            /** @description From this passenger's pickup to their drop. */
+            stops: components["schemas"]["SharedStop"][];
+            status: components["schemas"]["SharedRideStatusEnum"];
+            polyline: string;
+            readonly can_book: boolean;
+            policy: components["schemas"]["SharedRefundPolicy"];
+            reply_minutes: number;
+            payment_minutes: number;
+            /**
+             * Format: uuid
+             * @description This person's own live booking on the ride, if any.
+             */
+            readonly my_booking_id: string | null;
+        };
+        /** @description The route as the driver has it so far. Empty times and prices come back suggested. */
+        SharedRideWriteRequest: {
+            start: components["schemas"]["SharedStopWriteRequest"];
+            end: components["schemas"]["SharedStopWriteRequest"];
+            stops?: components["schemas"]["SharedStopWriteRequest"][];
+            /** Format: date-time */
+            departs_at: string;
+            seats_offered: number;
+            /** @default  */
+            meeting_note: string;
+            /** @default true */
+            instant: boolean;
+            /** @default false */
+            women_only: boolean;
+            /** @default false */
+            smoking: boolean;
+            /** @default true */
+            large_bags: boolean;
+            /** @default false */
+            pets: boolean;
+        };
+        SharedSavedRoute: {
+            from_town: string;
+            /** Format: double */
+            from_latitude: number;
+            /** Format: double */
+            from_longitude: number;
+            to_town: string;
+            /** Format: double */
+            to_latitude: number;
+            /** Format: double */
+            to_longitude: number;
+            /** Format: uuid */
+            readonly id: string;
+        };
+        SharedSavedRouteRequest: {
+            from_town: string;
+            /** Format: double */
+            from_latitude: number;
+            /** Format: double */
+            from_longitude: number;
+            to_town: string;
+            /** Format: double */
+            to_latitude: number;
+            /** Format: double */
+            to_longitude: number;
+        };
+        /**
+         * @description * `RIDER` - Passenger
+         *     * `DRIVER` - Driver
+         *     * `OPERATIONS` - Operations
+         *     * `SYSTEM` - System
+         * @enum {string}
+         */
+        SharedSideEnum: "RIDER" | "DRIVER" | "OPERATIONS" | "SYSTEM";
+        SharedSosPlaceRequest: {
+            /** Format: decimal */
+            latitude?: string | null;
+            /** Format: decimal */
+            longitude?: string | null;
+        };
+        SharedSosRaised: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SharedStop: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly position: number | null;
+            readonly town: string;
+            readonly meeting_point: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            readonly use: components["schemas"]["SharedStopUseEnum"];
+            /** Format: date-time */
+            readonly planned_at: string;
+            readonly price_paise: number;
+            /** @description Road metres from the start. */
+            readonly distance_m: number;
+            /** Format: date-time */
+            readonly arrived_at: string | null;
+            /** Format: date-time */
+            readonly left_at: string | null;
+        };
+        /**
+         * @description * `BOTH` - Pickup and drop-off
+         *     * `PICKUP` - Pickup only
+         *     * `DROP` - Drop-off only
+         * @enum {string}
+         */
+        SharedStopUseEnum: "BOTH" | "PICKUP" | "DROP";
+        SharedStopWriteRequest: {
+            town: string;
+            meeting_point: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /** Format: uuid */
+            id?: string | null;
+            /** @default BOTH */
+            use: components["schemas"]["SharedStopUseEnum"];
+            /** Format: date-time */
+            planned_at?: string | null;
+            /** @description Per seat, from the start. */
+            price_paise?: number | null;
+        };
         /**
          * @description What the supervisor said, and what the Customer answered (`M2-BE-524` to `527`).
          *
@@ -26104,6 +31230,12 @@ export interface components {
          * @enum {string}
          */
         ShownAtEnum: "sign_in" | "checkout" | "booking" | "enquiry" | "application";
+        /**
+         * @description * `FRONT` - Front
+         *     * `BACK` - Back
+         * @enum {string}
+         */
+        SideEnum: "FRONT" | "BACK";
         /**
          * @description One visit, in both its shapes.
          *
@@ -26384,6 +31516,16 @@ export interface components {
          */
         StartedByEnum: "AUTOMATIC" | "CUSTOMER" | "OPERATIONS";
         /**
+         * @description * `MISSING` - MISSING
+         *     * `CHECKING` - CHECKING
+         *     * `APPROVED` - APPROVED
+         *     * `REJECTED` - REJECTED
+         *     * `EXPIRES_SOON` - EXPIRES_SOON
+         *     * `EXPIRED` - EXPIRED
+         * @enum {string}
+         */
+        State026Enum: "MISSING" | "CHECKING" | "APPROVED" | "REJECTED" | "EXPIRES_SOON" | "EXPIRED";
+        /**
          * @description * `BOOKED` - Booked
          *     * `SEARCHING` - Searching
          *     * `CAPTAIN_ASSIGNED` - Captain assigned
@@ -26396,7 +31538,7 @@ export interface components {
          *     * `RETURNED` - Returned
          * @enum {string}
          */
-        StateEnum: "BOOKED" | "SEARCHING" | "CAPTAIN_ASSIGNED" | "CAPTAIN_ARRIVED" | "IN_TRIP" | "COMPLETED" | "NO_CAPTAIN_FOUND" | "CANCELLED" | "RETURNING" | "RETURNED";
+        StateC59Enum: "BOOKED" | "SEARCHING" | "CAPTAIN_ASSIGNED" | "CAPTAIN_ARRIVED" | "IN_TRIP" | "COMPLETED" | "NO_CAPTAIN_FOUND" | "CANCELLED" | "RETURNING" | "RETURNED";
         /**
          * @description * `AWAITING_APPROVAL` - Awaiting owner approval
          *     * `HELD` - Held (awaiting payment)
@@ -27417,9 +32559,10 @@ export interface components {
          *     * `RENTAL_OWNER` - Rent out items
          *     * `EMPLOYER` - Hire staff
          *     * `RIDE_CAPTAIN` - Drive with VSolve Rides
+         *     * `SHARED_DRIVER` - Share seats in my car
          * @enum {string}
          */
-        TrackEnum: "SERVICES" | "STAY_HOST" | "RENTAL_OWNER" | "EMPLOYER" | "RIDE_CAPTAIN";
+        TrackEnum: "SERVICES" | "STAY_HOST" | "RENTAL_OWNER" | "EMPLOYER" | "RIDE_CAPTAIN" | "SHARED_DRIVER";
         /**
          * @description Where a booking stands, for anyone holding its status link.
          *
@@ -27472,6 +32615,14 @@ export interface components {
          * @enum {integer}
          */
         TravelRadiusKmEnum: 5 | 10 | 15 | 20;
+        TripPoint: {
+            /** Format: decimal */
+            latitude: string;
+            /** Format: decimal */
+            longitude: string;
+            /** @description The address the rider sees. */
+            address: string;
+        };
         TripPointRequest: {
             /** Format: decimal */
             latitude: string;
@@ -27599,6 +32750,452 @@ export interface components {
             readonly is_current: boolean;
         };
         /**
+         * @description * `submit` - submit
+         *     * `go-live` - go-live
+         *     * `pause` - pause
+         * @enum {string}
+         */
+        VehicleActionActionEnum: "submit" | "go-live" | "pause";
+        VehicleActionRequest: {
+            action: components["schemas"]["VehicleActionActionEnum"];
+        };
+        VehicleBlock: {
+            /** Format: date */
+            day: string;
+            reason: components["schemas"]["Reason7f1Enum"];
+        };
+        /** @description The coupon and V Coins fields every customer payment start accepts. Both optional. */
+        VehicleBookRequest: {
+            coupon_code?: string;
+            coin_burn_amount?: number;
+            expected_to_pay_paise?: number;
+            /**
+             * Format: date-time
+             * @description Collection time, on the hour or half hour.
+             */
+            starts_at: string;
+            /** @description 24-hour days. */
+            days: number;
+            /** @default PICKUP */
+            mode: components["schemas"]["RentalBookingModeEnum"];
+            /**
+             * @description Needed to pay, so not for a delivery request.
+             * @default false
+             */
+            terms_accepted: boolean;
+            delivery_address?: components["schemas"]["DeliveryAddressRequest"];
+            /** @default  */
+            delivery_note: string;
+        };
+        VehicleBusyTime: {
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+        };
+        VehicleCalendar: {
+            /** Format: date */
+            first_day: string;
+            /**
+             * Format: date
+             * @description Days can be blocked up to this one.
+             */
+            last_day: string;
+            booked_days: string[];
+            blocks: components["schemas"]["VehicleBlock"][];
+        };
+        /**
+         * @description * `block` - block
+         *     * `free` - free
+         * @enum {string}
+         */
+        VehicleCalendarChangeActionEnum: "block" | "free";
+        VehicleCalendarChangeRequest: {
+            action: components["schemas"]["VehicleCalendarChangeActionEnum"];
+            days: string[];
+            /** @default SERVICING */
+            reason: components["schemas"]["Reason7f1Enum"];
+        };
+        VehicleCancelRequest: {
+            /** @default  */
+            reason: string;
+        };
+        /** @description One vehicle in the list. Needs `days` and `fee_percent` in the context. */
+        VehicleCard: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind: components["schemas"]["SelfDriveVehicleKindEnum"];
+            body_type: components["schemas"]["BodyTypeEnum"] | components["schemas"]["BlankEnum"];
+            fuel: components["schemas"]["SelfDriveVehicleFuelEnum"];
+            gearbox: components["schemas"]["SelfDriveVehicleGearboxEnum"];
+            seats: number | null;
+            engine_cc: number | null;
+            readonly cover_url: string;
+            daily_rate_paise: number;
+            /** @description For all the days asked for. */
+            readonly rent_paise: number;
+            /** @description On the rent. */
+            readonly platform_fee_paise: number;
+            deposit_paise: number;
+            /** @description Null: unlimited distance. */
+            km_limit_per_day: number | null;
+            delivery_available: boolean;
+            area: string;
+            city: string;
+            /**
+             * Format: double
+             * @description From the searched point to the vehicle's area. Null without a point.
+             */
+            readonly distance_km: number | null;
+            /**
+             * Format: double
+             * @description Null until somebody has rated it.
+             */
+            readonly rating: number | null;
+            readonly rating_count: number;
+        };
+        /**
+         * @description * `ACCIDENT` - Accident
+         *     * `BREAKDOWN` - Breakdown
+         *     * `TYRE_BATTERY` - Flat tyre or battery
+         *     * `LOST_KEY` - Lost key
+         *     * `NOT_RETURNED` - Not returned
+         * @enum {string}
+         */
+        VehicleCaseKindEnum: "ACCIDENT" | "BREAKDOWN" | "TYRE_BATTERY" | "LOST_KEY" | "NOT_RETURNED";
+        /**
+         * @description * `REPAIRED` - Repaired on the spot
+         *     * `TOWED` - Towed to a garage
+         *     * `REPLACED` - Replacement vehicle given
+         *     * `RETURNED` - Vehicle returned
+         *     * `FALSE_ALARM` - False alarm
+         * @enum {string}
+         */
+        VehicleCaseResolutionEnum: "REPAIRED" | "TOWED" | "REPLACED" | "RETURNED" | "FALSE_ALARM";
+        /**
+         * @description * `OPEN` - New
+         *     * `TAKEN` - Taken
+         *     * `RESOLVED` - Resolved
+         * @enum {string}
+         */
+        VehicleCaseStatusEnum: "OPEN" | "TAKEN" | "RESOLVED";
+        /**
+         * @description * `FUEL` - FUEL
+         *     * `DAMAGE` - DAMAGE
+         *     * `CLEANING` - CLEANING
+         *     * `MISSING_ITEM` - MISSING_ITEM
+         * @enum {string}
+         */
+        VehicleChargeClaimKindEnum: "FUEL" | "DAMAGE" | "CLEANING" | "MISSING_ITEM";
+        VehicleDashboard: {
+            vehicles: number;
+            available: number;
+            reserved: number;
+            on_rent: number;
+            attention: components["schemas"]["VehicleDashboardItem"][];
+            today: components["schemas"]["VehicleDashboardItem"][];
+            week: components["schemas"]["VehicleDashboardDay"][];
+            /** @description This month. */
+            earned_paise: number;
+        };
+        VehicleDashboardDay: {
+            /** Format: date */
+            day: string;
+            /** @description Collections and returns. */
+            count: number;
+        };
+        VehicleDashboardItem: {
+            kind: components["schemas"]["VehicleDashboardItemKindEnum"];
+            /** Format: uuid */
+            booking_id: string | null;
+            /** Format: uuid */
+            vehicle_id: string;
+            vehicle_title: string;
+            /** Format: date-time */
+            at: string | null;
+            days_left: number | null;
+        };
+        /**
+         * @description * `LATE` - LATE
+         *     * `INSPECT` - INSPECT
+         *     * `EXTENSION` - EXTENSION
+         *     * `DELIVERY` - DELIVERY
+         *     * `PAPERS` - PAPERS
+         *     * `COLLECTION` - COLLECTION
+         *     * `RETURN` - RETURN
+         * @enum {string}
+         */
+        VehicleDashboardItemKindEnum: "LATE" | "INSPECT" | "EXTENSION" | "DELIVERY" | "PAPERS" | "COLLECTION" | "RETURN";
+        /**
+         * @description * `approve` - approve
+         *     * `reject` - reject
+         *     * `ask-for-paper` - ask-for-paper
+         * @enum {string}
+         */
+        VehicleDecisionActionEnum: "approve" | "reject" | "ask-for-paper";
+        VehicleDecisionRequest: {
+            action: components["schemas"]["VehicleDecisionActionEnum"];
+            revision: number;
+            /**
+             * @description For reject.
+             * @default
+             */
+            reason: string;
+            /** @description For ask-for-paper. */
+            paper_kinds?: components["schemas"]["SelfDrivePaperKindEnum"][];
+            /**
+             * @description For the partner.
+             * @default
+             */
+            message: string;
+        };
+        /**
+         * @description * `accept` - accept
+         *     * `reject` - reject
+         *     * `collect` - collect
+         * @enum {string}
+         */
+        VehicleDeliveryAnswerActionEnum: "accept" | "reject" | "collect";
+        /** @description The coupon and V Coins fields every customer payment start accepts. Both optional. */
+        VehicleDeliveryAnswerRequest: {
+            coupon_code?: string;
+            coin_burn_amount?: number;
+            expected_to_pay_paise?: number;
+            /**
+             * @description `accept` the price and `collect` it yourself instead both start the payment.
+             *
+             *     * `accept` - accept
+             *     * `reject` - reject
+             *     * `collect` - collect
+             */
+            action: components["schemas"]["VehicleDeliveryAnswerActionEnum"];
+            /** @default  */
+            note: string;
+            /**
+             * @description Needed for `accept` and `collect`.
+             * @default false
+             */
+            terms_accepted: boolean;
+        };
+        /**
+         * @description * `ALREADY_PRESENT` - ALREADY_PRESENT
+         *     * `TOO_HIGH` - TOO_HIGH
+         *     * `INCORRECT` - INCORRECT
+         * @enum {string}
+         */
+        VehicleDisputeReasonEnum: "ALREADY_PRESENT" | "TOO_HIGH" | "INCORRECT";
+        /**
+         * @description * `REQUESTED` - Waiting for the partner
+         *     * `APPROVED` - Waiting for payment
+         *     * `DECLINED` - Declined
+         *     * `EXPIRED` - Expired
+         *     * `PAID` - Paid
+         * @enum {string}
+         */
+        VehicleExtensionStatusEnum: "REQUESTED" | "APPROVED" | "DECLINED" | "EXPIRED" | "PAID";
+        /**
+         * @description * `TRAFFIC` - Traffic fine
+         *     * `TOLL` - FASTag toll
+         * @enum {string}
+         */
+        VehicleFineKindEnum: "TRAFFIC" | "TOLL";
+        /**
+         * @description * `WAITING` - Waiting for the customer
+         *     * `DISPUTED` - Disputed
+         *     * `APPROVED` - Approved, not paid
+         *     * `DISMISSED` - Dismissed
+         *     * `PAID` - Paid
+         * @enum {string}
+         */
+        VehicleFineStatusEnum: "WAITING" | "DISPUTED" | "APPROVED" | "DISMISSED" | "PAID";
+        /**
+         * @description * `VEHICLE_PAPERS` - VEHICLE_PAPERS
+         *     * `SPARE_KEY` - SPARE_KEY
+         *     * `HELMETS` - HELMETS
+         *     * `PRIMARY_KEY` - PRIMARY_KEY
+         * @enum {string}
+         */
+        VehicleHandoverItemEnum: "VEHICLE_PAPERS" | "SPARE_KEY" | "HELMETS" | "PRIMARY_KEY";
+        /** @enum {string} */
+        VehicleHandoverStepEnum: "LICENCE" | "CONDITION" | "WAITING" | "DIFFERENT" | "CODE" | "DONE";
+        VehicleHost: {
+            name: string;
+            /** Format: date-time */
+            member_since: string;
+            /** @description Vehicles on sale now. */
+            vehicle_count: number;
+            /** @description Rentals finished, all their vehicles. */
+            rentals_count: number;
+            /** @description The owner's first name only. */
+            owner_name: string;
+        };
+        /** @description Where one of the four papers stands. All four are always listed, missing ones too. */
+        VehiclePaper: {
+            kind: components["schemas"]["SelfDrivePaperKindEnum"];
+            name: string;
+            state: components["schemas"]["State026Enum"];
+            /** Format: uuid */
+            paper_id: string | null;
+            /** Format: date */
+            expires_on: string | null;
+            /** @description What to fix, when rejected. Else empty. */
+            reason: string;
+        };
+        VehiclePaperSubmitRequest: {
+            /**
+             * Format: date
+             * @description Can be added later, before sending for a check.
+             */
+            expires_on?: string | null;
+        };
+        VehiclePaperUploadGrant: {
+            /** Format: uuid */
+            paper_id: string;
+            /** @description PUT the file here. */
+            upload_url: string;
+            upload_token: string;
+            /** Format: date-time */
+            expires_at: string;
+            max_bytes: number;
+        };
+        /** @description The file about to be sent, declared first so that what arrives can be compared with it. */
+        VehiclePaperUploadRequest: {
+            kind: components["schemas"]["SelfDrivePaperKindEnum"];
+            /** @description PDF, JPEG or PNG. */
+            content_type: string;
+            size_bytes: number;
+            sha256: string;
+        };
+        VehiclePhoto: {
+            url: string;
+            angle: components["schemas"]["AngleEnum"];
+        };
+        VehiclePhotoRequest: {
+            url: string;
+            angle: components["schemas"]["AngleEnum"];
+        };
+        VehicleRefund: {
+            /** @description Money going back, without V Coins. */
+            amount_paise: number;
+            /** @description The bank has it. False: on its way. */
+            done: boolean;
+        };
+        /**
+         * @description * `NONE` - NONE
+         *     * `STARTED` - STARTED
+         *     * `CREDITED` - CREDITED
+         *     * `FAILED` - FAILED
+         * @enum {string}
+         */
+        VehicleRefundStateEnum: "NONE" | "STARTED" | "CREDITED" | "FAILED";
+        VehicleRentalEnd: {
+            /**
+             * @description Who cancelled it, or `PAYMENT_TIME` / `REQUEST_ENDED` when nobody did.
+             *
+             *     * `CUSTOMER` - CUSTOMER
+             *     * `PARTNER` - PARTNER
+             *     * `OPERATIONS` - OPERATIONS
+             *     * `PAYMENT_TIME` - PAYMENT_TIME
+             *     * `REQUEST_ENDED` - REQUEST_ENDED
+             */
+            by: components["schemas"]["VehicleRentalEndedByEnum"];
+            reason: string;
+        };
+        /**
+         * @description * `CUSTOMER` - CUSTOMER
+         *     * `PARTNER` - PARTNER
+         *     * `OPERATIONS` - OPERATIONS
+         *     * `PAYMENT_TIME` - PAYMENT_TIME
+         *     * `REQUEST_ENDED` - REQUEST_ENDED
+         * @enum {string}
+         */
+        VehicleRentalEndedByEnum: "CUSTOMER" | "PARTNER" | "OPERATIONS" | "PAYMENT_TIME" | "REQUEST_ENDED";
+        /** @description The platform's rules a rental booked now would follow. */
+        VehicleRentalTerms: {
+            grace_minutes: number;
+            free_cancel_hours: number;
+            late_cancel_refund_percent: number;
+            minimum_age: number;
+        };
+        /**
+         * @description * `ACCIDENT` - ACCIDENT
+         *     * `BREAKDOWN` - BREAKDOWN
+         *     * `TYRE_BATTERY` - TYRE_BATTERY
+         *     * `LOST_KEY` - LOST_KEY
+         * @enum {string}
+         */
+        VehicleReportKindEnum: "ACCIDENT" | "BREAKDOWN" | "TYRE_BATTERY" | "LOST_KEY";
+        VehicleReturn: {
+            step: components["schemas"]["VehicleReturnStepEnum"];
+            /** Format: date-time */
+            return_reported_at: string | null;
+            /** Format: date-time */
+            returned_at: string | null;
+            /** Format: date-time */
+            inspect_by: string | null;
+            /** Format: date-time */
+            reply_by: string | null;
+            deposit_paise: number;
+            charges: components["schemas"]["RentalCharge"][];
+            /** @description What was asked, in all. */
+            claimed_paise: number;
+            /** @description Zero until settled. */
+            deposit_used_paise: number;
+            /** @description Zero until settled. */
+            refund_paise: number;
+            /** @description Above the deposit, still to pay. */
+            balance_paise: number;
+            /** Format: date-time */
+            balance_paid_at: string | null;
+            refund_state: components["schemas"]["VehicleRefundStateEnum"];
+            driven_km: number | null;
+            /** @description Null: unlimited. */
+            km_included: number | null;
+            extra_km: number;
+            /** @description Per kilometre. */
+            extra_km_paise: number;
+            /** @description Worked out from the return time. Added to the charges when they are sent. */
+            late_fee_paise: number;
+            angles: string[];
+            /** @description What was handed over. */
+            items: string[];
+            /** @description The handover record. */
+            before: components["schemas"]["ConditionRecord"] | null;
+            /** @description The return record. */
+            after: components["schemas"]["ConditionRecord"] | null;
+        };
+        /**
+         * @description * `RETURN` - RETURN
+         *     * `INSPECTION` - INSPECTION
+         *     * `REPLY` - REPLY
+         *     * `REVIEW` - REVIEW
+         *     * `BALANCE` - BALANCE
+         *     * `SETTLED` - SETTLED
+         * @enum {string}
+         */
+        VehicleReturnStepEnum: "RETURN" | "INSPECTION" | "REPLY" | "REVIEW" | "BALANCE" | "SETTLED";
+        VehicleRoad: {
+            /** Format: date-time */
+            ends_at: string;
+            late: components["schemas"]["RoadLate"];
+            /**
+             * Format: date-time
+             * @description When the next customer's time starts. Says nothing about who.
+             */
+            next_booking_at: string | null;
+            next_customer_waiting: boolean;
+            can_extend: boolean;
+            /** @description The latest one. */
+            extension: components["schemas"]["RentalExtension"] | null;
+            cases: components["schemas"]["RoadCase"][];
+        };
+        VehicleSearchResult: {
+            /** @description All matches, not only this page. */
+            count: number;
+            results: components["schemas"]["VehicleCard"][];
+        };
+        /**
          * @description * `BIKE` - Bike
          *     * `AUTO` - Auto
          *     * `CAB` - Cab
@@ -27610,6 +33207,51 @@ export interface components {
          * @enum {string}
          */
         VehicleTypeEnum: "BIKE" | "AUTO" | "CAB" | "EV_CAB" | "PREMIUM" | "SUV" | "INNOVA" | "TEMPO";
+        /** @description What a partner types about a vehicle. On an edit, only the fields sent are changed. */
+        VehicleWriteRequest: {
+            /** Format: decimal */
+            pickup_latitude?: string | null;
+            /** Format: decimal */
+            pickup_longitude?: string | null;
+            kind: components["schemas"]["SelfDriveVehicleKindEnum"];
+            make: string;
+            model: string;
+            year: number;
+            registration_number: string;
+            colour: string;
+            fuel: components["schemas"]["SelfDriveVehicleFuelEnum"];
+            gearbox: components["schemas"]["SelfDriveVehicleGearboxEnum"];
+            /**
+             * @description Cars only, and required for one.
+             *
+             *     * `HATCHBACK` - Hatchback
+             *     * `SEDAN` - Sedan
+             *     * `SUV` - SUV
+             *     * `MPV` - MPV
+             */
+            body_type?: components["schemas"]["BodyTypeEnum"] | components["schemas"]["BlankEnum"];
+            seats?: number | null;
+            engine_cc?: number | null;
+            features?: components["schemas"]["FeaturesEnum"][];
+            helmet_count?: number;
+            helmet_sizes?: string;
+            /** @description Up to 8. Replaces every photo; the first one is the cover. */
+            photos?: components["schemas"]["VehiclePhotoRequest"][];
+            description?: string;
+            daily_rate_paise?: number;
+            deposit_paise?: number;
+            /** @description Null: unlimited distance. */
+            km_limit_per_day?: number | null;
+            extra_km_paise?: number;
+            /** @description Left out of a new vehicle: the platform's starting late fee. */
+            late_fee_per_hour_paise?: number;
+            pickup_address_line?: string;
+            pickup_area?: string;
+            pickup_city?: string;
+            pickup_pincode?: string;
+            delivery_available?: boolean;
+            go_live_when_approved?: boolean;
+        };
         /**
          * @description A responding vendor, as much of one as the Customer has paid to see.
          *
@@ -30783,9 +36425,11 @@ export interface operations {
                  *     * `STAGE` - STAGE
                  *     * `ENGAGEMENT_AMENDMENT` - ENGAGEMENT_AMENDMENT
                  *     * `RENTAL_BOOKING` - RENTAL_BOOKING
+                 *     * `RENTAL_BOOKING_COLLECT` - RENTAL_BOOKING_COLLECT
+                 *     * `SHARED_TRIP` - SHARED_TRIP
                  *     * `SELF_PICKUP_RENTAL` - SELF_PICKUP_RENTAL
                  */
-                kind: "CHECKOUT" | "PLAN_QUOTE" | "SCOPE_AMENDMENT" | "CREW_BOOKING_FEE" | "QUOTE_UNLOCK" | "VISIT_PLAN" | "STAGE" | "ENGAGEMENT_AMENDMENT" | "RENTAL_BOOKING" | "SELF_PICKUP_RENTAL";
+                kind: "CHECKOUT" | "PLAN_QUOTE" | "SCOPE_AMENDMENT" | "CREW_BOOKING_FEE" | "QUOTE_UNLOCK" | "VISIT_PLAN" | "STAGE" | "ENGAGEMENT_AMENDMENT" | "RENTAL_BOOKING" | "RENTAL_BOOKING_COLLECT" | "SHARED_TRIP" | "SELF_PICKUP_RENTAL";
                 quantity?: number;
                 reference_id?: string;
                 start_date?: string;
@@ -34205,6 +39849,814 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RentalBooking"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /**
+                 * @description * `upcoming` - upcoming
+                 *     * `active` - active
+                 *     * `past` - past
+                 *     * `cancelled` - cancelled
+                 */
+                tab?: "upcoming" | "active" | "past" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerVehicleRentalPage"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerVehicleRental"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_after_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAfter"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VehicleCancelRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VehicleCancelRequest"];
+                "multipart/form-data": components["schemas"]["VehicleCancelRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerVehicleRental"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_incident_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentReportRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["IncidentReportRequest"];
+                "multipart/form-data": components["schemas"]["IncidentReportRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleRoad"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_incident_photo_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionPhotoUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConditionPhotoUploadRequest"];
+                "multipart/form-data": components["schemas"]["ConditionPhotoUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionPhotoUploadGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_delivery_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleDeliveryAnswerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VehicleDeliveryAnswerRequest"];
+                "multipart/form-data": components["schemas"]["VehicleDeliveryAnswerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerVehicleRental"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_extension_quote: {
+        parameters: {
+            query: {
+                days: number;
+            };
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionQuote"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_extension_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExtensionRequestRequest"];
+                "multipart/form-data": components["schemas"]["ExtensionRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleRoad"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_extension_pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentAttempt"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_fine_dispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+                fine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FineDisputeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FineDisputeRequest"];
+                "multipart/form-data": components["schemas"]["FineDisputeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAfter"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_fine_pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+                fine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentAttempt"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_fine_photo_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+                fine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionPhotoUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConditionPhotoUploadRequest"];
+                "multipart/form-data": components["schemas"]["ConditionPhotoUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionPhotoUploadGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_handover_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHandover"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_handover_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionAnswerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConditionAnswerRequest"];
+                "multipart/form-data": components["schemas"]["ConditionAnswerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHandover"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_handover_photo_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionPhotoUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConditionPhotoUploadRequest"];
+                "multipart/form-data": components["schemas"]["ConditionPhotoUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionPhotoUploadGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_papers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarriedPaper"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_receipt_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RentalReceipt"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_receipt_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_return_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_return_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_return_charge_reply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+                charge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeReplyRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ChargeReplyRequest"];
+                "multipart/form-data": components["schemas"]["ChargeReplyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_return_balance_pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentAttempt"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_return_photo_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionPhotoUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConditionPhotoUploadRequest"];
+                "multipart/form-data": components["schemas"]["ConditionPhotoUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionPhotoUploadGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RentalReviewRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RentalReviewRequestRequest"];
+                "multipart/form-data": components["schemas"]["RentalReviewRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAfter"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_rentals_vehicles_road_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleRoad"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };
@@ -37733,8 +44185,9 @@ export interface operations {
                  *     * `RENTAL_OWNER` - Rent out items
                  *     * `EMPLOYER` - Hire staff
                  *     * `RIDE_CAPTAIN` - Drive with VSolve Rides
+                 *     * `SHARED_DRIVER` - Share seats in my car
                  */
-                track?: "SERVICES" | "STAY_HOST" | "RENTAL_OWNER" | "EMPLOYER" | "RIDE_CAPTAIN";
+                track?: "SERVICES" | "STAY_HOST" | "RENTAL_OWNER" | "EMPLOYER" | "RIDE_CAPTAIN" | "SHARED_DRIVER";
                 unassigned?: boolean;
             };
             header?: never;
@@ -41012,6 +47465,614 @@ export interface operations {
             };
         };
     };
+    operations_shared_trips_blocked_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedOperationsSharedBlocked"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_blocked_lift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suspension_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsSharedReasonRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsSharedReasonRequest"];
+                "multipart/form-data": components["schemas"]["OpsSharedReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    operations_shared_trips_bookings_unlock_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    operations_shared_trips_car_owners_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSharedCarOwner"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_car_owners_woman_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsSharedWomanCheckRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsSharedWomanCheckRequest"];
+                "multipart/form-data": components["schemas"]["OpsSharedWomanCheckRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSharedCarOwner"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_counts_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSharedCounts"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_disputes_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /** @description One state, or several separated by commas. */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedOperationsSharedDisputes"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_disputes_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dispute_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSharedDispute"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_disputes_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dispute_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsSharedDecideDisputeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsSharedDecideDisputeRequest"];
+                "multipart/form-data": components["schemas"]["OpsSharedDecideDisputeRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    operations_shared_trips_no_shows_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedOperationsSharedNoShows"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_refunds_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedOperationsSharedRefunds"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_refunds_retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refund_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    operations_shared_trips_reports_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /** @description One state, or several separated by commas. */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedOperationsSharedReports"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_reports_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSharedReport"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_reports_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsSharedDecisionNoteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsSharedDecisionNoteRequest"];
+                "multipart/form-data": components["schemas"]["OpsSharedDecisionNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    operations_shared_trips_reports_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsSharedDecideReportRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsSharedDecideReportRequest"];
+                "multipart/form-data": components["schemas"]["OpsSharedDecideReportRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    operations_shared_trips_rides_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                leaving_on?: string;
+                route?: string;
+                /** @description One state, or several separated by commas. */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedOperationsSharedRides"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_rides_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSharedRide"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_rides_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsSharedReasonRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsSharedReasonRequest"];
+                "multipart/form-data": components["schemas"]["OpsSharedReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    operations_shared_trips_routes_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSharedRoute"][];
+                };
+            };
+        };
+    };
+    operations_shared_trips_routes_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsSharedRouteWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsSharedRouteWriteRequest"];
+                "multipart/form-data": components["schemas"]["OpsSharedRouteWriteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSharedRoute"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_routes_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsSharedRouteWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsSharedRouteWriteRequest"];
+                "multipart/form-data": components["schemas"]["OpsSharedRouteWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSharedRoute"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_rules_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSharedRulesPage"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_rules_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsSharedRulesWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsSharedRulesWriteRequest"];
+                "multipart/form-data": components["schemas"]["OpsSharedRulesWriteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSharedRules"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_sos_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /** @description One state, or several separated by commas. */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedOperationsSharedSos"];
+                };
+            };
+        };
+    };
+    operations_shared_trips_sos_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sos_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsSharedSosNoteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsSharedSosNoteRequest"];
+                "multipart/form-data": components["schemas"]["OpsSharedSosNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     operations_unpayable_partners: {
         parameters: {
             query: {
@@ -42473,7 +49534,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RentalAssetPage"];
+                    "application/json": components["schemas"]["OpsRentalAssetPage"];
                 };
             };
         };
@@ -42500,7 +49561,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RentalAsset"];
+                    "application/json": components["schemas"]["OpsRentalAsset"];
                 };
             };
         };
@@ -42539,7 +49600,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsRentalBookingCancelRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsRentalBookingCancelRequest"];
+                "multipart/form-data": components["schemas"]["OpsRentalBookingCancelRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -42547,6 +49614,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RentalBooking"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };
@@ -42720,6 +49795,530 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsRentalPlatformFee"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_queue: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsVehiclePage"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleDecisionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VehicleDecisionRequest"];
+                "multipart/form-data": components["schemas"]["VehicleDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_reported_licence_open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsLicence"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_licence_mismatch_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_cases_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsRoadCase"][];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_case_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseNoteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CaseNoteRequest"];
+                "multipart/form-data": components["schemas"]["CaseNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_case_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseResolveRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CaseResolveRequest"];
+                "multipart/form-data": components["schemas"]["CaseResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_case_take: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_charges_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsVehicleCharge"][];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_charge_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                charge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeDecisionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ChargeDecisionRequest"];
+                "multipart/form-data": components["schemas"]["ChargeDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_fines_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsVehicleFine"][];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_fine_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeDecisionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ChargeDecisionRequest"];
+                "multipart/form-data": components["schemas"]["ChargeDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_reviews_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsReview"][];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_review_visibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewVisibilityRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReviewVisibilityRequest"];
+                "multipart/form-data": components["schemas"]["ReviewVisibilityRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_rules_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSelfDriveRules"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_rules_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelfDriveRulesScheduleRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SelfDriveRulesScheduleRequest"];
+                "multipart/form-data": components["schemas"]["SelfDriveRulesScheduleRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSelfDriveRules"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_rentals_vehicles_rules_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSelfDriveRules"];
                 };
             };
             400: {
@@ -48420,6 +56019,1119 @@ export interface operations {
             };
         };
     };
+    partner_rentals_vehicles_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerVehicle"][];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VehicleWriteRequest"];
+                "multipart/form-data": components["schemas"]["VehicleWriteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerVehicle"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerVehicle"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedVehicleWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedVehicleWriteRequest"];
+                "multipart/form-data": components["schemas"]["PatchedVehicleWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerVehicle"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleActionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VehicleActionRequest"];
+                "multipart/form-data": components["schemas"]["VehicleActionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerVehicle"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_calendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleCalendar"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_calendar_change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleCalendarChangeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VehicleCalendarChangeRequest"];
+                "multipart/form-data": components["schemas"]["VehicleCalendarChangeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleCalendar"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_paper_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehiclePaperUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VehiclePaperUploadRequest"];
+                "multipart/form-data": components["schemas"]["VehiclePaperUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePaperUploadGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_paper_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VehiclePaperSubmitRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VehiclePaperSubmitRequest"];
+                "multipart/form-data": components["schemas"]["VehiclePaperSubmitRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerVehicle"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_paper_expiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: string;
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedVehiclePaperExpiryRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedVehiclePaperExpiryRequest"];
+                "multipart/form-data": components["schemas"]["PatchedVehiclePaperExpiryRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerVehicle"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_bookings_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /**
+                 * @description * `requests` - requests
+                 *     * `upcoming` - upcoming
+                 *     * `active` - active
+                 *     * `returned` - returned
+                 *     * `cancelled` - cancelled
+                 */
+                tab?: "requests" | "upcoming" | "active" | "returned" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerVehicleRentalPage"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_bookings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerVehicleRental"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_after_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerAfter"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_incident_helping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleRoad"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_customer_rating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerRatingRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerRatingRequestRequest"];
+                "multipart/form-data": components["schemas"]["CustomerRatingRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerAfter"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_extension_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+                extension_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionAnswerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExtensionAnswerRequest"];
+                "multipart/form-data": components["schemas"]["ExtensionAnswerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleRoad"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_fine_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FineRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FineRequestRequest"];
+                "multipart/form-data": components["schemas"]["FineRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerAfter"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_fine_photo_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionPhotoUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConditionPhotoUploadRequest"];
+                "multipart/form-data": components["schemas"]["ConditionPhotoUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionPhotoUploadGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_handover_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerHandover"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_handover_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverCodeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["HandoverCodeRequest"];
+                "multipart/form-data": components["schemas"]["HandoverCodeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerHandover"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_handover_condition_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionRecordRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConditionRecordRequestRequest"];
+                "multipart/form-data": components["schemas"]["ConditionRecordRequestRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerHandover"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_handover_licence_open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverLicence"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_handover_licence_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenceCheckRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LicenceCheckRequest"];
+                "multipart/form-data": components["schemas"]["LicenceCheckRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerHandover"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_handover_photo_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerConditionPhotoUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PartnerConditionPhotoUploadRequest"];
+                "multipart/form-data": components["schemas"]["PartnerConditionPhotoUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionPhotoUploadGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_not_returned_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleRoad"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_return_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_return_charges_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnChargesRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReturnChargesRequestRequest"];
+                "multipart/form-data": components["schemas"]["ReturnChargesRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_return_evidence_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionPhotoUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConditionPhotoUploadRequest"];
+                "multipart/form-data": components["schemas"]["ConditionPhotoUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionPhotoUploadGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_return_inspect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnInspectionRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReturnInspectionRequestRequest"];
+                "multipart/form-data": components["schemas"]["ReturnInspectionRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_return_not_returned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_return_photo_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerConditionPhotoUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PartnerConditionPhotoUploadRequest"];
+                "multipart/form-data": components["schemas"]["PartnerConditionPhotoUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionPhotoUploadGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_road_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleRoad"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleDashboard"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_reviews: {
+        parameters: {
+            query?: {
+                vehicle_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerReviews"];
+                };
+            };
+        };
+    };
+    partner_rentals_vehicles_review_reply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewReplyRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReviewReplyRequest"];
+                "multipart/form-data": components["schemas"]["ReviewReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     partner_required_consents_list: {
         parameters: {
             query?: never;
@@ -48665,6 +57377,33 @@ export interface operations {
                 "application/json": components["schemas"]["StartTripRequest"];
                 "application/x-www-form-urlencoded": components["schemas"]["StartTripRequest"];
                 "multipart/form-data": components["schemas"]["StartTripRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainRide"];
+                };
+            };
+        };
+    };
+    partner_rides_round_trip_stage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundTripStageRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RoundTripStageRequest"];
+                "multipart/form-data": components["schemas"]["RoundTripStageRequest"];
             };
         };
         responses: {
@@ -49054,6 +57793,626 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaptainVehicle"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_requests_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_bookings_board: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedBoardRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedBoardRequest"];
+                "multipart/form-data": components["schemas"]["SharedBoardRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_requests_decline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SharedDeclineRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedDeclineRequest"];
+                "multipart/form-data": components["schemas"]["SharedDeclineRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_bookings_drop_off: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_bookings_messages_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedMessageThread"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_bookings_messages_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedMessageCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedMessageCreateRequest"];
+                "multipart/form-data": components["schemas"]["SharedMessageCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedMessage"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_bookings_no_show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_bookings_rate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedRateTripRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedRateTripRequest"];
+                "multipart/form-data": components["schemas"]["SharedRateTripRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_bookings_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedProblemRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedProblemRequest"];
+                "multipart/form-data": components["schemas"]["SharedProblemRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedProblemReceipt"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_car_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedDriverCarWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedDriverCarWriteRequest"];
+                "multipart/form-data": components["schemas"]["SharedDriverCarWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverCar"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_earnings_retrieve: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `today` - today
+                 *     * `week` - week
+                 *     * `month` - month
+                 */
+                period?: "today" | "week" | "month";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverEarnings"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_home_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverHome"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedJourneyPlanRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedJourneyPlanRequest"];
+                "multipart/form-data": components["schemas"]["SharedJourneyPlanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedPlan"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_requests_list: {
+        parameters: {
+            query?: {
+                tab?: "current" | "missed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRequest"][];
+                };
+            };
+        };
+    };
+    partner_shared_trips_rides_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /**
+                 * @description * `upcoming` - upcoming
+                 *     * `past` - past
+                 */
+                tab?: "upcoming" | "past";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDriverSharedRides"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_rides_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedRideWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedRideWriteRequest"];
+                "multipart/form-data": components["schemas"]["SharedRideWriteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_rides_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_rides_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedRideWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedRideWriteRequest"];
+                "multipart/form-data": components["schemas"]["SharedRideWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_rides_arrive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedPositionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedPositionRequest"];
+                "multipart/form-data": components["schemas"]["SharedPositionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_rides_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedCancelRideRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedCancelRideRequest"];
+                "multipart/form-data": components["schemas"]["SharedCancelRideRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_rides_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_rides_leave_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedLeaveStopRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedLeaveStopRequest"];
+                "multipart/form-data": components["schemas"]["SharedLeaveStopRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_rides_position: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedPositionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedPositionRequest"];
+                "multipart/form-data": components["schemas"]["SharedPositionRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    partner_shared_trips_rides_set_off: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverRide"];
+                };
+            };
+        };
+    };
+    partner_shared_trips_rides_sos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SharedSosPlaceRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedSosPlaceRequest"];
+                "multipart/form-data": components["schemas"]["SharedSosPlaceRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedSosRaised"];
                 };
             };
         };
@@ -51555,6 +60914,354 @@ export interface operations {
             };
         };
     };
+    rentals_vehicles_search: {
+        parameters: {
+            query: {
+                /**
+                 * @description * `HATCHBACK` - Hatchback
+                 *     * `SEDAN` - Sedan
+                 *     * `SUV` - SUV
+                 *     * `MPV` - MPV
+                 */
+                body_type?: "HATCHBACK" | "SEDAN" | "SUV" | "MPV";
+                /** @description 24-hour days. The return time is this many days after `starts_at`. */
+                days: number;
+                delivery?: boolean;
+                /**
+                 * @description * `PETROL` - Petrol
+                 *     * `DIESEL` - Diesel
+                 *     * `ELECTRIC` - Electric
+                 *     * `CNG` - CNG
+                 *     * `HYBRID` - Hybrid
+                 */
+                fuel?: "PETROL" | "DIESEL" | "ELECTRIC" | "CNG" | "HYBRID";
+                /**
+                 * @description * `MANUAL` - Manual
+                 *     * `AUTOMATIC` - Automatic
+                 *     * `GEARED` - Geared
+                 *     * `GEARLESS` - Gearless
+                 */
+                gearbox?: "MANUAL" | "AUTOMATIC" | "GEARED" | "GEARLESS";
+                helmet?: boolean;
+                /**
+                 * @description * `CAR` - Car
+                 *     * `BIKE` - Bike
+                 *     * `SCOOTER` - Scooter
+                 */
+                kind?: "CAR" | "BIKE" | "SCOOTER";
+                /** @description Searched point. Send with `lng`: results are listings within 25 km, nearest first, with `distance_km` set. */
+                lat?: number;
+                /** @description Rows to return. Default 24, at most 60. */
+                limit?: number;
+                lng?: number;
+                max_engine_cc?: number;
+                /** @description Paise a day. */
+                max_price?: number;
+                min_engine_cc?: number;
+                /** @description Paise a day. */
+                min_price?: number;
+                /** @description Rows to skip. Default 0. */
+                offset?: number;
+                q?: string;
+                /** @description At least this many. */
+                seats?: number;
+                /**
+                 * @description `nearest` needs `lat` and `lng`. Without them it is the same as `recommended`.
+                 *
+                 *     * `recommended` - recommended
+                 *     * `nearest` - nearest
+                 *     * `price` - price
+                 *     * `rating` - rating
+                 */
+                sort?: "recommended" | "nearest" | "price" | "rating";
+                /** @description Collection time, on the hour or half hour. */
+                starts_at: string;
+                unlimited_km?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSearchResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    rentals_vehicles_retrieve: {
+        parameters: {
+            query: {
+                /** @description 24-hour days. The return time is this many days after `starts_at`. */
+                days: number;
+                /** @description Searched point. Send with `lng`: results are listings within 25 km, nearest first, with `distance_km` set. */
+                lat?: number;
+                lng?: number;
+                /** @description Collection time, on the hour or half hour. */
+                starts_at: string;
+            };
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicVehicle"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    rentals_vehicles_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleBookRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VehicleBookRequest"];
+                "multipart/form-data": components["schemas"]["VehicleBookRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerVehicleRental"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    rentals_vehicles_access_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfDriveAccess"];
+                };
+            };
+        };
+    };
+    rentals_vehicles_licence_retrieve: {
+        parameters: {
+            query?: {
+                days?: number;
+                starts_at?: string;
+                vehicle?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenceStatus"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    rentals_vehicles_licence_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicenceSubmitRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LicenceSubmitRequest"];
+                "multipart/form-data": components["schemas"]["LicenceSubmitRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenceStatus"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    rentals_vehicles_licence_photo_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LicencePhotoUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LicencePhotoUploadRequest"];
+                "multipart/form-data": components["schemas"]["LicencePhotoUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicencePhotoUploadGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     m2_requirement_list: {
         parameters: {
             query?: {
@@ -53952,6 +63659,595 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    shared_trips_alerts_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedRideAlert"][];
+                };
+            };
+        };
+    };
+    shared_trips_alerts_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedRideAlertRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedRideAlertRequest"];
+                "multipart/form-data": components["schemas"]["SharedRideAlertRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedRideAlert"];
+                };
+            };
+        };
+    };
+    shared_trips_alerts_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    shared_trips_bookings_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /**
+                 * @description * `upcoming` - upcoming
+                 *     * `past` - past
+                 */
+                tab?: "upcoming" | "past";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSharedBookings"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedReserveRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedReserveRequest"];
+                "multipart/form-data": components["schemas"]["SharedReserveRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedBooking"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedBooking"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_accept_change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedBooking"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_cancel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedCancelSeatsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedCancelSeatsRequest"];
+                "multipart/form-data": components["schemas"]["SharedCancelSeatsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedBooking"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_cancel_preview: {
+        parameters: {
+            query: {
+                seats: number;
+            };
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedCancelPreview"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_dispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedProblemRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedProblemRequest"];
+                "multipart/form-data": components["schemas"]["SharedProblemRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedProblemReceipt"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_messages_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedMessageThread"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_messages_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedMessageCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedMessageCreateRequest"];
+                "multipart/form-data": components["schemas"]["SharedMessageCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedMessage"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_pay: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaymentFundingRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentFundingRequestRequest"];
+                "multipart/form-data": components["schemas"]["PaymentFundingRequestRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentAttempt"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_rate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedRateTripRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedRateTripRequest"];
+                "multipart/form-data": components["schemas"]["SharedRateTripRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedBooking"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedProblemRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedProblemRequest"];
+                "multipart/form-data": components["schemas"]["SharedProblemRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedProblemReceipt"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_sos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SharedSosPlaceRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedSosPlaceRequest"];
+                "multipart/form-data": components["schemas"]["SharedSosPlaceRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedSosRaised"];
+                };
+            };
+        };
+    };
+    shared_trips_bookings_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedBooking"];
+                };
+            };
+        };
+    };
+    shared_trips_home_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedHome"];
+                };
+            };
+        };
+    };
+    shared_trips_rides_retrieve: {
+        parameters: {
+            query?: {
+                from_stop?: string;
+                to_stop?: string;
+            };
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedRideView"];
+                };
+            };
+        };
+    };
+    shared_trips_rides_driver_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ride_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedDriverProfile"];
+                };
+            };
+        };
+    };
+    shared_trips_saved_routes_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedSavedRoute"][];
+                };
+            };
+        };
+    };
+    shared_trips_saved_routes_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedSavedRouteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SharedSavedRouteRequest"];
+                "multipart/form-data": components["schemas"]["SharedSavedRouteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedSavedRoute"];
+                };
+            };
+        };
+    };
+    shared_trips_saved_routes_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    shared_trips_search: {
+        parameters: {
+            query: {
+                date: string;
+                from_latitude: string;
+                from_longitude: string;
+                instant?: boolean;
+                large_bags?: boolean;
+                pets?: boolean;
+                seats?: number;
+                /**
+                 * @description * `earliest` - earliest
+                 *     * `price` - price
+                 *     * `rating` - rating
+                 *     * `nearest` - nearest
+                 */
+                sort?: "earliest" | "price" | "rating" | "nearest";
+                to_latitude: string;
+                to_longitude: string;
+                women_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedRideSearchResult"];
                 };
             };
         };

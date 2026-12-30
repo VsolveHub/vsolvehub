@@ -1,10 +1,13 @@
 // Ported from frontend/apps/partner/features/application/view/document-upload.tsx
+import { photoTypeOf } from "@vsolve/mobile-core";
 import { ErrorState, Sheet, Text, useT } from "@vsolve/mobile-ui";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { CloudUpload } from "lucide-react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
+
+import { GALLERY_AS_JPEG } from "@/lib/gallery-photo";
 
 import { isRetryableUploadFailure, rejectFile, type UploadProgress } from "../model/upload";
 import {
@@ -32,6 +35,10 @@ export interface DocumentUploadProps {
   disabled?: boolean;
   /** Called once the server has accepted the file, so a step can leave its "replacing" state. */
   onSuccess?: () => void;
+  /** In place of the dashed box. */
+  trigger?: (state: { open: () => void; blocked: boolean }) => ReactNode;
+  /** Hold the chosen file: called with what sends it, for a page with its own Submit button. */
+  onPicked?: (send: () => void) => void;
 }
 
 export function DocumentUpload({
@@ -41,6 +48,8 @@ export function DocumentUpload({
   replacing = false,
   disabled = false,
   onSuccess,
+  trigger,
+  onPicked,
 }: DocumentUploadProps) {
   const t = useT();
   const upload = useUploadDocument();
@@ -89,7 +98,8 @@ export function DocumentUpload({
     setRejection(null);
     setPermissionDenied(false);
     setPendingFile(file);
-    void send(file);
+    if (onPicked) onPicked(() => void send(file));
+    else void send(file);
   }
 
   async function takePhoto() {
@@ -111,7 +121,7 @@ export function DocumentUpload({
       uri: asset.uri,
       name: asset.fileName ?? `photo-${Date.now()}.jpg`,
       size: asset.fileSize ?? 0,
-      mimeType: asset.mimeType ?? "image/jpeg",
+      mimeType: (await photoTypeOf(asset.uri)) ?? asset.mimeType ?? "image/jpeg",
     });
   }
 
@@ -122,7 +132,7 @@ export function DocumentUpload({
       setPermissionDenied(true);
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85 });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85, ...GALLERY_AS_JPEG });
     if (result.canceled) return;
     const asset = result.assets[0];
     if (!asset) return;
@@ -130,7 +140,7 @@ export function DocumentUpload({
       uri: asset.uri,
       name: asset.fileName ?? `photo-${Date.now()}.jpg`,
       size: asset.fileSize ?? 0,
-      mimeType: asset.mimeType ?? "image/jpeg",
+      mimeType: (await photoTypeOf(asset.uri)) ?? asset.mimeType ?? "image/jpeg",
     });
   }
 
@@ -154,7 +164,7 @@ export function DocumentUpload({
   return (
     <View style={styles.container}>
       {/* Dashed Upload Dropzone Box matching Mockup */}
-      <Pressable cssInterop={false}
+      {trigger ? trigger({ open: () => setChooserOpen(true), blocked }) : <Pressable cssInterop={false}
         accessibilityRole="button"
         accessibilityLabel={replacing ? "Replace file" : "Choose a file"}
         accessibilityState={{ disabled: blocked }}
@@ -178,7 +188,7 @@ export function DocumentUpload({
         <Text style={styles.dropzoneSubtext}>
           {isSelfie ? t("apply.upload.supportHintImage", { size: "20 MB" }) : "JPG, PNG or PDF · max 20 MB"}
         </Text>
-      </Pressable>
+      </Pressable>}
 
       {/* File Chooser Sheet */}
       <Sheet open={chooserOpen} onOpenChange={setChooserOpen} title={`Upload ${label}`}>

@@ -1,8 +1,10 @@
-import { Button, COLOR_TOKENS, Dialog, Text, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Dialog, FluidTextInput, MAX_FONT_SCALE, Text, useT } from "@vsolve/mobile-ui";
 import * as ImagePicker from "expo-image-picker";
 import { Camera, X } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, View } from "react-native";
+
+import { GALLERY_AS_JPEG } from "@/lib/gallery-photo";
 
 import { uploadPartnerDisputePhoto } from "../queries";
 
@@ -62,7 +64,7 @@ export function HandoverPinDialog({
 
         <View className="gap-1.5 items-center my-1">
           <Text className="text-xs font-bold text-navy-900">{t("screens.customer4DigitHandoverPin")}</Text>
-          <TextInput
+          <FluidTextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={pin}
             onChangeText={(v) => {
@@ -199,6 +201,7 @@ export function DisputeDialog({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
       quality: 0.8,
+      ...GALLERY_AS_JPEG,
     });
     if (result.canceled) return;
 
@@ -263,7 +266,7 @@ export function DisputeDialog({
       <ScrollView className="max-h-[75vh]" contentContainerClassName="gap-3 py-2" showsVerticalScrollIndicator={false}>
         <View className="gap-1">
           <Text className="text-xs font-bold text-navy-900">{t("screens.reasonForDispute")}</Text>
-          <TextInput
+          <FluidTextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={reason}
             onChangeText={setReason}
@@ -278,7 +281,7 @@ export function DisputeDialog({
         <View className="gap-1">
           <Text className="text-xs font-bold text-navy-900">
             {t("screens.deductionAmountMax", { maxRupees })}</Text>
-          <TextInput
+          <FluidTextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={consumeRupees}
             onChangeText={setConsumeRupees}
@@ -406,7 +409,7 @@ export function PartnerCancelDialog({
 
         <View className="gap-1">
           <Text className="text-xs font-bold text-navy-900">{t("screens.cancellationReason")}</Text>
-          <TextInput
+          <FluidTextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={reason}
             onChangeText={(text) => {

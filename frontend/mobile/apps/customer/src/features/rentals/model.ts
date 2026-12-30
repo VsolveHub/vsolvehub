@@ -94,12 +94,15 @@ export interface RentalBooking {
   amount_due_paise: number;
   price_lines: Schemas["PriceLine"][];
   payment_summary: Schemas["PaymentSummary"] | null;
+  /** Set on a self-drive rental, which has its own page. */
+  vehicle?: Schemas["RentalVehicleTimes"] | null;
   created_at?: string;
 }
 
+/** Until the handover, and while a delivery request waits for the owner's price. */
 export function canCancelRentalBooking(status?: string): boolean {
   const value = (status ?? "").toUpperCase();
-  return value === "PENDING_PAYMENT" || value === "CONFIRMED";
+  return value === "AWAITING_TRANSPORT_QUOTE" || value === "PENDING_PAYMENT" || value === "CONFIRMED";
 }
 
 export interface RentalFilterParams {
@@ -142,6 +145,8 @@ export function getRentalStatusBadge(status?: string): {
   tone: "success" | "warning" | "neutral" | "brand" | "danger";
 } {
   switch ((status ?? "").toUpperCase()) {
+    case "AWAITING_TRANSPORT_QUOTE":
+      return { label: "Delivery requested", tone: "warning" };
     case "PENDING_PAYMENT":
     case "REQUESTED":
       return { label: "Requested / Pending", tone: "warning" };

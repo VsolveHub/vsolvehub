@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, type Schemas } from "@vsolve/api-client";
 import { describeError, queryKeys } from "@vsolve/query";
-import { Badge, Button, ErrorState, Textarea } from "@vsolve/ui";
+import { Badge, Button, ErrorState, Field, Input, Textarea } from "@vsolve/ui";
 import { AlertCircle, Check, Eye, EyeOff, X } from "lucide-react";
 import { useState } from "react";
 
@@ -23,6 +23,8 @@ const KIND_LABELS: Record<Schemas["PartnerDocumentKindEnum"], string> = {
   DRIVING_LICENCE: "Driving licence",
   VEHICLE_RC: "Vehicle registration (RC)",
   VEHICLE_INSURANCE: "Vehicle insurance",
+  COMMERCIAL_PERMIT: "Commercial permit",
+  CAR_PHOTO: "Car photo",
   OTHER: "Document",
 };
 
@@ -38,12 +40,15 @@ export interface DocumentRevealProps {
   document: Document;
   applicationId: string;
   canReview: boolean;
+  /** The server refuses to approve this paper without the last valid day printed on it. */
+  needsLastDay?: boolean;
 }
 
 export function DocumentReveal({
   document,
   applicationId,
   canReview,
+  needsLastDay = false,
 }: DocumentRevealProps) {
   const queryClient = useQueryClient();
   const reveal = useRevealDocument();
@@ -52,6 +57,10 @@ export function DocumentReveal({
   const [reviewUrl, setReviewUrl] = useState<string | null>(null);
   const [isRejecting, setIsRejecting] = useState(false);
   const [reason, setReason] = useState("");
+  const [lastDay, setLastDay] = useState("");
+  // Today in India, as YYYY-MM-DD: a paper that ran out yesterday can't be approved.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const missingLastDay = needsLastDay && (!lastDay || lastDay < today);
   const [reviewError, setReviewError] = useState<string | null>(null);
 
   const isPdf = document.content_type === "application/pdf";
@@ -86,12 +95,13 @@ export function DocumentReveal({
         applicationId,
         documentId: document.id,
         decision: "APPROVED",
+        ...(needsLastDay ? { expiresOn: lastDay } : {}),
       });
       setIsRejecting(false);
       setReviewUrl(null);
       reveal.reset();
-    } catch {
-      setReviewError("Could not approve this document. Please try again.");
+    } catch (error) {
+      setReviewError(describeError(error, "mutation").message);
     }
   }
 
@@ -328,6 +338,17 @@ export function DocumentReveal({
             </div>
           ) : (
             isPendingReview ? (
+              <div className="flex flex-col gap-3">
+              {needsLastDay ? (
+                <Field
+                  label="Valid until"
+                  required
+                  description="The last valid day printed on the document."
+                  error={lastDay && lastDay < today ? "This document has already expired. Reject it and ask for a new one." : undefined}
+                >
+                  <Input type="date" min={today} value={lastDay} onChange={(e) => setLastDay(e.target.value)} />
+                </Field>
+              ) : null}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-text-muted">
                   Action required on this document:
@@ -338,6 +359,7 @@ export function DocumentReveal({
                     variant="primary"
                     size="sm"
                     onClick={() => void handleApprove()}
+                    disabled={missingLastDay}
                     loading={review.isPending}
                     loadingLabel="Approving…"
                     className="flex items-center gap-1.5 font-bold"
@@ -360,6 +382,7 @@ export function DocumentReveal({
                     <span>Reject Document</span>
                   </Button>
                 </div>
+              </div>
               </div>
             ) : (
               <div className="flex items-center justify-between gap-2 text-xs">

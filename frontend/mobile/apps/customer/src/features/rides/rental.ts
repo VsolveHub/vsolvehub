@@ -38,7 +38,7 @@ export function rentalExtraText(quote: RentalQuote): string | null {
   return `After ${hours} h / ${km} km: ${formatMoney(perKm)}/km, ${formatMoney(perMinute)}/min`;
 }
 
-function duration(minutes: number): string {
+export function durationText(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (hours === 0) return `${rest} m`;
@@ -52,5 +52,5 @@ export function rentalUsageText(usage: {
   used_minutes: number;
   used_km: number;
 }): string {
-  return `${duration(usage.used_minutes)} of ${usage.hours} h · ${usage.used_km} of ${usage.included_km} km`;
+  return `${durationText(usage.used_minutes)} of ${usage.hours} h · ${usage.used_km} of ${usage.included_km} km`;
 }

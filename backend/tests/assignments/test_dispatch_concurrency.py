@@ -33,7 +33,10 @@ from tests.assignments.test_dispatch_recovery_commands import _dispatch, _operat
 from tests.assignments.test_group_dispatch import _partner_client
 from tests.carts.test_fulfilment_planning import _partner
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = [
+    pytest.mark.django_db(transaction=True),
+    pytest.mark.usefixtures("instant_bookings"),
+]
 
 CUSTOMER = "+919876543210"
 RACERS = 2

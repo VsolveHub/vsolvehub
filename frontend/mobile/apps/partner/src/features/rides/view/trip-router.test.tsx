@@ -13,6 +13,21 @@ jest.mock("./trip-screen", () => ({
     jest.requireActual("react").createElement(jest.requireActual("react-native").Text, null, "ride screen"),
 }));
 
+jest.mock("./outstation-trip-screen", () => ({
+  OutstationTripScreen: () =>
+    jest.requireActual("react").createElement(jest.requireActual("react-native").Text, null, "outstation screen"),
+}));
+
+test("a private outstation trip gets its own pages, and keeps them once it is paid", async () => {
+  mockRide = { id: "o1", kind: "OUTSTATION" };
+  const view = await render(<TripRouter />);
+  expect(view.getByText("outstation screen")).toBeTruthy();
+
+  mockRide = null;
+  await view.rerender(<TripRouter />);
+  expect(view.getByText("outstation screen")).toBeTruthy();
+});
+
 test("a ride gets the ride screen", async () => {
   mockRide = { id: "r1", kind: "RIDE" };
 

@@ -1,26 +1,44 @@
 import { enablePush, kvSet } from "@vsolve/mobile-core";
-import { Button, Text } from "@vsolve/mobile-ui";
+import { ActionBar, AppHeader, Button, PALETTE, Screen, Text, useT } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
-import { MapPin } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Linking, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CircleAlert, Crosshair, LocateFixed, MapPin, MapPinOff, type LucideIcon } from "lucide-react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, AppState, Linking, View } from "react-native";
 
 import { START_FAILED_MESSAGE, goOnDuty } from "../duty";
 import { nextSetupStep, type SetupState } from "../model/duty-setup";
 import { captainStatusKey } from "../queries";
 import { BATTERY_SEEN, DISCLOSURE_SEEN, NOTIFICATIONS_ASKED, readSetup } from "../setup-state";
 import { BatteryHelpSheet } from "./battery-help";
+import { Disk } from "./captain-kit";
+import { Skyline } from "./home-art";
 
-function Step({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
+/** One step: the city with the step's icon, a big title and why (the preview's `.setup`). */
+function Step({ icon, alarm = false, title, body }: { icon: LucideIcon; alarm?: boolean; title: string; body: string }) {
   return (
-    <View className="gap-4">
-      <Text className="text-xl font-bold text-text">{title}</Text>
-      <Text className="text-base text-text">{body}</Text>
-      {children}
+    <View className="gap-4 px-5 pb-6 pt-4">
+      <View className="h-48 items-center justify-center overflow-hidden rounded-3xl border border-line bg-action-surface">
+        <View className="absolute inset-0">
+          <Skyline />
+        </View>
+        <Disk icon={icon} tone={alarm ? "negative" : "warning"} size="xl" />
+      </View>
+      <Text accessibilityRole="header" className="text-2xl font-extrabold tracking-tight text-text">
+        {title}
+      </Text>
+      <Text className="text-base leading-6 text-text-secondary">{body}</Text>
+    </View>
+  );
+}
+
+function Waiting({ label }: { label?: string }) {
+  return (
+    <View className="flex-1 items-center justify-center gap-3 py-16">
+      <ActivityIndicator color={PALETTE.navy[700]} />
+      {label ? <Text className="text-base font-semibold text-text">{label}</Text> : null}
     </View>
   );
 }
@@ -31,8 +49,8 @@ function Step({ title, body, children }: { title: string; body: string; children
  * by itself once nothing is missing. Only a captain going on duty ever sees it.
  */
 export function DutySetupScreen() {
+  const t = useT();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const [setup, setSetup] = useState<SetupState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -104,102 +122,80 @@ export function DutySetupScreen() {
     })();
   }, [step]);
 
-  let content: React.ReactNode;
+  const askLocation = async () => {
+    await Location.requestForegroundPermissionsAsync();
+    await refresh();
+  };
+
+  let content: ReactNode;
+  let actions: ReactNode = null;
   if (step === null) {
-    content = <ActivityIndicator />;
+    content = <Waiting />;
   } else if (step === "disclosure") {
-    content = (
-      <Step
-        title="How VSolve uses your location"
-        body="While you are on duty, VSolve Rides uses your location, even when the app is closed or not in use, to send you nearby ride requests and to show riders where you are. It stops when you go off duty. We never use it when you are off duty."
-      >
-        <View className="items-center py-2">
-          <MapPin size={40} color="#f87000" />
-        </View>
-        <Button size="lg" block onPress={() => void markAndRefresh(DISCLOSURE_SEEN)}>
-          Continue
-        </Button>
-      </Step>
+    content = <Step icon={MapPin} title={t("rides.setup.disclosure.title")} body={t("rides.setup.disclosure.body")} />;
+    actions = (
+      <Button size="lg" block onPress={() => void markAndRefresh(DISCLOSURE_SEEN)}>
+        {t("rides.setup.continue")}
+      </Button>
     );
   } else if (step === "location") {
-    content = (
-      <Step title="Allow location" body={'Choose "While using the app" and keep "Precise" on.'}>
-        <Button
-          size="lg"
-          block
-          onPress={async () => {
-            await Location.requestForegroundPermissionsAsync();
-            await refresh();
-          }}
-        >
-          Allow location
-        </Button>
-      </Step>
+    content = <Step icon={LocateFixed} title={t("rides.setup.allow.title")} body={t("rides.setup.allow.body")} />;
+    actions = (
+      <Button size="lg" block onPress={() => void askLocation()}>
+        {t("rides.setup.allow.action")}
+      </Button>
     );
   } else if (step === "location_denied") {
-    content = (
-      <Step
-        title="Location is off for VSolve"
-        body={'You need location to go on duty. Open Settings → Permissions → Location, and choose "Allow only while using the app" with Precise on.'}
-      >
-        <Button size="lg" block onPress={() => void Linking.openSettings()}>
-          Open settings
-        </Button>
-      </Step>
+    content = <Step icon={MapPinOff} alarm title={t("rides.setup.denied.title")} body={t("rides.setup.denied.body")} />;
+    actions = (
+      <Button size="lg" block onPress={() => void Linking.openSettings()}>
+        {t("rides.setup.openSettings")}
+      </Button>
     );
   } else if (step === "precise") {
-    content = (
-      <Step
-        title="Turn on precise location"
-        body="Ride requests need your exact position: an approximate one can be over a kilometre off, and riders would wait for the wrong captain."
-      >
-        <Button
-          size="lg"
-          block
-          onPress={async () => {
-            await Location.requestForegroundPermissionsAsync();
-            await refresh();
-          }}
-        >
-          Use precise location
+    content = <Step icon={Crosshair} title={t("rides.setup.precise.title")} body={t("rides.setup.precise.body")} />;
+    actions = (
+      <View className="gap-2">
+        <Button size="lg" block onPress={() => void askLocation()}>
+          {t("rides.setup.precise.action")}
         </Button>
-        <Button variant="outline" block onPress={() => void Linking.openSettings()}>
-          Open settings
+        <Button size="lg" variant="outline" block onPress={() => void Linking.openSettings()}>
+          {t("rides.setup.openSettings")}
         </Button>
-      </Step>
+      </View>
     );
   } else if (step === "notifications" || step === "battery") {
     // Android's alert pop-up, or the battery sheet, shows over this.
-    content = <ActivityIndicator />;
-  } else {
-    content = error ? (
-      <Step title="You're not on duty yet" body={error}>
+    content = <Waiting />;
+  } else if (error) {
+    content = <Step icon={CircleAlert} alarm title={t("rides.setup.failed.title")} body={error} />;
+    actions = (
+      <View className="gap-2">
         <Button size="lg" block onPress={() => setError(null)}>
-          Try again
+          {t("common.tryAgain")}
         </Button>
-        <Button variant="ghost" block onPress={() => router.replace("/rides")}>
-          Back
+        <Button size="lg" variant="ghost" block onPress={() => router.replace("/rides")}>
+          {t("rides.setup.back")}
         </Button>
-      </Step>
-    ) : (
-      <View className="items-center gap-3 py-10">
-        <ActivityIndicator />
-        <Text className="text-base text-text">Going on duty…</Text>
       </View>
     );
+  } else {
+    content = <Waiting label={t("rides.home.goingOn")} />;
   }
 
   return (
     <>
-      <ScrollView
-        className="flex-1 bg-canvas"
-        contentContainerStyle={{ padding: 20, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }}
+      <Screen
+        scroll
+        contentClassName="flex-grow"
+        header={<AppHeader title={t("rides.setup.title")} onBack={() => router.replace("/rides")} />}
+        footer={actions ? <ActionBar>{actions}</ActionBar> : undefined}
       >
         {content}
-      </ScrollView>
+      </Screen>
       <BatteryHelpSheet
         open={step === "battery"}
-        doneLabel="Done, go on duty"
+        doneLabel={t("rides.setup.batteryDone")}
         onClose={() => void markAndRefresh(BATTERY_SEEN)}
       />
     </>

@@ -107,7 +107,15 @@ def test_rental_usage_shows_in_trip_and_is_null_after(area: ServiceArea) -> None
 
     with freeze_time(START + timedelta(minutes=90)):
         during = view(client, ride)
-    assert during["rental"] == {"hours": 4, "included_km": 40, "used_minutes": 90, "used_km": 5}
+    card = ride.quote.rate_card
+    assert during["rental"] == {
+        "hours": 4,
+        "included_km": 40,
+        "used_minutes": 90,
+        "used_km": 5,
+        "extra_km_paise": card.per_km_paise,
+        "extra_minute_paise": card.per_minute_paise,
+    }
 
     ride = end(ride, ravi, hours=2)
     assert view(client, ride)["rental"] is None

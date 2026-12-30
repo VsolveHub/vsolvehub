@@ -50,7 +50,7 @@ pytestmark = [
     pytest.mark.django_db(transaction=True),
     # Walks visits booked for tomorrow through en route and arrival; the clock gates on those
     # steps are tested in tests/fulfilment/test_partner_time_gates.py.
-    pytest.mark.usefixtures("partner_gates_open"),
+    pytest.mark.usefixtures("partner_gates_open", "replacement_search_waits"),
 ]
 
 RACERS = 2

@@ -7,6 +7,7 @@ from rest_framework import status
 from apps.identity.models import Role, UserRole
 from apps.rental.models import RentalBooking
 from tests.helpers import force_role_client
+from tests.rental.conftest import role_client
 from tests.rental.test_cancel_booking import _booked, rental_world  # noqa: F401
 
 User = get_user_model()
@@ -52,6 +53,6 @@ def test_ops_booking_list_refuses_unknown_status():
 
 @pytest.mark.django_db
 def test_ops_booking_list_is_operations_only(rental_world):  # noqa: F811
-    client = force_role_client(user=rental_world["customer"], role_code="customer")
+    client = role_client(rental_world["customer"], "customer")
     response = client.get("/api/v1/ops/rentals/bookings")
     assert response.status_code in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN)

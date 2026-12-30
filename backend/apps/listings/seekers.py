@@ -5,9 +5,11 @@ ways ("Jobs for you" for seekers, "Matches" for employers), with in-app notices.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
+from urllib.parse import unquote
 
 from django.db import transaction
 from django.db.models import Q
@@ -190,11 +192,16 @@ def merge_into_profile(
     return MergeResult(added_skills=added, skipped_skills=skipped)
 
 
+def resume_display_name(upload: Any) -> str:
+    """The résumé's name as the person knows it. The phone apps send it percent-encoded."""
+    return re.sub(r"[\x00-\x1f\x7f/\\]", "_", unquote(str(upload.name)))[:180]
+
+
 def set_profile_resume(*, profile: JobSeekerProfile, upload: Any, content_type: str) -> None:
     if profile.resume_file:
         profile.resume_file.delete(save=False)
     profile.resume_file = upload
-    profile.resume_name = str(upload.name)[:180]
+    profile.resume_name = resume_display_name(upload)
     profile.resume_content_type = content_type
     profile.save(update_fields=("resume_file", "resume_name", "resume_content_type", "updated_at"))
 

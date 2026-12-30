@@ -4,7 +4,7 @@ import { SESSION_STATE, queryKeys } from "@vsolve/query/native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import { getApiClient } from "@vsolve/mobile-core";
+import { getApiClient, pickedImagePart } from "@vsolve/mobile-core";
 
 /**
  * The Partner application's server reads and writes.
@@ -211,19 +211,17 @@ export function useUploadEmployerLogo() {
   const applyResult = useApplyResult();
 
   return useMutation({
-    mutationFn: (file: LocalLogoFile) =>
-      request(() =>
+    mutationFn: async (file: LocalLogoFile) => {
+      const form = new FormData();
+      form.append("file", await pickedImagePart(file.uri));
+      return request(() =>
         getApiClient().POST("/api/v1/partner/application/employer/logo/", {
-          // The generated type calls a binary field a string; the serializer sends the file.
-          body: { file: file as unknown as string },
-          bodySerializer() {
-            const form = new FormData();
-            // React Native's FormData takes the picked file as { uri, name, type }.
-            form.append("file", file as unknown as Blob, file.name);
-            return form;
-          },
+          // The generated type calls a binary field a string; the serializer sends the form.
+          body: { file: file.uri },
+          bodySerializer: () => form,
         }),
-      ),
+      );
+    },
     onSuccess: applyResult,
     retry: false,
   });

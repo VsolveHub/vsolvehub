@@ -102,8 +102,22 @@ def _scrub_assistant_chats(user: User) -> None:
     AssistantSession.objects.filter(customer=user).update(state={})
 
 
+def _scrub_driving_licences(user: User) -> None:
+    from apps.rental.vehicles.licences import erase_customer_licences  # noqa: PLC0415
+
+    erase_customer_licences(user)
+
+
+def _scrub_shared_trips(user: User) -> None:
+    from apps.shared_trips.erasure import erase_rider  # noqa: PLC0415
+
+    erase_rider(user)
+
+
 def scrub_customer_records(*, user: User, now: datetime) -> None:
     _scrub_job_applications(user=user, now=now)
     _scrub_rides(user)
     _scrub_stays(user=user, now=now)
     _scrub_assistant_chats(user)
+    _scrub_driving_licences(user)
+    _scrub_shared_trips(user)

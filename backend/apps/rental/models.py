@@ -153,6 +153,9 @@ class AssetReservation(models.Model):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.TENTATIVE)
     start_date = models.DateField()
     end_date = models.DateField()
+    #: Self-drive vehicles only: the exact times. A tool is held by the day and leaves them empty.
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -626,3 +629,23 @@ class RentalAssetMedia(models.Model):
     @property
     def sort_order(self) -> int:
         return self.display_order
+
+
+# Self-drive tables live beside the rest of the vehicle code; Django finds models from here.
+from apps.rental.vehicles.models import (  # noqa: E402, F401
+    ConditionPhoto,
+    ConditionRecord,
+    DrivingLicence,
+    LicencePhoto,
+    RentalCharge,
+    RentalExtension,
+    RentalFine,
+    RentalIncident,
+    RentalIncidentEntry,
+    RentalReview,
+    RentalVehicle,
+    SelfDriveRulesVersion,
+    VehicleBlock,
+    VehicleBooking,
+    VehiclePaper,
+)

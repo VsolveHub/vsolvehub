@@ -4,16 +4,33 @@
  */
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
+import { Platform } from "react-native";
 
 import { saveClockOffset } from "@/features/location/clock";
 import { attachLocationConsumer, detachLocationConsumer } from "@/features/location/tracking";
 
+import { foregroundPingsRunning, startForegroundPings, stopForegroundPings } from "./foreground-pings";
 import { stopLocationTask } from "./location-task";
 
 // The location switch helpers are shared with Services; the Rides screens keep importing them here.
 export { locationSwitchOn, turnOnLocation } from "@/features/location/device";
 
 export const START_FAILED_MESSAGE = "Couldn't start location. Try again.";
+
+/**
+ * Only Android runs the location service. Elsewhere Rides opens only in the development preview
+ * (`RIDES_ALL_PLATFORMS`), and duty sends the location while the app is open (`foreground-pings`).
+ */
+function hasLocationService(): boolean {
+  return Platform.OS === "android";
+}
+
+/** Start sending the location: "unchanged" when it already was. */
+async function startSending(): Promise<"started" | "reconfigured" | "unchanged"> {
+  if (!hasLocationService()) return startForegroundPings();
+  // The shared location service, at Rides' 5-second settings (`location-task.ts`).
+  return attachLocationConsumer("rides");
+}
 
 async function serverStop(): Promise<void> {
   try {
@@ -33,8 +50,7 @@ export async function goOnDuty(): Promise<void> {
   const status = await request(() => getApiClient().POST("/api/v1/partner/rides/duty/start/"));
   await saveClockOffset(status.server_now);
   try {
-    // The shared location service, at Rides' 5-second settings (`location-task.ts`).
-    await attachLocationConsumer("rides");
+    await startSending();
   } catch {
     await serverStop();
     throw new Error(START_FAILED_MESSAGE);
@@ -43,6 +59,7 @@ export async function goOnDuty(): Promise<void> {
 
 /** Stop the phone first, then the server; if the server call fails, its no-ping rule finishes it. */
 export async function goOffDuty(): Promise<void> {
+  stopForegroundPings();
   await stopLocationTask();
   await request(() => getApiClient().POST("/api/v1/partner/rides/duty/stop/"));
 }
@@ -60,11 +77,16 @@ export async function reconcileDuty(serverOnDuty: boolean): Promise<ReconcileRes
   if (serverOnDuty) {
     try {
       // Restarts only when the service is off or not at Rides' settings; otherwise in sync.
-      return (await attachLocationConsumer("rides")) === "unchanged" ? "in_sync" : "restarted";
+      return (await startSending()) === "unchanged" ? "in_sync" : "restarted";
     } catch {
       await serverStop();
       return "stopped";
     }
+  }
+  if (!hasLocationService()) {
+    const wasSending = foregroundPingsRunning();
+    stopForegroundPings();
+    return wasSending ? "stopped" : "in_sync";
   }
   try {
     return (await detachLocationConsumer("rides")) ? "stopped" : "in_sync";

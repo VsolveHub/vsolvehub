@@ -1,21 +1,29 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isApiRequestError } from "@vsolve/api-client";
 import { useAuthStore } from "@vsolve/mobile-core";
-import { Button, Text, formatMoney } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, PALETTE, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
+import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { ChevronDown, ChevronUp, Clock, Info, Package, Pencil, UserRound } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { MainButton } from "@/features/pickup-drop";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 
+import { placeParts } from "../place-parts";
+import { ART_RATIO, VEHICLE_ART } from "../art";
+import { goBackOr } from "../go-back";
 import { whenLabel } from "../later";
+import { LineClamp } from "../line-clamp";
 import mapStyle from "../map-style.json";
+import { GuidelinesSheet } from "../parcel/GuidelinesSheet";
 import { limitsText } from "../parcel/model";
 import { decodePolyline } from "../polyline";
-import { bookRide, findOpenRide, useFareQuotes, type QuoteTrip, type RideKind } from "../queries";
+import { bookRide, findOpenRide, useAvailability, useFareQuotes, type QuoteTrip, type RideKind } from "../queries";
 import { outstationRowText } from "../outstation";
 import { rentalExtraText } from "../rental";
 import { pickupTripFrom, tripFrom, type TripParams } from "../trip-params";
@@ -25,7 +33,12 @@ import { DragSheet, SHEET_COLLAPSED } from "./DragSheet";
 import { DrawnRoute } from "./DrawnRoute";
 import { QuoteSkeleton } from "./QuoteSkeleton";
 
-const ROUTE_BLUE = "#2563EB";
+// The preview's ink route on a white road edge, a green pickup and an orange drop.
+const ROUTE_INK = PALETTE.navy[800];
+const ROUTE_EDGE = PALETTE.warm[0];
+
+/** The preview shows three vehicles, then "Show N more vehicles". */
+const FIRST_VEHICLES = 3;
 
 /**
  * Ask for prices again this long after they arrived. The server keeps a quote 5 minutes, so this
@@ -43,10 +56,16 @@ function km(metres: number): string {
   return `${(metres / 1000).toFixed(1)} km`;
 }
 
+/** "Forum Mall, Koramangala" -> "Forum Mall", for the route line at the top of the sheet. */
+function placeName(label: string | undefined): string {
+  return placeParts(label ?? "").name;
+}
+
 /**
- * The prices for a trip, one per vehicle. For a ride the rider picks a vehicle and books it here.
- * For Pick up & Drop (`kind="PARCEL"`) each card shows the vehicle's limits and tapping one opens
- * Review, where the booking is made: there is no Book button on this screen (§5.2, item 3).
+ * The prices for a trip, one per vehicle, in the preview's look (docs/rides-v3/DECISIONS.md).
+ * For a ride the rider picks a vehicle and books it here. For Pick up & Drop (`kind="PARCEL"`)
+ * each card shows the vehicle's limits and tapping one opens Review, where the booking is made:
+ * there is no Book button on this screen (§5.2, item 3).
  */
 export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   const parcel = kind === "PARCEL";
@@ -74,9 +93,21 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   );
   const signedIn = useAuthStore((state) => state.status) === "signedIn";
   const [loginOpen, setLoginOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [booked, setBooked] = useState(false);
 
   const pickupAt = parcel ? undefined : params.pickupAt;
+  // Back to the search. Opened by its address, with no search before it, it opens one with this
+  // pickup, on this kind of trip.
+  const changeRoute = () =>
+    goBackOr(router, {
+      pathname: parcel ? "/rides/parcel" : "/rides",
+      params: {
+        ...(pickupLat && pickupLng && pickupLabel ? { pickupLat, pickupLng, pickupLabel } : {}),
+        ...(rental ? { tab: "RENTAL" } : outstation ? { tab: "OUTSTATION" } : {}),
+        ...(pickupAt ? { pickupAt } : {}),
+      },
+    } as never);
   const quotes = useFareQuotes(trip, signedIn && !booked, rental ? "RENTAL" : outstation ? "OUTSTATION" : kind, {
     pickupAt,
     rentalHours: rentalHours as 2 | 4 | 8 | undefined,
@@ -87,6 +118,16 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   const [selectedType, setSelectedType] = useState<VehicleType | null>((params.vehicle as VehicleType | undefined) ?? null);
   const selected = list.find((q) => q.vehicle_type === selectedType) ?? list[0] ?? null;
   const route = useMemo(() => (selected ? decodePolyline(selected.route_polyline) : []), [selected]);
+  // Three vehicles first; all of them when the rider asks, or when the chosen one is further down.
+  const [showAll, setShowAll] = useState(false);
+  const selectedIndex = selected ? list.indexOf(selected) : -1;
+  const allShown = parcel || showAll || selectedIndex >= FIRST_VEHICLES || list.length <= FIRST_VEHICLES;
+  const shown = allShown ? list : list.slice(0, FIRST_VEHICLES);
+
+  const pickup = trip && { latitude: Number(trip.pickup.latitude), longitude: Number(trip.pickup.longitude) };
+  const drop = trip?.drop ? { latitude: Number(trip.drop.latitude), longitude: Number(trip.drop.longitude) } : null;
+  // The package guidelines are the server's for this pickup (Pick up & Drop only).
+  const availability = useAvailability(parcel ? pickup : null);
 
   const book = useMutation({
     mutationFn: (quoteId: string) => bookRide(quoteId),
@@ -109,8 +150,6 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   });
 
   const mapRef = useRef<MapView>(null);
-  const pickup = trip && { latitude: Number(trip.pickup.latitude), longitude: Number(trip.pickup.longitude) };
-  const drop = trip?.drop ? { latitude: Number(trip.drop.latitude), longitude: Number(trip.drop.longitude) } : null;
 
   // Frame the pickup and drop as soon as the map is ready, and the whole route once it arrives.
   // Only then: any other re-render must leave the rider's own zoom and pan alone.
@@ -146,41 +185,61 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
     return () => clearTimeout(timer);
   }, [hasPrices, answeredAt, refetch]);
 
-  const footer =
-    trip && signedIn && !quotes.isPending && !quotes.isError ? (
-      <>
-        {rental && selected ? (
-          <View className="items-center">
-            <Text className="text-center text-xs font-semibold text-slate-700">{rentalExtraText(selected)}</Text>
-            <Text className="text-center text-xs text-slate-500">Stop as many times as you like.</Text>
-          </View>
-        ) : null}
-        {outstation ? (
-          <View className="items-center">
-            <Text className="text-center text-xs text-slate-500">
-              Fixed price. Driver allowance included. Tolls, parking and permit paid by you on the way.
-            </Text>
-            {selected?.min_km_per_day != null ? (
-              // The card's own daily minimum (Taxi brief §5), sent with each round-trip quote.
-              <Text className="text-center text-xs text-slate-500">At least {selected.min_km_per_day} km a day.</Text>
-            ) : null}
-          </View>
-        ) : null}
-        {!parcel && !rental && !outstation ? (
-          <Text className="text-center text-xs text-slate-500">Tolls, parking and airport entry are paid by you.</Text>
-        ) : null}
-        {book.isError ? (
-          <Text accessibilityRole="alert" className="mt-1 text-center text-sm text-red-600">
-            {bookingErrorText(book.error)}
+  const vehicleNames = list.map((quote) => VEHICLES[quote.vehicle_type].name);
+
+  const footer = !trip ? null : !signedIn ? (
+    <MainButton onPress={() => setLoginOpen(true)}>
+      Log in to continue
+    </MainButton>
+  ) : !quotes.isPending && !quotes.isError ? (
+    <View className="gap-1">
+      {rental && selected ? (
+        <View className="items-center">
+          <Text className="text-center text-xs font-semibold text-text-secondary">{rentalExtraText(selected)}</Text>
+          <Text className="text-center text-xs text-text-muted">Stop as many times as you like.</Text>
+        </View>
+      ) : null}
+      {outstation ? (
+        <View className="items-center">
+          <Text className="text-center text-xs text-text-muted">
+            Fixed price. Driver allowance included. Tolls, parking and permit paid by you on the way.
           </Text>
-        ) : null}
-        {selected && !parcel ? (
-          <Button size="lg" block className="mt-1" loading={book.isPending} onPress={() => book.mutate(selected.id)}>
-            {`Book ${VEHICLES[selected.vehicle_type].name} · ${formatMoney(selected.fare_paise)}`}
-          </Button>
-        ) : null}
-      </>
-    ) : null;
+          {selected?.min_km_per_day != null ? (
+            // The card's own daily minimum (Taxi brief §5), sent with each round-trip quote.
+            <Text className="text-center text-xs text-text-muted">At least {selected.min_km_per_day} km a day.</Text>
+          ) : null}
+        </View>
+      ) : null}
+      {!parcel && !rental && !outstation ? (
+        <Text className="text-center text-xs text-text-muted">Tolls, parking and airport entry are paid by you.</Text>
+      ) : null}
+      {parcel && vehicleNames.length > 0 ? (
+        <Text className="text-center text-xs text-text-muted">
+          {`Select ${vehicleNames.join(" or ")} to review your parcel.`}
+        </Text>
+      ) : null}
+      {book.isError ? (
+        <Text accessibilityRole="alert" className="text-center text-sm text-danger-text">
+          {bookingErrorText(book.error)}
+        </Text>
+      ) : null}
+      {selected && !parcel ? (
+        <MainButton
+          className="mt-1"
+          loading={book.isPending}
+          onPress={() => book.mutate(selected.id)}
+        >
+          {`Book ${VEHICLES[selected.vehicle_type].name} · ${formatMoney(selected.fare_paise)}`}
+        </MainButton>
+      ) : null}
+    </View>
+  ) : null;
+
+  const when = outstation
+    ? `Leave · ${pickupAt ? whenLabel(new Date(pickupAt)) : "Now"}${returnAt ? ` · Return · ${whenLabel(new Date(returnAt))}` : ""}`
+    : pickupAt
+      ? `Later · ${whenLabel(new Date(pickupAt))}`
+      : null;
 
   return (
     <View className="flex-1 bg-canvas">
@@ -192,100 +251,176 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         customMapStyle={mapStyle}
         initialRegion={pickup ? { ...pickup, latitudeDelta: 0.05, longitudeDelta: 0.05 } : undefined}
       >
-        {pickup && <Marker coordinate={pickup} title="Pickup" pinColor="green" />}
-        {drop && <Marker coordinate={drop} title="Drop" pinColor="red" />}
         {route.length > 1 && (
           <DrawnRoute
             key={`${route.length}:${route[0]?.latitude}:${route[route.length - 1]?.longitude}`}
             coordinates={route}
-            color={ROUTE_BLUE}
+            color={ROUTE_INK}
+            casing={ROUTE_EDGE}
             reduceMotion={reduceMotion}
           />
         )}
+        {pickup && <Marker coordinate={pickup} title="Pickup" pinColor={COLOR_TOKENS.success} />}
+        {drop && <Marker coordinate={drop} title="Drop" pinColor={COLOR_TOKENS.action} />}
       </MapView>
-      {outstation || pickupAt ? (
-        <View className="absolute left-3 top-3 rounded-full bg-surface px-3 py-1.5 shadow">
-          <Text className="text-sm font-semibold text-text">
-            {outstation
-              ? `Leave · ${pickupAt ? whenLabel(new Date(pickupAt)) : "Now"}${
-                  returnAt ? ` · Return · ${whenLabel(new Date(returnAt))}` : ""
-                }`
-              : `Later · ${whenLabel(new Date(pickupAt as string))}`}
-          </Text>
+      {when ? (
+        <View className="absolute left-3 top-3 flex-row items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 shadow-md">
+          <Clock size={14} color={COLOR_TOKENS.action} />
+          <Text className="text-sm font-bold text-text">{when}</Text>
         </View>
       ) : null}
 
       <DragSheet reduceMotion={reduceMotion} bottomInset={insets.bottom} footer={footer}>
+        {trip ? (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change route"
+              onPress={changeRoute}
+              className="min-h-touch flex-row items-center gap-3 pb-2 active:opacity-70"
+            >
+              <View className="flex-1">
+                <LineClamp className="text-base font-bold text-text">
+                  {rental
+                    ? `${placeName(trip.pickup.address)} · ${rentalHours} h`
+                    : `${placeName(trip.pickup.address)} → ${placeName(trip.drop?.address)}`}
+                </LineClamp>
+                <Text className="text-sm text-text-muted">{pickupAt ? whenLabel(new Date(pickupAt)) : "Pickup now"}</Text>
+                {rental && selected?.included_km != null ? (
+                  <View className="mt-1 flex-row items-center gap-1.5 self-start rounded-full bg-action-surface px-2.5 py-1">
+                    <Clock size={13} color={COLOR_TOKENS.action} />
+                    <Text className="text-xs font-bold text-action-strong">
+                      {`Rental · ${selected.included_km} km included`}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Pencil size={18} color={COLOR_TOKENS.textMuted} />
+            </Pressable>
+            <View className="mb-2 h-px bg-line" />
+          </>
+        ) : null}
+
         {trip === null ? (
           <Message text="Trip details are missing. Go back and choose your pickup and drop.">
-            <Button onPress={() => router.back()}>Back</Button>
+            <MainButton onPress={changeRoute}>
+              Back
+            </MainButton>
           </Message>
         ) : !signedIn ? (
-          <Message text="Log in to see prices for this trip.">
-            <Button onPress={() => setLoginOpen(true)}>Log in</Button>
-          </Message>
+          <View className="items-center gap-2 px-2 py-3">
+            <View className="h-14 w-14 items-center justify-center rounded-full bg-info-surface">
+              <UserRound size={26} color={COLOR_TOKENS.textLink} />
+            </View>
+            <Text className="text-center text-lg font-extrabold text-text">Log in to see fares</Text>
+            <Text className="text-center text-sm text-text-muted">Keep your route and continue with your mobile number.</Text>
+          </View>
         ) : quotes.isPending ? (
-          <QuoteSkeleton reduceMotion={reduceMotion} />
+          <View className="gap-2">
+            <Text className="text-sm font-bold text-text-muted">Finding prices…</Text>
+            <QuoteSkeleton reduceMotion={reduceMotion} />
+          </View>
         ) : quotes.isError ? (
           <QuoteError
             key={quotes.errorUpdatedAt}
             error={quotes.error}
             busy={quotes.isFetching}
             onRetry={() => void refetch()}
-            onChangePickup={() => router.back()}
+            onChangePickup={changeRoute}
             product={parcel ? "Pick up & Drop" : "Rides"}
           />
         ) : (
           <ScrollView>
-            {list.map((quote) => {
-              const vehicle = VEHICLES[quote.vehicle_type];
-              const Icon = vehicle.icon;
-              const active = quote.id === selected?.id;
-              return (
-                <Pressable
-                  key={quote.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: active }}
-                  onPress={() => {
-                    setSelectedType(quote.vehicle_type);
-                    if (parcel) {
-                      router.push({ pathname: "/rides/parcel/review", params: { ...params, vehicle: quote.vehicle_type } } as never);
-                    }
-                  }}
-                  className={`mb-1.5 flex-row items-center gap-3 rounded-xl border px-3 py-2 ${
-                    active ? "border-blue-600 bg-blue-50" : "border-line bg-surface"
-                  }`}
-                >
-                  <SelectedPop active={active} reduceMotion={reduceMotion}>
-                    <View className="h-9 w-9 items-center justify-center rounded-full bg-slate-100">
-                      <Icon size={26} />
+            <View className="gap-1.5">
+              {shown.map((quote) => {
+                const vehicle = VEHICLES[quote.vehicle_type];
+                const Icon = vehicle.icon;
+                const active = quote.id === selected?.id;
+                return (
+                  <Pressable
+                    key={quote.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                    accessibilityLabel={`${vehicle.name}, ${formatMoney(quote.fare_paise)}`}
+                    onPress={() => {
+                      setSelectedType(quote.vehicle_type);
+                      if (parcel) {
+                        router.push({ pathname: "/rides/parcel/review", params: { ...params, vehicle: quote.vehicle_type } } as never);
+                      }
+                    }}
+                    className={`min-h-touch-lg flex-row items-center gap-3 rounded-2xl border px-3 py-2 ${
+                      active ? "border-action bg-action-surface" : "border-transparent bg-surface"
+                    }`}
+                  >
+                    <SelectedPop active={active} reduceMotion={reduceMotion}>
+                      {/* No Tempo Traveller picture yet (art.ts): it keeps its drawn icon. */}
+                      {quote.vehicle_type === "TEMPO" ? (
+                        <View className="h-12 w-16 items-center justify-center">
+                          <Icon size={34} />
+                        </View>
+                      ) : (
+                        <Image
+                          source={VEHICLE_ART[quote.vehicle_type]}
+                          contentFit="contain"
+                          style={{ width: 64, aspectRatio: ART_RATIO }}
+                        />
+                      )}
+                    </SelectedPop>
+                    <View className="flex-1">
+                      <Text className="text-base font-bold text-text">{vehicle.name}</Text>
+                      {parcel ? <Text className="text-xs font-semibold text-text-secondary">{limitsText(quote)}</Text> : null}
+                      <Text className="text-xs text-text-muted">
+                        {rental
+                          ? `${quote.rental_hours} h · ${quote.included_km} km`
+                          : outstation
+                            ? (outstationRowText(quote) ?? "")
+                            : `${minutes(quote.duration_s)} · ${km(quote.distance_m)}`}
+                      </Text>
                     </View>
-                  </SelectedPop>
-                  <View className="flex-1">
-                    <Text className="text-sm font-semibold text-slate-900">{vehicle.name}</Text>
-                    {parcel ? <Text className="text-xs font-semibold text-slate-700">{limitsText(quote)}</Text> : null}
-                    <Text className="text-xs text-slate-500">
-                      {rental
-                        ? `${quote.rental_hours} h · ${quote.included_km} km`
-                        : outstation
-                          ? (outstationRowText(quote) ?? "")
-                          : `${minutes(quote.duration_s)} · ${km(quote.distance_m)}`}
-                    </Text>
-                  </View>
-                  <Text className="text-base font-bold text-slate-900">{formatMoney(quote.fare_paise)}</Text>
-                </Pressable>
-              );
-            })}
+                    <Text className="text-base font-extrabold text-text">{formatMoney(quote.fare_paise)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {!parcel && list.length > FIRST_VEHICLES && selectedIndex < FIRST_VEHICLES ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowAll((all) => !all)}
+                className="min-h-touch flex-row items-center justify-center gap-1.5 active:opacity-70"
+              >
+                <Text className="text-sm font-bold text-text-link">
+                  {showAll ? "Fewer vehicles" : `Show ${list.length - FIRST_VEHICLES} more vehicles`}
+                </Text>
+                {showAll ? (
+                  <ChevronUp size={16} color={COLOR_TOKENS.textLink} />
+                ) : (
+                  <ChevronDown size={16} color={COLOR_TOKENS.textLink} />
+                )}
+              </Pressable>
+            ) : null}
+
+            {parcel ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setGuideOpen(true)}
+                className="min-h-touch flex-row items-center justify-center gap-1.5 active:opacity-70"
+              >
+                <Package size={16} color={COLOR_TOKENS.textLink} />
+                <Text className="text-sm font-bold text-text-link">Package guidelines</Text>
+              </Pressable>
+            ) : null}
           </ScrollView>
         )}
       </DragSheet>
 
+      {parcel ? <GuidelinesSheet open={guideOpen} onOpenChange={setGuideOpen} availability={availability.data} /> : null}
       <CustomerLoginSheet open={loginOpen} onOpenChange={setLoginOpen} />
     </View>
   );
 }
 
-/** The chosen vehicle's icon gives a small pop when it is picked. */
+/** The chosen vehicle's picture gives a small pop when it is picked. */
 function SelectedPop({
   active,
   reduceMotion,
@@ -295,9 +430,9 @@ function SelectedPop({
   reduceMotion: boolean;
   children: React.ReactNode;
 }) {
-  const [scale] = useState(() => new Animated.Value(active ? 1.15 : 1));
+  const [scale] = useState(() => new Animated.Value(active ? 1.06 : 1));
   useEffect(() => {
-    const to = active ? 1.15 : 1;
+    const to = active ? 1.06 : 1;
     if (reduceMotion) scale.setValue(to);
     else Animated.spring(scale, { toValue: to, friction: 4, useNativeDriver: true }).start();
   }, [active, reduceMotion, scale]);
@@ -313,10 +448,14 @@ function bookingErrorText(error: unknown): string {
   return describeError(error, "mutation").message;
 }
 
+/** The preview's hint box with its one action under it. */
 export function Message({ text, children }: { text: string; children: React.ReactNode }) {
   return (
-    <View className="items-center gap-4 py-6">
-      <Text className="text-center text-sm text-slate-700">{text}</Text>
+    <View className="gap-3 py-3">
+      <View className="flex-row items-start gap-2 rounded-2xl border border-warning-line bg-warning-surface p-3">
+        <Info size={16} color={COLOR_TOKENS.warningText} />
+        <Text className="flex-1 text-sm text-text">{text}</Text>
+      </View>
       {children}
     </View>
   );
@@ -340,6 +479,14 @@ function useCountdown(seconds: number): number {
   return left;
 }
 
+function Action({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <MainButton disabled={disabled} onPress={onPress}>
+      {label}
+    </MainButton>
+  );
+}
+
 export function QuoteError({
   error,
   busy,
@@ -359,35 +506,35 @@ export function QuoteError({
   if (code === "area_not_served") {
     return (
       <Message text={`${product} isn't available here yet.`}>
-        <Button onPress={onChangePickup}>Change pickup</Button>
+        <Action label="Change pickup" onPress={onChangePickup} />
       </Message>
     );
   }
   if (code === "outstation_too_short") {
     return (
       <Message text="For trips under 40 km, use Ride.">
-        <Button onPress={onChangePickup}>Change drop</Button>
+        <Action label="Change drop" onPress={onChangePickup} />
       </Message>
     );
   }
   if (code === "invalid_return_time") {
     return (
       <Message text="Choose a return time after pickup, within 7 days.">
-        <Button onPress={onChangePickup}>Change return</Button>
+        <Action label="Change return" onPress={onChangePickup} />
       </Message>
     );
   }
   if (code === "rental_package_unavailable") {
     return (
       <Message text="This package isn't offered here. Choose another.">
-        <Button onPress={onChangePickup}>Choose another</Button>
+        <Action label="Choose another" onPress={onChangePickup} />
       </Message>
     );
   }
   if (code === "invalid_pickup_time") {
     return (
       <Message text="Choose a later pickup time.">
-        <Button onPress={onChangePickup}>Change time</Button>
+        <Action label="Change time" onPress={onChangePickup} />
       </Message>
     );
   }
@@ -395,26 +542,17 @@ export function QuoteError({
     return (
       <Message
         text={
-          left > 0
-            ? `Too many price checks in a short time. You can try again in ${left} s.`
-            : "You can try again now."
+          left > 0 ? `Too many price checks in a short time. You can try again in ${left} s.` : "You can try again now."
         }
       >
-        <Button disabled={left > 0 || busy} onPress={onRetry}>
-          Try again
-        </Button>
+        <Action label="Try again" disabled={left > 0 || busy} onPress={onRetry} />
       </Message>
     );
   }
-  const text =
-    code === "routing_unavailable"
-      ? "We couldn't work out this trip right now."
-      : describeError(error, "read").message;
+  const text = code === "routing_unavailable" ? "We couldn't work out this trip right now." : describeError(error, "read").message;
   return (
     <Message text={text}>
-      <Button disabled={busy} onPress={onRetry}>
-        Try again
-      </Button>
+      <Action label="Try again" disabled={busy} onPress={onRetry} />
     </Message>
   );
 }

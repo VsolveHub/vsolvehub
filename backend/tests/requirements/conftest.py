@@ -433,8 +433,12 @@ def submitted_requirement(
     world: M2World,
     customer: User | None = None,
     archetype: str = ServiceVariant.BookingArchetype.A3_TIME_BLOCK,
+    closing_date_given: bool = True,
 ) -> CustomerRequirement:
     requirement = draft_requirement(world=world, customer=customer, archetype=archetype)
+    if not closing_date_given:
+        requirement.service_by = None
+        requirement.save(update_fields=("service_by",))
     if archetype == ServiceVariant.BookingArchetype.A5_CUSTOM_PROJECT:
         M2AccessPrice.objects.get_or_create(
             kind=M2AccessPrice.Kind.A5_VISIT_PLAN,

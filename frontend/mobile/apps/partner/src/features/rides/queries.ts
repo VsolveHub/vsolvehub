@@ -9,6 +9,8 @@ import { getApiClient, useAuthStore } from "@vsolve/mobile-core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Platform } from "react-native";
 
+import { ridesOnPlatform } from "./model/shell";
+
 export type CaptainVehicleInput = Schemas["CaptainVehicleWriteRequest"];
 export type RideHistoryRow = Schemas["CaptainTrip"];
 
@@ -16,13 +18,14 @@ export const captainStatusKey = ["rides", "me"] as const;
 
 /**
  * Where the partner stands as a captain (`GET partner/rides/me/`). Captains are Android only in
- * V1, so an iPhone never asks: it never shows the Rides workspace.
+ * V1, so an iPhone never asks: it never shows the Rides workspace (outside the development
+ * preview, `RIDES_ALL_PLATFORMS`).
  */
 export function useCaptainStatus(enabled = true) {
   return useQuery({
     queryKey: captainStatusKey,
     queryFn: () => request(() => getApiClient().GET("/api/v1/partner/rides/me/")),
-    enabled: enabled && Platform.OS === "android",
+    enabled: enabled && ridesOnPlatform(Platform.OS),
     staleTime: 30_000,
   });
 }
@@ -37,7 +40,7 @@ export function useRidesAccess() {
   return useQuery({
     queryKey: ["rides", "access", status],
     queryFn: () => request(() => getApiClient().GET("/api/v1/rides/access/")),
-    enabled: Platform.OS === "android" && status !== "loading",
+    enabled: ridesOnPlatform(Platform.OS) && status !== "loading",
     staleTime: 5 * 60_000,
   });
 }
@@ -201,6 +204,13 @@ export async function startTrip(rideId: string, otp: string): Promise<CaptainRid
     if (isApiRequestError(error)) clearIdempotencyKey(scope);
     throw error;
   }
+}
+
+/** A round trip under way: destination reached, then waiting, then the drive back. */
+export function setRoundTripStage(rideId: string, stage: Schemas["RoundTripStageEnum"]): Promise<CaptainRide> {
+  return request(() =>
+    getApiClient().POST("/api/v1/partner/rides/{ride_id}/round-trip/", { params: ridePath(rideId), body: { stage } }),
+  );
 }
 
 export function completeTrip(rideId: string): Promise<CaptainRide> {

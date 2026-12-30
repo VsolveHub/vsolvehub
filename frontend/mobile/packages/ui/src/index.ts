@@ -1,6 +1,19 @@
 // Ported from frontend/packages/ui/src/index.ts
 export { cn } from "./cn";
-export { Text, MONO_FONT_FAMILY, MAX_FONT_SCALE, FontScaleCap, ShrinkLongText, useMaxFontScale } from "./text";
+export {
+  Text,
+  MONO_FONT_FAMILY,
+  MAX_FONT_SCALE,
+  FontScaleCap,
+  FluidType,
+  ShrinkLongText,
+  SoftType,
+  fitScale,
+  fluidTextStyle,
+  useFluidType,
+  useMaxFontScale,
+  type FluidSize,
+} from "./text";
 export type { TextProps } from "./text";
 export { Screen } from "./screen";
 export type { ScreenProps } from "./screen";
@@ -24,7 +37,8 @@ export { Field, useFieldContext, controlChrome } from "./field";
 export type { FieldProps } from "./field";
 export { useScrollToError, useShowFirstError, useErrorAnchor, ErrorScrollScope, ErrorAnchor } from "./scroll-to-error";
 export type { ErrorScroll } from "./scroll-to-error";
-export { Input, Textarea } from "./input";
+export { FluidTextInput, Input, Textarea, useFluidFieldStyle } from "./input";
+export { DESIGN_WIDTH, DESKTOP_WIDTH, ScreenType, phoneTextScale, scaledTextSize, screenTextSize } from "./screen-type";
 export type { InputProps, TextareaProps } from "./input";
 export { Select } from "./select";
 export type { SelectProps, SelectOption } from "./select";
@@ -92,6 +106,8 @@ export type { ReadoutProps } from "./readout";
 export { Disclosure } from "./disclosure";
 export type { DisclosureProps } from "./disclosure";
 
+export { TripChat } from "./trip-chat";
+export type { TripChatMessage, TripChatProps } from "./trip-chat";
 export { PageHeader } from "./page-header";
 export type { PageHeaderProps } from "./page-header";
 export { Drawer } from "./drawer";

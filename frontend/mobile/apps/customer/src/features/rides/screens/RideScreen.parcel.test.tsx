@@ -2,16 +2,22 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { Share } from "react-native";
 
 import { canRiderCancel, rideStage } from "../ride-stage";
+import { ConfirmProvider } from "@vsolve/mobile-ui";
+
 import { RideScreen } from "./RideScreen";
 
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 const mockCancel = jest.fn();
 let mockRide: Record<string, unknown>;
 const spies: jest.SpyInstance[] = [];
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ replace: mockReplace }),
+  useRouter: () => ({ replace: mockReplace, dismissTo: mockDismissTo }),
   useLocalSearchParams: () => ({ rideId: "ride-1" }),
+  // Runs as an effect, as the page is in view throughout a test.
+  useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual("react").useEffect(effect, [effect]),
+  Stack: { Screen: () => null },
 }));
 jest.mock("react-native-maps", () => {
   const { Component } = jest.requireActual("react");
@@ -25,6 +31,7 @@ jest.mock("react-native-maps", () => {
   return { __esModule: true, default: MockMap, Marker: View, Polyline: View, Circle: View };
 });
 jest.mock("react-native-safe-area-context", () => ({
+  ...jest.requireActual("react-native-safe-area-context"),
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock("expo-location", () => ({ getForegroundPermissionsAsync: async () => ({ granted: false }) }));
@@ -33,6 +40,7 @@ jest.mock("../queries", () => ({
   rateCaptain: jest.fn(),
   raiseRiderSos: jest.fn(),
   rideKey: (id: string) => ["rides", "ride", id],
+  useAvailability: () => ({ data: undefined }),
   useRide: () => ({ isPending: false, isError: false, data: mockRide, refetch: jest.fn() }),
 }));
 
@@ -85,13 +93,16 @@ async function renderRide() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: Infinity } } });
   return render(
     <QueryClientProvider client={client}>
-      <RideScreen />
+      <ConfirmProvider>
+        <RideScreen />
+      </ConfirmProvider>
     </QueryClientProvider>,
   );
 }
 
 beforeEach(() => {
   mockReplace.mockClear();
+  mockDismissTo.mockClear();
   mockCancel.mockReset();
   mockRide = parcelRide("SEARCHING");
 });
@@ -112,63 +123,65 @@ describe("the stages of a parcel", () => {
     const view = await renderRide();
 
     expect(view.getByText("Finding your captain…")).toBeTruthy();
-    expect(view.getByText("Finding a captain")).toBeTruthy();
+    expect(view.getByLabelText("Parcel stage: Finding a captain")).toBeTruthy();
+    expect(view.queryByText("Pickup PIN")).toBeNull();
   });
 
-  it("shows the codes card with the pickup code and the delivery PIN, once a captain is coming", async () => {
+  it("shows only the pickup PIN while a captain is coming, though the server sent the delivery PIN too", async () => {
     mockRide = parcelRide("CAPTAIN_ASSIGNED", { captain: CAPTAIN, otp: "4821" }, { delivery_pin: "7305" });
     const view = await renderRide();
 
-    expect(view.getByText("Ravi Kumar is on the way")).toBeTruthy();
-    expect(view.getByText("Captain on the way")).toBeTruthy();
-    expect(view.getByText("Pickup code")).toBeTruthy();
-    expect(view.getByText("4821")).toBeTruthy();
-    expect(view.getByText("Delivery PIN")).toBeTruthy();
-    expect(view.getByText("7305")).toBeTruthy();
+    expect(view.getByText("Ravi is on the way")).toBeTruthy();
+    expect(view.getByText("Give the pickup PIN to your captain when you meet.")).toBeTruthy();
+    expect(view.getByLabelText("Parcel stage: Captain on the way")).toBeTruthy();
+    expect(view.getByText("Pickup PIN")).toBeTruthy();
+    // The digits large in one bar, read out one by one.
+    expect(view.getByLabelText(/^Pickup PIN 4 8 2 1/)).toBeTruthy();
+    expect(view.getByText("The sender gives this PIN to the captain at pickup.")).toBeTruthy();
+    // One code at a time, so the delivery PIN is never handed over at the pickup.
+    expect(view.queryByText("Delivery PIN")).toBeNull();
     expect(view.queryByText("Start code")).toBeNull(); // a ride's wording is not used
   });
 
-  it("lists no delivery PIN when PIN confirmation is off", async () => {
-    mockRide = parcelRide("CAPTAIN_ASSIGNED", { captain: CAPTAIN, otp: "4821" }, { pin_required: false, delivery_pin: null });
+  it("shows no code once picked up when PIN confirmation is off", async () => {
+    mockRide = parcelRide("IN_TRIP", { captain: CAPTAIN }, { pin_required: false, delivery_pin: null });
     const view = await renderRide();
 
-    expect(view.getByText("4821")).toBeTruthy();
+    expect(view.queryByText("Pickup PIN")).toBeNull();
     expect(view.queryByText("Delivery PIN")).toBeNull();
   });
 
-  it("shares each code with a ready-made message", async () => {
+  it("shares the pickup PIN, then the delivery PIN, with a ready-made message", async () => {
     const share = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction", activityType: undefined });
     spies.push(share);
     mockRide = parcelRide("CAPTAIN_ASSIGNED", { captain: CAPTAIN, otp: "4821" }, { delivery_pin: "7305" });
-    const view = await renderRide();
+    const coming = await renderRide();
+    await fireEvent.press(coming.getByLabelText("Share Pickup PIN"));
 
-    await fireEvent.press(view.getByLabelText("Share Pickup code"));
-    await fireEvent.press(view.getByLabelText("Share Delivery PIN"));
+    mockRide = parcelRide("IN_TRIP", { captain: CAPTAIN }, { delivery_pin: "7305" });
+    const picked = await renderRide();
+    await fireEvent.press(picked.getByLabelText("Share Delivery PIN"));
 
     expect(share).toHaveBeenNthCalledWith(1, {
-      message: "V Solve Hub Pick up & Drop: Ravi Kumar, Honda Shine TS09AB1234. Pickup code 4821",
+      message: "V Solve Hub Pick up & Drop · Ravi Kumar · Honda Shine · TS09AB1234\nPickup PIN 4821",
     });
     expect(share).toHaveBeenNthCalledWith(2, {
-      message: "V Solve Hub Pick up & Drop: Ravi Kumar, Honda Shine TS09AB1234. Delivery PIN 7305",
+      message: "V Solve Hub Pick up & Drop · Ravi Kumar · Honda Shine · TS09AB1234\nDelivery PIN 7305",
     });
   });
 
   it("tells the drop to pay first when the receiver pays", async () => {
     const share = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction", activityType: undefined });
     spies.push(share);
-    mockRide = parcelRide(
-      "CAPTAIN_ASSIGNED",
-      { captain: CAPTAIN, otp: "4821" },
-      { payer: "RECEIVER", payment_point: "DROP", delivery_pin: "7305" },
-    );
+    mockRide = parcelRide("IN_TRIP", { captain: CAPTAIN }, { payer: "RECEIVER", payment_point: "DROP", delivery_pin: "7305" });
     const view = await renderRide();
 
     await fireEvent.press(view.getByLabelText("Share Delivery PIN"));
 
     expect(share).toHaveBeenCalledWith({
       message:
-        "V Solve Hub Pick up & Drop: Ravi Kumar, Honda Shine TS09AB1234. Delivery PIN 7305. " +
-        "Please pay ₹51 in cash or UPI to the captain before you take the item.",
+        "V Solve Hub Pick up & Drop · Ravi Kumar · Honda Shine · TS09AB1234\n" +
+        "Delivery PIN 7305. Pay ₹51 by cash or UPI before handover.",
     });
   });
 
@@ -176,48 +189,69 @@ describe("the stages of a parcel", () => {
     mockRide = parcelRide("CAPTAIN_ASSIGNED", { captain: CAPTAIN, otp: "4821" }, { payer: "RECEIVER", payment_point: "DROP" });
     const view = await renderRide();
 
+    expect(view.getByText("₹51 · Receiver pays")).toBeTruthy();
+    await fireEvent.press(view.getByLabelText(/^Parcel details/));
     expect(view.getByText("Receiver pays the captain at the drop")).toBeTruthy();
     expect(view.queryByText("Cash or UPI to your captain")).toBeNull();
   });
+
+  it("with the captain's time known, puts the time to pickup first", async () => {
+    mockRide = parcelRide("CAPTAIN_ASSIGNED", { captain: { ...CAPTAIN, eta_s: 240 }, otp: "4821" });
+    const view = await renderRide();
+
+    expect(view.getByText("Pickup in 4 min")).toBeTruthy();
+    expect(view.getByText(/^Ravi is coming for your parcel · /)).toBeTruthy();
+  });
+
 
   it("has no Share trip button: each code has its own Share", async () => {
     mockRide = parcelRide("CAPTAIN_ASSIGNED", { captain: CAPTAIN, otp: "4821" });
     const view = await renderRide();
 
-    // One Share for the one code listed (the pickup code), and none for "Share trip".
-    expect(view.getAllByText("Share")).toHaveLength(1);
-    expect(view.getByText("SOS")).toBeTruthy();
+    // One Share for the one code shown (the pickup PIN), and none for the trip, also in the sheets.
+    expect(view.getByLabelText("Share Pickup PIN")).toBeTruthy();
+    await fireEvent.press(view.getByLabelText(/^Parcel details/));
+    expect(view.queryByText("Share trip status")).toBeNull();
+    expect(view.getByLabelText("Safety tools")).toBeTruthy();
   });
+
 
   it("names picked up and at the drop", async () => {
     mockRide = parcelRide("IN_TRIP", { captain: CAPTAIN }, { delivery_pin: "7305" });
     const picked = await renderRide();
-    expect(picked.getByText("Picked up")).toBeTruthy();
+    expect(picked.getByLabelText("Parcel stage: Picked up")).toBeTruthy();
     expect(picked.getByText("Your parcel is on its way")).toBeTruthy();
-    expect(picked.queryByText("Pickup code")).toBeNull(); // the server has stopped sending it
+    expect(picked.queryByText("Pickup PIN")).toBeNull();
+    expect(picked.getByLabelText(/^Delivery PIN 7 3 0 5/)).toBeTruthy();
+    expect(picked.getByText("Share only with the receiver.")).toBeTruthy();
 
     mockRide = parcelRide("IN_TRIP", { captain: CAPTAIN }, { arrived_at_drop_at: "2026-11-23T10:00:00Z", delivery_pin: "7305" });
     const atDrop = await renderRide();
-    expect(atDrop.getByText("At drop")).toBeTruthy();
+    expect(atDrop.getByLabelText("Parcel stage: At drop")).toBeTruthy();
     expect(atDrop.getByText("Your parcel is at the drop")).toBeTruthy();
-    expect(atDrop.getByText("7305")).toBeTruthy();
+    expect(atDrop.getByLabelText(/^Delivery PIN 7 3 0 5/)).toBeTruthy();
   });
 
   it("cannot be cancelled once picked up", async () => {
     mockRide = parcelRide("IN_TRIP", { captain: CAPTAIN });
+    const view = await renderRide();
 
-    expect((await renderRide()).queryByText("Cancel ride")).toBeNull();
+    await fireEvent.press(view.getByLabelText(/^Parcel details/));
+    expect(view.queryByText("Cancel parcel")).toBeNull();
+    expect(view.getByText("Get help")).toBeTruthy();
   });
 
   it("can be cancelled while a captain is coming", async () => {
     mockRide = parcelRide("CAPTAIN_ASSIGNED", { captain: CAPTAIN, otp: "4821" });
+    const view = await renderRide();
 
-    expect((await renderRide()).getByText("Cancel ride")).toBeTruthy();
+    await fireEvent.press(view.getByLabelText(/^Parcel details/));
+    expect(view.getByText("Cancel parcel")).toBeTruthy();
   });
 });
 
 describe("the way back", () => {
-  it("shows the pickup code again, the return fare, and keeps the map", async () => {
+  it("shows the pickup PIN again, the return fare, and keeps the map", async () => {
     mockRide = parcelRide(
       "RETURNING",
       { captain: CAPTAIN, otp: "4821", final_fare_paise: 8100 },
@@ -226,16 +260,17 @@ describe("the way back", () => {
     const view = await renderRide();
 
     expect(view.getByText("Your parcel is coming back")).toBeTruthy();
-    expect(view.getByText("Returning")).toBeTruthy();
-    expect(view.getByText("4821")).toBeTruthy();
-    expect(view.getByText("For the person at the pickup, to take the parcel back")).toBeTruthy();
+    expect(view.getByLabelText("Parcel stage: Returning")).toBeTruthy();
+    expect(view.getByLabelText(/^Pickup PIN 4 8 2 1/)).toBeTruthy();
+    expect(view.getByText("Use this PIN to take the parcel back.")).toBeTruthy();
+    await fireEvent.press(view.getByLabelText(/^Parcel details/));
     expect(view.getByText("Delivery fare")).toBeTruthy();
     expect(view.getByText("₹51")).toBeTruthy();
     expect(view.getByText("Return trip")).toBeTruthy();
     expect(view.getByText("₹30")).toBeTruthy();
-    expect(view.getByText("Still to pay")).toBeTruthy();
+    expect(view.getByText("Still to pay · Sender pays the captain at the pickup")).toBeTruthy();
     expect(view.getByText("₹81")).toBeTruthy();
-    expect(view.queryByText("Cancel ride")).toBeNull();
+    expect(view.queryByText("Cancel parcel")).toBeNull();
   });
 
   it("asks only for the return when the delivery fare is already paid", async () => {
@@ -246,10 +281,11 @@ describe("the way back", () => {
     );
     const view = await renderRide();
 
+    expect(view.getByText("₹30 · Sender pays")).toBeTruthy();
+    await fireEvent.press(view.getByLabelText(/^Parcel details/));
     expect(view.getByText("Delivery fare, paid")).toBeTruthy();
-    expect(view.getByText("Still to pay")).toBeTruthy();
     expect(view.getAllByText("₹30")).toHaveLength(2);
-    expect(view.getByText("Sender pays the captain at the pickup")).toBeTruthy();
+    expect(view.getByText("Still to pay · Sender pays the captain at the pickup")).toBeTruthy();
     expect(view.queryByText("₹81")).toBeNull();
   });
 
@@ -259,8 +295,11 @@ describe("the way back", () => {
 
     expect(view.getByText("Parcel returned")).toBeTruthy();
     expect(view.getByText("Your parcel is back at the pickup.")).toBeTruthy();
-    fireEvent.press(view.getByText("Done"));
-    expect(mockReplace).toHaveBeenCalledWith("/");
+    expect(view.getByText("Ravi Kumar")).toBeTruthy();
+    await fireEvent.press(view.getByText("Done"));
+    // Back to the Pick up & Drop home, on its Parcel tab (V28).
+    expect(mockDismissTo).toHaveBeenCalledWith({ pathname: "/rides/start", params: { tab: "PARCEL" } });
+    expect(mockReplace).not.toHaveBeenCalledWith("/");
   });
 });
 
@@ -269,28 +308,41 @@ describe("how it ends", () => {
     mockRide = parcelRide("COMPLETED", { captain: CAPTAIN, final_fare_paise: 5300 });
     const view = await renderRide();
 
-    expect(view.getByText("Parcel delivered")).toBeTruthy();
-    expect(view.getByText("Rate your captain")).toBeTruthy();
-    expect(view.getByText("How was the delivery?")).toBeTruthy();
-    expect(view.queryByText("Pay your captain")).toBeNull();
+    // The page's headline and the sheet's title.
+    expect(view.getAllByText("Parcel delivered")).toHaveLength(2);
+    expect(view.getByText("How was your delivery with Ravi?")).toBeTruthy();
+    expect(view.queryByText("Pay Ravi by cash or UPI")).toBeNull();
+    expect(view.queryByText("Fare breakdown")).toBeNull();
   });
 
   it("explains when the captain could not take the item, and that nobody was charged", async () => {
-    mockRide = parcelRide("CANCELLED", { cancelled_by: "CAPTAIN", cancel_reason: "ITEM_NOT_ALLOWED" });
+    mockRide = parcelRide("CANCELLED", { captain: CAPTAIN, cancelled_by: "CAPTAIN", cancel_reason: "ITEM_NOT_ALLOWED" });
     const view = await renderRide();
 
     expect(view.getByText("Parcel not taken")).toBeTruthy();
+    expect(view.getByText("Ravi Kumar")).toBeTruthy(); // the captain who came, as in the preview
     expect(
       view.getByText(
         "Your captain couldn't take this item because it doesn't follow the package guidelines. You were not charged.",
       ),
     ).toBeTruthy();
+
+    await fireEvent.press(view.getByText("Review package guidelines"));
+    expect(view.getByText("Package guidelines")).toBeTruthy();
+  });
+
+  it("offers the guidelines only when the item was refused", async () => {
+    mockRide = parcelRide("CANCELLED", { cancelled_by: "RIDER", cancel_reason: "CHANGED_MIND" });
+
+    expect((await renderRide()).queryByText("Review package guidelines")).toBeNull();
   });
 
   it("says who cancelled", async () => {
     mockRide = parcelRide("CANCELLED", { cancelled_by: "RIDER", cancel_reason: "CHANGED_MIND" });
     const you = await renderRide();
     expect(you.getByText("You cancelled this parcel.")).toBeTruthy();
+    expect(you.queryByLabelText(/^Parcel stage/)).toBeNull(); // the finished page has no stage line
+    expect(you.queryByText("Ravi Kumar")).toBeNull(); // no captain had been assigned
 
     mockRide = parcelRide("CANCELLED", { cancelled_by: "OPERATIONS", cancel_reason: "x" });
     const support = await renderRide();
@@ -317,8 +369,9 @@ describe("a ride is unchanged", () => {
     const view = await renderRide();
 
     expect(view.getByText("Start code")).toBeTruthy();
-    expect(view.queryByText("Pickup code")).toBeNull();
-    expect(view.getByText("Share")).toBeTruthy();
+    expect(view.queryByText("Pickup PIN")).toBeNull();
+    await fireEvent.press(view.getByLabelText(/^Ride details/));
+    expect(view.getByText("Share trip status")).toBeTruthy();
     expect(view.getByText("Cash or UPI to your captain")).toBeTruthy();
   });
 });

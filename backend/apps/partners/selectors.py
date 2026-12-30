@@ -257,17 +257,35 @@ RIDE_CAPTAIN_DOCUMENT_KINDS = (
 )
 
 
+#: A shared-ride car owner's papers: a captain's, plus the photo passengers see.
+SHARED_DRIVER_DOCUMENT_KINDS = (*RIDE_CAPTAIN_DOCUMENT_KINDS, PartnerDocument.Kind.CAR_PHOTO)
+
+
+def _offers_private_outstation(application: PartnerApplication) -> bool:
+    """Whether this captain drives a vehicle that can take private outstation trips."""
+    from apps.rides.models import (  # noqa: PLC0415 - rides imports partners
+        KIND_VEHICLE_TYPES,
+        CaptainVehicle,
+        RideKind,
+    )
+
+    return CaptainVehicle.objects.filter(
+        partner_id=application.partner_id,
+        vehicle_type__in=KIND_VEHICLE_TYPES[RideKind.OUTSTATION],
+    ).exists()
+
+
 def required_document_kinds(application: PartnerApplication) -> tuple[str, ...]:
     """The document kinds this application must hold to be submitted and approved.
 
-    A ride captain also needs a driving licence, the vehicle RC and insurance.
+    A ride captain or car owner also needs their driving papers.
     """
-    if application.track == PartnerApplication.Track.RIDE_CAPTAIN:
-        return tuple(settings.PARTNER_REQUIRED_DOCUMENT_KINDS) + tuple(
-            str(kind) for kind in RIDE_CAPTAIN_DOCUMENT_KINDS
-        )
     if application.track != PartnerApplication.Track.EMPLOYER:
-        return tuple(settings.PARTNER_REQUIRED_DOCUMENT_KINDS)
+        driving = {
+            PartnerApplication.Track.RIDE_CAPTAIN: RIDE_CAPTAIN_DOCUMENT_KINDS,
+            PartnerApplication.Track.SHARED_DRIVER: SHARED_DRIVER_DOCUMENT_KINDS,
+        }.get(PartnerApplication.Track(application.track), ())
+        return (*settings.PARTNER_REQUIRED_DOCUMENT_KINDS, *(str(kind) for kind in driving))
     kind = PartnerDocument.Kind
     employer = getattr(application.partner, "employer_profile", None)
     if employer is None:
@@ -285,13 +303,21 @@ def required_document_kinds(application: PartnerApplication) -> tuple[str, ...]:
 def offered_document_kinds(application: PartnerApplication) -> tuple[str, ...]:
     """The document slots the apps show. An employer is offered exactly what it must upload.
 
-    A ride captain is offered the usual identity slots plus the three driving documents.
+    A ride captain is offered the usual identity slots plus the three driving documents, and the
+    commercial permit when their vehicle can take private outstation trips.
     """
     if application.track == PartnerApplication.Track.EMPLOYER:
         return required_document_kinds(application)
     offered = (PartnerDocument.Kind.GOVERNMENT_ID, PartnerDocument.Kind.ADDRESS_PROOF)
     if application.track == PartnerApplication.Track.RIDE_CAPTAIN:
-        return offered + RIDE_CAPTAIN_DOCUMENT_KINDS
+        permit = (
+            (PartnerDocument.Kind.COMMERCIAL_PERMIT,)
+            if _offers_private_outstation(application)
+            else ()
+        )
+        return offered + RIDE_CAPTAIN_DOCUMENT_KINDS + permit
+    if application.track == PartnerApplication.Track.SHARED_DRIVER:
+        return (PartnerDocument.Kind.GOVERNMENT_ID, *SHARED_DRIVER_DOCUMENT_KINDS)
     return offered
 
 

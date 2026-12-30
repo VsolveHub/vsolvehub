@@ -33,14 +33,20 @@ from tests.carts.test_fulfilment_planning import (
 )
 from tests.helpers import force_role_client
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = [
+    pytest.mark.django_db(transaction=True),
+    pytest.mark.usefixtures("instant_bookings"),
+]
 
 CUSTOMER = "+919876543210"
 # A revoke leaves the revoked offer in place and creates exactly one successor offer.
 OFFER_COUNT_AFTER_ONE_REVOKE = 2
 
 
-def _dispatch(*, phone: str, key: str) -> tuple[FulfilmentUnit, PartnerOffer]:
+def _dispatch(
+    *, phone: str, key: str, also: tuple[str, ...] = ()
+) -> tuple[FulfilmentUnit, PartnerOffer]:
+    """The switch repair visit of a new booking; `also` adds other services to that booking."""
     customer = User.objects.create_user(phone_number=phone)
     client = APIClient()
     client.force_authenticate(customer)
@@ -48,11 +54,16 @@ def _dispatch(*, phone: str, key: str) -> tuple[FulfilmentUnit, PartnerOffer]:
     address = client.post("/api/v1/addresses/", _address_payload(), format="json")
     assert address.status_code == HTTPStatus.CREATED
     item = _add_item(client, slug="switch-socket-repair", cart_version=cart_version)
+    for slug in also:
+        item = _add_item(client, slug=slug, cart_version=int(item["version"]))
     plans = _plan(client, address_id=address.json()["id"], cart_version=int(item["version"]))
     quote = _quote(client, plans["plans"][0]["id"], key=f"{key}-quote")
     checkout = _checkout(client, quote["id"], key=f"{key}-checkout")
     group = BookingGroup.objects.get(id=checkout["booking_group"]["id"])
-    unit = FulfilmentUnit.objects.get(booking_group=group)
+    unit = FulfilmentUnit.objects.get(
+        booking_group=group,
+        lines__cart_item__variant__service__slug="switch-socket-repair",
+    )
     return unit, PartnerOffer.objects.select_related("partner").get(fulfilment_unit=unit)
 
 
@@ -167,7 +178,10 @@ def test_releasing_a_held_reservation_returns_the_unit_to_matching() -> None:
     call_command("seed_technician_catalog")
     _first = _partner(suffix="96", variant_slugs=("switch-socket-repair",))
     _second = _partner(suffix="97", variant_slugs=("switch-socket-repair",))
-    unit, offer = _dispatch(phone=CUSTOMER, key="release")
+    # The other visit is still waiting for its Partner, so the Customer has not been asked to
+    # pay. Once they have, a release compensates the whole group instead (the next test).
+    _other_trade = _partner(suffix="95", variant_slugs=("tap-repair",))
+    unit, offer = _dispatch(phone=CUSTOMER, key="release", also=("tap-repair",))
     accepted = _partner_client(offer.partner).post(
         f"/api/v1/partner/offers/{offer.id}/accept/",
         HTTP_IDEMPOTENCY_KEY="release-accept",

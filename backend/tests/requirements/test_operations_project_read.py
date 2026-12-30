@@ -22,7 +22,8 @@ def test_operations_reads_the_project_the_participant_route_hides(world: M2World
     assert response.status_code == HTTPStatus.OK
     body = response.json()
     assert body["engagement_id"] == str(engagement.id)
-    assert [m["milestone_label"] for m in body["milestones"]] == ["Prep"]
+    # The one stage, then the material the Customer pays for separately.
+    assert [m["milestone_label"] for m in body["milestones"]] == ["Installation", "Copper wire"]
 
 
 def test_only_operations_uses_the_operations_project_read(world: M2World) -> None:

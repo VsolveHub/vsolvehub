@@ -8,6 +8,8 @@ import { Camera, Images, type LucideIcon } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { Linking, Platform, Pressable, View } from "react-native";
 
+import { GALLERY_AS_JPEG } from "@/lib/gallery-photo";
+
 import { roomError } from "./room-management-ui";
 import { Button } from "./stays-controls";
 
@@ -44,6 +46,7 @@ export function usePhotoSource({ limit, onPicked }: { limit?: number; onPicked: 
           allowsMultipleSelection: limit === undefined || limit > 1,
           selectionLimit: limit === undefined ? 0 : Math.max(limit, 1),
           quality: 0.8,
+          ...GALLERY_AS_JPEG,
         });
         if (!result.canceled && result.assets.length > 0) onPicked(result.assets);
       }

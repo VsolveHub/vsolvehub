@@ -151,6 +151,10 @@ TRANSACTIONAL_PURPOSES = frozenset(
         "rental.claim.decided",
         "rental.overdue",
         "rental.enquiry.quoted",
+        # A vehicle taken off sale until the partner fixes it or renews a paper.
+        "rental.vehicle",
+        # A driving licence was approved or must be sent again. The rental waits on it.
+        "rental.licence",
         # Where a Partner's application stands. Muting it would leave an applicant waiting on a
         # decision that was already made, or on a document they were asked to replace.
         "partner_application_progress",

@@ -18,6 +18,7 @@ from datetime import timedelta
 from http import HTTPStatus
 from threading import Barrier
 from typing import Any
+from uuid import UUID
 
 import pytest
 from django.core.management import call_command
@@ -39,12 +40,29 @@ from tests.carts.test_fulfilment_planning import (
 )
 from tests.helpers import force_role_client
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = [
+    pytest.mark.django_db(transaction=True),
+    pytest.mark.usefixtures("instant_bookings"),
+]
 
 FIRST_CUSTOMER = "+919876543210"
 SECOND_CUSTOMER = "+919876543211"
 EXPECTED_SUCCESSOR_OFFERS = 2
 CONCURRENT_ACCEPTS = 2
+
+
+@pytest.fixture
+def two_searches_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let one Partner hold two live offers for the same hour.
+
+    A search skips a Partner who already has an offer waiting, so this only happens when two
+    Customers' searches run at the same moment and neither sees the other's offer yet.
+    """
+
+    def _nothing_seen_yet(*_args: object) -> set[UUID]:
+        return set()
+
+    monkeypatch.setattr("apps.assignments.ranking._pending_offers", _nothing_seen_yet)
 
 
 def _live_offer(*, phone: str, key: str, slug: str = "switch-socket-repair") -> PartnerOffer:
@@ -160,6 +178,7 @@ def test_reusing_a_key_for_another_action_is_refused() -> None:
     assert Reservation.objects.filter(status=Reservation.Status.TENTATIVE).count() == 1
 
 
+@pytest.mark.usefixtures("two_searches_at_once")
 def test_reusing_a_key_for_another_offer_is_refused() -> None:
     call_command("seed_technician_catalog")
     partner = _partner(suffix="55", variant_slugs=("switch-socket-repair",))
@@ -324,6 +343,7 @@ def test_duplicate_commit_replay_does_not_extend_the_payment_hold_twice() -> Non
     assert Reservation.objects.count() == 1
 
 
+@pytest.mark.usefixtures("two_searches_at_once")
 def test_a_reservation_conflict_is_not_reported_as_an_expiry() -> None:
     """Two live offers, one Partner, one overlapping slot — the second is a real loss."""
     call_command("seed_technician_catalog")
@@ -333,7 +353,9 @@ def test_a_reservation_conflict_is_not_reported_as_an_expiry() -> None:
     assert first.partner_id == second.partner_id == partner.id
     assert first.fulfilment_unit is not None
     assert second.fulfilment_unit is not None
-    assert first.fulfilment_unit.requested_start == second.fulfilment_unit.requested_start
+    # "As soon as possible" for both, booked moments apart: the same hour of the Partner's day.
+    apart = second.fulfilment_unit.requested_start - first.fulfilment_unit.requested_start
+    assert abs(apart) < timedelta(minutes=1)
     client = _partner_client(partner)
 
     won_status, _won = _command(client, first, "accept", key="conflict-win")
@@ -378,6 +400,7 @@ def test_a_second_partner_can_never_hold_a_live_offer_for_the_same_unit() -> Non
         )
 
 
+@pytest.mark.usefixtures("two_searches_at_once")
 def test_concurrent_accepts_for_one_partner_capacity_produce_one_winner() -> None:
     """The real race, run through the HTTP command on two connections.
 
@@ -416,6 +439,7 @@ def test_concurrent_accepts_for_one_partner_capacity_produce_one_winner() -> Non
     assert PartnerOffer.objects.filter(status=PartnerOffer.Status.OFFERED).count() == 1
 
 
+@pytest.mark.usefixtures("two_searches_at_once")
 def test_the_loser_of_a_concurrent_accept_is_told_it_lost_a_slot() -> None:
     """The status code alone is not the contract; the code the Partner surface reads is."""
     call_command("seed_technician_catalog")

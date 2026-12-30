@@ -34,7 +34,7 @@ import {
   useAuthStore,
   VersionGate,
 } from "@vsolve/mobile-core";
-import { ConfirmProvider, ErrorState, I18nProvider, ToastProvider, useT } from "@vsolve/mobile-ui";
+import { ConfirmProvider, ErrorState, I18nProvider, ScreenType, ToastProvider, useT } from "@vsolve/mobile-ui";
 import { queryKeys } from "@vsolve/query/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter, type ErrorBoundaryProps } from "expo-router";
@@ -47,12 +47,13 @@ import { useLocaleStore } from "@/i18n/locale-store";
 import { announceTestAlertArrived } from "@/features/job-alerts/model/test-alert-bus";
 import { PartnerUpdateRequired } from "@/features/app-update/update-required";
 import { isJobAlertTestPush, isOfferPush, resolvePartnerPushData } from "@/features/notifications/push-routing";
-// The shared location service (Rides duty and Services presence): its task and both consumers are
-// registered at start-up, so they exist when Android wakes the app without a screen (Rides brief
+// The shared location service (Rides duty, shared trips and Services presence): its task and every
+// consumer are registered at start-up, so they exist when Android wakes the app without a screen (Rides brief
 // §5.13). Each consumer registers itself on import; the lifecycle is installed below.
 import { installLocationLifecycle } from "@/features/location/tracking";
 import "@/features/rides/location-task";
 import "@/features/presence/model/background-location";
+import "@/features/shared-rides/trip-location";
 
 import { LogBox, Platform, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -135,6 +136,9 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      {/* Every kit Text and field follows the screen's width, 88% to 115% on phones and tablets,
+          the sizes the screens set in their styles too; the desktop layout keeps its own. */}
+      <ScreenType ownSizes>
       <MobileQueryProvider>
         <I18nProvider locale={locale} catalog={catalogs[locale] ?? catalogs["en-IN"]} source={catalogs["en-IN"]}>
           <ToastProvider>
@@ -154,6 +158,7 @@ export default function RootLayout() {
           </ToastProvider>
         </I18nProvider>
       </MobileQueryProvider>
+      </ScreenType>
     </SafeAreaProvider>
   );
 }

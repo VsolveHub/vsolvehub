@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/app/page.tsx.
 // Supports 100% faithful desktop layout matching the web customer portal when on desktop,
 // while leaving the mobile version 100% unchanged.
-import { COLOR_TOKENS, EmptyState, MAX_FONT_SCALE, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, EmptyState, FluidTextInput, MAX_FONT_SCALE, Text } from "@vsolve/mobile-ui";
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "expo-router";
 import { Pressable, RefreshControl, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
@@ -339,7 +339,7 @@ function MobileHomeScreen() {
             <Circle cx={9} cy={9} r={6} />
             <Path d="m20 20-4.5-4.5" strokeLinecap="round" />
           </Svg>
-          <TextInput
+          <FluidTextInput
             ref={searchInputRef}
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={query}

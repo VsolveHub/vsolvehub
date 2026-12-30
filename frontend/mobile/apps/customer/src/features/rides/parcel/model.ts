@@ -143,11 +143,9 @@ export function toRequest(draft: ParcelDraft): Schemas["ParcelRequestRequest"] {
   };
 }
 
-/** The line under Who pays?, with the fare the server priced (§5.2, item 4). */
-export function payerLine(payer: Payer, fare: string): string {
-  return payer === "SENDER"
-    ? `Sender pays ${fare} in cash or UPI to the captain at the pickup`
-    : `Receiver pays ${fare} in cash or UPI to the captain at the drop`;
+/** The line under Who pays? (§5.2, item 4; the V3 preview's words). The fare is beside the title. */
+export function payerLine(payer: Payer): string {
+  return payer === "SENDER" ? "Sender pays at pickup · Cash or UPI" : "Receiver pays at drop · Cash or UPI";
 }
 
 /** "Up to 10 kg · 40 x 30 x 20 cm": the limits are the server's, shown as the server sends them. */
@@ -158,21 +156,32 @@ export function limitsText(limits: { max_weight_grams: number | null; size_label
   return `Up to ${weight} kg · ${limits.size_label}`;
 }
 
-/** Every vehicle's limits on one line each, for the Review screen's package guidelines. */
-export function guidelineLimits(
-  quotes: readonly { vehicle_type: string; max_weight_grams: number | null; size_label: string }[],
+/** Every vehicle's name beside its limits, one row each, for the package guidelines. */
+export function guidelineRows(
+  vehicles: readonly { vehicle_type: string; max_weight_grams: number | null; size_label: string }[],
   name: (type: string) => string,
-): string[] {
-  return quotes.map((quote) => `${name(quote.vehicle_type)}: ${limitsText(quote)}`);
+): { vehicle: string; limits: string }[] {
+  return vehicles.map((item) => ({ vehicle: name(item.vehicle_type), limits: limitsText(item) }));
 }
 
+/** Where the captain meets this end, in the preview's words. */
 export function meetLabel(meetAt: string): string {
-  return meetAt === "DOOR" ? "Meet at door" : "Meet at curb";
+  return meetAt === "DOOR" ? "At door" : "At curb";
 }
 
 /** The building and unit on one line, leaving out whichever is blank. */
 export function placeLine(end: Pick<ParcelEnd, "building" | "unit">): string {
   return [end.building.trim(), end.unit.trim()].filter(Boolean).join(" · ");
+}
+
+/** One end's building, unit and note for the captain on one line, under its address on Review. */
+export function endExtras(end: Pick<ParcelEnd, "building" | "unit" | "instructions">): string {
+  return [placeLine(end), end.instructions.trim()].filter(Boolean).join(" · ");
+}
+
+/** "Sender" at the pickup, "Receiver" at the drop: whoever booked it. */
+export function sideRole(side: Side): "Sender" | "Receiver" {
+  return side === "pickup" ? "Sender" : "Receiver";
 }
 
 // --- Tracking -------------------------------------------------------------------------------
@@ -215,56 +224,60 @@ export function parcelStageLabel(ride: Pick<ParcelRideLike, "state" | "parcel">)
   }
 }
 
-export interface ShareableCode {
-  /** "pickup" or "pin": a stable key for the list. */
+export interface HandoverCode {
   key: "pickup" | "pin";
-  title: string;
-  /** Who the code is for: it is given to someone else (D10). */
-  forWhom: string;
+  title: "Pickup PIN" | "Delivery PIN";
+  /** What to do with it: it is given to someone else (D10). */
+  hint: string;
   code: string;
   shareText: string;
 }
 
-/** The first part of every Share text: who is coming (§5.2, item 6). */
+/** The first line of every Share text: who is coming (§5.2, item 6). */
 function whoIsComing(ride: ParcelRideLike): string {
   const captain = ride.captain;
   if (!captain) return "V Solve Hub Pick up & Drop";
   const { vehicle } = captain;
-  return `V Solve Hub Pick up & Drop: ${captain.name}, ${vehicle.make_model} ${vehicle.registration_number}`;
+  return `V Solve Hub Pick up & Drop · ${captain.name} · ${vehicle.make_model} · ${vehicle.registration_number}`;
 }
 
+/** The states in which the captain is on the way to the pickup, or taking the parcel back there. */
+const AT_PICKUP_STATES = new Set(["CAPTAIN_ASSIGNED", "CAPTAIN_ARRIVED", "RETURNING"]);
+
 /**
- * The codes the booker can hand on, each with the text Share sends. The pickup code is shown while
- * the captain is coming and again on the way back; the delivery PIN only when PIN confirmation is
- * on. The server decides when each exists, so a missing one is simply not listed (§3.2).
- * `money` is the fare as the server sent it, already formatted, for the Receiver's payment line.
+ * The one code the booker needs now, with the text Share sends (the V3 preview's handover card):
+ * the pickup PIN while the captain comes to the pickup and again on the way back, then the delivery
+ * PIN once the parcel is picked up, only when PIN confirmation is on. One at a time, so the wrong
+ * code is never handed over at pickup. The server decides when each exists, so a missing one is
+ * simply not shown (§3.2). `money` is the fare as the server sent it, already formatted, for the
+ * Receiver's payment line.
  */
-export function shareableCodes(ride: ParcelRideLike, money: string): ShareableCode[] {
-  const codes: ShareableCode[] = [];
+export function handoverCode(ride: ParcelRideLike, money: string): HandoverCode | null {
   const who = whoIsComing(ride);
-  if (ride.otp) {
-    codes.push({
+  if (AT_PICKUP_STATES.has(ride.state)) {
+    if (!ride.otp) return null;
+    return {
       key: "pickup",
-      title: "Pickup code",
-      forWhom: ride.state === "RETURNING" ? "For the person at the pickup, to take the parcel back" : "For the person at the pickup",
+      title: "Pickup PIN",
+      hint:
+        ride.state === "RETURNING"
+          ? "Use this PIN to take the parcel back."
+          : "The sender gives this PIN to the captain at pickup.",
       code: ride.otp,
-      shareText: `${who}. Pickup code ${ride.otp}`,
-    });
+      shareText: `${who}\nPickup PIN ${ride.otp}`,
+    };
   }
   const pin = ride.parcel?.delivery_pin;
-  if (pin) {
-    const base = `${who}. Delivery PIN ${pin}`;
-    // When the Receiver pays, the drop end is also told to pay before taking the item.
-    const pay = ` Please pay ${money} in cash or UPI to the captain before you take the item.`;
-    codes.push({
-      key: "pin",
-      title: "Delivery PIN",
-      forWhom: "For the receiver, to take the parcel",
-      code: pin,
-      shareText: ride.parcel?.payer === "RECEIVER" ? `${base}.${pay}` : base,
-    });
-  }
-  return codes;
+  if (ride.state !== "IN_TRIP" || !pin) return null;
+  // When the Receiver pays, the drop end is also told to pay before the handover.
+  const pay = ride.parcel?.payer === "RECEIVER" ? `. Pay ${money} by cash or UPI before handover.` : "";
+  return {
+    key: "pin",
+    title: "Delivery PIN",
+    hint: "Share only with the receiver.",
+    code: pin,
+    shareText: `${who}\nDelivery PIN ${pin}${pay}`,
+  };
 }
 
 /** What the tracking screen says for the parcel's state, and a line under it (§5.2, item 6). */
@@ -286,9 +299,9 @@ export function parcelCopy(
     case "NO_CAPTAIN_FOUND":
       return { headline: "No captain nearby", detail: "Every captain near you is busy right now." };
     case "CAPTAIN_ASSIGNED":
-      return { headline: `${captainName} is on the way`, detail: "Give the pickup code to your captain when you meet." };
+      return { headline: `${captainName} is on the way`, detail: "Give the pickup PIN to your captain when you meet." };
     case "CAPTAIN_ARRIVED":
-      return { headline: `${captainName} has arrived`, detail: "Meet your captain at the pickup and give the pickup code." };
+      return { headline: `${captainName} has arrived`, detail: "Meet your captain at the pickup and give the pickup PIN." };
     case "IN_TRIP":
       return ride.parcel?.arrived_at_drop_at
         ? { headline: "Your parcel is at the drop", detail: null }
@@ -298,7 +311,7 @@ export function parcelCopy(
     case "RETURNING":
       return {
         headline: "Your parcel is coming back",
-        detail: "The receiver wasn't available. Give the pickup code to take it back.",
+        detail: "The receiver wasn't available. Give the pickup PIN to take it back.",
       };
     case "RETURNED":
       return { headline: "Parcel returned", detail: "Your parcel is back at the pickup." };

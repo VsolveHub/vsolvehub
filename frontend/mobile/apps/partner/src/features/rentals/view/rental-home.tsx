@@ -1,8 +1,8 @@
+import { partnerBookingPath } from "@vsolve/query/partner-vehicle-booking";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, Card, COLOR_TOKENS, ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
-  ArrowRight,
   PackageCheck,
   PackageOpen,
   Phone,
@@ -33,6 +33,7 @@ import {
 } from "./rental-action-dialogs";
 import { RentalBookingDetailSheet } from "./rental-booking-detail-sheet";
 import { PickupHoursCard } from "./pickup-hours-card";
+import { VehicleDashboardCard } from "@/features/vehicles/vehicle-dashboard";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -43,8 +44,11 @@ function time(value: string | undefined): number {
 /**
  * Home for a partner who rents items out.
  * Answers "who is coming today, what is due back, and what do I have free".
+ *
+ * `embedded`: only the tools, under the vehicles on the home of a partner who has both. Nothing
+ * when there are no tools.
  */
-export function RentalHome() {
+export function RentalHome({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -52,6 +56,9 @@ export function RentalHome() {
 
   // Interactive booking sheet & action dialog states
   const [detailBooking, setDetailBooking] = useState<PartnerRentalBooking | null>(null);
+  // A vehicle has its own page, with a handover this sheet does not have.
+  const openBooking = (booking: PartnerRentalBooking) =>
+    booking.vehicle ? router.push(partnerBookingPath(booking.id) as never) : setDetailBooking(booking);
   const [handoverBooking, setHandoverBooking] = useState<PartnerRentalBooking | null>(null);
   const [returnChoiceBooking, setReturnChoiceBooking] = useState<PartnerRentalBooking | null>(null);
   const [disputeBooking, setDisputeBooking] = useState<PartnerRentalBooking | null>(null);
@@ -109,7 +116,8 @@ export function RentalHome() {
     },
   });
 
-  const rows = (bookings.data ?? []) as PartnerRentalBooking[];
+  const all = (bookings.data ?? []) as PartnerRentalBooking[];
+  const rows = embedded ? all.filter((b) => !b.vehicle) : all;
   const pickups = rows
     .filter((b) => b.status === "CONFIRMED" && isSameLocalDay(b.start_date, now))
     .sort((a, b) => time(a.start_date) - time(b.start_date));
@@ -144,6 +152,8 @@ export function RentalHome() {
     void assets.refetch();
   };
 
+  if (embedded && (!bookings.data || !assets.data?.length)) return null;
+
   if (bookings.isPending || assets.isPending) {
     return (
       <View className="flex-1 items-center justify-center gap-3 bg-canvas p-6 py-20">
@@ -166,15 +176,8 @@ export function RentalHome() {
     );
   }
 
-  return (
-    <ScrollView
-      className="flex-1 bg-canvas"
-      contentContainerClassName="gap-5 p-4 pb-24"
-      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
-    >
-      {/* Pickup Hours Management Banner */}
-      <PickupHoursCard />
-
+  const tools = (
+    <>
       {/* 3 Top Tallies */}
       <View className="flex-row gap-2">
         <Tally label={t("rentals.home.livePieces")} value={pieces} />
@@ -190,7 +193,7 @@ export function RentalHome() {
           empty="No one is collecting an item today."
           rows={pickups}
           when={(b) => dateLabel(b.start_date)}
-          onSelectBooking={(b) => setDetailBooking(b)}
+          onSelectBooking={openBooking}
         />
         <Group
           title={t("rentals.home.returnsToday")}
@@ -203,7 +206,7 @@ export function RentalHome() {
               : dateLabel(b.end_date)
           }
           late={(b) => time(b.end_date) < now.getTime()}
-          onSelectBooking={(b) => setDetailBooking(b)}
+          onSelectBooking={openBooking}
         />
       </View>
 
@@ -213,7 +216,7 @@ export function RentalHome() {
         empty="No pickups booked for the coming week."
         rows={upcoming}
         when={(b) => dateLabel(b.start_date)}
-        onSelectBooking={(b) => setDetailBooking(b)}
+        onSelectBooking={openBooking}
       />
 
       {/* Action navigation buttons */}
@@ -221,18 +224,17 @@ export function RentalHome() {
         <Button
           variant="primary"
           onPress={() => router.push("/rentals?add=1" as never)}
-          className="flex-1 flex-row items-center justify-center gap-1.5 py-3"
-        >
-          <Plus size={16} color={COLOR_TOKENS.textInverse} />
-          <Text className="text-xs font-bold text-white">{t("proposal.screens.items.addItem")}</Text>
+          className="flex-1"
+        icon={<Plus size={16} color={COLOR_TOKENS.textInverse} />}
+      >
+        {t("proposal.screens.items.addItem")}
         </Button>
         <Button
           variant="outline"
           onPress={() => router.push("/rentals/bookings" as never)}
-          className="flex-1 flex-row items-center justify-center gap-1.5 py-3"
-        >
-          <Text className="text-xs font-bold text-navy-900">{t("rentals.home.seeAllBookings")}</Text>
-          <ArrowRight size={14} color={COLOR_TOKENS.text} />
+          className="flex-1"
+      >
+        {t("rentals.home.seeAllBookings")}
         </Button>
       </View>
 
@@ -361,6 +363,22 @@ export function RentalHome() {
         }}
         isPending={bookingActionMutation.isPending}
       />
+    </>
+  );
+  if (embedded) return <View className="gap-5 pt-3">{tools}</View>;
+  return (
+    <ScrollView
+      className="flex-1 bg-canvas"
+      contentContainerClassName="gap-5 p-4 pb-24"
+      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
+    >
+      {/* Pickup Hours Management Banner */}
+      <PickupHoursCard />
+
+      {/* Self-drive vehicles; nothing for a partner who has none. */}
+      <VehicleDashboardCard />
+
+      {tools}
     </ScrollView>
   );
 }
@@ -445,10 +463,10 @@ function Group({
                   onPress={() => {
                     void Linking.openURL(`tel:${b.customer_phone}`);
                   }}
-                  className="h-8 flex-row items-center gap-1 px-3"
-                >
-                  <Phone size={12} color={COLOR_TOKENS.text} />
-                  <Text className="text-xs font-semibold text-navy-900">{t("rentals.home.call")}</Text>
+                  className="shrink-0"
+                icon={<Phone size={14} color={COLOR_TOKENS.text} />}
+              >
+                {t("rentals.home.call")}
                 </Button>
               ) : null}
             </Card>
