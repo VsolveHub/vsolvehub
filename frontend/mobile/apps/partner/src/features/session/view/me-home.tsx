@@ -3,14 +3,12 @@ import { hasWorkspaceAction } from "@vsolve/query/native";
 import { COLOR_TOKENS, FontScaleCap, Text, cn, useT, useTranslator } from "@vsolve/mobile-ui";
 import { useMobileLogout } from "@vsolve/mobile-core";
 import { useRouter } from "expo-router";
-import { Briefcase, ChevronRight, FileText, Globe, IndianRupee, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react-native";
+import { Briefcase, ChevronRight, FileText, Globe, IndianRupee, Phone, Power, ShieldCheck, SlidersHorizontal, Smartphone, User, Users, Volume2, Wallet, type LucideIcon } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Linking, Platform, Pressable, ScrollView, View } from "react-native";
 import { openPartnerLegalPage } from "@/features/legal/open-legal-page";
 import { usePartnerProfile } from "@/features/profile/queries";
 import { PartnerPresence } from "@/features/presence/view/partner-presence";
-import { JobAlertsCard } from "@/features/job-alerts/view/job-alerts-card";
-import { PartnerPushPreferencesScreen } from "@/features/notifications/view/partner-push-preferences-screen";
 import { isCaptainShell } from "@/features/rides/model/shell";
 import { useCaptainStatus } from "@/features/rides/queries";
 import { WORKFORCE_WORKSPACE, resolveWorkspaces, specialtyShellHome } from "@/features/workspace/registry";
@@ -39,7 +37,32 @@ export function MeHome() {
         <SettingsRow icon={FileText} title={t("me.home.documentsTitle")} subtitle={t("me.home.documentsSubtitle")} tone="documents" onPress={() => router.push("/me/documents" as never)} />
         <SettingsRow icon={Globe} title={t("me.home.appLanguageTitle")} subtitle={LANGUAGE_NAMES[locale]} tone="language" onPress={() => router.push("/me/language")} last />
       </Section>
-      <View className="gap-1.5"><Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("me.home.sectionNotifications")}</Text><PartnerPushPreferencesScreen embedded />{/* Job alerts: set up, or test again once set up. Only for partners who get ringing job offers (service work and Rides); a listings, rentals or stays account never does. Before this the card lived only on the application screens, so an approved partner had no way back to the test. */}{showPresence && <JobAlertsCard />}</View>
+      <Section title={t("me.home.sectionNotifications")}>
+        <SettingsRow
+          icon={SlidersHorizontal}
+          title={t("screens.notificationPreferences")}
+          subtitle={t("screens.configureRealTimeAlertsForIncoming")}
+          tone="notifications"
+          onPress={() => router.push("/me/notifications" as never)}
+        />
+        {showPresence ? (
+          <SettingsRow
+            icon={Volume2}
+            title={t("jobAlerts.title")}
+            subtitle={t("jobAlerts.card.setupHint")}
+            tone="crew"
+            onPress={() => router.push("/job-alerts" as never)}
+          />
+        ) : null}
+        <SettingsRow
+          icon={Smartphone}
+          title={t("screens.pushNotificationDiagnostics")}
+          subtitle={t("screens.inspectThisPhoneSOnesignalSubscription")}
+          tone="profile"
+          onPress={() => router.push("/me/push-diagnostics" as never)}
+          last
+        />
+      </Section>
       {(showMoney || canManageCrew || (showPresence && !isCaptain)) && <Section title={t("me.home.sectionWorkFinancials")}>
         {/* Services partners: every kind of work they do (contract 1.138.0). */}
         {showPresence && !isCaptain && <SettingsRow icon={Briefcase} title={t("work.mine.title")} subtitle={t("work.mine.rowSubtitle")} tone="profile" onPress={() => router.push("/me/work" as never)} last={!showMoney && !canManageCrew} />}
@@ -68,8 +91,8 @@ function IdentityCard() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <View className="gap-1.5"><Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{title}</Text><Card padding="none" className="overflow-hidden rounded-2xl">{children}</Card></View>;
 }
-function SettingsRow({ icon: Icon, title, subtitle, tone, onPress, last }: { icon: LucideIcon; title: string; subtitle?: string; tone: "profile" | "documents" | "language" | "support" | "crew"; onPress: () => void; last?: boolean }) {
-  const colours = { profile: COLOR_TOKENS.settingsProfile, documents: COLOR_TOKENS.settingsDocuments, language: COLOR_TOKENS.settingsLanguage, support: COLOR_TOKENS.settingsSupport, crew: COLOR_TOKENS.warning };
-  const surfaces = { profile: "bg-blue-50 border-blue-100", documents: "bg-emerald-50 border-emerald-100", language: "bg-purple-50 border-purple-100", support: "bg-teal-50 border-teal-100", crew: "bg-amber-50 border-amber-100" };
+function SettingsRow({ icon: Icon, title, subtitle, tone, onPress, last }: { icon: LucideIcon; title: string; subtitle?: string; tone: "profile" | "documents" | "language" | "notifications" | "support" | "crew"; onPress: () => void; last?: boolean }) {
+  const colours = { profile: COLOR_TOKENS.settingsProfile, documents: COLOR_TOKENS.settingsDocuments, language: COLOR_TOKENS.settingsLanguage, notifications: COLOR_TOKENS.action, support: COLOR_TOKENS.settingsSupport, crew: COLOR_TOKENS.warning };
+  const surfaces = { profile: "bg-blue-50 border-blue-100", documents: "bg-emerald-50 border-emerald-100", language: "bg-purple-50 border-purple-100", notifications: "bg-orange-50 border-orange-100", support: "bg-teal-50 border-teal-100", crew: "bg-amber-50 border-amber-100" };
   return <Pressable accessibilityRole="link" onPress={onPress} className={cn("flex-row items-center justify-between gap-2 p-3.5 active:bg-surface-sunken", !last && "border-b border-line/60")}><View className="min-w-0 flex-1 flex-row items-center gap-3.5"><View className={cn("size-10 shrink-0 items-center justify-center rounded-xl border", surfaces[tone])}><Icon size={20} color={colours[tone]} /></View><View className="min-w-0 flex-1"><Text className="text-sm font-bold leading-tight text-navy-900">{title}</Text>{subtitle && <Text numberOfLines={2} className="mt-0.5 text-xs text-text-secondary">{subtitle}</Text>}</View></View><ChevronRight size={20} color={COLOR_TOKENS.textMuted} /></Pressable>;
 }

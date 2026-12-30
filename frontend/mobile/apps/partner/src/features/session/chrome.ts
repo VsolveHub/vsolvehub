@@ -52,7 +52,7 @@ export function getPartnerChromeMode(pathname: string): PartnerChromeMode {
  */
 // A captain saves the vehicle while the application is still a draft, before approval.
 // Job alerts are set up during registration (step 6 and the status page), also before approval.
-const OPEN_TO_ANY_ACCOUNT = ["/help", "/delete-account", "/rides/vehicle", "/job-alerts"];
+const OPEN_TO_ANY_ACCOUNT = ["/help", "/delete-account", "/rides/vehicle", "/job-alerts", "/notifications"];
 
 /** Portal routes demand an approved Partner. Home, apply and the open pages do not. */
 export function routeRequiresPartnerRole(pathname: string): boolean {
@@ -72,6 +72,8 @@ export function focusedHeaderTitle(pathname: string, titleOverride: string | nul
   else if (pathname === "/me/profile") title = "Profile";
   else if (pathname === "/me/language") title = "App Language";
   else if (pathname === "/me/notifications") title = "Notifications";
+  else if (pathname === "/me/push-diagnostics") title = "Push Notification Diagnostics";
+  else if (pathname === "/notifications") title = "Notifications";
   else if (pathname === "/me/documents") title = "Registration Documents";
   else if (pathname === "/me/crew") title = "Contractor Crew";
   else if (pathname === "/me/rate-card") title = "Rate Card";

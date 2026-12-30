@@ -18,6 +18,14 @@ const PERMISSION_LABEL: Record<PushPermission, string> = {
  * This phone's push setup: OneSignal subscription, permission and a test push. A support tool;
  * the test push exists only on a development server.
  */
+export function PushDiagnosticsScreen() {
+  return (
+    <ScrollView className="flex-1 bg-canvas" contentContainerClassName="p-4 pb-12">
+      <PushDiagnosticsContent active />
+    </ScrollView>
+  );
+}
+
 export function PushDiagnosticsModal({
   open,
   onOpenChange,
@@ -25,6 +33,22 @@ export function PushDiagnosticsModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useT();
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("screens.pushNotificationDiagnostics")}
+      description={t("screens.inspectThisPhoneSOnesignalSubscription")}
+    >
+      <ScrollView className="max-h-[500px]" contentContainerClassName="pb-6">
+        <PushDiagnosticsContent active={open} />
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+function PushDiagnosticsContent({ active }: { active: boolean }) {
   const t = useT();
   const [status, setStatus] = useState<Status | null>(null);
   const [copied, setCopied] = useState(false);
@@ -44,9 +68,9 @@ export function PushDiagnosticsModal({
   };
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the push SDK's state when the modal opens
-    if (open) void refreshState();
-  }, [open]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the push SDK's state when opened
+    if (active) void refreshState();
+  }, [active]);
 
   const subscriptionId = status?.subscriptionId ?? null;
   const ready = status?.permission === "granted" && subscriptionId !== null && status.optedIn;
@@ -94,13 +118,7 @@ export function PushDiagnosticsModal({
   };
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title={t("screens.pushNotificationDiagnostics")}
-      description={t("screens.inspectThisPhoneSOnesignalSubscription")}
-    >
-      <ScrollView className="max-h-[500px]" contentContainerClassName="gap-3 pb-6">
+    <View className="gap-3">
         {/* Status Highlight Banner */}
         <View
           className={cn(
@@ -216,7 +234,6 @@ export function PushDiagnosticsModal({
             </Text>
           </Button>
         </View>
-      </ScrollView>
-    </Sheet>
+    </View>
   );
 }

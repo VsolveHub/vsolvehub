@@ -19,7 +19,6 @@ import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
-import { requestOpenNotifications } from "@/features/notifications/alerts-bus";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
 import { useIsDesktop } from "@/lib/responsive";
 import { DesktopAccountNav } from "./desktop-account-nav";
@@ -89,7 +88,7 @@ export function AccountTopBar() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Notifications"
-        onPress={() => requestOpenNotifications()}
+        onPress={() => router.push("/notifications" as never)}
         hitSlop={10}
         className="relative size-9 items-center justify-center rounded-full active:bg-surface-sunken"
       >

@@ -2,14 +2,12 @@
 import { Logo, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useRouter, usePathname, Slot } from "expo-router";
 import { ArrowLeft, UserCircle2, type LucideIcon } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { NotificationPanel } from "@/features/notifications/view/notification-panel";
-import { PushPermissionBanner } from "@/features/notifications/view/job-alerts-banner";
-import { subscribeOpenAlerts } from "@/features/notifications/alerts-bus";
 import { unreadBadgeDisplay, unreadBadgeLabel } from "@/features/notifications/model/feed";
+import { PushPermissionBanner } from "@/features/notifications/view/job-alerts-banner";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
 import {
   focusedHeaderTitle,
@@ -38,7 +36,6 @@ export default function TabsLayout() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const chrome = getPartnerChromeMode(pathname);
-  const [alertsOpen, setAlertsOpen] = useState(false);
   const count = useUnreadNotificationCount(chrome === "full");
   const grants = usePartnerWorkspaceGrants();
   const unread = count.isSuccess ? count.data?.unread ?? null : null;
@@ -47,8 +44,6 @@ export default function TabsLayout() {
   const specialty = specialtyShellHome(resolveWorkspaces(grants.grants ?? []));
   const isWorkHome = pathname === "/home" && (specialty as string) === "work";
   const isDarkHero = isWorkHome || pathname.startsWith("/work");
-
-  useEffect(() => subscribeOpenAlerts(() => setAlertsOpen(true)), []);
 
   // Rides (brief Revision 2): a captain gets the Rides tabs and the Rides home; everyone else, and
   // every iPhone, keeps the shell below unchanged.
@@ -107,7 +102,16 @@ export default function TabsLayout() {
   const tabItems = [...homeItems, ...otherItems];
 
   if (pathname === "/stays" || pathname.startsWith("/stays/") || ((pathname === "/home" || pathname === "/money" || pathname === "/me") && specialty === "stays")) {
-    return <><StaysPortalShell pathname={pathname} items={rawNav} onAlerts={() => setAlertsOpen(true)} navigation={tabItems.map(item => renderTab(item, pathname, router, setAlertsOpen, unread, badge))}><Slot /></StaysPortalShell><NotificationPanel open={alertsOpen} onOpenChange={setAlertsOpen} unreadCount={unread} workspaceKeys={(grants.grants ?? []).map(grant => grant.workspaceKey)} /></>;
+    return (
+      <StaysPortalShell
+        pathname={pathname}
+        items={rawNav}
+        onAlerts={() => router.push("/notifications" as never)}
+        navigation={tabItems.map((item) => renderTab(item, pathname, router, unread, badge))}
+      >
+        <Slot />
+      </StaysPortalShell>
+    );
   }
 
   return (
@@ -163,17 +167,10 @@ export default function TabsLayout() {
           className="border-t border-line bg-surface px-2 pt-1.5"
         >
           <View className="mx-auto w-full max-w-md flex-row items-end">
-            {tabItems.map((item) => renderTab(item, pathname, router, setAlertsOpen, unread, badge))}
+            {tabItems.map((item) => renderTab(item, pathname, router, unread, badge))}
           </View>
         </View>
       ) : null}
-
-      <NotificationPanel
-        open={alertsOpen}
-        onOpenChange={setAlertsOpen}
-        unreadCount={unread}
-        workspaceKeys={(grants.grants ?? []).map((grant) => grant.workspaceKey)}
-      />
     </View>
   );
 }
@@ -182,7 +179,6 @@ function renderTab(
   item: WorkspaceNavItem,
   pathname: string,
   router: ReturnType<typeof useRouter>,
-  setAlertsOpen: (open: boolean) => void,
   unread: number | null,
   badge: string | null,
 ) {
@@ -195,7 +191,7 @@ function renderTab(
         key={item.href}
         accessibilityRole="button"
         accessibilityLabel={unreadBadgeLabel(unread)}
-        onPress={() => setAlertsOpen(true)}
+        onPress={() => router.push("/notifications" as never)}
         className={tabClass}
       >
         <Icon size={22} color="#756c5e" strokeWidth={1.8} />

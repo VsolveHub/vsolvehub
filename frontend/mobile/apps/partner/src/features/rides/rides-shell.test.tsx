@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 import { Platform } from "react-native";
 
 import TabsLayout from "../../../app/(app)/(tabs)/_layout";
@@ -6,20 +6,20 @@ import { getPartnerChromeMode, routeRequiresPartnerRole } from "../session/chrom
 import { RIDES_TAP_FIRST_NAV } from "../workspace/registry";
 import { blockedReasonTexts, isCaptainShell } from "./model/shell";
 
+const mockPush = jest.fn();
 const mockReplace = jest.fn();
 let mockPathname = "/home";
 let mockCaptain: { approval: string } | undefined;
 
 jest.mock("expo-router", () => ({
   usePathname: () => mockPathname,
-  useRouter: () => ({ push: jest.fn(), replace: mockReplace, back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, back: jest.fn() }),
   Slot: () => null,
 }));
 jest.mock("@vsolve/mobile-core", () => ({ useMobileLogout: () => jest.fn() }));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock("@/features/notifications/view/notification-panel", () => ({ NotificationPanel: () => null }));
 jest.mock("@/features/notifications/view/job-alerts-banner", () => ({ JobAlertsBanner: () => null, PushPermissionBanner: () => null }));
 jest.mock("@/features/notifications/queries", () => ({
   useUnreadNotificationCount: () => ({ isSuccess: true, data: { unread: 0 } }),
@@ -32,6 +32,7 @@ function setOs(os: "android" | "ios") {
 }
 
 beforeEach(() => {
+  mockPush.mockClear();
   mockReplace.mockClear();
   mockPathname = "/home";
   mockCaptain = undefined;
@@ -81,6 +82,15 @@ describe("which shell a partner gets", () => {
 
     expect(view.queryByText("Wallet")).toBeNull();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("navigates to the Notifications page when Alerts is pressed", async () => {
+    mockCaptain = { approval: "NOT_STARTED" };
+
+    const view = await render(<TabsLayout />);
+    await fireEvent.press(view.getByLabelText("Notifications, nothing unread"));
+
+    expect(mockPush).toHaveBeenCalledWith("/notifications");
   });
 
   it("never shows the Rides shell on an iPhone", async () => {
