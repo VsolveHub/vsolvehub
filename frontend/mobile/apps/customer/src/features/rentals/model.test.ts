@@ -9,7 +9,13 @@ import {
 function withDeposit(status: string, summary: { status?: string; refund_pending_paise?: number }) {
   return {
     deposit: { status, amount_paise: 300000 },
-    payment_summary: { status: "PAID", customer_paid_paise: 359000, refund_pending_paise: 0, ...summary },
+    payment_summary: {
+      status: "PAID",
+      customer_paid_paise: 359000,
+      refund_pending_paise: 0,
+      payments: summary.status === "NOT_PAID" ? [] : [{ status: "PAID" }],
+      ...summary,
+    },
   } as unknown as Parameters<typeof getDepositStatusBadge>[0];
 }
 

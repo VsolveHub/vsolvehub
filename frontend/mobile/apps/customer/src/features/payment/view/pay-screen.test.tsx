@@ -223,9 +223,8 @@ describe("PayScreen", () => {
     const view = await render(<PayScreen groupId="group-1" />, { wrapper: QueryWrapper });
 
     expect(await view.findByText("₹198.93")).toBeTruthy();
-    expect(view.getAllByText(/−₹100/).length).toBeGreaterThan(0);
-    expect(view.getAllByText(/−₹10(?!0)/).length).toBeGreaterThan(0);
-    expect(view.getAllByText(/−₹50/).length).toBeGreaterThan(0);
+    expect(view.getByText("Use 100 · save ₹10")).toBeTruthy();
+    expect(view.getByText("Available ₹50")).toBeTruthy();
   });
 
   it("confirms without a payment page when a coupon covers the bill", async () => {
