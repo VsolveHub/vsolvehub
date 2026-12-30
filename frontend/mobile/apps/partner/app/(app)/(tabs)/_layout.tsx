@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { UpdateReady } from "@/features/app-update/update-ready";
 import { unreadBadgeDisplay, unreadBadgeLabel } from "@/features/notifications/model/feed";
 import { PushPermissionBanner } from "@/features/notifications/view/job-alerts-banner";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
@@ -109,6 +110,7 @@ export default function TabsLayout() {
         onAlerts={() => router.push("/notifications" as never)}
         navigation={tabItems.map((item) => renderTab(item, pathname, router, unread, badge))}
       >
+        <UpdateReady />
         <Slot />
       </StaysPortalShell>
     );
@@ -154,6 +156,7 @@ export default function TabsLayout() {
       {/* The notification permission ask. Not on the work Home: its go-online check already says
           when notifications are off, with a button to fix it, and two banners said it twice. */}
       {isWorkHome ? null : <PushPermissionBanner />}
+      <UpdateReady />
 
       {/* Main Content Area */}
       <View className="flex-1">
