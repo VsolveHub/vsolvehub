@@ -4,6 +4,7 @@ const GATED_PREFIXES = [
   "/ai-chat",
   "/projects",
   "/account",
+  "/notifications",
   "/requests",
   "/bookings",
   "/jobs",

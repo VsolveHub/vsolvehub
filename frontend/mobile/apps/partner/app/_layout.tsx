@@ -47,7 +47,6 @@ import { useLocaleStore } from "@/i18n/locale-store";
 import { announceTestAlertArrived } from "@/features/job-alerts/model/test-alert-bus";
 import { PartnerUpdateRequired } from "@/features/app-update/update-required";
 import { isJobAlertTestPush, isOfferPush, resolvePartnerPushData } from "@/features/notifications/push-routing";
-import { requestOpenAlerts } from "@/features/notifications/alerts-bus";
 // The shared location service (Rides duty and Services presence): its task and both consumers are
 // registered at start-up, so they exist when Android wakes the app without a screen (Rides brief
 // §5.13). Each consumer registers itself on import; the lifecycle is installed below.
@@ -182,7 +181,7 @@ function NativePushRouting() {
     // is delivered here too, once this listener is attached.
     const offTap = onPushTap((data, actionId) => {
       const destination = resolvePartnerPushData(data, actionId);
-      if (destination.type !== "route") requestOpenAlerts();
+      if (destination.type !== "route") router.navigate("/notifications" as never);
       // `navigate` reuses a ride request that is already on screen instead of stacking a copy.
       else if (destination.href.startsWith("/rides/")) router.navigate(destination.href as never);
       else router.push(destination.href as never);

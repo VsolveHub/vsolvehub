@@ -22,6 +22,12 @@ describe("appChromeLayout", () => {
     expect(layout.mobileBackHref).toBe("/cart");
   });
 
+  it("gives the notifications page a full-screen mobile frame", () => {
+    const layout = appChromeLayout("/notifications");
+    expect(layout.hideMobileChrome).toBe(true);
+    expect(layout.hideMobileFooter).toBe(true);
+  });
+
   it("keeps the existing site footer and page height on non-cart routes", () => {
     expect(appChromeLayout("/catalog")).toEqual({
       contentMinHeightClass: "min-h-screen",

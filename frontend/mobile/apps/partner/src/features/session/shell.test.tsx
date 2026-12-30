@@ -42,6 +42,7 @@ describe("chrome", () => {
     expect(focusedHeaderTitle("/work/enquiries/1/arrival", null)).toBe("Arrival code");
     expect(focusedHeaderTitle("/work/jobs/1", "Custom")).toBe("Custom");
     expect(focusedHeaderTitle("/me/profile", null)).toBe("Profile");
+    expect(focusedHeaderTitle("/me/push-diagnostics", null)).toBe("Push Notification Diagnostics");
     expect(focusedHeaderTitle("/me/delete-account", null)).toBe("Delete Account");
   });
 
@@ -74,9 +75,10 @@ describe("chrome", () => {
     expect(routeRequiresPartnerRole("/helpdesk")).toBe(true);
   });
 
-  it("lets an applicant set up job alerts before approval", () => {
+  it("lets an applicant set up job alerts and open notifications before approval", () => {
     // Regression: "Set up job alerts" on registration step 6 sent the applicant straight back.
     expect(routeRequiresPartnerRole("/job-alerts")).toBe(false);
+    expect(routeRequiresPartnerRole("/notifications")).toBe(false);
   });
 });
 
