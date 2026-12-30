@@ -1,5 +1,7 @@
 import * as Crypto from "expo-crypto";
 
+import { imageTypeOf } from "./image-type";
+
 /**
  * Browser (Expo web) uploads. A picked file is a `blob:` URL here, which the browser's own
  * `fetch` reads correctly; the phone build uses `expo-file-system` instead (see `upload.ts`).
@@ -61,4 +63,32 @@ export function uploadToSignedUrl(upload: SignedUpload): Promise<void> {
       .then((blob) => xhr.send(blob))
       .catch(reject);
   });
+}
+
+export interface PickedUpload {
+  uri: string;
+  name: string;
+  type: string;
+}
+
+/** A picked file as a part for `FormData.append`, sent under its own name. */
+export async function pickedFilePart({ uri, name, type }: PickedUpload): Promise<Blob> {
+  return new File([await (await readPicked(uri)).blob()], name, { type });
+}
+
+/** A picked photo as a part for `FormData.append`, with the type its bytes really are. */
+export async function pickedImagePart(uri: string): Promise<Blob> {
+  const blob = await (await readPicked(uri)).blob();
+  const kind = imageTypeOf(new Uint8Array(await blob.arrayBuffer()));
+  return new File([blob], `photo.${kind}`, { type: `image/${kind}` });
+}
+
+/** The real type of a picked photo, or null when it is not a JPEG, PNG or WebP. */
+export async function photoTypeOf(uri: string): Promise<string | null> {
+  const blob = await (await readPicked(uri)).blob();
+  try {
+    return `image/${imageTypeOf(new Uint8Array(await blob.slice(0, 12).arrayBuffer()))}`;
+  } catch {
+    return null;
+  }
 }

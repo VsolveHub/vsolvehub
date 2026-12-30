@@ -22,7 +22,7 @@ from apps.partners.models import (
     PartnerService,
     PartnerServiceArea,
 )
-from tests.carts.test_checkout import _customer_quote
+from tests.carts.test_checkout import _customer_quote, seed_available_partner
 from tests.helpers import grant_scheduled_consent
 
 pytestmark = pytest.mark.django_db
@@ -47,8 +47,14 @@ def _eligible_partner(*, checkout: CheckoutSession) -> PartnerProfile:
 
 
 def _checkout() -> CheckoutSession:
+    """A quoted visit that nobody can take yet; each test adds the partner it needs."""
+
+    # A time is only offered while somebody can serve it. That partner then stops offering the
+    # service, so the search finds exactly the partners the test adds.
+    quoted_for = seed_available_partner()
     customer = User.objects.create_user(phone_number="+919876543210")
     client, quote_id = _customer_quote(customer=customer)
+    PartnerService.objects.filter(partner=quoted_for).delete()
     response = client.post(
         "/api/v1/checkouts/",
         {"quote_id": quote_id},

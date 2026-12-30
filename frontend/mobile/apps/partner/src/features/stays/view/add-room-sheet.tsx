@@ -1,3 +1,5 @@
+import { GALLERY_AS_JPEG } from "@/lib/gallery-photo";
+
 import { PlanLimitLink } from "./plan-limit-link";
 import {planErrorText} from "./plan-errors";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -107,6 +109,7 @@ export function AddRoomSheet({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
       quality: 0.8,
+      ...GALLERY_AS_JPEG,
     });
     if (result.canceled || !result.assets.length) return;
 

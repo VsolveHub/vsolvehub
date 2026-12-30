@@ -138,6 +138,8 @@ export interface PartnerRentalBooking {
   transport?: RentalTransport | null;
   transport_paise?: number | null;
   transport_fee_percent?: number | null;
+  /** Set on a self-drive rental, which has its own page. */
+  vehicle?: { id: string } | null;
   delivery_address?: {
     line?: string;
     area?: string;
@@ -198,6 +200,8 @@ export function getRentalBookingStatusBadge(status?: string): {
       return { label: "Cancelled", tone: "danger" };
     case "PENDING_PAYMENT":
       return { label: "Pending Payment", tone: "warning" };
+    case "AWAITING_TRANSPORT_QUOTE":
+      return { label: "Delivery request", tone: "warning" };
     default:
       return { label: status ?? "Pending", tone: "neutral" };
   }

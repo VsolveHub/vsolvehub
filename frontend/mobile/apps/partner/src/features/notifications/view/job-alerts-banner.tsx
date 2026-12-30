@@ -7,13 +7,14 @@ import { Platform, Pressable, View } from "react-native";
 /**
  * Asks for the notification permission while it is not granted, on every tab but the work Home
  * (whose go-online check, `features/job-alerts/view/job-alerts-banner`, covers it there).
+ * `sharing`: a car owner with no other work, who is told about ride alerts, not jobs.
  */
-export function PushPermissionBanner() {
+export function PushPermissionBanner({ sharing = false }: { sharing?: boolean }) {
   if (Platform.OS === "web") return null;
-  return <NativePushPermissionBanner />;
+  return <NativePushPermissionBanner sharing={sharing} />;
 }
 
-function NativePushPermissionBanner() {
+function NativePushPermissionBanner({ sharing }: { sharing: boolean }) {
   const t = useT();
   // Hidden until the phone says otherwise. Expo Go reports "unavailable": no push there, so
   // there is nothing to switch on.
@@ -50,12 +51,12 @@ function NativePushPermissionBanner() {
           <View className="flex-1 gap-1">
             <View className="flex-row items-center gap-1.5">
               <Text className="text-xs font-bold text-navy-900">
-                {t("work.jobAlerts.title")}
+                {t(sharing ? "owner.notify.bannerTitle" : "work.jobAlerts.title")}
               </Text>
               <Sparkles size={12} color={COLOR_TOKENS.action} />
             </View>
             <Text className="text-xs leading-relaxed text-text-secondary">
-              {t("work.jobAlerts.description")}
+              {t(sharing ? "owner.notify.off" : "work.jobAlerts.description")}
             </Text>
 
             <View className="flex-row items-center gap-2 pt-1.5">

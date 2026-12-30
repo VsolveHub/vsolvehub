@@ -20,7 +20,7 @@ from django.db.models import Exists, OuterRef, Q, Sum
 from django.utils import timezone
 from django.utils.text import slugify
 
-from apps.carts.models import FulfilmentUnit
+from apps.carts.models import FulfilmentUnit, QuoteLine
 from apps.commerce.models import Booking
 from apps.foundation.services import enqueue_outbox_event
 from apps.fulfilment.models import WorkOutcome, WorkTask
@@ -174,6 +174,12 @@ def estimated_booking_earning(booking: Booking) -> BookingEarningEstimate | None
     )
 
 
+#: Lines of a visit that are never the Partner's money: the fee is VSolveHub's and the GST is the
+#: government's. The completion report still carries a task for each, because the Customer is
+#: refunded from the same report.
+_NOT_THE_PARTNERS_LINES = (QuoteLine.Kind.PLATFORM_FEE_ALLOCATION, QuoteLine.Kind.TAX)
+
+
 def settled_gross_paise(booking: Booking) -> int:
     """What the Partner actually delivered, not what was booked.
 
@@ -181,9 +187,17 @@ def settled_gross_paise(booking: Booking) -> int:
     refunds, compensation and statutory deductions". A visit where two of three tasks were done
     earns two tasks' worth — reading the quoted total instead would pay for work that did not
     happen, and no later reconciliation would catch it because the number would look right.
+
+    Only the job price counts (the services and the minimum visit top-up), plus approved extra
+    work: the same money `estimated_booking_earning` promised when the visit was offered.
     """
 
-    tasks = {task.id: task for task in WorkTask.objects.filter(booking=booking)}
+    tasks = {
+        task.id: task
+        for task in WorkTask.objects.filter(booking=booking).exclude(
+            fulfilment_unit_line__kind__in=_NOT_THE_PARTNERS_LINES
+        )
+    }
     if not tasks:
         return 0
     outcomes = WorkOutcome.objects.filter(completion_submission__booking=booking)

@@ -22,6 +22,7 @@ import {
   buildBrowseTiles,
 } from "@/features/browse/taxonomy-tiles";
 import { useCategories } from "@/features/catalog/client-queries";
+import { SelfDriveEntry } from "@/features/self-drive/self-drive-gate";
 import type { RentalAsset } from "../model";
 import { fetchRentals, fetchRentalTaxonomy } from "../queries";
 import { RentalDetailDrawer } from "./rental-detail-drawer";
@@ -225,14 +226,17 @@ export function RentalsBrowseScreen() {
       heroSummary={heroSummary}
       trustBadges={RENTAL_TRUST_BADGES}
       centerToolbar={
-        !rentalsQuery.isLoading && !rentalsQuery.error ? (
-          <NearbyNotice
-            place={appliedPlace}
-            noun="rentals"
-            count={rentals.length}
-            nearestKm={rentals[0]?.distance_km}
-          />
-        ) : null
+        <View className="gap-3">
+          <SelfDriveEntry />
+          {!rentalsQuery.isLoading && !rentalsQuery.error ? (
+            <NearbyNotice
+              place={appliedPlace}
+              noun="rentals"
+              count={rentals.length}
+              nearestKm={rentals[0]?.distance_km}
+            />
+          ) : null}
+        </View>
       }
       centerContent={
         rentalsQuery.isLoading ? (

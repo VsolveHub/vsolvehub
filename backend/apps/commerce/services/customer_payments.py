@@ -101,6 +101,10 @@ CUSTOMER_PAYMENTS: dict[str, CustomerPaymentRule] = {
     _P.A7_RENTAL_BOOKING: CustomerPaymentRule(
         BookingType.RENTAL, PaymentKind.RENT, coupon_allowed=True, coins_allowed=True
     ),
+    # Seats on a shared ride. The fare is the driver's, so both come off the platform fee only.
+    _P.SHARED_TRIP: CustomerPaymentRule(
+        BookingType.SHARED_TRIP, PaymentKind.PLATFORM_FEE, coupon_allowed=True, coins_allowed=True
+    ),
 }
 
 
@@ -138,6 +142,9 @@ class ReferenceKind(StrEnum):
     STAGE = "STAGE"
     ENGAGEMENT_AMENDMENT = "ENGAGEMENT_AMENDMENT"
     RENTAL_BOOKING = "RENTAL_BOOKING"
+    #: The same booking id, for a customer who collects it instead of taking the delivery price.
+    RENTAL_BOOKING_COLLECT = "RENTAL_BOOKING_COLLECT"
+    SHARED_TRIP = "SHARED_TRIP"  # shared booking id
 
 
 @dataclass(frozen=True)
@@ -347,7 +354,9 @@ def _engagement_amendment(reference_id: UUID, customer: User) -> CustomerPayment
     )
 
 
-def _rental_booking(reference_id: UUID, customer: User) -> CustomerPayment:
+def _rental_booking(
+    reference_id: UUID, customer: User, *, with_quote: bool = True
+) -> CustomerPayment:
     from apps.rental.models import RentalTransportRequest  # noqa: PLC0415
     from apps.rental.services import booking_amount_due  # noqa: PLC0415
 
@@ -355,7 +364,7 @@ def _rental_booking(reference_id: UUID, customer: User) -> CustomerPayment:
         id=reference_id, customer=customer
     )
     amount_paise = booking_amount_due(booking)
-    if booking.status == RentalBooking.Status.AWAITING_TRANSPORT_QUOTE:
+    if with_quote and booking.status == RentalBooking.Status.AWAITING_TRANSPORT_QUOTE:
         # The owner's price joins the booking only on accept, but the customer is shown the
         # total they would pay by accepting it.
         quote_paise = (
@@ -375,6 +384,24 @@ def _rental_booking(reference_id: UUID, customer: User) -> CustomerPayment:
     )
 
 
+def _rental_booking_collect(reference_id: UUID, customer: User) -> CustomerPayment:
+    return _rental_booking(reference_id, customer, with_quote=False)
+
+
+def _shared_trip(reference_id: UUID, customer: User) -> CustomerPayment:
+    from apps.shared_trips.models import SharedBooking  # noqa: PLC0415
+
+    booking = SharedBooking.objects.select_related("ride").get(id=reference_id, rider=customer)
+    return CustomerPayment(
+        purpose=PaymentAttempt.Purpose.SHARED_TRIP,
+        amount_paise=booking.total_paise,
+        # The fare belongs to the driver and can come back as cash, so nothing comes off it.
+        deposit_paise=booking.fare_paise,
+        discount_parts=(DiscountPart(frozenset(), booking.platform_fee_paise),),
+        partner_phones=_phones([booking.ride.driver_id]),
+    )
+
+
 _LOADERS: dict[ReferenceKind, Callable[[UUID, User], CustomerPayment]] = {
     ReferenceKind.CHECKOUT: _checkout,
     ReferenceKind.SCOPE_AMENDMENT: _scope_amendment,
@@ -384,6 +411,8 @@ _LOADERS: dict[ReferenceKind, Callable[[UUID, User], CustomerPayment]] = {
     ReferenceKind.STAGE: _stage,
     ReferenceKind.ENGAGEMENT_AMENDMENT: _engagement_amendment,
     ReferenceKind.RENTAL_BOOKING: _rental_booking,
+    ReferenceKind.RENTAL_BOOKING_COLLECT: _rental_booking_collect,
+    ReferenceKind.SHARED_TRIP: _shared_trip,
 }
 
 
@@ -418,6 +447,10 @@ def _attempt_ids(kind: ReferenceKind, reference_id: UUID) -> Any:
         ReferenceKind.STAGE: EngagementStage.objects.filter(id=reference_id),
         ReferenceKind.ENGAGEMENT_AMENDMENT: EngagementAmendment.objects.filter(id=reference_id),
     }.get(kind)
+    if kind == ReferenceKind.SHARED_TRIP:
+        from apps.shared_trips.models import SharedBooking  # noqa: PLC0415
+
+        rows = SharedBooking.objects.filter(id=reference_id)
     if rows is not None:
         return rows.values("payment_attempt_id")
     return RentalBooking.objects.filter(id=reference_id).values("deposit__payment_attempt_id")
@@ -494,6 +527,8 @@ def booking_references_for_attempts(attempt_ids: Collection[UUID]) -> dict[UUID,
 
     One query per kind of booking, however many payments are asked about.
     """
+    from apps.shared_trips.models import SharedBooking  # noqa: PLC0415
+
     ids = list(attempt_ids)
     sources: tuple[tuple[str, Any, str, str], ...] = (
         ("BOOKING_GROUP", PaymentAttempt.objects, "id", "checkout__booking_group_id"),
@@ -514,6 +549,7 @@ def booking_references_for_attempts(attempt_ids: Collection[UUID]) -> dict[UUID,
             "engagement__requirement_id",
         ),
         ("RENTAL_BOOKING", RentalBooking.objects, "deposit__payment_attempt_id", "id"),
+        ("SHARED_TRIP", SharedBooking.objects, "payment_attempt_id", "ride_id"),
     )
     references: dict[UUID, tuple[str, UUID]] = {}
     for kind, manager, attempt_field, target_field in sources:

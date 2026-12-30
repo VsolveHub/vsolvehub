@@ -1220,7 +1220,7 @@ def decline_rate_readings(*, window_hours: int, at: datetime | None = None) -> l
     since = moment - timedelta(hours=window_hours)
     readings: list[DeclineReading] = []
     for card in RateCard.objects.select_related("service_area", "skill").filter(
-        effective_from__lte=moment.date()
+        effective_from__lte=timezone.localdate(moment)
     ):
         policy = _alarm_policy_for_card(card)
         if policy is None:
@@ -1272,7 +1272,7 @@ def breached_decline_rates(*, window_hours: int, at: datetime | None = None) -> 
     since = moment - timedelta(hours=window_hours)
     breached: list[DeclineRate] = []
     for card in RateCard.objects.select_related("service_area", "skill").filter(
-        effective_from__lte=moment.date()
+        effective_from__lte=timezone.localdate(moment)
     ):
         policy = _alarm_policy_for_card(card)
         if policy is None:

@@ -7,6 +7,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { View } from "react-native";
 
+import { GALLERY_AS_JPEG } from "@/lib/gallery-photo";
 import {
   usePartnerEngagement,
   useStartStage,
@@ -38,7 +39,7 @@ export function StageScreen({ engagementId, stageId }: { engagementId: string; s
   }
 
   async function addPhoto() {
-    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, ...GALLERY_AS_JPEG });
     if (picked.canceled || !picked.assets[0]) return;
     const asset = picked.assets[0];
     // The photo is read from disk when it is sent; `fetch(asset.uri)` reads nothing on Android.

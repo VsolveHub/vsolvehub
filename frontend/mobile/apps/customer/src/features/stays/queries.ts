@@ -1,5 +1,5 @@
 import { request, type Schemas } from "@vsolve/api-client";
-import { getApiClient } from "@vsolve/mobile-core";
+import { getApiClient, pickedImagePart } from "@vsolve/mobile-core";
 import type { Page } from "@vsolve/query/native";
 
 import type {
@@ -140,8 +140,8 @@ export function fetchMyStayVisitsPage(cursor?: string): Promise<Page<StayVisit>>
 
 export function fetchVisitSlots(propertyId: string): Promise<Schemas["VisitAvailabilityDay"][]> {
   return request(() =>
-    getApiClient().GET("/api/v1/stays/{key}/visit-slots", {
-      params: { path: { key: propertyId } },
+    getApiClient().GET("/api/v1/stays/{property_id}/visit-slots", {
+      params: { path: { property_id: propertyId } },
     }),
   ) as unknown as Promise<Schemas["VisitAvailabilityDay"][]>;
 }
@@ -238,16 +238,9 @@ export function submitStayReview(payload: {
   );
 }
 
-export async function uploadStayReviewPhoto(
-  uri: string,
-  fileName?: string,
-): Promise<{ upload_id: string; url: string }> {
+export async function uploadStayReviewPhoto(uri: string): Promise<{ upload_id: string; url: string }> {
   const formData = new FormData();
-  formData.append("file", {
-    uri,
-    name: fileName || "review_photo.jpg",
-    type: "image/jpeg",
-  } as unknown as Blob);
+  formData.append("file", await pickedImagePart(uri));
 
   const data = await request(() =>
     getApiClient().POST("/api/v1/stays/reviews/photos", {

@@ -48,6 +48,7 @@ from apps.rides.views import (
     RiderSosView,
     RidesAccessView,
     RidesView,
+    RoundTripStageView,
     StartTripView,
 )
 
@@ -100,6 +101,11 @@ urlpatterns = [
         name="trip-payment-not-received",
     ),
     path("partner/rides/<uuid:ride_id>/start/", StartTripView.as_view(), name="trip-start"),
+    path(
+        "partner/rides/<uuid:ride_id>/round-trip/",
+        RoundTripStageView.as_view(),
+        name="trip-round-trip",
+    ),
     path(
         "partner/rides/<uuid:ride_id>/complete/", CompleteTripView.as_view(), name="trip-complete"
     ),

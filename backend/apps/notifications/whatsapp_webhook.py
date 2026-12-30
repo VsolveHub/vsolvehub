@@ -77,7 +77,7 @@ def apply_status(status: dict[str, Any]) -> bool:
                 key: first[key] for key in ("code", "title", "message") if key in first
             }
             delivery.completed_at = timezone.now()
-            delivery.save(update_fields=("status", "failure_code", "response_body", "completed_at"))
+            _record_progress(delivery, "status", "failure_code", "response_body", "completed_at")
             NotificationIntent.objects.filter(id=delivery.intent_id).update(
                 status=NotificationIntent.Status.FAILED
             )
@@ -88,8 +88,20 @@ def apply_status(status: dict[str, Any]) -> bool:
         delivery.completed_at = delivery.completed_at or timezone.now()
         if state == "read":
             delivery.metrics = {**(delivery.metrics or {}), "read_at": timezone.now().isoformat()}
-        delivery.save(update_fields=("status", "completed_at", "metrics"))
+        _record_progress(delivery, "status", "completed_at", "metrics")
     return True
+
+
+def _record_progress(delivery: NotificationDelivery, *fields: str) -> None:
+    """Write what Meta reported later onto the attempt it is about.
+
+    An attempt cannot be saved twice (`NotificationDelivery.save`), so nothing rewrites history by
+    accident. A provider's own later report is the one thing that may complete it, and the caller
+    holds the row lock.
+    """
+    NotificationDelivery.objects.filter(id=delivery.id).update(
+        **{field: getattr(delivery, field) for field in fields}
+    )
 
 
 def _statuses(payload: Any) -> list[dict[str, Any]]:

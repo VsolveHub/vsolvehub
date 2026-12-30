@@ -329,6 +329,8 @@ export interface DocumentReviewInput {
    * re-uploading the same unusable photo. Enforced at the call site.
    */
   reason?: string;
+  /** The last valid day printed on the paper, `YYYY-MM-DD`; only sent with an approval. */
+  expiresOn?: string;
 }
 
 export function useReviewDocument() {
@@ -344,6 +346,7 @@ export function useReviewDocument() {
             body: {
               decision: input.decision,
               reason: input.reason ?? "",
+              ...(input.expiresOn ? { expires_on: input.expiresOn } : {}),
             },
           },
         ),

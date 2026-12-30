@@ -1,8 +1,10 @@
 import type { Schemas } from "@vsolve/api-client";
-import { Button, COLOR_TOKENS, Sheet, Text, cn, formatMoney } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Text, cn, formatMoney } from "@vsolve/mobile-ui";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
+
+import { BottomSheet, MainButton } from "@/features/pickup-drop";
 
 import { VEHICLES } from "../vehicles";
 import { guidelineRows } from "./model";
@@ -33,14 +35,14 @@ export function GuidelinesSheet({
   const ready = availability !== undefined;
 
   return (
-    <Sheet
+    <BottomSheet
       open={open}
       onOpenChange={onOpenChange}
       title="Package guidelines"
       footer={
-        <Button variant="secondary" size="lg" block className="rounded-2xl" onPress={() => onOpenChange(false)}>
+        <MainButton onPress={() => onOpenChange(false)}>
           Got it
-        </Button>
+        </MainButton>
       }
     >
       {ready ? (
@@ -110,6 +112,6 @@ export function GuidelinesSheet({
           The guidelines depend on where it is picked up. Choose your pickup to see them.
         </Text>
       )}
-    </Sheet>
+    </BottomSheet>
   );
 }

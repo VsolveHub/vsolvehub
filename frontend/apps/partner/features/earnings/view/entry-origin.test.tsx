@@ -15,6 +15,8 @@ const NONE = {
   booking_id: null,
   rental_booking_id: null,
   engagement_id: null,
+  shared_ride_id: null,
+  vehicle_kind: null,
 };
 
 function entry(

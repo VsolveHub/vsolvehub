@@ -147,6 +147,14 @@ describe("where a notice leads", () => {
     ).toBe("/work/enquiries/invite-2");
   });
 
+  it("opens a vehicle notice on that vehicle's status", () => {
+    expect(targetHref({ kind: "RENTAL_VEHICLE", id: "veh-1" })).toBe("/rentals/vehicles/veh-1/status");
+  });
+
+  it("opens a vehicle's booking on its own page", () => {
+    expect(targetHref({ kind: "RENTAL_VEHICLE_BOOKING", id: "rb-1" })).toBe("/rentals/vehicles/bookings/rb-1");
+  });
+
   it("opens a crew offer notice on the offer's own screen", () => {
     // The id is the invitation id — the same key `work-item.ts`'s
     // `CREW_OFFER_HREF` composes — and the offer is on a two-minute clock, so

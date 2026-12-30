@@ -203,6 +203,7 @@ def test_every_registered_template_renders_from_its_documented_context() -> None
         "asset_title": "Concrete mixer",
         "customer_name": "Kiran",
         "start_date": "Mon, 10 Nov",
+        "start_time": "9 PM",
         "end_date": "Wed, 12 Nov",
         "approved_amount": "₹800",
         "pin": "4821",
@@ -212,11 +213,26 @@ def test_every_registered_template_renders_from_its_documented_context() -> None
         "refund_amount": "₹400",
         "deducted_amount": "₹800",
         "quote_amount": "750",
+        # Self-drive vehicles (`apps.rental.vehicles`).
+        "vehicle_title": "Hyundai Creta",
+        "paper": "Insurance",
+        "expires_on": "31 Jan 2027",
         # V Coins (`apps.loyalty.services.notifications.notify_coins_ready`).
         "coins": 50,
         # Ride and parcel offers (`apps.rides.notify.new_offer`).
         "pickup_km": "0.6",
         "trip_km": "4.2",
+        # Self-drive road cases (`apps.rental.vehicles.road`).
+        "incident_kind": "Breakdown",
+        # Outstation trips (`apps.shared_trips.notify`).
+        "from_town": "Hyderabad",
+        "to_town": "Vijayawada",
+        "trip_time": "Fri, 1 Jan, 6:00 AM",
+        "new_time": "Fri, 1 Jan, 6:30 AM",
+        "seat_text": "2 seats",
+        "freed_text": "2 seats are",
+        "raised_by": "Passenger",
+        "reference": "SR-1042",
     }
     for template_code in registered_template_codes():
         rendered = render_notification(template_code=template_code, context=context)

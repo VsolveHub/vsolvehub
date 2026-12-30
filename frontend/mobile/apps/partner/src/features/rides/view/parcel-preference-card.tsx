@@ -30,7 +30,8 @@ export function ParcelPreferenceCard({ status }: { status: CaptainStatus }) {
   return (
     <View className="border-b border-line">
       <View className="min-h-[68px] flex-row items-center gap-3 px-4 py-3">
-        <Image source={PARCEL_ART} resizeMode="contain" className="h-11 w-11" accessibilityIgnoresInvertColors />
+        {/* A fixed size, not a class: on the web a bundled picture otherwise keeps its own size. */}
+        <Image source={PARCEL_ART} resizeMode="contain" style={{ width: 44, height: 44 }} accessibilityIgnoresInvertColors />
         <View className="min-w-0 flex-1 gap-0.5">
           <Text className="text-base font-bold text-text">{t("rides.home.parcelTitle")}</Text>
           <Text className="text-sm text-text-muted">{t("rides.home.parcelHint")}</Text>

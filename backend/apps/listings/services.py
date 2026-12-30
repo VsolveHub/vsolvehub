@@ -514,7 +514,7 @@ def reveal_contact(*, application: Application, actor: Any) -> Application:
         .values_list("id", flat=True)
     )
     application.refresh_from_db()
-    cutoff = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    cutoff = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
     reveals_today = Application.objects.filter(
         listing__poster=application.listing.poster,
         contact_revealed_by=actor,

@@ -11,6 +11,8 @@ from rest_framework import status
 
 from apps.rental.models import RentalPickupDay
 from apps.rental.pickup_hours import (
+    DEFAULT_CLOSES_AT,
+    DEFAULT_OPENS_AT,
     DayHours,
     PickupHoursError,
     check_open_days,
@@ -26,7 +28,7 @@ from apps.rental.services import (
     moderate_asset,
     submit_asset,
 )
-from tests.rental.conftest import role_client
+from tests.rental.conftest import role_client, with_listing_basics
 
 PICKUP = {
     "pickup_address_line": "Plot 4, Road 2",
@@ -62,7 +64,7 @@ def _live_asset(world):
         deposit_paise=0,
         **PICKUP,
     )
-    submit_asset(asset=asset, partner=world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=world["partner"])
     moderate_asset(asset=asset, actor=world["owner"], action="APPROVE", reason="ok for test")
     return asset
 
@@ -221,7 +223,7 @@ def test_booking_on_open_days_goes_through(rental_world):
 # --- publishing ------------------------------------------------------------------------------
 
 
-def test_publish_waits_for_pickup_hours(rental_world):
+def test_publishing_without_pickup_hours_sets_the_usual_ones(rental_world):
     asset = auto_publish_asset(
         partner=rental_world["partner"],
         variant_id=rental_world["variant"].id,
@@ -230,8 +232,11 @@ def test_publish_waits_for_pickup_hours(rental_world):
         image_urls=["https://storage.vsolve.in/ladder.jpg"],
         **PICKUP,
     )
-    assert asset.public_state == "DRAFT"
-    assert "Set your pickup hours." in asset.moderation_reason
+    # Open every day at the default times, which the owner can change later.
+    assert asset.public_state == "PUBLISHED"
+    days = RentalPickupDay.objects.filter(partner=rental_world["partner"])
+    assert days.count() == 7
+    assert set(days.values_list("opens_at", "closes_at")) == {(DEFAULT_OPENS_AT, DEFAULT_CLOSES_AT)}
 
 
 def test_publish_goes_live_once_hours_and_address_are_set(rental_world):

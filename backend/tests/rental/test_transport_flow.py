@@ -32,7 +32,7 @@ from apps.rental.services import (
     return_booking,
     submit_asset,
 )
-from tests.rental.conftest import role_client
+from tests.rental.conftest import role_client, with_listing_basics
 
 RATE = 50_000  # ₹500 a day
 DEPOSIT = 100_000
@@ -60,7 +60,7 @@ def _asset(world, *, delivery=True, quantity=1):
         pickup_pincode="500072",
         delivery_available=delivery,
     )
-    submit_asset(asset=asset, partner=world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=world["partner"])
     moderate_asset(asset=asset, actor=world["owner"], action="APPROVE", reason="ok for test")
     return asset
 

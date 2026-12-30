@@ -33,11 +33,12 @@ pytestmark = [
     pytest.mark.django_db(transaction=True),
     # Walks visits booked for tomorrow through en route and arrival; the clock gates on those
     # steps are tested in tests/fulfilment/test_partner_time_gates.py.
-    pytest.mark.usefixtures("partner_gates_open"),
+    pytest.mark.usefixtures("partner_gates_open", "replacement_search_waits"),
 ]
 
 _operator_counter = iter(range(1, 10_000))
-_partner_counter = iter(range(1, 10_000))
+# Above the numbers the booking fixture hands out, so the two never share a phone number.
+_partner_counter = iter(range(5_001, 10_000))
 
 
 def _operator() -> User:
@@ -408,8 +409,14 @@ def test_full_release_and_recovery_round_trip_keeps_one_booking_row() -> None:
 # --- OperationsBooking.replacement_offer_id ------------------------------------------------------
 
 
-def test_ops_booking_names_the_committed_replacement_offer_only_while_recovery_is_needed() -> None:
-    """The console offers "Confirm replacement" from this field instead of a pasted offer id."""
+def test_ops_booking_names_the_committed_replacement_offer_only_while_recovery_is_needed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The console offers "Confirm replacement" from this field instead of a pasted offer id.
+
+    A replacement who accepts now takes the booking over at once, so the field matters only for a
+    booking whose replacement committed without that step, which is held back here.
+    """
     booked = create_booked_group(key_prefix="recover-field")
     assert OperationsBookingSerializer(booked.booking).data["replacement_offer_id"] is None
 
@@ -423,9 +430,14 @@ def test_ops_booking_names_the_committed_replacement_offer_only_while_recovery_i
     assert OperationsBookingSerializer(released).data["replacement_offer_id"] is None
 
     replacement = _replacement_partner("switch-socket-repair")
-    offer = _committed_replacement_offer(unit_id=booked.unit.id, partner=replacement)
+    with monkeypatch.context() as held_back:
+        held_back.setattr(
+            "apps.fulfilment.recovery_services.adopt_replacement_reservation",
+            lambda **_kwargs: None,
+        )
+        offer = _committed_replacement_offer(unit_id=booked.unit.id, partner=replacement)
     released.refresh_from_db()
-    assert OperationsBookingSerializer(released).data["replacement_offer_id"] == str(offer.id)
+    assert OperationsBookingSerializer(released).data["replacement_offer_id"] == offer.id
 
     recovered = recover_booking_partner(
         booking_id=released.id,

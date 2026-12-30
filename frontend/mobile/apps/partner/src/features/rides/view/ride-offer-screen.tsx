@@ -4,7 +4,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import {
   BellRing,
-  CalendarClock,
   Check,
   CircleAlert,
   CloudOff,
@@ -32,7 +31,8 @@ import {
   type RideOffer,
 } from "../queries";
 import { weekdayTime } from "../when";
-import { Disk, Note, Places, Tag, vehicleLabel } from "./captain-kit";
+import { Disk, Places, Tag, vehicleLabel } from "./captain-kit";
+import { OutstationRequest } from "./outstation-offer";
 import { PlacesMap } from "./places-map";
 
 function km(metres: number): string {
@@ -46,15 +46,13 @@ function shareLeft(offer: RideOffer | null, remainingMs: number): number {
   return windowMs > 0 ? Math.min(1, Math.max(0, remainingMs / windowMs)) : 0;
 }
 
-/** "Ride", "Booked ride · Sat 6:00 AM", "Rental", "Outstation · Round trip" and so on. */
+/** "Ride", "Booked ride · Sat 6:00 AM", "Rental". */
 function useKindLabel() {
   const t = useT();
   const { locale } = useTranslator();
   return (offer: RideOffer) => {
     let base: string;
     if (offer.kind === "RENTAL") base = t("rides.offer.kind.rental");
-    else if (offer.kind === "OUTSTATION")
-      base = offer.round_trip ? t("rides.offer.kind.roundTrip") : t("rides.offer.kind.oneWay");
     else base = offer.pickup_at ? t("rides.offer.kind.booked") : t("rides.offer.kind.ride");
     return offer.pickup_at ? `${base} · ${weekdayTime(offer.pickup_at, locale)}` : base;
   };
@@ -111,7 +109,6 @@ export function RideOfferScreen({ offerId, action }: { offerId: string; action?:
   const { width } = useWindowDimensions();
   const queryClient = useQueryClient();
   const kindLabel = useKindLabel();
-  const { locale } = useTranslator();
   const current = useCurrentOffer(true);
   const offer: RideOffer | null = current.data?.offer?.id === offerId ? current.data.offer : null;
   const countdown = useServerCountdown(offer?.expires_at ?? null, 250);
@@ -171,6 +168,20 @@ export function RideOfferScreen({ offerId, action }: { offerId: string; action?:
   const parcel = offer?.kind === "PARCEL";
   const rental = offer?.kind === "RENTAL";
   const title = parcel ? t("rides.offer.parcelTitle") : t("rides.offer.title");
+
+  if (live && offer.kind === "OUTSTATION") {
+    return (
+      <OutstationRequest
+        offer={offer}
+        seconds={seconds}
+        accepting={accept.isPending || accept.isSuccess}
+        declining={decline.isPending}
+        error={accept.error}
+        onAccept={() => accept.mutate()}
+        onDecline={() => decline.mutate()}
+      />
+    );
+  }
 
   let body: ReactNode;
   if (loading) {
@@ -238,9 +249,6 @@ export function RideOfferScreen({ offerId, action }: { offerId: string; action?:
               accessibilityIgnoresInvertColors
             />
           </View>
-          {offer.round_trip && offer.return_at ? (
-            <Note icon={CalendarClock}>{t("rides.offer.return", { when: weekdayTime(offer.return_at, locale) })}</Note>
-          ) : null}
           <View className="flex-row gap-2.5">
             <Stat icon={MapPin} label={t("rides.places.pickup")} value={t("rides.offer.away", { distance: km(offer.pickup_distance_m) })} />
             <Stat

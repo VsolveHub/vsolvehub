@@ -60,15 +60,17 @@ export async function fetchPartnerRentalAssets(): Promise<PartnerRentalAsset[]> 
  * One page of the owner's rental bookings, newest first. `statuses` is one state or several
  * separated by commas, filtered on the server so a tab never misses rows on unloaded pages.
  */
-export function fetchPartnerRentalBookingsPage(
+/** Self-drive vehicle bookings are left out: they are only in the mobile app. */
+export async function fetchPartnerRentalBookingsPage(
   statuses?: string,
   cursor?: string,
 ): Promise<Page<PartnerRentalBooking>> {
-  return request(() =>
+  const page = await request(() =>
     getApiClient().GET("/api/v1/partner/rentals/bookings", {
       params: { query: { status: statuses || undefined, cursor } },
     }),
   );
+  return { ...page, results: page.results.filter((booking) => !booking.vehicle) };
 }
 
 export type RentalPhotoUpload = {

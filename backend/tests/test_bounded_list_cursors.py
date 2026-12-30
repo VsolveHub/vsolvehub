@@ -340,6 +340,7 @@ def test_booking_group_cursor_never_reaches_another_customers_groups(
     assert not set(_identifiers(_walk(owner.client, BOOKING_GROUPS_PATH))) & foreign
 
 
+@pytest.mark.usefixtures("instant_bookings")
 def test_partner_offer_cursor_walk_returns_every_offer_exactly_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -378,6 +379,7 @@ def test_partner_offer_cursor_walk_returns_every_offer_exactly_once(
     assert created == sorted(created, reverse=True)
 
 
+@pytest.mark.usefixtures("instant_bookings")
 def test_partner_offer_cursor_never_reaches_another_partners_offers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

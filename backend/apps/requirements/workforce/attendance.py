@@ -411,7 +411,7 @@ def _apply_shortfall_choice(
         source_id=settlement.id,
         reason=(
             f"{attendance.present_count} of {attendance.expected_count} workers on "
-            f"{settlement.stage.scheduled_on or settlement.created_at.date()}"
+            f"{settlement.stage.scheduled_on or timezone.localdate(settlement.created_at)}"
         ),
         occurred_at=now,
     )

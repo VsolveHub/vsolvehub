@@ -20,7 +20,8 @@ ride card's (3 free minutes, then 2 rupees a minute): a placeholder like everyth
 It also writes PLACEHOLDER pass plans (a ₹0 launch offer for 30 days or 100 trips on any
 vehicle, and a 24-hour day pass per vehicle: bike ₹19, auto ₹29, cab and EV cab ₹49, premium and
 SUV ₹69, Innova ₹79, Tempo Traveller ₹99), and eight approved test captains, one per vehicle
-type, with an active launch pass on +91 90000 777 01-08.
+type, with an active launch pass on +91 90000 777 01-08. The five whose vehicle can go outstation
+also get an approved, dated commercial permit: without one no private trip request reaches them.
 
 A plan whose code already exists is left alone, like a rate card. A database seeded before
 26 November 2026 therefore keeps its old 24-hour `launch-pass` and its ₹49 `day-pass` for every
@@ -38,7 +39,8 @@ from django.utils import timezone
 
 from apps.identity.models import Role, User, UserRole
 from apps.locations.models import ServiceArea
-from apps.partners.models import PartnerApplication, PartnerProfile
+from apps.partners.driving_papers import valid_paper_filter
+from apps.partners.models import PartnerApplication, PartnerDocument, PartnerProfile
 from apps.rides.models import (
     CaptainPass,
     CaptainPassPlan,
@@ -321,7 +323,7 @@ class Command(BaseCommand):
         partner, _ = PartnerProfile.objects.update_or_create(
             user=user, defaults={"display_name": name}
         )
-        PartnerApplication.objects.update_or_create(
+        application, _ = PartnerApplication.objects.update_or_create(
             partner=partner,
             defaults={
                 "track": PartnerApplication.Track.RIDE_CAPTAIN,
@@ -338,6 +340,8 @@ class Command(BaseCommand):
             },
         )
         now = timezone.now()
+        if vehicle_type in PLACEHOLDER_OUTSTATION_RATES:
+            self._seed_permit(application)
         if not CaptainPass.objects.filter(
             partner=partner, status=CaptainPass.Status.ACTIVE, ends_at__gt=now
         ).exists():
@@ -353,3 +357,27 @@ class Command(BaseCommand):
                 ends_at=now + timedelta(hours=plan.duration_hours),
             )
         self.stdout.write(f"{name} ({phone}): approved, {vehicle_type}, active pass.")
+
+    @staticmethod
+    def _seed_permit(application: PartnerApplication) -> None:
+        """An approved permit good for a year. No file is stored: only its row is needed."""
+        kind = PartnerDocument.Kind.COMMERCIAL_PERMIT
+        today = timezone.localdate()
+        # Good past the longest trip that can be booked today.
+        if PartnerDocument.objects.filter(
+            valid_paper_filter(kind, on_day=today + timedelta(days=30)), application=application
+        ).exists():
+            return
+        last = application.documents.filter(kind=kind).order_by("-version").first()
+        version = (last.version + 1) if last else 1
+        PartnerDocument.objects.create(
+            application=application,
+            kind=kind,
+            version=version,
+            object_key=f"partner-documents/demo/{application.pk}/permit-{version}.pdf",
+            content_type="application/pdf",
+            size_bytes=1024,
+            sha256="0" * 64,
+            status=PartnerDocument.Status.APPROVED,
+            expires_on=today + timedelta(days=365),
+        )

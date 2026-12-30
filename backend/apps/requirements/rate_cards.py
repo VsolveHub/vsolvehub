@@ -416,7 +416,7 @@ def publish_rate_card(
         .order_by("-created_at")
         .first()
     )
-    if live_booking is not None and effective_from <= live_booking.created_at.date():
+    if live_booking is not None and effective_from <= timezone.localdate(live_booking.created_at):
         raise RequirementTransitionError(
             "A live booking was made at the current rate on or after that date. Publish the new "
             "rate from a later date instead.",

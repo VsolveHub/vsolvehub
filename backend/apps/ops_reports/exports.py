@@ -102,7 +102,7 @@ def export_pdf(
     first_money = next((item for item in totals if item["kind"] == "money"), None)
     spec = DocumentSpec(
         title=f"{report_name} report",
-        number=timezone.now().strftime("%Y%m%d%H%M"),
+        number=timezone.localtime().strftime("%Y%m%d%H%M"),
         issued_on=timezone.now(),
         issuer_name="Vsolve Hub Operations",
         buyer_name="Internal use",

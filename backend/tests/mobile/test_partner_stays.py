@@ -7,8 +7,8 @@ from django.utils import timezone
 from rest_framework import status
 
 from apps.catalog.models import A9VariantConfiguration
-from apps.stay.models import StayEnquiry, StayVisit
-from apps.stay.services import create_property, create_unit
+from apps.stay.models import Property, StayEnquiry, StayVisit, UnitMedia
+from apps.stay.services import create_property, create_unit, first_look
 from tests.stay.test_rooms_visits_owner_contact import _client, _live, _room
 from tests.stay.test_rooms_visits_owner_contact import world as stays_world  # noqa: F401
 from tests.stay.test_stay_subscriptions import (
@@ -146,21 +146,22 @@ def test_paid_host_plan_and_featured_slot_match_history(stays_world):  # noqa: F
     subscription = _pay_growth(stays_world)
     _captured(subscription.payment_attempt)
     prop, _ = _live(stays_world)
-    prop.moderation_status = prop.ModerationStatus.APPROVED
-    prop.save(update_fields=["moderation_status"])
+    # Growth comes with a slot of its own, so buying another needs a second live property.
+    _live(stays_world)
     slot = _active_slot(stays_world)
     _captured(slot.payment_attempt)
     client = _client(stays_world["host_user"], "partner")
 
     plan = client.get(f"{ROOT}/subscription").json()
     assert plan["subscription"]["plan"]["code"] == "growth"
-    assert plan["usage"]["active_properties"] == 1
-    assert plan["usage"]["active_rooms"] == 3
+    assert plan["usage"]["active_properties"] == 2
+    assert plan["usage"]["active_rooms"] == 6
     assigned = client.post(
         f"{ROOT}/featured-slots/{slot.id}/assign", {"property_id": str(prop.id)}, format="json"
     )
     assert assigned.status_code == status.HTTP_200_OK
-    assert client.get(f"{ROOT}/properties").json()[0]["is_featured"]
+    featured = {row["id"] for row in client.get(f"{ROOT}/properties").json() if row["is_featured"]}
+    assert str(prop.id) in featured
     payments = client.get(f"{ROOT}/payments").json()
     assert {row["kind"]: row["amount_paise"] for row in payments} == {
         "PLAN": GROWTH_TOTAL,
@@ -202,24 +203,26 @@ def test_publish_refusals_identify_contact_consent_and_free_room_limit(stays_wor
         location_text="Madhapur",
         image_urls=["https://cdn.example.com/cover.jpg"],
     )
-    create_unit(
+    unit = create_unit(
         prop=prop,
         host=stays_world["host"],
         name="Single",
         nightly_rate_paise=600000,
         room_numbers=["101", "102", "103"],
     )
+    UnitMedia.objects.create(
+        unit=unit, look=first_look(unit), url="https://cdn.example.com/room.jpg"
+    )
     client = _client(stays_world["host_user"], "partner")
     path = f"{ROOT}/properties/{prop.id}"
     limited = client.post(f"{path}/publish")
     assert limited.status_code == status.HTTP_400_BAD_REQUEST
     assert limited.json()["error"]["code"] == "plan_room_limit_reached"
-    assert client.post(f"{path}/stop-sharing-contact").json()["contact_consent_at"] is None
+    # An owner cannot take the permission back; this is an owner who has not given it yet.
+    Property.objects.filter(id=prop.id).update(contact_consent_at=None)
     denied = client.post(f"{path}/publish")
     assert denied.status_code == status.HTTP_400_BAD_REQUEST
     assert denied.json()["error"]["code"] == "contact_consent_required"
     restored = client.post(f"{path}/share-contact").json()
     assert restored["contact_consent_at"]
-    assert restored["listing_status"] == "PAUSED"
-    assert client.post(f"{path}/publish").json()["listing_status"] == "PAUSED"
-    assert client.post(f"{path}/resume").json()["error"]["code"] == "plan_room_limit_reached"
+    assert client.post(f"{path}/publish").json()["error"]["code"] == "plan_room_limit_reached"

@@ -4,6 +4,8 @@ import { Camera, X } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, View } from "react-native";
 
+import { GALLERY_AS_JPEG } from "@/lib/gallery-photo";
+
 import { uploadPartnerDisputePhoto } from "../queries";
 
 export function HandoverPinDialog({
@@ -199,6 +201,7 @@ export function DisputeDialog({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
       quality: 0.8,
+      ...GALLERY_AS_JPEG,
     });
     if (result.canceled) return;
 

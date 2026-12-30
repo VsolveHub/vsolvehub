@@ -6,6 +6,7 @@ import {
   canCancelStay,
   matchesSearch,
   rupeesToPaise,
+  vehicleEnding,
 } from "./bookings";
 
 describe("booking rules", () => {
@@ -15,6 +16,14 @@ describe("booking rules", () => {
     expect(canCancelRental("HANDOVER")).toBe(false);
     expect(canCancelRental("DISPUTED")).toBe(false);
     expect(canCancelRental(undefined)).toBe(false);
+  });
+
+  it("says who ended a vehicle rental, and why", () => {
+    expect(vehicleEnding({ ended_by: "PARTNER", cancel_reason: "Maintenance needed" })).toBe(
+      "Cancelled by the partner: Maintenance needed",
+    );
+    expect(vehicleEnding({ ended_by: "PAYMENT_TIME", cancel_reason: "" })).toBe("Payment time ended");
+    expect(vehicleEnding({ ended_by: "", cancel_reason: "" })).toBe("");
   });
 
   it("offers a stay cancel only before check-in", () => {

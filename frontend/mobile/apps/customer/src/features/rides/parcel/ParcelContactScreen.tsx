@@ -12,7 +12,7 @@ import {
 } from "@vsolve/mobile-ui";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowRight, Building2, DoorOpen } from "lucide-react-native";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -24,6 +24,8 @@ import {
   type TextInputProps,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Panel, pickup } from "@/features/pickup-drop";
 
 import { goBackOr } from "../go-back";
 import { LineClamp } from "../line-clamp";
@@ -40,11 +42,6 @@ const INSTRUCTIONS_MAX = 120;
 
 /** The preview puts the building and the unit side by side on a phone this wide at normal text. */
 const SIDE_BY_SIDE_MIN_WIDTH = 360;
-
-/** The preview's white panel. */
-function Panel({ children }: { children: ReactNode }) {
-  return <View className="gap-3 rounded-[20px] border border-line bg-surface p-4 shadow-sm">{children}</View>;
-}
 
 /**
  * The preview's soft input, with an optional prefix (+91) set off by a line. Inside a Field it is
@@ -212,19 +209,19 @@ export function ParcelContactScreen() {
       </ScrollView>
 
       <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="border-t border-line bg-surface px-4 pt-3">
-        {/* The kit's navy button, drawn here so the arrow can follow the words, as in the preview. */}
+        {/* The main button, drawn here so the arrow can follow the words, as in the preview. */}
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: !ready }}
           disabled={!ready}
           onPress={save}
-          className={buttonStyles({ variant: "secondary", size: "xl", block: true, className: "rounded-2xl" })}
+          className={buttonStyles({ variant: "primary", size: "xl", block: true, className: pickup.action })}
         >
           <View className="shrink flex-row items-center gap-2">
-            <Text className={cn("shrink text-center text-lg font-bold", ready ? "text-action-secondary-text" : "text-warm-600")}>
+            <Text className={cn("shrink text-center text-lg font-bold", ready ? "text-action-text" : "text-warm-600")}>
               Save and continue
             </Text>
-            <ArrowRight size={20} color={ready ? COLOR_TOKENS.actionSecondaryText : PALETTE.warm[600]} />
+            <ArrowRight size={20} color={ready ? COLOR_TOKENS.actionText : PALETTE.warm[600]} />
           </View>
         </Pressable>
       </View>

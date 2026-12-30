@@ -1,4 +1,4 @@
-import { Badge, Button, COLOR_TOKENS, ErrorState, SegmentedTrack, Text, formatMoney, segmentStyles } from "@vsolve/mobile-ui";
+import { Badge, COLOR_TOKENS, ErrorState, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { Image } from "expo-image";
 import { Stack, useRouter } from "expo-router";
@@ -6,6 +6,8 @@ import { CalendarDays, ChevronRight, RotateCw } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from "react-native";
 
+import { BookingTabs, HeaderButton, MainButton } from "@/features/pickup-drop";
+import { withoutPlusCode } from "../place-parts";
 import { ART_RATIO, PARCEL_ART, VEHICLE_ART } from "../art";
 import { tripTime, whenLabel } from "../later";
 import { LineClamp } from "../line-clamp";
@@ -30,14 +32,14 @@ function vehicleName(ride: RideHistoryRow): string {
  * preview's route; one line each (V25). A rental has no drop.
  */
 function RouteLines({ ride }: { ride: RideHistoryRow }) {
-  const drop = ride.kind === "RENTAL" ? `Pickup only · ${ride.rental_hours} h package` : ride.drop_address;
+  const drop = ride.kind === "RENTAL" ? `Pickup only · ${ride.rental_hours} h package` : withoutPlusCode(ride.drop_address);
   return (
     <View className="flex-1">
       <View className="flex-row items-center gap-2.5">
         <View className="w-3 items-center">
           <View className="h-3 w-3 rounded-full border-2 border-success bg-success-surface" />
         </View>
-        <LineClamp className="flex-1 text-sm text-text">{ride.pickup_address}</LineClamp>
+        <LineClamp className="flex-1 text-sm text-text">{withoutPlusCode(ride.pickup_address)}</LineClamp>
       </View>
       {drop ? (
         <>
@@ -152,14 +154,7 @@ export function RideHistoryScreen() {
     <Stack.Screen
       options={{
         headerRight: () => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Refresh bookings"
-            onPress={refresh}
-            className="min-h-touch min-w-touch items-center justify-center active:opacity-70"
-          >
-            <RotateCw size={21} color={COLOR_TOKENS.text} />
-          </Pressable>
+          <HeaderButton label="Refresh bookings" icon={RotateCw} onPress={refresh} />
         ),
       }}
     />
@@ -207,35 +202,12 @@ export function RideHistoryScreen() {
         ListHeaderComponent={
           <View className="gap-3">
             {active ? <ActiveCard ride={active} onPress={() => open(active)} /> : null}
-            <SegmentedTrack label="Bookings">
-              {TABS.map(({ id, label }) => {
-                const selected = id === tab;
-                const count = id === "upcoming" ? upcomingCount : null;
-                return (
-                  <Pressable
-                    key={id}
-                    accessibilityRole="tab"
-                    accessibilityLabel={count === null ? label : `${label}, ${count}`}
-                    accessibilityState={{ selected }}
-                    onPress={() => setTab(id)}
-                    // The track's own padding: a 46-point target for a 38-point option.
-                    hitSlop={{ top: 4, bottom: 4 }}
-                    className={segmentStyles({ selected })}
-                  >
-                    <View className="flex-row items-center justify-center gap-1.5">
-                      <Text className={selected ? "text-sm font-bold text-text" : "text-sm font-medium text-text-muted"}>
-                        {label}
-                      </Text>
-                      {count !== null ? (
-                        <View className="min-h-5 min-w-5 items-center justify-center rounded-full bg-navy-900 px-1.5">
-                          <Text className="text-xs font-bold text-text-inverse">{count}</Text>
-                        </View>
-                      ) : null}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </SegmentedTrack>
+            <BookingTabs
+              label="Bookings"
+              chosen={tab}
+              onChoose={setTab}
+              options={TABS.map(({ id, label }) => ({ value: id, label, count: id === "upcoming" ? upcomingCount : null }))}
+            />
           </View>
         }
         ListEmptyComponent={
@@ -251,16 +223,13 @@ export function RideHistoryScreen() {
             <Text className="max-w-[300px] text-center text-sm text-text-muted">
               {tab === "past" ? "Your finished trips will appear here." : "Schedule a ride to see it here."}
             </Text>
-            <Button
-              variant="secondary"
-              size="lg"
-              block
-              className="mt-2 rounded-2xl"
+            <MainButton
+              className="mt-2"
               // Back to the Pick up & Drop home (`/rides/start`) on its Rides tab, as the preview's home(0).
               onPress={() => router.dismissTo({ pathname: "/rides/start", params: { tab: "RIDE" } } as never)}
             >
               Plan a ride
-            </Button>
+            </MainButton>
           </View>
         }
       />

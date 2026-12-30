@@ -15,13 +15,13 @@ const START: CodeItem = { key: "start", title: "Start code", hint: "Give this co
 
 afterEach(() => jest.restoreAllMocks());
 
-describe("the handover card", () => {
-  it("shows each digit in its own box, read out as one code, with what to do with it", async () => {
+describe("the code bar", () => {
+  it("shows the digits large, read out one by one with what to do with the code", async () => {
     const view = await render(<CodeCard code={PICKUP} />);
 
     expect(view.getByText("Pickup PIN")).toBeTruthy();
-    expect(view.getByLabelText("Pickup PIN 4 8 2 1")).toBeTruthy();
-    for (const digit of ["4", "8", "2", "1"]) expect(view.getByText(digit)).toBeTruthy();
+    expect(view.getByText("4821")).toBeTruthy();
+    expect(view.getByLabelText("Pickup PIN 4 8 2 1. The sender gives this PIN to the captain at pickup.")).toBeTruthy();
     expect(view.getByText("The sender gives this PIN to the captain at pickup.")).toBeTruthy();
   });
 
@@ -40,15 +40,15 @@ describe("the handover card", () => {
 
     await fireEvent.press(view.getByLabelText("Share Delivery PIN"));
 
-    expect(view.getByLabelText("Delivery PIN 7 3 0 5")).toBeTruthy();
+    expect(view.getByLabelText(/^Delivery PIN 7 3 0 5/)).toBeTruthy();
   });
 
   it("has no Share for a code that is said aloud", async () => {
     const view = await render(<CodeCard code={START} />);
 
-    expect(view.getByLabelText("Start code 9 0 6 2")).toBeTruthy();
+    expect(view.getByLabelText(/^Start code 9 0 6 2/)).toBeTruthy();
     expect(view.getByText("Give this code to your captain at pickup.")).toBeTruthy();
-    expect(view.queryByText("Share")).toBeNull();
+    expect(view.queryByLabelText("Share Start code")).toBeNull();
   });
 
   it("shows nothing when there is no code to hand on", async () => {

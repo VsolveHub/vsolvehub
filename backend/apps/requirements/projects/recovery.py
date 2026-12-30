@@ -172,7 +172,9 @@ def propose_project_transfer(
         variant=requirement.variant,
         service_area=requirement.service_area,
         on_day=(
-            requirement.requested_start.date() if requirement.requested_start is not None else None
+            timezone.localdate(requirement.requested_start)
+            if requirement.requested_start is not None
+            else None
         ),
     )
 

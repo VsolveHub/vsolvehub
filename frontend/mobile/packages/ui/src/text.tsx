@@ -103,6 +103,24 @@ export function useMaxFontScale(): number {
   return useContext(FontScaleContext);
 }
 
+/** One step lighter for each weight, so headings still stand out from the text under them. */
+const SOFTER: Partial<Record<string, TextStyle["fontWeight"]>> = {
+  "900": "700",
+  "800": "700",
+  "700": "600",
+  "600": "500",
+};
+
+const SoftTypeContext = createContext(false);
+
+/**
+ * Lighter type for every kit Text inside it (the customer app's Pick up & Drop: heavy titles and
+ * bold everywhere looked crowded on phones). Opt-in, so other screens keep their weights.
+ */
+export function SoftType({ children }: { children: ReactNode }) {
+  return <SoftTypeContext.Provider value>{children}</SoftTypeContext.Provider>;
+}
+
 export type TextProps = RNTextProps & { className?: string };
 
 /**
@@ -307,7 +325,9 @@ export function Text({ className, style, maxFontSizeMultiplier, children, ...pro
   const tabular = tokens.has("tabular-nums");
   const isWeb = Platform.OS === "web";
   const isMono = tokens.has("font-mono") || flat?.fontFamily === "monospace";
-  const weight = resolvedWeight(className, flat?.fontWeight);
+  const soft = useContext(SoftTypeContext);
+  const asked = resolvedWeight(className, flat?.fontWeight);
+  const weight = (soft ? SOFTER[String(asked)] : undefined) ?? asked;
 
   const webFont = isMono
     ? "ui-monospace, Menlo, Monaco, Consolas, monospace"
@@ -319,7 +339,9 @@ export function Text({ className, style, maxFontSizeMultiplier, children, ...pro
 
   const textStyle: TextStyle = {
     fontFamily: isWeb ? webFont : familyFor(className, weight, locale),
-    ...(isWeb ? { fontWeight: weight } : null),
+    // The font file already has its weight. Left with the class's `fontWeight`, Android may
+    // thicken it a second time.
+    ...(isWeb ? { fontWeight: weight } : soft && !isMono ? { fontWeight: "normal" as const } : null),
     ...(tabular ? { fontVariant: ["tabular-nums"] } : null),
   };
   const content = localize(children, translator?.translateText);

@@ -39,6 +39,7 @@ from apps.rental.services import (
     send_overdue_return_reminders,
     submit_asset,
 )
+from tests.rental.conftest import with_listing_basics
 
 User = get_user_model()
 
@@ -75,7 +76,7 @@ def _asset(world, *, deposit=DEPOSIT, delivery=False):
         delivery_available=delivery,
         **LISTABLE,
     )
-    submit_asset(asset=asset, partner=world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=world["partner"])
     moderate_asset(asset=asset, actor=world["owner"], action="APPROVE", reason="ok for test")
     return asset
 

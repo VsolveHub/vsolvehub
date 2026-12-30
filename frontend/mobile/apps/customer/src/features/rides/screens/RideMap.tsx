@@ -1,19 +1,17 @@
-import { COLOR_TOKENS, PALETTE } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS } from "@vsolve/mobile-ui";
 import { LocateFixed } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
-import MapView, { Marker, Polyline } from "react-native-maps";
+import type MapView from "react-native-maps";
 
-import mapStyle from "../map-style.json";
+import { LiveMap } from "@/features/pickup-drop/live-map";
 import { decodePolyline, type LatLng } from "../polyline";
 import type { Ride } from "../queries";
 import { useReduceMotion } from "../use-reduce-motion";
 import { CaptainMarker } from "./CaptainMarker";
 import { PulseRings } from "./PulseRings";
 
-// The preview's ink route on a white road edge (docs/rides-v3/DECISIONS.md V12).
-export const ROUTE_INK = PALETTE.navy[800];
-const ROUTE_EDGE = PALETTE.warm[0];
+export { ROUTE_INK } from "@/features/pickup-drop/live-map";
 /** How long the camera takes to catch up with the captain after each position. */
 const FOLLOW_MS = 1000;
 
@@ -61,26 +59,22 @@ export function RideMap({ ride }: { ride: Ride }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <MapView
-        ref={mapRef}
-        style={{ flex: 1 }}
+      <LiveMap
+        mapRef={mapRef}
+        start={pickup}
+        end={drop}
+        route={route}
+        pulse={captain === null && ride.state === "SEARCHING" ? <PulseRings center={pickup} reduceMotion={reduceMotion} /> : null}
         onMapReady={() => setMapReady(true)}
         onPanDrag={() => setFollowing(false)}
         // Pinch and rotate do not pan: any move that came from the rider's hand also stops following.
         onRegionChangeComplete={(_, details) => {
           if (details?.isGesture) setFollowing(false);
         }}
-        userInterfaceStyle="light"
-        customMapStyle={mapStyle}
         initialRegion={{ ...pickup, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
       >
-        {captain === null && ride.state === "SEARCHING" ? <PulseRings center={pickup} reduceMotion={reduceMotion} /> : null}
-        <Marker coordinate={pickup} title="Pickup" pinColor={COLOR_TOKENS.success} />
-        {drop ? <Marker coordinate={drop} title="Drop" pinColor={COLOR_TOKENS.action} /> : null}
-        {route.length > 1 ? <Polyline coordinates={route} strokeColor={ROUTE_EDGE} strokeWidth={9} /> : null}
-        {route.length > 1 ? <Polyline coordinates={route} strokeColor={ROUTE_INK} strokeWidth={5} /> : null}
         {position ? <CaptainMarker position={position} vehicleType={ride.vehicle_type} reduceMotion={reduceMotion} /> : null}
-      </MapView>
+      </LiveMap>
       {captain && !following ? (
         <Pressable
           accessibilityRole="button"

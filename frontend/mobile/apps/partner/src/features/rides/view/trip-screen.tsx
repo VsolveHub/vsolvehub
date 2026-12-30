@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { CAPTAIN_CANCEL_REASONS, firstName, isOtpComplete, tripStep, type TripStep } from "../model/trip";
+import { CAPTAIN_CANCEL_REASONS, firstName, isOtpComplete, tripStep } from "../model/trip";
 import {
   cancelAsCaptain,
   captainStatusKey,
@@ -20,7 +20,7 @@ import {
   type CaptainRide,
 } from "../queries";
 import { weekdayTime } from "../when";
-import { Disk, Places, StepBar, vehicleLabel } from "./captain-kit";
+import { Disk, Places, vehicleLabel } from "./captain-kit";
 import {
   CancelLink,
   CancelSheet,
@@ -34,14 +34,6 @@ import {
   TripLinks,
 } from "./trip-kit";
 
-const STEPS: readonly TripStep[] = ["to_pickup", "otp", "in_trip", "collect", "done"];
-const STEP_LABEL: Record<TripStep, string> = {
-  to_pickup: "rides.trip.step.pickup",
-  otp: "rides.trip.step.code",
-  in_trip: "rides.trip.step.trip",
-  collect: "rides.trip.step.payment",
-  done: "rides.trip.step.rate",
-};
 const STEP_ICON = { to_pickup: MapPin, otp: KeyRound, in_trip: Navigation, collect: Wallet, done: Star } as const;
 
 /** The reasons a captain may cancel, in the captain's language. */
@@ -70,11 +62,10 @@ function useRentalUsage() {
 export function useTripTag() {
   const t = useT();
   const { locale } = useTranslator();
-  return (ride: Pick<CaptainRide, "kind" | "vehicle_type" | "round_trip" | "pickup_at">) => {
+  return (ride: Pick<CaptainRide, "kind" | "vehicle_type" | "pickup_at">) => {
     let base: string;
     if (ride.kind === "PARCEL") base = t("rides.trip.parcel");
     else if (ride.kind === "RENTAL") base = t("rides.offer.kind.rental");
-    else if (ride.kind === "OUTSTATION") base = ride.round_trip ? t("rides.offer.kind.roundTrip") : t("rides.offer.kind.oneWay");
     else if (ride.pickup_at) base = t("rides.offer.kind.booked");
     else return vehicleLabel(t, ride.vehicle_type);
     return ride.pickup_at ? `${base} · ${weekdayTime(ride.pickup_at, locale)}` : base;
@@ -83,7 +74,7 @@ export function useTripTag() {
 
 /**
  * The captain's ride, one screen that follows the server's state (brief §5.11, items 6–8), laid
- * out as the approved preview's live trip (Partner-Captain-Premium-V3.html): the step bar, the map,
+ * out as the approved preview's live trip (Partner-Captain-Premium-V3.html): the map
  * and one sheet whose title, panel and main action change per step: to the pickup, the start
  * code, the trip, collecting the payment, then rating the rider.
  */
@@ -224,12 +215,7 @@ export function TripScreen() {
     );
   } else if (step === "in_trip") {
     title = rental ? t("rides.home.step.rentalInTrip") : t("rides.trip.dropRider");
-    subtitle =
-      rental && ride.rental
-        ? rentalUsage(ride.rental)
-        : ride.round_trip && ride.return_at
-          ? t("rides.trip.withReturn", { name, when: weekdayTime(ride.return_at, locale) })
-          : name;
+    subtitle = rental && ride.rental ? rentalUsage(ride.rental) : name;
     action = (
       <>
         <ErrorLine error={complete.error} />
@@ -307,7 +293,6 @@ export function TripScreen() {
     // for it, and the sheet and its Start trip button were left underneath.
     <KeyboardAvoidingView behavior="padding" className="flex-1 bg-surface" style={{ paddingTop: insets.top }}>
       <TripHeader title={t("rides.home.yourRide")} tag={tripTag(ride)} />
-      <StepBar steps={STEPS.map((item) => t(STEP_LABEL[item]))} current={STEPS.indexOf(step)} />
 
       <View className="flex-1" style={keyboardOpen ? { minHeight: 48 } : { minHeight: 140 }}>
         <LiveMap

@@ -1,5 +1,5 @@
 // The approved captain preview's building blocks (Partner-Captain-Premium-V3.html): its panels,
-// notes, tags, icon discs, section labels, error lines, pickup and drop, rows, switch and step bar.
+// notes, tags, icon discs, section labels, error lines, pickup and drop, rows and switch.
 // Every captain screen is built from these, so the screens look like one set.
 import { COLOR_TOKENS, PALETTE, Text, cn, useT } from "@vsolve/mobile-ui";
 import { ChevronRight, CircleAlert, CircleCheck, Info, type LucideIcon } from "lucide-react-native";
@@ -262,37 +262,6 @@ export function SwitchMark({ on }: { on: boolean }) {
   return (
     <View className={cn("h-7 w-12 justify-center rounded-full px-1", on ? "bg-navy-700" : "bg-warm-400")}>
       <View className={cn("h-5 w-5 rounded-full bg-white shadow-sm", on && "self-end")} />
-    </View>
-  );
-}
-
-/** The trip's progress: one bar per step, done in navy, the current one in orange. */
-export function StepBar({ steps, current }: { steps: readonly string[]; current: number }) {
-  return (
-    <View
-      accessible
-      className="flex-row gap-1.5 bg-surface px-4 pb-3 pt-1"
-      accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: steps.length, now: current + 1, text: steps[current] }}
-    >
-      {steps.map((label, index) => (
-        <View key={label} className="flex-1 gap-1.5" accessibilityState={{ selected: index === current }}>
-          <View
-            className={cn(
-              "h-1 rounded-full",
-              index < current ? "bg-navy-700" : index === current ? "bg-action" : "bg-surface-sunken",
-            )}
-          />
-          <Text
-            className={cn(
-              "text-center text-xs font-bold",
-              index < current ? "text-navy-700" : index === current ? "font-extrabold text-text" : "text-warm-500",
-            )}
-          >
-            {label}
-          </Text>
-        </View>
-      ))}
     </View>
   );
 }

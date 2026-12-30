@@ -7,6 +7,7 @@ import { DocumentReveal } from "./document-reveal";
 
 const api = vi.hoisted(() => {
   const calls: string[] = [];
+  const bodies: unknown[] = [];
   let response: () => Promise<unknown> = () =>
     Promise.resolve({
       data: { review_url: "https://storage.test/signed/abc", expires_at: "2026-08-02T12:05:00Z" },
@@ -18,14 +19,16 @@ const api = vi.hoisted(() => {
       calls.push(path);
       return response();
     },
-    POST: (path: string) => {
+    POST: (path: string, init?: { body?: unknown }) => {
       calls.push(path);
+      bodies.push(init?.body);
       return response();
     },
   };
 
   return {
     calls,
+    bodies,
     client,
     setResponse: (next: () => Promise<unknown>) => {
       response = next;
@@ -55,6 +58,7 @@ const document = (overrides: Partial<Schemas["PartnerDocument"]> = {}) =>
 function renderReveal(
   doc: Schemas["PartnerDocument"] = document(),
   canReview = true,
+  needsLastDay = false,
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -66,6 +70,7 @@ function renderReveal(
         document={doc}
         applicationId="app-1"
         canReview={canReview}
+        needsLastDay={needsLastDay}
       />
     </QueryClientProvider>,
   );
@@ -73,6 +78,7 @@ function renderReveal(
 
 beforeEach(() => {
   api.calls.length = 0;
+  api.bodies.length = 0;
   api.setResponse(() =>
     Promise.resolve({
       data: { review_url: "https://storage.test/signed/abc", expires_at: "2026-08-02T12:05:00Z" },
@@ -128,6 +134,21 @@ describe("document review actions", () => {
 
     await waitFor(() =>
       expect(api.calls).toContain("/api/v1/operations/partner-documents/{document_id}/review/"),
+    );
+  });
+
+  it("approves a dated paper only with its last valid day, and sends that day", async () => {
+    renderReveal(document({ kind: "COMMERCIAL_PERMIT" }), true, true);
+    const approve = screen.getByRole("button", { name: /approve document/i });
+    expect(approve).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/valid until/i), { target: { value: "2020-01-01" } });
+    expect(approve).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/valid until/i), { target: { value: "2099-03-31" } });
+    fireEvent.click(approve);
+    await waitFor(() =>
+      expect(api.bodies).toContainEqual({ decision: "APPROVED", reason: "", expires_on: "2099-03-31" }),
     );
   });
 

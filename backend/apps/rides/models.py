@@ -418,6 +418,12 @@ class FareQuote(models.Model):
     #: Outstation only: a round trip, with its return time (D12, D14).
     round_trip = models.BooleanField(default=False)
     return_at = models.DateTimeField(null=True, blank=True)
+    #: Outstation only: places the rider wants to stop at on the way out, in order, at most
+    #: `RIDES_OUTSTATION_MAX_STOPS`. Each is `{latitude, longitude, address}`, coordinates as text.
+    stops = models.JSONField(default=list, blank=True)
+    #: Outstation only: what the road's tolls usually come to, one way, when the routing provider
+    #: knows. Empty = not known, and the app shows no amount. Never part of the fare.
+    toll_paise = models.PositiveBigIntegerField(null=True, blank=True)
 
     distance_m = models.PositiveIntegerField()
     duration_s = models.PositiveIntegerField()
@@ -457,6 +463,10 @@ class FareQuote(models.Model):
             ),
             models.CheckConstraint(
                 condition=_ROUND_TRIP_HAS_RETURN, name="rides_quote_round_trip_has_return"
+            ),
+            models.CheckConstraint(
+                condition=Q(kind=RideKind.OUTSTATION) | Q(stops=[], toll_paise__isnull=True),
+                name="rides_quote_stops_on_outstation_only",
             ),
         ]
         indexes = [models.Index(fields=("rider", "-created_at"), name="rides_quote_rider_recent")]
@@ -659,6 +669,15 @@ class ActorKind(models.TextChoices):
     SYSTEM = "SYSTEM", "System"
 
 
+class RoundTripStage(models.TextChoices):
+    """The parts of an outstation round trip, in order."""
+
+    OUTBOUND = "OUTBOUND", "On the way out"
+    REACHED = "REACHED", "Reached the destination"
+    WAITING = "WAITING", "Waiting for the rider"
+    RETURNING = "RETURNING", "On the way back"
+
+
 class Ride(models.Model):
     """A booked ride, from searching for a captain to payment.
 
@@ -735,6 +754,11 @@ class Ride(models.Model):
     captain_arrived_at = models.DateTimeField(null=True, blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
+    #: Outstation round trips only: reached the destination, waiting there, and heading back.
+    #: The ride stays `IN_TRIP` throughout; `round_trip_stage` reads them.
+    destination_reached_at = models.DateTimeField(null=True, blank=True)
+    return_wait_at = models.DateTimeField(null=True, blank=True)
+    return_started_at = models.DateTimeField(null=True, blank=True)
     payment_collected_at = models.DateTimeField(null=True, blank=True)
     no_captain_found_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
@@ -796,6 +820,26 @@ class Ride(models.Model):
                 condition=~Q(state=RideState.BOOKED) | Q(pickup_at__isnull=False),
                 name="rides_booked_ride_has_a_pickup_time",
             ),
+            # The stages of a round trip happen in order, and only a round trip has them.
+            models.CheckConstraint(
+                condition=Q(
+                    destination_reached_at__isnull=True,
+                    return_wait_at__isnull=True,
+                    return_started_at__isnull=True,
+                )
+                | (
+                    Q(round_trip=True, destination_reached_at__isnull=False)
+                    & (
+                        Q(return_wait_at__isnull=True)
+                        | Q(return_wait_at__gte=F("destination_reached_at"))
+                    )
+                    & (
+                        Q(return_started_at__isnull=True)
+                        | Q(return_started_at__gte=F("destination_reached_at"))
+                    )
+                ),
+                name="rides_round_trip_stages_in_order",
+            ),
             # Rental extras exist on rentals only (D11).
             models.CheckConstraint(
                 condition=Q(kind=RideKind.RENTAL)
@@ -810,6 +854,19 @@ class Ride(models.Model):
 
     def __str__(self) -> str:
         return f"{self.id}:{self.state}"
+
+    @property
+    def round_trip_stage(self) -> str | None:
+        """Where a round trip in progress has got to. None for any other ride."""
+        if not self.round_trip or self.state != RideState.IN_TRIP:
+            return None
+        if self.return_started_at is not None:
+            return RoundTripStage.RETURNING
+        if self.return_wait_at is not None:
+            return RoundTripStage.WAITING
+        if self.destination_reached_at is not None:
+            return RoundTripStage.REACHED
+        return RoundTripStage.OUTBOUND
 
 
 class ParcelDetails(models.Model):

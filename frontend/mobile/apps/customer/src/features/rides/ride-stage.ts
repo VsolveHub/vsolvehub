@@ -69,6 +69,44 @@ export function etaText(etaSeconds: number | null | undefined): string | null {
   return `Arriving in about ${Math.max(1, Math.round(etaSeconds / 60))} min`;
 }
 
+interface LiveRide {
+  state: string;
+  kind?: string;
+  captain: { name: string; eta_s?: number | null; vehicle: { make_model: string } } | null;
+}
+
+/**
+ * The live sheet's headline while the captain comes (DECISIONS.md V27): the time to the pickup
+ * first when the server knows it ("Pickup in 4 min", with who is coming under it), then "Ravi is at
+ * the pickup". Null for any other moment, which keeps its own words.
+ */
+export function liveHeadline(ride: LiveRide): { headline: string; detail: string } | null {
+  const captain = ride.captain;
+  if (!captain) return null;
+  const first = firstName(captain.name);
+  const parcel = ride.kind === "PARCEL";
+  if (ride.state === "CAPTAIN_ASSIGNED") {
+    if (captain.eta_s == null) {
+      return {
+        headline: `${first} is on the way`,
+        detail: parcel ? "Give the pickup PIN to your captain when you meet." : "Your captain is heading to the pickup.",
+      };
+    }
+    const who = parcel ? `${first} is coming for your parcel` : `${first} is on the way`;
+    return {
+      headline: `Pickup in ${Math.max(1, Math.round(captain.eta_s / 60))} min`,
+      detail: `${who} · ${captain.vehicle.make_model}`,
+    };
+  }
+  if (ride.state === "CAPTAIN_ARRIVED") {
+    return {
+      headline: `${first} is at the pickup`,
+      detail: parcel ? "Have the parcel ready and give the pickup PIN." : "Meet your captain and share your start code.",
+    };
+  }
+  return null;
+}
+
 interface ShareableRide {
   pickup: { address: string };
   drop: { address: string };

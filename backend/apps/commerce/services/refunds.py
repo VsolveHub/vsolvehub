@@ -143,6 +143,7 @@ def request_standalone_refund(
     reason_code: str,
     idempotency_key: str,
     requested_by_id: UUID | None = None,
+    deposit_only: bool = False,
 ) -> Refund:
     """Refund part or all of a charge that has no Order or Fulfilment Units behind it.
 
@@ -156,6 +157,8 @@ def request_standalone_refund(
     returns the refund it already asked for instead of asking twice. The remaining balance is
     checked against every refund that is not `FAILED`, so two shares of one plan can each refund
     their own amount and neither can overdraw the plan.
+
+    `deposit_only` says no coupon or coins ever came off this amount, so it all goes back as cash.
     """
     attempt = PaymentAttempt.objects.select_for_update().get(id=payment_attempt_id)
     existing = attempt.refunds.filter(idempotency_key=idempotency_key).first()
@@ -173,7 +176,9 @@ def request_standalone_refund(
         raise ValueError("The refund exceeds the remaining refundable balance.")
     from .loyalty_funding import split_refund_amounts  # noqa: PLC0415
 
-    split = split_refund_amounts(attempt=attempt, refund_paise=amount_paise)
+    split = split_refund_amounts(
+        attempt=attempt, refund_paise=amount_paise, deposit_only=deposit_only
+    )
     refund = Refund.objects.create(
         payment_attempt=attempt,
         amount_paise=amount_paise,

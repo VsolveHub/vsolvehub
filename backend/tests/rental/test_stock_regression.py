@@ -4,6 +4,7 @@ import pytest
 from django.utils import timezone
 
 from apps.rental.services import create_asset, create_booking, moderate_asset, submit_asset
+from tests.rental.conftest import with_listing_basics
 
 
 @pytest.mark.django_db
@@ -16,7 +17,7 @@ def test_stock_regression(rental_world):
         deposit_paise=0,
         quantity_available=10,
     )
-    submit_asset(asset=asset, partner=rental_world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=rental_world["partner"])
     moderate_asset(asset=asset, actor=rental_world["owner"], action="APPROVE", reason="ok for test")
 
     start1 = timezone.localdate() + timedelta(days=5)

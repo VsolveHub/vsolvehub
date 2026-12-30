@@ -250,13 +250,10 @@ def test_an_earning_waits_out_the_dispute_window_before_it_can_be_paid() -> None
 # --------------------------------------------------------------------------------------------
 
 
-def test_a_quality_dispute_after_finalisation_freezes_an_earning_already_available(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_quality_dispute_after_finalisation_freezes_an_earning_already_available() -> None:
     """The gap this phase closes: auto-finalisation writes the earning `AVAILABLE`, and the
     Booking's `payout_hold` flag alone froze nothing that already existed."""
 
-    monkeypatch.setattr("apps.fulfilment.completion._has_completion_evidence", lambda _b: True)
     booked = create_booked_group(key_prefix="p1-quality")
     _verified_account(booked)
     _submitted_visit(booked, key="p1-quality")

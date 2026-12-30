@@ -13,6 +13,7 @@ from apps.rental.services import (
     submit_asset,
     update_asset,
 )
+from tests.rental.conftest import with_listing_basics
 
 
 def _asset(world, **address):
@@ -116,7 +117,7 @@ def test_item_page_carries_the_address_and_link(rental_world, client):
         pickup_city="Hyderabad",
         pickup_pincode="500072",
     )
-    submit_asset(asset=asset, partner=rental_world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=rental_world["partner"])
     moderate_asset(asset=asset, actor=rental_world["owner"], action="APPROVE", reason="ok")
     page = client.get(f"/api/v1/rentals/{asset.slug}")
     assert page.status_code == status.HTTP_200_OK

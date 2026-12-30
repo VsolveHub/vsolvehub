@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     "apps.mobile",
     "apps.stories",
     "apps.rides",
+    "apps.shared_trips",
     "apps.assistant",
 ]
 
@@ -311,10 +312,17 @@ REST_FRAMEWORK = {
         "m2_quote_action": "120/hour",
         # Each submission creates a RazorpayX contact and fund account and restarts cooling.
         "payout_account": "10/hour",
+        # Two photos and one submit per try, so this is about twenty tries.
+        "driving_licence": "60/hour",
+        # Six photos, a record and a code for each handover, with room to retake them.
+        "vehicle_handover": "240/hour",
         # Withdraw taps. The daily limit is the real rule; this only stops a loop hammering it.
         "payout_withdrawal": "20/hour",
         # Rides price checks: each costs a Geocoding call and up to two Routes calls.
         "rides_quotes": "20/min",
+        # Shared trips: planning a journey costs up to seven Routes calls.
+        "shared_trip_plan": "20/min",
+        "shared_trip_message": "60/min",
         # AI booking assistant. Every message is a paid model call, and these routes are open to
         # signed-out visitors, so they are keyed per user when signed in and per IP otherwise.
         # A real booking conversation is 10 to 20 messages; nobody honest starts 20 chats an hour.
@@ -499,7 +507,7 @@ BOOKING_FEE_GST_BASIS_POINTS = 1_800
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.162.0",
+    "VERSION": "1.175.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -748,6 +756,26 @@ SPECTACULAR_SETTINGS = {
         # Stays/rentals and listings moderation status choice sets
         "ModerationStatusEnum": "apps.stay.models.Property.ModerationStatus",
         "ListingModerationStatusEnum": "apps.listings.models.Listing.ModerationStatus",
+        # Shared trips and private outstation trips (1.174.0). `status`, `kind`, `side` and `stage`
+        # are reused everywhere, so every new set is named, and the two older sets that would have
+        # been renamed by them keep the names they were published under.
+        "SideEnum": "apps.rental.vehicles.models.LicencePhoto.Side",
+        "StageEnum": "apps.carts.tracking.VisitStage.ALL",
+        "SharedRideStatusEnum": "apps.shared_trips.models.RideStatus",
+        "SharedBookingStatusEnum": "apps.shared_trips.models.BookingStatus",
+        "SharedSideEnum": "apps.shared_trips.models.BookingSide",
+        "SharedStopUseEnum": "apps.shared_trips.models.StopUse",
+        "SharedLuggageEnum": "apps.shared_trips.models.SharedPassenger.Luggage",
+        "SharedProblemKindEnum": "apps.shared_trips.models.SharedReport.Kind",
+        "SharedReportStatusEnum": "apps.shared_trips.models.SharedReport.Status",
+        "SharedDisputeStatusEnum": "apps.shared_trips.models.DisputeStatus",
+        "SharedRefundWindowEnum": "apps.shared_trips.rules.RefundWindow",
+        "SharedRefundStepEnum": "apps.shared_trips.serializers.REFUND_STEPS",
+        "SharedDriverCancelReasonEnum": "apps.shared_trips.serializers.DRIVER_CANCEL_REASONS",
+        "OpsSharedRefundStateEnum": "apps.shared_trips.ops_serializers.REFUND_STATES",
+        "DrivingPaperStatusEnum": "apps.partners.driving_papers.PAPER_STATES",
+        "RoundTripStageEnum": "apps.rides.models.RoundTripStage",
+        "RoundTripStepEnum": "apps.rides.engine.ROUND_TRIP_STEPS",
         # A7 rental delivery. The booking status set gained AWAITING_TRANSPORT_QUOTE, which
         # changes its hash name (it was `StatusD8aEnum`, unreferenced by name in the apps), so
         # it is named here once and for good, with the three new choice sets beside it.
@@ -757,6 +785,30 @@ SPECTACULAR_SETTINGS = {
         "RentalBookingModeEnum": "apps.rental.models.RentalBooking.Mode",
         "RentalTransportStatusEnum": "apps.rental.models.RentalTransportRequest.Status",
         "RentalTransportTripEnum": "apps.rental.models.RentalTransportRequest.Trip",
+        # Self-drive vehicles.
+        "SelfDriveVehicleKindEnum": "apps.rental.vehicles.kinds.VehicleKind",
+        "SelfDriveVehicleFuelEnum": "apps.rental.vehicles.models.RentalVehicle.Fuel",
+        "SelfDriveVehicleGearboxEnum": "apps.rental.vehicles.models.RentalVehicle.Gearbox",
+        "SelfDrivePaperKindEnum": "apps.rental.vehicles.models.VehiclePaper.Kind",
+        "DrivingLicenceClassEnum": "apps.rental.vehicles.models.LicenceClass",
+        "DrivingLicenceStateEnum": "apps.rental.vehicles.licences.LICENCE_STATES",
+        "VehicleRentalEndedByEnum": "apps.rental.vehicles.booking_serializers.ENDINGS",
+        "AngleEnum": "apps.rental.vehicles.listings.ANGLES",
+        "VehicleHandoverStepEnum": "apps.rental.vehicles.handover.STEPS",
+        "VehicleReturnStepEnum": "apps.rental.vehicles.returns.STEPS",
+        "VehicleRefundStateEnum": "apps.rental.vehicles.returns.REFUND_STATES",
+        "VehicleChargeClaimKindEnum": "apps.rental.vehicles.returns.CLAIM_KINDS",
+        "VehicleDisputeReasonEnum": "apps.rental.vehicles.returns.CUSTOMER_REASONS",
+        "VehicleCaseKindEnum": "apps.rental.vehicles.models.RentalIncident.Kind",
+        "VehicleCaseStatusEnum": "apps.rental.vehicles.models.RentalIncident.Status",
+        "VehicleCaseResolutionEnum": "apps.rental.vehicles.models.RentalIncident.Resolution",
+        "VehicleReportKindEnum": "apps.rental.vehicles.road.CUSTOMER_KINDS",
+        "VehicleExtensionStatusEnum": "apps.rental.vehicles.models.RentalExtension.Status",
+        "VehicleFineKindEnum": "apps.rental.vehicles.models.RentalFine.Kind",
+        "VehicleFineStatusEnum": "apps.rental.vehicles.models.RentalFine.Status",
+        "VehicleHandoverItemEnum": "apps.rental.vehicles.handover.ITEMS",
+        "ConditionAnswerEnum": "apps.rental.vehicles.models.ConditionRecord.Answer",
+        "ConditionPhotoTakenByEnum": "apps.rental.vehicles.models.ConditionPhoto.TakenBy",
     },
 }
 API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED")
@@ -1044,6 +1096,11 @@ RIDES_RENTAL_KM_PER_HOUR = env.int("RIDES_RENTAL_KM_PER_HOUR", default=10)
 # Outstation (D12, D14): the shortest trip by road, and the longest round trip in days.
 RIDES_OUTSTATION_MIN_KM = env.int("RIDES_OUTSTATION_MIN_KM", default=40)
 RIDES_OUTSTATION_MAX_TRIP_DAYS = env.int("RIDES_OUTSTATION_MAX_TRIP_DAYS", default=7)
+# Stops a rider may add on the way of a private outstation trip.
+RIDES_OUTSTATION_MAX_STOPS = env.int("RIDES_OUTSTATION_MAX_STOPS", default=5)
+# Ask Google what the tolls on an outstation route usually come to. Off by default: Google bills
+# such calls at a higher rate. Off means the app says tolls are extra and shows no amount.
+RIDES_TOLL_ESTIMATES = env.bool("RIDES_TOLL_ESTIMATES", default=False)
 # Rental km from the GPS track (D11) skip points less accurate than this.
 RIDES_TRACK_MAX_ACCURACY_M = env.int("RIDES_TRACK_MAX_ACCURACY_M", default=50)
 # "Recent" on Where to: how many drop places, found among how many of the latest rides.
@@ -1054,12 +1111,41 @@ RIDES_RECENT_PLACES_SCAN = env.int("RIDES_RECENT_PLACES_SCAN", default=50)
 # default; Operations always sees the Rides console. See apps.rides.access.
 RIDES_ACCESS = env("RIDES_ACCESS", default="off")
 RIDES_TESTER_PHONES = env.list("RIDES_TESTER_PHONES", default=[])
+# Outstation shared rides (car owners sharing spare seats), on top of RIDES_ACCESS. Off until a
+# transport lawyer has confirmed private car owners may take paying passengers. While off, no ride
+# can be posted, found or booked; trips already booked carry on. See apps.shared_trips.access.
+SHARED_TRIPS_ENABLED = env.bool("SHARED_TRIPS_ENABLED", default=False)
+# A ride matches a search when it picks up and drops off this close to the places searched for.
+SHARED_TRIPS_MATCH_RADIUS_KM = env.int("SHARED_TRIPS_MATCH_RADIUS_KM", default=30)
+SHARED_TRIPS_MIN_KM = env.int("SHARED_TRIPS_MIN_KM", default=40)
+SHARED_TRIPS_MAX_STOPS = env.int("SHARED_TRIPS_MAX_STOPS", default=5)
+# Seats can be reserved until this long before the car is due at the pickup.
+SHARED_TRIPS_MIN_NOTICE_MINUTES = env.int("SHARED_TRIPS_MIN_NOTICE_MINUTES", default=15)
+# "Go to pickup" opens this long before departure.
+SHARED_TRIPS_START_WINDOW_MINUTES = env.int("SHARED_TRIPS_START_WINDOW_MINUTES", default=60)
+# "Arrived" is accepted only this close to the meeting point; the distance is kept for disputes.
+SHARED_TRIPS_ARRIVAL_RADIUS_M = env.int("SHARED_TRIPS_ARRIVAL_RADIUS_M", default=500)
+# A ride whose driver never set off is closed, and refunded, this long after departure.
+SHARED_TRIPS_NOT_STARTED_MINUTES = env.int("SHARED_TRIPS_NOT_STARTED_MINUTES", default=60)
+# A trip the driver forgot to finish is closed this long after its planned end.
+SHARED_TRIPS_STALE_HOURS = env.int("SHARED_TRIPS_STALE_HOURS", default=12)
+# How long after a trip a passenger may dispute a charge. The driver's money clears when it ends.
+SHARED_TRIPS_DISPUTE_HOURS = env.int("SHARED_TRIPS_DISPUTE_HOURS", default=24)
+# Passengers' ID photos: their own bucket, deleted with the account.
+RIDER_ID_BUCKET = env("RIDER_ID_BUCKET", default="rider-ids")
+# The same switch for self-drive rentals (cars, bikes and scooters): "off", "testers" (only
+# SELF_DRIVE_TESTER_PHONES) or "everyone". It stops new listings and bookings only; a rental that
+# has started never depends on it. See apps.rental.vehicles.access.
+SELF_DRIVE_ACCESS = env("SELF_DRIVE_ACCESS", default="off")
+SELF_DRIVE_TESTER_PHONES = env.list("SELF_DRIVE_TESTER_PHONES", default=[])
 GEOCODING_CACHE_COORDINATE_PRECISION = env.int(
     "GEOCODING_CACHE_COORDINATE_PRECISION",
     default=5,
 )
 
 PARTNER_REQUIRED_DOCUMENT_KINDS = ("GOVERNMENT_ID",)
+# A licence, car paper or permit this close to its last day is shown as "expires soon".
+DRIVING_PAPER_WARNING_DAYS = env.int("DRIVING_PAPER_WARNING_DAYS", default=14)
 # "r2" (Cloudflare, uses R2_PRIVATE_BUCKET above), "supabase", or "unconfigured".
 DOCUMENT_STORAGE_PROVIDER = env("DOCUMENT_STORAGE_PROVIDER", default="unconfigured")
 # Malware scanning of uploaded Partner documents; see `apps.partners.scanning`. `unconfigured`
@@ -1107,6 +1193,16 @@ CREW_REQUIRED_DOCUMENT_KINDS = ("GOVERNMENT_ID",)
 # gallery of twenty-megabyte originals. Half the partner-KYC ceiling, which admits multi-page PDFs
 # this never needs.
 MAX_CREW_DOCUMENT_SIZE_BYTES = 10 * 1024 * 1024
+# Registration, insurance, pollution and permit papers of self-drive rental vehicles.
+VEHICLE_PAPER_BUCKET = env("VEHICLE_PAPER_BUCKET", default="vehicle-papers")
+MAX_VEHICLE_PAPER_SIZE_BYTES = 10 * 1024 * 1024
+# Customers' driving licences for self-drive rentals. Its own bucket: identity papers of customers,
+# deleted with the customer's account.
+DRIVING_LICENCE_BUCKET = env("DRIVING_LICENCE_BUCKET", default="driving-licences")
+MAX_DRIVING_LICENCE_PHOTO_BYTES = 10 * 1024 * 1024
+# Photos of a rented vehicle at the handover and return. Both sides see them through signed links.
+VEHICLE_CONDITION_BUCKET = env("VEHICLE_CONDITION_BUCKET", default="vehicle-conditions")
+MAX_VEHICLE_CONDITION_PHOTO_BYTES = 10 * 1024 * 1024
 FULFILMENT_EVIDENCE_BUCKET = env("FULFILMENT_EVIDENCE_BUCKET", default="fulfilment-evidence")
 # M2 adds a bucket, not a storage adapter. `apps.foundation.storage` is one signed-upload boundary
 # shared by every app that needs one; a second implementation here is the duplication
@@ -1307,6 +1403,18 @@ CELERY_BEAT_SCHEDULE = {
     "rides-start-booked-rides": {
         "task": "apps.rides.tasks.start_booked_rides",
         "schedule": 60.0,
+    },
+    "shared-trips-time-limits": {
+        "task": "apps.shared_trips.tasks.close_due_bookings",
+        "schedule": 30.0,
+    },
+    "shared-trips-close-rides": {
+        "task": "apps.shared_trips.tasks.close_old_rides",
+        "schedule": 300.0,
+    },
+    "shared-trips-delete-id-photos": {
+        "task": "apps.shared_trips.tasks.delete_id_photos",
+        "schedule": 60.0 * 60,
     },
     # Weekly approved-partner counts per area, for the 12-week coverage trend. Re-running within a
     # week only refreshes that week's row.
@@ -1683,6 +1791,24 @@ CELERY_BEAT_SCHEDULE = {
     "send-rental-overdue-reminders": {
         "task": "apps.rental.tasks.send_rental_overdue_reminders",
         "schedule": 60.0 * 60,
+    },
+    # Vehicle papers about to run out, and files of unfinished uploads. Each notice is sent once;
+    # an expired vehicle is hidden by its date, not by this job.
+    "look-after-vehicle-papers": {
+        "task": "apps.rental.tasks.look_after_vehicle_papers",
+        "schedule": 60.0 * 60 * 6,
+    },
+    # The handover of a vehicle opens an hour before its start time. Each side is told once, so
+    # this only decides how many minutes after the hour the notice goes out. Self-drive only.
+    "remind-vehicle-handovers": {
+        "task": "apps.rental.tasks.remind_vehicle_handovers",
+        "schedule": 60.0 * 5,
+    },
+    # A returned vehicle whose inspection time passed gets its deposit back, and an unanswered
+    # charge goes to Operations. Self-drive only.
+    "look-after-vehicle-returns": {
+        "task": "apps.rental.tasks.look_after_vehicle_returns",
+        "schedule": 60.0 * 5,
     },
 }
 

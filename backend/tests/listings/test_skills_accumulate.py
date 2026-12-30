@@ -22,7 +22,7 @@ from apps.listings.seekers import (
     save_profile,
 )
 from apps.listings.services import post_job
-from tests.helpers import force_role_client
+from tests.rental.conftest import role_client
 from tests.listings.jobs_helpers import _sales_job, give_matching_plan
 
 User = get_user_model()
@@ -190,7 +190,7 @@ def test_the_same_person_matches_both_kinds_of_job(employer, accounts_job, sales
 def test_profile_api_shows_skill_groups_to_the_seeker(accounts_job):
     user = _user()
     _apply_by_form(user, accounts_job, ["Tally"])
-    client = force_role_client(user=user, role_code="customer")
+    client = role_client(user, "customer")
 
     response = client.get("/api/v1/me/job-profile")
 

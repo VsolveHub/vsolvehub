@@ -7,6 +7,7 @@ export {
   FontScaleCap,
   FluidType,
   ShrinkLongText,
+  SoftType,
   fitScale,
   fluidTextStyle,
   useFluidType,
@@ -105,6 +106,8 @@ export type { ReadoutProps } from "./readout";
 export { Disclosure } from "./disclosure";
 export type { DisclosureProps } from "./disclosure";
 
+export { TripChat } from "./trip-chat";
+export type { TripChatMessage, TripChatProps } from "./trip-chat";
 export { PageHeader } from "./page-header";
 export type { PageHeaderProps } from "./page-header";
 export { Drawer } from "./drawer";

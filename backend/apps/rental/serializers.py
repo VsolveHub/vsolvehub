@@ -114,7 +114,6 @@ class RentalAssetSerializer(serializers.ModelSerializer[RentalAsset]):
     public_state = serializers.CharField(read_only=True)
     partner_name = serializers.CharField(source="partner.display_name", read_only=True)
     partner_id = serializers.UUIDField(source="partner.id", read_only=True)
-    partner_phone = serializers.CharField(source="partner.user.phone_number", read_only=True)
     media = RentalAssetMediaSerializer(many=True, read_only=True)
     reserved_ranges = serializers.SerializerMethodField()
     pickup_address = serializers.SerializerMethodField()
@@ -158,7 +157,6 @@ class RentalAssetSerializer(serializers.ModelSerializer[RentalAsset]):
             "public_state",
             "partner_id",
             "partner_name",
-            "partner_phone",
             "variant",
             "structured_fields",
             "media",
@@ -189,6 +187,19 @@ class RentalAssetDetailSerializer(RentalAssetSerializer):
     @extend_schema_field(PickupHoursSerializer)
     def get_pickup_hours(self, asset: RentalAsset) -> dict[str, Any]:
         return _pickup_hours(asset)
+
+
+class OpsRentalAssetSerializer(RentalAssetSerializer):
+    """Operations' view of a listing: adds the owner's phone.
+
+    The phone lives only here. The base serializer answers signed-out browsers.
+    """
+
+    partner_phone = serializers.CharField(source="partner.user.phone_number", read_only=True)
+
+    class Meta(RentalAssetSerializer.Meta):
+        fields = (*RentalAssetSerializer.Meta.fields, "partner_phone")
+        read_only_fields = fields
 
 
 class RentalPhotoUploadSerializer(serializers.Serializer[dict[str, Any]]):
@@ -347,6 +358,12 @@ class CustomerTransportActionSerializer(TransportNoteSerializer):
     expected_to_pay_paise = serializers.IntegerField(min_value=0, required=False)
 
 
+class OpsRentalBookingCancelSerializer(serializers.Serializer[dict[str, Any]]):
+    reason = serializers.CharField(
+        max_length=240, help_text="Why Operations cancelled. Kept in the access log."
+    )
+
+
 class OpsRentalDisputeDecisionSerializer(serializers.Serializer[dict[str, Any]]):
     decision = serializers.ChoiceField(choices=["APPROVE", "REJECT"])
 
@@ -418,7 +435,35 @@ class RentalDepositSerializer(serializers.ModelSerializer[RentalDeposit]):
         )
 
 
+class RentalVehicleTimesSerializer(serializers.Serializer[Any]):
+    """Set on a self-drive rental, which has its own page (`/me/rentals/vehicles/{id}`)."""
+
+    id = serializers.UUIDField(source="asset_id")
+    starts_at = serializers.DateTimeField(source="vehicle_rental.starts_at")
+    ends_at = serializers.DateTimeField(source="vehicle_rental.ends_at")
+    days = serializers.IntegerField(source="vehicle_rental.days")
+
+
+#: The owner's exact place in a listing, blank until a vehicle rental is paid for.
+_HIDDEN_PLACE: dict[str, Any] = {
+    "pickup_address_line": "",
+    "pickup_pincode": "",
+    "pickup_latitude": None,
+    "pickup_longitude": None,
+}
+_HIDDEN_ADDRESS: dict[str, Any] = {
+    "line": "",
+    "pincode": "",
+    "latitude": None,
+    "longitude": None,
+    "maps_url": "",
+}
+
+
 class RentalBookingSerializer(serializers.ModelSerializer[RentalBooking]):
+    #: The customer's own view. The owner and Operations always see the address.
+    hides_unpaid_vehicle_address = True
+
     asset = RentalAssetSerializer(read_only=True)
     deposit = RentalDepositSerializer(read_only=True)
     handover_pin = serializers.SerializerMethodField()
@@ -426,6 +471,7 @@ class RentalBookingSerializer(serializers.ModelSerializer[RentalBooking]):
     transport = serializers.SerializerMethodField()
     pickup_hours = serializers.SerializerMethodField()
     amount_due_paise = serializers.SerializerMethodField()
+    vehicle = serializers.SerializerMethodField(help_text="Null for tools and appliances.")
 
     class Meta:
         model = RentalBooking
@@ -450,8 +496,31 @@ class RentalBookingSerializer(serializers.ModelSerializer[RentalBooking]):
             "asset",
             "deposit",
             "handover_pin",
+            "vehicle",
             "created_at",
         )
+
+    def to_representation(self, booking: RentalBooking) -> dict[str, Any]:
+        data = super().to_representation(booking)
+        if (
+            self.hides_unpaid_vehicle_address
+            and data["vehicle"] is not None
+            and booking.status
+            in (
+                RentalBooking.Status.AWAITING_TRANSPORT_QUOTE,
+                RentalBooking.Status.PENDING_PAYMENT,
+                RentalBooking.Status.CANCELLED,
+            )
+        ):
+            address = {**data["asset"]["pickup_address"], **_HIDDEN_ADDRESS}
+            data["asset"] = {**data["asset"], **_HIDDEN_PLACE, "pickup_address": address}
+        return data
+
+    @extend_schema_field(RentalVehicleTimesSerializer(allow_null=True))
+    def get_vehicle(self, booking: RentalBooking) -> dict[str, Any] | None:
+        if not hasattr(booking, "vehicle_rental"):
+            return None
+        return dict(RentalVehicleTimesSerializer(booking).data)
 
     @extend_schema_field(RentalTransportSerializer(allow_null=True))
     def get_transport(self, booking: RentalBooking) -> dict[str, Any] | None:
@@ -489,12 +558,16 @@ class RentalBookingSerializer(serializers.ModelSerializer[RentalBooking]):
             RentalBooking.Status.HANDOVER,
         ):
             return None
+        if hasattr(booking, "vehicle_rental"):
+            # A vehicle's code is shown only once its condition is agreed at the handover.
+            return None
         return booking.handover_pin_hash or None
 
 
 class PartnerRentalBookingSerializer(RentalBookingSerializer):
     """The owner's view of the booking: includes renter's name and phone to coordinate."""
 
+    hides_unpaid_vehicle_address = False
     customer_name = serializers.SerializerMethodField()
     customer_phone = serializers.SerializerMethodField()
     #: A route to the customer's delivery pin, for the owner on the way. Empty for pickup, and
@@ -531,18 +604,44 @@ class PartnerRentalBookingSerializer(RentalBookingSerializer):
         return getattr(customer, "phone", None) or getattr(customer, "phone_number", None)
 
 
+class OpsRentalVehicleSerializer(serializers.Serializer[Any]):
+    """What Operations sees of a self-drive rental beside the ordinary booking."""
+
+    reference = serializers.CharField(help_text="The number the customer and partner see.")
+    registration_number = serializers.CharField()
+    licence_added = serializers.BooleanField(help_text="The customer paid with a licence.")
+    licence_mismatch = serializers.BooleanField(
+        help_text="The partner says the original does not match. The handover is on hold."
+    )
+    ended_by = serializers.CharField(
+        allow_blank=True,
+        help_text="CUSTOMER, PARTNER, OPERATIONS, PAYMENT_TIME or REQUEST_ENDED. Blank: not ended.",
+    )
+    cancel_reason = serializers.CharField(allow_blank=True)
+
+
 class OpsRentalBookingSerializer(PartnerRentalBookingSerializer):
     """Operations' view of a booking: both parties, so a cancel or a dispute call has a name."""
 
     partner_name = serializers.CharField(source="asset.partner.display_name", read_only=True)
     partner_id = serializers.UUIDField(source="asset.partner_id", read_only=True)
+    vehicle_details = serializers.SerializerMethodField(help_text="Null for tools and appliances.")
 
     class Meta(PartnerRentalBookingSerializer.Meta):
         fields = (
             *PartnerRentalBookingSerializer.Meta.fields,
             "partner_id",
             "partner_name",
+            "vehicle_details",
         )
+
+    @extend_schema_field(OpsRentalVehicleSerializer(allow_null=True))
+    def get_vehicle_details(self, booking: RentalBooking) -> dict[str, Any] | None:
+        from apps.rental.vehicles.booking_serializers import operations_details  # noqa: PLC0415
+
+        if not hasattr(booking, "vehicle_rental"):
+            return None
+        return dict(OpsRentalVehicleSerializer(operations_details(booking)).data)
 
 
 class RentalPlatformFeeSerializer(serializers.Serializer[dict[str, Any]]):

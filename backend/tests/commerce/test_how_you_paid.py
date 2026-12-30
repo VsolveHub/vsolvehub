@@ -138,7 +138,17 @@ def _document(kind: str, attempt: PaymentAttempt, snapshot: dict[str, Any]) -> A
         issued_at=now,
         created_at=now,
         is_test=False,
-        lines=SimpleNamespace(all=list),
+        lines=SimpleNamespace(
+            all=lambda: [
+                SimpleNamespace(
+                    label="Switch repair",
+                    code="switch-socket-repair",
+                    quantity=1,
+                    tax_paise=0,
+                    total_paise=57_613,
+                )
+            ]
+        ),
         order=SimpleNamespace(id=uuid.uuid4(), customer=SimpleNamespace(display_name="Asha")),
     )
 

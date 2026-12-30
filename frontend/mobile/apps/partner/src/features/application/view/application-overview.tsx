@@ -9,6 +9,7 @@ import {
   BedDouble,
   Bike,
   Briefcase,
+  CarFront,
   Check,
   ChevronRight,
   FileText,
@@ -225,6 +226,12 @@ const TRACK_CHOICES = [
     titleKey: "apply.overview.track.rides.title",
     descriptionKey: "apply.overview.track.rides.description",
     icon: Bike,
+  },
+  {
+    track: "SHARED_DRIVER",
+    titleKey: "apply.overview.track.sharedDriver.title",
+    descriptionKey: "apply.overview.track.sharedDriver.description",
+    icon: CarFront,
   },
 ] as const;
 

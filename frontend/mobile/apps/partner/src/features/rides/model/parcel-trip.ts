@@ -104,23 +104,6 @@ export function needsDeliveryPin(ride: ParcelRideLike): boolean {
   return ride.parcel?.pin_required === true;
 }
 
-const FORWARD = ["Pickup", "Code", "Drop", "Hand over", "Done"] as const;
-const BACK = ["Pickup", "Code", "Return", "Payment", "Done"] as const;
-
-/** The labels of the progress bar and the one to highlight, for the way out or the way back. */
-export function parcelProgress(
-  ride: ParcelRideLike,
-  step: ParcelStep,
-): { labels: readonly string[]; at: number } {
-  if (step === "done") return { labels: ride.state === "RETURNED" ? BACK : FORWARD, at: 4 };
-  if (step === "returning") return { labels: BACK, at: 2 };
-  if (step === "collect_sender" && ride.state === "RETURNED") return { labels: BACK, at: 3 };
-  if (step === "to_pickup") return { labels: FORWARD, at: 0 };
-  if (step === "pickup_code") return { labels: FORWARD, at: 1 };
-  if (step === "hand_over" || step === "collect_receiver") return { labels: FORWARD, at: 3 };
-  return { labels: FORWARD, at: 2 };
-}
-
 /** A phone number for the dialler: the server keeps the 10 digits, India's code is added here. */
 export function callUrl(phone: string): string {
   return `tel:+91${phone}`;

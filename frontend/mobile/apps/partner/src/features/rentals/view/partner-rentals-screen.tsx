@@ -1,5 +1,9 @@
+import { getApiClient } from "@vsolve/mobile-core";
 import { Button, COLOR_TOKENS, EmptyState, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { partnerBookingPath } from "@vsolve/query/partner-vehicle-booking";
+import { VEHICLES_PATH } from "@vsolve/query/vehicle-listing";
+import { useSelfDriveOpen } from "@vsolve/query/vehicle-listing-api";
 import { Plus } from "lucide-react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
@@ -63,6 +67,7 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
   const [bookingStatusFilter, setBookingStatusFilter] = useState<BookingFilter>(initialStatusFilter);
 
   const router = useRouter();
+  const vehiclesOpen = useSelfDriveOpen(getApiClient());
 
   const handleTabChange = (nextTab: "ads" | "bookings") => {
     setTab(nextTab);
@@ -105,6 +110,9 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
   const [disputeBooking, setDisputeBooking] = useState<PartnerRentalBooking | null>(null);
   const [cancelBooking, setCancelBooking] = useState<PartnerRentalBooking | null>(null);
   const [detailBooking, setDetailBooking] = useState<PartnerRentalBooking | null>(null);
+  // A vehicle has its own page, with a handover this sheet does not have.
+  const openBooking = (booking: PartnerRentalBooking) =>
+    booking.vehicle ? router.push(partnerBookingPath(booking.id) as never) : setDetailBooking(booking);
   const [serverHandoverError, setServerHandoverError] = useState<string | null>(null);
 
   const assetsQuery = useQuery({
@@ -294,7 +302,7 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
       {/* Header bar */}
       <View className="border-b border-line bg-surface px-4 pb-3 pt-4">
         <View className="flex-row items-center justify-between">
-          <View>
+          <View className="min-w-0 flex-1 pr-3">
             <Text className="text-xl font-extrabold text-navy-900">{t("screens.rentalWorkspace")}</Text>
             <Text className="text-xs text-text-muted">
               {t("screens.manageEquipmentInventoryAndCustomerRentals")}
@@ -307,10 +315,10 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
               setEditingAsset(null);
               setSheetOpen(true);
             }}
-            className="flex-row items-center gap-1 px-3"
+            className="shrink-0"
+            icon={<Plus size={15} color={COLOR_TOKENS.textInverse} />}
           >
-            <Plus size={15} color={COLOR_TOKENS.textInverse} />
-            <Text className="text-xs font-bold text-white">{t("screens.postAd")}</Text>
+            {t("screens.postAd")}
           </Button>
         </View>
 
@@ -320,6 +328,18 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
           accessibilityLabel={t("screens.rentalsSections")}
           className="mt-4 flex-row rounded-xl bg-surface-muted p-1"
         >
+          {/* Self-drive cars, bikes and scooters, only once they are open to this partner. */}
+          {vehiclesOpen ? (
+            <Button
+              variant="ghost"
+              accessibilityRole="tab"
+              accessibilityState={{ selected: false }}
+              onPress={() => router.replace(VEHICLES_PATH as never)}
+              className="flex-1 rounded-lg bg-transparent py-2"
+            >
+              <Text className="text-xs font-bold text-text-muted">{t("vehicles.section")}</Text>
+            </Button>
+          ) : null}
           <Button
             variant="ghost"
             accessibilityRole="tab"
@@ -382,7 +402,7 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
                     bookingStatusFilter === st ? "text-white" : "text-text-secondary"
                   }`}
                 >
-                  {st.replace(/_/g, " ")}
+                  {t(`rentals.bookingStatus.${st.toLowerCase().replace(/_(\w)/g, (_, c: string) => c.toUpperCase())}`)}
                 </Text>
               </Pressable>
             ))}
@@ -478,7 +498,7 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
                 onReleaseDeposit={handleReleaseDeposit}
                 onDisputeDeposit={handleOpenDispute}
                 onCancelBooking={handleOpenCancel}
-                onViewDetails={setDetailBooking}
+                onViewDetails={openBooking}
               />
             ))}
           </View>

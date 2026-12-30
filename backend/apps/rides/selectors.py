@@ -25,9 +25,11 @@ from django.db.models import (
 from django.utils import timezone
 
 from apps.identity.account_status import account_is_closing
-from apps.partners.models import PartnerApplication, PartnerProfile
+from apps.partners.driving_papers import PaperState, paper_state
+from apps.partners.models import PartnerApplication, PartnerDocument, PartnerProfile
 from apps.rides import location
 from apps.rides.models import (
+    KIND_VEHICLE_TYPES,
     TRACKED_RIDE_STATES,
     CaptainDutySession,
     CaptainPass,
@@ -76,6 +78,8 @@ class CaptainStatus:
     server_now: datetime
     #: The last duty session, while off duty: why and when it ended, so the app can say so.
     last_duty_end: CaptainDutySession | None = None
+    #: The commercial permit private outstation trips need. None for a vehicle that can't take them.
+    permit: PaperState | None = None
 
 
 def queued_pass(partner: PartnerProfile) -> CaptainPass | None:
@@ -156,6 +160,9 @@ def captain_status(partner: PartnerProfile) -> CaptainStatus:
         duty_started_at=session.started_at if session else None,
         blocked_reasons=blocked,
         server_now=timezone.now(),
+        permit=paper_state(partner, PartnerDocument.Kind.COMMERCIAL_PERMIT)
+        if vehicle is not None and vehicle.vehicle_type in KIND_VEHICLE_TYPES[RideKind.OUTSTATION]
+        else None,
         last_duty_end=None
         if session is not None
         else CaptainDutySession.objects.filter(partner=partner, ended_at__isnull=False)
@@ -300,7 +307,7 @@ def captain_trips(partner: PartnerProfile) -> Any:
     """The captain's trips with everything a Trips row shows, so a page is a handful of queries."""
     return (
         Ride.objects.filter(captain=partner)
-        .select_related("quote", "rider", "parcel")
+        .select_related("quote__rate_card", "rider", "parcel")
         .prefetch_related("ratings")
     )
 
@@ -328,7 +335,7 @@ def rider_rides(rider: Any) -> Any:
     """The rider's own rides with everything a list row shows, so a page is a handful of queries."""
     return (
         Ride.objects.filter(rider=rider)
-        .select_related("quote", "captain__user", "captain__ride_vehicle")
+        .select_related("quote__rate_card", "captain__user", "captain__ride_vehicle")
         .prefetch_related("ratings")
     )
 

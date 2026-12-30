@@ -49,6 +49,8 @@ describe("Rentals Model & Financial Helpers", () => {
   describe("canCancelRentalBooking", () => {
     it("permits cancellation only for pending or confirmed bookings", () => {
       expect(canCancelRentalBooking("PENDING_PAYMENT")).toBe(true);
+      // Regression: Cancel was missing while a delivery request waited for its price.
+      expect(canCancelRentalBooking("AWAITING_TRANSPORT_QUOTE")).toBe(true);
       expect(canCancelRentalBooking("CONFIRMED")).toBe(true);
       expect(canCancelRentalBooking("HANDOVER")).toBe(false);
       expect(canCancelRentalBooking("RETURNED")).toBe(false);
@@ -59,6 +61,7 @@ describe("Rentals Model & Financial Helpers", () => {
   describe("getRentalStatusBadge & getDepositStatusBadge", () => {
     it("returns correct badges and tones", () => {
       expect(getRentalStatusBadge("CONFIRMED").tone).toBe("brand");
+      expect(getRentalStatusBadge("AWAITING_TRANSPORT_QUOTE").label).toBe("Delivery requested");
       expect(getRentalStatusBadge("HANDOVER").tone).toBe("success");
       expect(getRentalStatusBadge("CANCELLED").tone).toBe("danger");
 

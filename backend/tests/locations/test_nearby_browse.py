@@ -102,14 +102,14 @@ def test_without_a_point_rentals_are_newest_first_with_no_distance(rental_world)
     assert {row["distance_km"] for row in rows} == {None}
 
 
-def test_nearest_first_ends_in_id_so_offset_pages_are_stable() -> None:
+def test_nearest_first_ends_in_the_key_so_offset_pages_are_stable() -> None:
     query = nearest_first(
         RentalAsset.objects.all(),
         KUKATPALLY,
         latitude="pickup_latitude",
         longitude="pickup_longitude",
     ).query
-    assert query.order_by[-1] == "-id"
+    assert query.order_by[-1] == "-pk"
 
 
 @pytest.mark.parametrize(

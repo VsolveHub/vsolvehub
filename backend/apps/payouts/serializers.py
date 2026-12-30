@@ -34,6 +34,7 @@ from apps.payouts.models import (
 )
 from apps.payouts.providers import bank_check_required
 from apps.payouts.services import WITHDRAWAL_REFUSAL_REASONS, WITHDRAWAL_REVIEW_REASONS
+from apps.rental.vehicles.kinds import VehicleKind
 
 
 class PartnerLedgerSourceSerializer(serializers.Serializer[dict[str, Any]]):
@@ -48,6 +49,12 @@ class PartnerLedgerSourceSerializer(serializers.Serializer[dict[str, Any]]):
     booking_id = serializers.UUIDField(allow_null=True)
     rental_booking_id = serializers.UUIDField(allow_null=True)
     engagement_id = serializers.UUIDField(allow_null=True)
+    shared_ride_id = serializers.UUIDField(allow_null=True)
+    vehicle_kind = serializers.ChoiceField(
+        choices=VehicleKind.choices,
+        allow_null=True,
+        help_text="For a self-drive rental: what was rented. Null for any other line.",
+    )
 
 
 class PartnerLedgerEntrySerializer(serializers.ModelSerializer[PartnerLedgerEntry]):

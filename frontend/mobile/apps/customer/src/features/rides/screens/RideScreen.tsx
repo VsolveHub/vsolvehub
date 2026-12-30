@@ -2,30 +2,48 @@ import { Button, COLOR_TOKENS, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import LottieView from "lottie-react-native";
-import { CalendarDays, CheckCircle2, SearchX, Undo2, XCircle } from "lucide-react-native";
-import { useState } from "react";
-import { ActivityIndicator, Linking, ScrollView, View, useWindowDimensions } from "react-native";
+import { ArrowLeft, ArrowLeftRight, CalendarDays, CheckCircle2, ChevronRight, SearchX, ShieldCheck, Undo2, XCircle } from "lucide-react-native";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, ScrollView, Share, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import paidCheckAnimation from "@/features/bookings/view/paid-check-lottie.json";
+import { PrivateTripScreen } from "@/features/outstation/private-ride";
+import { HeaderButton, MainButton, ResultDisc, pickup } from "@/features/pickup-drop";
 import { talkToUsUrl } from "@/lib/support";
 
+import { homeTabFor } from "../after-trip";
 import { ART_RATIO, VEHICLE_ART } from "../art";
 import { goBackOr } from "../go-back";
+import { LineClamp } from "../line-clamp";
+import { placeParts } from "../place-parts";
 import { timeLabel, whenLabel } from "../later";
 import { GuidelinesSheet } from "../parcel/GuidelinesSheet";
-import { rentalUsageText } from "../rental";
+import { RentalMeter } from "../rental-meter";
 import { handoverCode, parcelCopy, parcelStageLabel } from "../parcel/model";
 import { cancelRide, rideKey, useAvailability, useRide, type Ride } from "../queries";
-import { sameTripParams } from "../trip-params";
-import { NO_CAPTAIN_TEXT, canRiderCancel, cancelledText, etaText, rideStage } from "../ride-stage";
+import { returnTripParams, sameTripParams } from "../trip-params";
+import { NO_CAPTAIN_TEXT, canRiderCancel, cancelledText, etaText, liveHeadline, rideStage, shareTripText } from "../ride-stage";
 import { useReduceMotion } from "../use-reduce-motion";
 import { VEHICLES } from "../vehicles";
 import { CodeCard, type CodeItem } from "./CodeCard";
 import { RideMap } from "./RideMap";
-import { CancelSheet, CaptainCard, RatedStars, ReviewSheet, TextLink, TripActions, TripSummary } from "./ride-parts";
+import {
+  CancelSheet,
+  CaptainCard,
+  RatedStars,
+  RideDetailsSheet,
+  ReviewSheet,
+  SafetySheet,
+  TextLink,
+  TripActions,
+  TripStrip,
+  TripSummary,
+  useAfterClose,
+  useRiderSos,
+} from "./ride-parts";
 
 type Result = "booked" | "pay" | "cancelled" | "no_captain" | "returned";
 
@@ -34,25 +52,21 @@ type Result = "booked" | "pay" | "cancelled" | "no_captain" | "returned";
  * is booked for later, an orange mark when it did not happen. Each sits on a paler ring.
  */
 function ResultIcon({ stage, reduceMotion }: { stage: Result; reduceMotion: boolean }) {
-  const look = {
-    booked: { Icon: CalendarDays, color: COLOR_TOKENS.textLink, disc: "bg-info-surface" },
-    pay: { Icon: CheckCircle2, color: COLOR_TOKENS.success, disc: "bg-success-surface" },
-    cancelled: { Icon: XCircle, color: COLOR_TOKENS.actionStrong, disc: "bg-action-surface" },
-    no_captain: { Icon: SearchX, color: COLOR_TOKENS.actionStrong, disc: "bg-action-surface" },
-    // A parcel handed back to the sender: not a failure, not a delivery.
-    returned: { Icon: Undo2, color: COLOR_TOKENS.textLink, disc: "bg-info-surface" },
-  }[stage];
+  const look = (
+    {
+      booked: { icon: CalendarDays, tone: "info" },
+      pay: { icon: CheckCircle2, tone: "good" },
+      cancelled: { icon: XCircle, tone: "warn" },
+      no_captain: { icon: SearchX, tone: "warn" },
+      // A parcel handed back to the sender: not a failure, not a delivery.
+      returned: { icon: Undo2, tone: "info" },
+    } as const
+  )[stage];
   // The finished trip's tick plays once (the booking's own); still icon when animations are off.
   if (stage === "pay" && !reduceMotion) {
     return <LottieView source={paidCheckAnimation} autoPlay loop={false} style={{ width: 96, height: 96 }} />;
   }
-  return (
-    <View className="h-24 w-24 items-center justify-center rounded-full bg-surface">
-      <View className={`h-[70px] w-[70px] items-center justify-center rounded-full ${look.disc}`}>
-        <look.Icon size={32} color={look.color} />
-      </View>
-    </View>
-  );
+  return <ResultDisc icon={look.icon} tone={look.tone} />;
 }
 
 /** While searching, the preview shows what was booked: the vehicle and its fare. */
@@ -60,7 +74,7 @@ function BookedVehicle({ ride }: { ride: Ride }) {
   const type = ride.vehicle_type;
   const Icon = VEHICLES[type].icon;
   return (
-    <View className="flex-row items-center gap-3 rounded-3xl border border-line bg-surface p-3">
+    <View className="flex-row items-center gap-3 rounded-[20px] border border-line bg-surface p-3">
       {type === "TEMPO" ? (
         <View className="h-12 w-16 items-center justify-center">
           <Icon size={34} />
@@ -75,9 +89,11 @@ function BookedVehicle({ ride }: { ride: Ride }) {
 }
 
 /**
- * The rider's live ride (brief §5.11) in the preview's look (docs/rides-v3/DECISIONS.md V18):
- * searching, the captain moving on the map with the ETA and start code, the trip, then what to pay
- * and the rating. Share trip, Cancel and SOS sit under the sheet while it is live.
+ * The rider's live ride (brief §5.11) in the preview's look (docs/rides-v3/DECISIONS.md V18, V27):
+ * searching, then the time to pickup as the headline, the code bar, the captain and the trip card,
+ * then what to pay and the rating. While searching, Cancel sits under the sheet. Once a captain is
+ * coming, Safety sits on the map and the trip card opens Ride details, which holds the route, the
+ * fare, Share trip status and Cancel (or Get help once the trip has started).
  */
 export function RideScreen() {
   const router = useRouter();
@@ -87,13 +103,38 @@ export function RideScreen() {
   // smaller map and headline, so the sheet shows more of the trip (V24).
   const short = useWindowDimensions().height < 690;
   const { rideId, from } = useLocalSearchParams<{ rideId: string; from?: string }>();
-  // Opened from Your rides: Done goes back to the list, not Home.
-  const done = () => (from === "history" ? goBackOr(router, "/rides/history" as never) : router.replace("/"));
   const ride = useRide(rideId);
+  const kind = ride.data?.kind;
+  // Done, and Back once the trip is over (V28): opened from Your bookings, back to the list;
+  // otherwise to the Pick up & Drop home on this trip's tab, with the booking steps behind it closed,
+  // so the rider stays in Rides and Back never reopens the finished trip.
+  const done = useCallback(() => {
+    if (from === "history") goBackOr(router, "/rides/history" as never);
+    else router.dismissTo({ pathname: "/rides/start", params: { tab: homeTabFor(kind) } } as never);
+  }, [from, kind, router]);
+  const pageStage = ride.data ? rideStage(ride.data.state) : null;
+  const tripOver =
+    pageStage !== null && !["searching", "coming", "arrived", "in_trip", "returning"].includes(pageStage);
+  // Android's back button does the same as Done on a finished trip.
+  useFocusEffect(
+    useCallback(() => {
+      // A browser has no back button to listen for; its own Back already works.
+      if (!tripOver || Platform.OS === "web") return undefined;
+      const back = BackHandler.addEventListener("hardwareBackPress", () => {
+        done();
+        return true;
+      });
+      return () => back.remove();
+    }, [tripOver, done]),
+  );
   const [choosingReason, setChoosingReason] = useState(false);
   // The rating sheet opens by itself when the trip ends; Skip for now closes it, Rate captain reopens it.
   const [rateOpen, setRateOpen] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [safetyOpen, setSafetyOpen] = useState(false);
+  const afterDetails = useAfterClose();
+  const afterSafety = useAfterClose();
   const reduceMotion = useReduceMotion();
   const cancel = useMutation({
     mutationFn: (reason: string) => cancelRide(rideId, reason),
@@ -101,6 +142,7 @@ export function RideScreen() {
   });
   // A parcel the captain could not take links to the package guidelines for its pickup (server's).
   const rejected = ride.data?.kind === "PARCEL" && ride.data.cancel_reason === "ITEM_NOT_ALLOWED";
+  const sos = useRiderSos(ride.data);
   const availability = useAvailability(
     rejected && ride.data
       ? { latitude: Number(ride.data.pickup.latitude), longitude: Number(ride.data.pickup.longitude) }
@@ -118,14 +160,23 @@ export function RideScreen() {
     return (
       <View className="flex-1 items-center justify-center gap-4 bg-canvas px-4">
         <Text className="text-center text-text-secondary">{describeError(ride.error, "read").message}</Text>
-        <Button variant="secondary" onPress={() => void ride.refetch()}>
+        <MainButton onPress={() => void ride.refetch()}>
           Try again
-        </Button>
+        </MainButton>
       </View>
     );
   }
 
   const data = ride.data;
+  // A private outstation trip has its own pages; the stack's header makes way for theirs.
+  if (data.kind === "OUTSTATION") {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <PrivateTripScreen ride={data} onDone={done} />
+      </>
+    );
+  }
   const stage = rideStage(data.state);
   const captainName = data.captain?.name ?? "Your captain";
   const isParcel = data.kind === "PARCEL";
@@ -162,6 +213,7 @@ export function RideScreen() {
     detail = "Meet your captain at the pickup and share your start code.";
   } else if (stage === "in_trip") {
     headline = "On your way";
+    detail = "Enjoy the ride. Safety and trip details are one tap away.";
   } else if (stage === "pay") {
     // What to pay, and the rating, are in the review sheet over this page.
     headline = "Trip complete";
@@ -176,6 +228,12 @@ export function RideScreen() {
     const copy = parcelCopy(data, captainName);
     headline = copy.headline;
     detail = copy.detail;
+  }
+  // While the captain comes: the time to the pickup first, who is coming under it (V27).
+  const lead = liveHeadline(data);
+  if (lead) {
+    headline = lead.headline;
+    detail = lead.detail;
   }
 
   const showMap = live || stage === "searching";
@@ -198,6 +256,9 @@ export function RideScreen() {
   const title = (
     <Stack.Screen
       options={{
+        headerLeft: showMap
+          ? undefined
+          : () => <HeaderButton label="Back" icon={ArrowLeft} onPress={done} />,
         headerTitle: showMap
           ? isParcel
             ? "Track parcel"
@@ -219,6 +280,15 @@ export function RideScreen() {
         ? stage
         : "cancelled";
     const tripDetails = () => router.push({ pathname: "/rides/trip/[rideId]", params: { rideId: data.id } } as never);
+    // The way back, for a finished ride (V28): Choose your ride with the ends swapped and the same vehicle.
+    const way = stage === "pay" ? returnTripParams(data) : null;
+    const bookReturn = way
+      ? () =>
+          router.replace({
+            pathname: "/rides/choose-ride",
+            params: { ...way, ...(data.vehicle_type ? { vehicle: data.vehicle_type } : {}) },
+          } as never)
+      : null;
     return (
       <View className="flex-1 bg-canvas">
         {title}
@@ -240,10 +310,29 @@ export function RideScreen() {
           <CaptainCard ride={data} />
           <TripSummary ride={data} />
           {stage === "pay" && data.my_rating != null ? (
-            <View className="flex-row items-center justify-between rounded-3xl border border-line bg-surface p-3.5">
+            <View className="flex-row items-center justify-between rounded-[20px] border border-line bg-surface p-3.5">
               <Text className="text-sm font-semibold text-text">Your rating</Text>
               <RatedStars stars={data.my_rating} />
             </View>
+          ) : null}
+          {bookReturn ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Book return trip, from ${placeParts(data.drop.address).name} to ${placeParts(data.pickup.address).name}`}
+              onPress={bookReturn}
+              className="flex-row items-center gap-3 rounded-[20px] border border-line bg-surface p-3.5 shadow-sm active:opacity-80"
+            >
+              <View className="h-11 w-11 items-center justify-center rounded-2xl bg-action-surface">
+                <ArrowLeftRight size={20} color={COLOR_TOKENS.actionStrong} />
+              </View>
+              <View className="flex-1">
+                <Text className="text-base font-extrabold text-text">Book return trip</Text>
+                <LineClamp className="text-xs text-text-secondary">
+                  {`${placeParts(data.drop.address).name} → ${placeParts(data.pickup.address).name}`}
+                </LineClamp>
+              </View>
+              <ChevronRight size={20} color={COLOR_TOKENS.textMuted} />
+            </Pressable>
           ) : null}
           {rejected ? <TextLink label="Review package guidelines" onPress={() => setGuideOpen(true)} /> : null}
           {stage === "booked" ? <TextLink label="View upcoming rides" onPress={() => router.push("/rides/history" as never)} /> : null}
@@ -252,22 +341,19 @@ export function RideScreen() {
         <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="gap-1 border-t border-line bg-surface px-4 pt-3">
           {toRate && !rateOpen ? <TextLink label="Rate captain" onPress={() => setRateOpen(true)} /> : null}
           {stage === "no_captain" ? (
-            <Button variant="secondary" size="xl" labelSize="lg" block className="rounded-2xl" onPress={tryAgain}>
+            <MainButton onPress={tryAgain}>
               Try again
-            </Button>
+            </MainButton>
           ) : null}
-          <Button
-            variant={stage === "no_captain" ? "outline" : "secondary"}
-            size="xl"
-            labelSize="lg"
-            block
-            className="rounded-2xl"
-            onPress={done}
-          >
-            Done
-          </Button>
+          {stage === "no_captain" ? (
+            <Button variant="outline" size="xl" labelSize="lg" block className={pickup.action} onPress={done}>
+              Done
+            </Button>
+          ) : (
+            <MainButton onPress={done}>Done</MainButton>
+          )}
           {stage === "booked" ? (
-            <TextLink label="Cancel scheduled ride" onPress={() => setChoosingReason(true)} />
+            <TextLink danger label="Cancel scheduled ride" onPress={() => setChoosingReason(true)} />
           ) : (
             <TextLink label="View trip details" onPress={tripDetails} />
           )}
@@ -289,14 +375,36 @@ export function RideScreen() {
       ? { key: "start", title: "Start code", hint: "Give this code to your captain at pickup.", code: data.otp }
       : null;
 
+  const searching = stage === "searching";
+  const help = () =>
+    void Linking.openURL(
+      talkToUsUrl(`Hi, I need help with my ${isParcel ? "parcel" : "ride"} (ref ${data.id.slice(0, 8)}).`),
+    ).catch(() => undefined);
+  // A parcel shares each code on its own, so only a ride shares the trip.
+  const shareTrip = isParcel ? undefined : () => void Share.share({ message: shareTripText(data) }).catch(() => undefined);
+
   return (
     <View className="flex-1 bg-canvas">
       {title}
       <View className={`${short ? "min-h-32" : "min-h-40"} flex-1`}>
         <RideMap ride={data} />
+        {live ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Safety tools"
+            onPress={() => setSafetyOpen(true)}
+            className="absolute left-3 top-3 min-h-touch flex-row items-center gap-1.5 rounded-full bg-surface px-3.5 shadow-lg active:bg-surface-hover"
+          >
+            <ShieldCheck size={17} color={COLOR_TOKENS.textLink} />
+            <Text className="text-sm font-extrabold text-text-link">Safety</Text>
+          </Pressable>
+        ) : null}
       </View>
-      <View style={{ maxHeight: short ? "72%" : "64%" }} className="-mt-5 rounded-t-3xl bg-surface shadow-lg">
-        <ScrollView className="shrink" contentContainerStyle={{ padding: 16, paddingTop: 20, gap: 12 }}>
+      <View style={{ maxHeight: short ? "72%" : "64%" }} className="-mt-5 rounded-t-[26px] bg-surface shadow-lg">
+        <ScrollView
+          className="shrink"
+          contentContainerStyle={{ padding: 16, paddingTop: 20, gap: 12, paddingBottom: searching ? 16 : Math.max(insets.bottom, 16) }}
+        >
           <View className="gap-1">
             <View className="flex-row items-center gap-2">
               <Text
@@ -307,7 +415,7 @@ export function RideScreen() {
               >
                 {headline}
               </Text>
-              {stage === "searching" ? <ActivityIndicator color={COLOR_TOKENS.action} /> : null}
+              {searching ? <ActivityIndicator color={COLOR_TOKENS.action} /> : null}
             </View>
             {isParcel ? (
               <Text
@@ -319,40 +427,84 @@ export function RideScreen() {
             ) : null}
             {detail ? <Text className="text-sm text-text-secondary">{detail}</Text> : null}
             {stage === "in_trip" && data.rental ? (
-              <Text accessibilityLabel="Rental use" className="text-sm font-semibold text-text">
-                {rentalUsageText(data.rental)}
-              </Text>
+              <RentalMeter usage={data.rental} />
             ) : null}
           </View>
 
-          {stage === "searching" ? <BookedVehicle ride={data} /> : null}
-          {live ? <CaptainCard ride={data} /> : null}
+          {searching ? <BookedVehicle ride={data} /> : null}
           <CodeCard code={code} />
-
-          <TripSummary ride={data} />
+          {live ? <CaptainCard ride={data} /> : null}
+          {live ? <TripStrip ride={data} onPress={() => setDetailsOpen(true)} /> : <TripSummary ride={data} />}
         </ScrollView>
 
-        <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="border-t border-line px-4 pt-2">
-          <TripActions
+        {searching ? (
+          <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="border-t border-line px-4 pt-2">
+            <TripActions
+              ride={data}
+              share={false}
+              sos={false}
+              cancelLabel={canCancel ? cancelLabel : undefined}
+              onCancel={canCancel ? () => setChoosingReason(true) : undefined}
+            />
+          </View>
+        ) : null}
+      </View>
+      {cancelSheet}
+      {live ? (
+        <>
+          <RideDetailsSheet
             ride={data}
-            // A parcel shares each code on its own; nothing to share while still searching.
-            share={live && !isParcel}
-            sos={live}
+            open={detailsOpen}
+            onOpenChange={setDetailsOpen}
+            onDismiss={afterDetails.onDismiss}
+            code={code}
+            share={
+              shareTrip
+                ? () => {
+                    setDetailsOpen(false);
+                    afterDetails.schedule(shareTrip);
+                  }
+                : undefined
+            }
             cancelLabel={canCancel ? cancelLabel : undefined}
-            onCancel={canCancel ? () => setChoosingReason(true) : undefined}
-            // Once the trip has started, the preview offers help instead. Only the reference goes to support.
+            onCancel={
+              canCancel
+                ? () => {
+                    setDetailsOpen(false);
+                    afterDetails.schedule(() => setChoosingReason(true));
+                  }
+                : undefined
+            }
             onHelp={
-              live && !canCancel
-                ? () =>
-                    void Linking.openURL(
-                      talkToUsUrl(`Hi, I need help with my ${isParcel ? "parcel" : "ride"} (ref ${data.id.slice(0, 8)}).`),
-                    ).catch(() => undefined)
+              canCancel
+                ? undefined
+                : () => {
+                    setDetailsOpen(false);
+                    afterDetails.schedule(help);
+                  }
+            }
+          />
+          <SafetySheet
+            open={safetyOpen}
+            onOpenChange={setSafetyOpen}
+            onDismiss={afterSafety.onDismiss}
+            parcel={isParcel}
+            onSos={() => {
+              setSafetyOpen(false);
+              afterSafety.schedule(() => void sos.ask());
+            }}
+            share={
+              shareTrip
+                ? () => {
+                    setSafetyOpen(false);
+                    afterSafety.schedule(shareTrip);
+                  }
                 : undefined
             }
           />
-        </View>
-      </View>
-      {cancelSheet}
+          {sos.sheet}
+        </>
+      ) : null}
     </View>
   );
 }

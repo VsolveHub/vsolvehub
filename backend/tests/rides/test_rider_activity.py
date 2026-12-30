@@ -122,8 +122,9 @@ def test_a_longer_list_costs_no_more_queries(rider: User, area: ServiceArea) -> 
     with CaptureQueriesContext(connection) as one:
         client.get(RIDES)
 
-    for _ in range(3):
-        finish(assigned(rider, area, captain(area, km=1)))
+    # Each new captain is nearer than the last, so the offer always reaches them.
+    for km in (0.8, 0.6, 0.4):
+        finish(assigned(rider, area, captain(area, km=km)))
     with CaptureQueriesContext(connection) as four:
         client.get(RIDES)
 

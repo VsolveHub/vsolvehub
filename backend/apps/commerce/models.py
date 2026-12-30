@@ -155,6 +155,9 @@ CHECKOUT_FREE_PURPOSES = (
     "RIDE_CAPTAIN_PASS",
     "A9_STAY_CONTACT_PLAN",
     "A9_STAY_FEATURED_SLOT",
+    "A7_RENTAL_CHARGE",
+    "A7_RENTAL_EXTENSION",
+    "SHARED_TRIP",
 )
 
 
@@ -205,6 +208,12 @@ class PaymentAttempt(models.Model):
         A7_RENTAL_DEPOSIT = "A7_RENTAL_DEPOSIT", "A7 rental deposit"
         A9_STAY_RESERVATION = "A9_STAY_RESERVATION", "A9 stay reservation"
         A7_RENTAL_BOOKING = "A7_RENTAL_BOOKING", "A7 rental booking"
+        #: Self-drive charges above the deposit, paid after the return.
+        A7_RENTAL_CHARGE = "A7_RENTAL_CHARGE", "A7 rental charge"
+        #: Self-drive: more days, paid after the partner agrees.
+        A7_RENTAL_EXTENSION = "A7_RENTAL_EXTENSION", "A7 rental extension"
+        #: Seats on a shared outstation ride: the fare plus one platform fee.
+        SHARED_TRIP = "SHARED_TRIP", "Shared trip"
         A9_STAY_SUBSCRIPTION = "A9_STAY_SUBSCRIPTION", "A9 stay subscription"
         #: A ride captain's daily pass (VSolve Rides).
         RIDE_CAPTAIN_PASS = "RIDE_CAPTAIN_PASS", "Ride captain pass"

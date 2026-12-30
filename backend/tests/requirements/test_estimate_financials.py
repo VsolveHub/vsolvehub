@@ -36,9 +36,9 @@ def _tax_profile(world: M2World, *, registered: bool = True) -> PartnerBusinessP
     )
 
 
-def _policy(world: M2World, *, tax_basis: str = "EXCLUSIVE") -> CommercialPolicy:
+def _policy(world: M2World, *, tax_basis: str = "EXCLUSIVE", version: int = 1) -> CommercialPolicy:
     return CommercialPolicy.objects.create(
-        version=1,
+        version=version,
         status=CommercialPolicy.Status.ACTIVE,
         effective_from=timezone.now() - timedelta(days=1),
         approved_at=timezone.now(),
@@ -326,10 +326,7 @@ def test_operations_reads_the_policy_history_newest_first(world: M2World) -> Non
     old = _policy(world)
     old.status = CommercialPolicy.Status.RETIRED
     old.save(update_fields=("status",))
-    newer = _policy(world)
-    newer.version = 2
-    newer.approval_reference = "FINANCE-TEST-2"
-    newer.save(update_fields=("version", "approval_reference"))
+    _policy(world, version=2)
 
     response = world.operations_client.get("/api/v1/operations/commercial-policies/")
 

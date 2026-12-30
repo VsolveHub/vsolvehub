@@ -1,6 +1,7 @@
 """Rides commands: every state change is authorised and audited here, never in a view."""
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -14,8 +15,9 @@ from rest_framework.exceptions import NotFound, ValidationError
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
 from apps.identity.account_status import account_is_closing
-from apps.locations.geocoding import GeocodingError, reverse_geocode
-from apps.locations.models import ServiceArea
+from apps.locations.geocoding import GeocodedAddress, GeocodingError, reverse_geocode
+from apps.locations.models import ServiceArea, ServiceAreaPostalCode
+from apps.locations.pauses import paused_area_slugs
 from apps.locations.services import check_serviceability
 from apps.partners.models import PartnerApplication, PartnerProfile
 from apps.rides import location, selectors
@@ -250,11 +252,7 @@ class TripPoint:
         return (self.latitude, self.longitude)
 
 
-def _pickup_area(pickup: TripPoint) -> ServiceArea:
-    """The service area the pickup is in, found from its postal code.
-
-    Only the pickup has to be served: the drop can be anywhere a road goes.
-    """
+def _pickup_address(pickup: TripPoint) -> GeocodedAddress:
     try:
         address = reverse_geocode(latitude=pickup.latitude, longitude=pickup.longitude)
     except GeocodingError as exc:
@@ -262,10 +260,57 @@ def _pickup_area(pickup: TripPoint) -> ServiceArea:
         raise RoutingUnavailableApiError from exc
     if not address.postal_code:
         raise AreaNotServedError
+    return address
+
+
+def _pickup_area(address: GeocodedAddress, *, kind: str) -> ServiceArea:
+    """The service area the pickup is in, found from its postal code.
+
+    Only the pickup has to be served: the drop can be anywhere a road goes. An outstation trip
+    may start anywhere in a city we serve, not only in the served postal codes.
+    """
     decision = check_serviceability(postal_code=address.postal_code)
-    if not decision.is_serviceable or decision.service_area is None:
-        raise AreaNotServedError
-    return decision.service_area
+    if decision.is_serviceable and decision.service_area is not None:
+        return decision.service_area
+    # A paused area stays paused: only a postal code nobody serves is looked up by its city.
+    if kind == RideKind.OUTSTATION and decision.reason_code == "OUTSIDE_SERVICE_AREA":
+        area = _outstation_city_area(address)
+        if area is not None:
+            return area
+    raise AreaNotServedError
+
+
+def _outstation_city_area(address: GeocodedAddress) -> ServiceArea | None:
+    """An open area with outstation prices in the pickup's city, the first by name.
+
+    The first two digits of a postal code are its postal circle: they tell apart two cities that
+    share a name.
+    """
+    city = address.city.strip()
+    paused_slugs, everything_paused = paused_area_slugs()
+    if not city or everything_paused:
+        return None
+    return (
+        ServiceArea.objects.filter(
+            models.Exists(
+                ServiceAreaPostalCode.objects.filter(
+                    service_area=models.OuterRef("pk"),
+                    postal_code__is_active=True,
+                    postal_code__city__iexact=city,
+                    postal_code__code__startswith=address.postal_code[:2],
+                )
+            ),
+            models.Exists(
+                RideRateCard.objects.filter(
+                    service_area=models.OuterRef("pk"), kind=RideKind.OUTSTATION, is_active=True
+                )
+            ),
+            is_active=True,
+        )
+        .exclude(slug__in=paused_slugs)
+        .order_by("name", "id")
+        .first()
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,15 +339,24 @@ def availability(*, latitude: Decimal, longitude: Decimal) -> Availability:
     failure still raises: the app hides the entries then.
     """
     try:
-        area = _pickup_area(TripPoint(latitude, longitude, ""))
+        address = _pickup_address(TripPoint(latitude, longitude, ""))
     except AreaNotServedError:
-        return Availability(vehicle_types=[], parcel_cards=[], rental_cards=[], outstation_types=[])
-    cards = _active_cards(area)
+        return NOTHING_AVAILABLE
+    try:
+        cards = _active_cards(_pickup_area(address, kind=RideKind.RIDE))
+    except AreaNotServedError:
+        cards = []
+    try:
+        outstation = _active_cards(
+            _pickup_area(address, kind=RideKind.OUTSTATION), kind=RideKind.OUTSTATION
+        )
+    except AreaNotServedError:
+        outstation = []
     return Availability(
         vehicle_types=[c.vehicle_type for c in cards if c.kind == RideKind.RIDE],
         parcel_cards=[c for c in cards if c.kind == RideKind.PARCEL],
         rental_cards=[c for c in cards if c.kind == RideKind.RENTAL],
-        outstation_types=[c.vehicle_type for c in cards if c.kind == RideKind.OUTSTATION],
+        outstation_types=[c.vehicle_type for c in outstation],
     )
 
 
@@ -343,6 +397,7 @@ def create_quotes(
     round_trip: bool = False,
     return_at: datetime | None = None,
     pickup_at: datetime | None = None,
+    stops: Sequence[TripPoint] = (),
 ) -> list[FareQuote]:
     """One quote per bookable vehicle type, priced on the server.
 
@@ -351,7 +406,7 @@ def create_quotes(
     is made, since a partial list would hide a vehicle the rider could have booked. A rental has no
     drop and no route: it is priced as a package (D10).
     """
-    area = _pickup_area(pickup)
+    area = _pickup_area(_pickup_address(pickup), kind=kind)
     cards = _active_cards(area, kind=kind)
     if not cards:
         raise AreaNotServedError
@@ -389,7 +444,8 @@ def create_quotes(
             _check_return_time(return_at, leave=leave)
             days = outstation_days(leave, return_at)
         quotes = [
-            _routed_quote(card, pickup=pickup, drop=drop, days=days, trip=trip) for card in cards
+            _routed_quote(card, pickup=pickup, drop=drop, days=days, trip=trip, stops=stops)
+            for card in cards
         ]
 
     created = FareQuote.objects.bulk_create(quotes)
@@ -436,14 +492,26 @@ def _rental_quotes(
 
 
 def _routed_quote(
-    card: RideRateCard, *, pickup: TripPoint, drop: TripPoint, days: int, trip: dict[str, Any]
+    card: RideRateCard,
+    *,
+    pickup: TripPoint,
+    drop: TripPoint,
+    days: int,
+    trip: dict[str, Any],
+    stops: Sequence[TripPoint] = (),
 ) -> FareQuote:
     """A ride, parcel or outstation quote from the road route.
 
     The route is cached per pickup, drop and travel mode, so the car types share one call.
     """
     try:
-        route = get_route(pickup=pickup.point, drop=drop.point, vehicle_type=card.vehicle_type)
+        route = get_route(
+            pickup=pickup.point,
+            drop=drop.point,
+            vehicle_type=card.vehicle_type,
+            via=[stop.point for stop in stops],
+            tolls=card.kind == RideKind.OUTSTATION,
+        )
     except RoutingUnavailableError as exc:
         raise RoutingUnavailableApiError from exc
     if card.kind == RideKind.OUTSTATION:
@@ -462,6 +530,15 @@ def _routed_quote(
         drop_latitude=drop.latitude,
         drop_longitude=drop.longitude,
         drop_label=drop.label,
+        stops=[
+            {
+                "latitude": str(stop.latitude),
+                "longitude": str(stop.longitude),
+                "address": stop.label,
+            }
+            for stop in stops
+        ],
+        toll_paise=route.toll_paise,
         distance_m=route.distance_m,
         duration_s=route.duration_s,
         route_polyline=route.encoded_polyline,

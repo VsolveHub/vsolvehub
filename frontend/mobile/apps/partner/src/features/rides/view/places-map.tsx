@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 
+import { isInAppMapAvailable } from "@/features/work/route";
+
 import mapStyle from "../map-style.json";
 import { routeRegion, type LatLng } from "../polyline";
 
@@ -39,7 +41,8 @@ export function PlacesMap({ pickup, drop, route = [] }: { pickup: Point; drop?: 
     // The points only change with a new trip.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [start?.latitude, start?.longitude, end?.latitude, end?.longitude, route]);
-  if (!start || !region) {
+  // No place to show, or a build that cannot draw maps (a browser; Android without the Maps key).
+  if (!start || !region || !isInAppMapAvailable()) {
     return (
       <View className="flex-1 items-center justify-center bg-info-surface">
         <MapPin size={56} strokeWidth={1.25} color={PALETTE.navy[700]} />

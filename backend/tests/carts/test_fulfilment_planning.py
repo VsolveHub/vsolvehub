@@ -27,6 +27,8 @@ from apps.locations.models import ServiceArea
 from apps.partners.models import (
     PartnerApplication,
     PartnerAvailabilityRule,
+    PartnerLocation,
+    PartnerOnlineSession,
     PartnerProfile,
     PartnerService,
     PartnerServiceArea,
@@ -36,6 +38,10 @@ from tests.helpers import grant_scheduled_consent
 pytestmark = pytest.mark.django_db
 TWO_SERVICES = 2
 UPDATED_ITEM_VERSION = 2
+
+#: What `_plan` books when a test does not say. The `instant_bookings` fixture (tests/conftest.py)
+#: turns it to `INSTANT`, and then `_partner` also goes online near the Customer.
+default_booking_mode = "SCHEDULED"
 
 
 def _address_payload() -> dict[str, object]:
@@ -142,14 +148,27 @@ def _partner(*, suffix: str, variant_slugs: tuple[str, ...]) -> PartnerProfile:
         PartnerService.objects.create(partner=partner, variant=variant)
     PartnerServiceArea.objects.create(partner=partner, service_area=area)
     starts_at = _preferred_start().astimezone(ZoneInfo(area.timezone))
-    PartnerAvailabilityRule.objects.create(
-        partner=partner,
-        service_area=area,
-        weekday=starts_at.weekday(),
-        starts_at=time(8),
-        ends_at=time(20),
-    )
+    instant = default_booking_mode == "INSTANT"
+    for day in (starts_at, starts_at - timedelta(days=1)) if instant else (starts_at,):
+        PartnerAvailabilityRule.objects.create(
+            partner=partner,
+            service_area=area,
+            weekday=day.weekday(),
+            starts_at=time(8),
+            ends_at=time(20),
+        )
     grant_scheduled_consent(partner)
+    if instant:
+        PartnerLocation.objects.create(
+            partner=partner,
+            service_area=area,
+            latitude="17.414",
+            longitude="78.354",
+            accuracy_m=10,
+            captured_at=timezone.now(),
+            consent_version="1",
+        )
+        PartnerOnlineSession.objects.create(partner=partner, service_area=area, ended_at=None)
     return partner
 
 
@@ -171,7 +190,7 @@ def _plan(
     address_id: str,
     cart_version: int,
     starts_at: datetime | None = None,
-    booking_mode: str = "SCHEDULED",
+    booking_mode: str | None = None,
 ) -> dict[str, object]:
     """Plans the cart, giving every published visit the same start.
 
@@ -190,7 +209,7 @@ def _plan(
         {
             "address_id": address_id,
             "expected_cart_version": cart_version,
-            "booking_mode": booking_mode,
+            "booking_mode": booking_mode or default_booking_mode,
             "preferred_starts": [
                 {"group_key": group["key"], "starts_at": when.isoformat()} for group in groups
             ],

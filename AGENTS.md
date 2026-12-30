@@ -108,6 +108,16 @@ eligibility and moderation, the partner Home plan strip and the web screens. It 
 only, not a general transfer of backend ownership; the owner-run test rule still applies.
 Mobile screens stay with the Mobile developer.
 
+#### Self-drive rentals — owner directive, 29 December 2026
+
+The owner directed Claude to build self-drive rentals (cars, bikes and scooters) end to end, in
+the steps of `Vehicle Rentals/Self-Drive Build Plan.md`, **including** `backend/apps/rental/**`,
+`contracts/openapi/**`, the Operations console, the rental screens of the two Expo apps, and their
+tests. **Not the Customer or Partner websites** (owner, later the same day): no Rides category,
+self-drive included, is built there. Tools and appliances keep today's behaviour. It is
+that scope only, not a general transfer of backend or mobile ownership; the owner-run test rule
+still applies.
+
 ### Mobile apps (Customer + Partner) — owner directive, 30 September 2026
 
 The owner assigned the native mobile apps, **including the backend work they need**, to the

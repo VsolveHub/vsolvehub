@@ -8,6 +8,11 @@ const GATED_PREFIXES = [
   "/bookings",
   "/jobs",
   "/rentals/mine",
+  "/rentals/self-drive/licence",
+  "/rides/outstation/booking",
+  "/rentals/self-drive/handover",
+  "/rentals/self-drive/checkout",
+  "/rentals/self-drive/bookings",
   "/stays/mine",
   "/listings/profile",
 ];

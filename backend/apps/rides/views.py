@@ -73,6 +73,7 @@ from apps.rides.serializers import (
     RiderRideHistorySerializer,
     RidesAccessSerializer,
     RideSerializer,
+    RoundTripStageSerializer,
     SosRequestSerializer,
     SosResolveSerializer,
     SosSerializer,
@@ -135,6 +136,7 @@ __all__ = [
     "RiderSosView",
     "RidesAccessView",
     "RidesView",
+    "RoundTripStageView",
     "StartTripView",
 ]
 
@@ -765,6 +767,27 @@ class CompleteTripView(_TripStepView):
         return super().post(request, ride_id)
 
 
+class RoundTripStageView(APIView):
+    """A round trip: reached the destination, waiting there, or heading back."""
+
+    permission_classes = (IsPartnerUser,)
+
+    @extend_schema(
+        operation_id="partner_rides_round_trip_stage",
+        request=RoundTripStageSerializer,
+        responses=CaptainRideSerializer,
+    )
+    def post(self, request: Any, ride_id: Any) -> Response:
+        serializer = RoundTripStageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ride = engine.set_round_trip_stage(
+            partner=_partner(request.user),
+            ride_id=ride_id,
+            stage=serializer.validated_data["stage"],
+        )
+        return Response(CaptainRideSerializer(ride).data)
+
+
 class PaymentReceivedView(_TripStepView):
     """The rider paid the captain in cash or by UPI."""
 
@@ -1353,6 +1376,10 @@ class FareQuotesView(ThrottledWriteMixin, APIView):
             round_trip=data["round_trip"],
             return_at=data.get("return_at"),
             pickup_at=data.get("pickup_at"),
+            stops=[
+                services.TripPoint(stop["latitude"], stop["longitude"], stop["address"])
+                for stop in data.get("stops", ())
+            ],
         )
         return Response(
             FareQuoteListSerializer({"quotes": quotes}).data, status=http_status.HTTP_201_CREATED

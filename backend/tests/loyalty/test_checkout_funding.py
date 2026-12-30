@@ -92,7 +92,6 @@ def test_checkout_reserves_wallet_and_coins_and_charges_the_remainder(
 
 
 def test_refund_restores_the_wallet_share_and_the_coins(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     _client, customer, checkout, group = _payment_ready_group()
     # After the fixture: its slot hold is created by an outbox event.
     monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)

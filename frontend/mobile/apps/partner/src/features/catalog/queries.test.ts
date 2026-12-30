@@ -17,15 +17,15 @@ const payload = [
         slug: "gas-stove-repair",
         name: "Gas Stove Repair",
         variants: [
-          { id: "v-2", code: "2-burner", name: "2 burner", required_skill_code: "gas-stove-technician" },
-          { id: "v-3", code: "3-burner", name: "3 burner", required_skill_code: "gas-stove-technician" },
+          { id: "v-2", code: "2-burner", name: "2 burner", required_skill_code: "gas-stove-technician", asks: [], registration_questions: [] },
+          { id: "v-3", code: "3-burner", name: "3 burner", required_skill_code: "gas-stove-technician", asks: [], registration_questions: [] },
         ],
       },
       {
         id: "s-door",
         slug: "door-repair",
         name: "Door Repair",
-        variants: [{ id: "v-door", code: "standard", name: "Standard service", required_skill_code: "" }],
+        variants: [{ id: "v-door", code: "standard", name: "Standard service", required_skill_code: "", asks: [], registration_questions: [] }],
       },
     ],
   },

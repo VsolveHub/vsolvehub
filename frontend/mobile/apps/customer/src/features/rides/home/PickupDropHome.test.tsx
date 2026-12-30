@@ -3,6 +3,7 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { PickupDropHome } from "./PickupDropHome";
 
 const mockPush = jest.fn();
+const mockSetParams = jest.fn();
 let mockParams: Record<string, string> = {};
 let mockAvailability: Record<string, unknown> | undefined;
 let mockHistory: { id: string; state: string; kind: string }[] = [];
@@ -10,9 +11,10 @@ let mockRecent: { label: string; latitude: string; longitude: string }[] = [];
 const mockPosition = jest.fn();
 const mockOpenNotifications = jest.fn();
 const mockWhereTo = jest.fn();
+let mockSelfDrive: "open" | "closed" = "closed";
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn(), canGoBack: () => true }),
+  useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn(), canGoBack: () => true, setParams: mockSetParams }),
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock("expo-image", () => ({ Image: () => null }));
@@ -39,7 +41,16 @@ jest.mock("../screens/WhereToScreen", () => ({
     return null;
   },
 }));
+let mockSharedOpen = false;
+jest.mock("@/features/outstation/api", () => ({ useSharedHome: () => ({ data: { open: mockSharedOpen } }) }));
+jest.mock("@/features/outstation/home", () => {
+  const { Text } = jest.requireActual("react-native");
+  return { OutstationHome: () => <Text>Outstation home</Text> };
+});
+jest.mock("@/features/self-drive/self-drive-gate", () => ({ useCustomerSelfDrive: () => mockSelfDrive }));
 jest.mock("../LaterSheet", () => ({ LaterSheet: () => null }));
+// Reads the customer's rentals: it has its own test.
+jest.mock("@/features/self-drive/current-rental", () => ({ CurrentRental: () => null }));
 
 const BOOK_AHEAD = { min_minutes: 60, max_days: 7, step_minutes: 15 };
 const EVERYWHERE = {
@@ -64,9 +75,11 @@ async function renderHome() {
 
 beforeEach(() => {
   mockPush.mockClear();
+  mockSetParams.mockClear();
   mockWhereTo.mockClear();
   mockOpenNotifications.mockClear();
   mockParams = {};
+  mockSelfDrive = "closed";
   mockAvailability = EVERYWHERE;
   mockHistory = [];
   mockRecent = [];
@@ -178,7 +191,7 @@ test("the Parcel tab sends with the server's weights and keeps sending or receiv
   });
 });
 
-test("Rental and Outstation keep today's booking screen under the tabs (V4)", async () => {
+test("Rental keeps today's booking screen; Outstation has its own home", async () => {
   mockParams = { tab: "RENTAL" };
   const view = await renderHome();
 
@@ -186,7 +199,7 @@ test("Rental and Outstation keep today's booking screen under the tabs (V4)", as
   expect(mockWhereTo).toHaveBeenLastCalledWith(expect.objectContaining({ embedded: true, initialTab: "RENTAL" }));
 
   await fireEvent.press(view.getByLabelText("Outstation"));
-  expect(mockWhereTo).toHaveBeenLastCalledWith(expect.objectContaining({ embedded: true, initialTab: "OUTSTATION" }));
+  expect(view.getByText("Outstation home")).toBeTruthy();
 });
 
 test("opens the tab a screen sends it back with, though it is already open", async () => {
@@ -195,6 +208,22 @@ test("opens the tab a screen sends it back with, though it is already open", asy
   expect(view.getByLabelText("Parcel").props.accessibilityState).toEqual({ selected: true });
 
   // Rides history's Plan a ride goes back here with the Rides tab.
+  mockParams = { tab: "RIDE" };
+  await view.rerender(<PickupDropHome />);
+
+  expect(view.getByLabelText("Rides").props.accessibilityState).toEqual({ selected: true });
+});
+
+test("the page's address follows the tab, so Plan a ride opens Rides after another was picked", async () => {
+  mockParams = { tab: "RIDE" };
+  const view = await renderHome();
+
+  await fireEvent.press(view.getByLabelText("Parcel"));
+  expect(mockSetParams).toHaveBeenLastCalledWith({ tab: "PARCEL" });
+
+  mockParams = { tab: "PARCEL" };
+  await view.rerender(<PickupDropHome />);
+  // Plan a ride, from Your bookings.
   mockParams = { tab: "RIDE" };
   await view.rerender(<PickupDropHome />);
 
@@ -222,4 +251,37 @@ test("the package guidelines come from the server", async () => {
   // The prohibited list opens on a tap inside the sheet, as in the preview.
   await fireEvent.press(await view.findByText("Prohibited items"));
   await waitFor(() => expect(view.getByText("• Alcohol")).toBeTruthy());
+});
+
+test("the Rental tab goes straight to rentals with a driver while self-drive is closed", async () => {
+  mockParams = { tab: "RENTAL" };
+  const view = await renderHome();
+
+  expect(view.queryByText("Vehicle rentals")).toBeNull();
+  expect(mockWhereTo).toHaveBeenCalledWith(expect.objectContaining({ embedded: true, initialTab: "RENTAL" }));
+});
+
+test("with self-drive open, the Rental tab asks which kind of rental", async () => {
+  mockSelfDrive = "open";
+  mockParams = { tab: "RENTAL" };
+  const view = await renderHome();
+
+  expect(view.getByText("Vehicle rentals")).toBeTruthy();
+  expect(mockWhereTo).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByRole("button", { name: /^Self-drive/ }));
+  expect(mockPush).toHaveBeenCalledWith("/rentals/self-drive");
+  await fireEvent.press(view.getByRole("button", { name: /^With driver/ }));
+  expect(mockWhereTo).toHaveBeenCalledWith(expect.objectContaining({ initialTab: "RENTAL" }));
+  await fireEvent.press(view.getByLabelText("Back to rental types"));
+  expect(view.getByText("Vehicle rentals")).toBeTruthy();
+});
+
+test("self-drive keeps the Rental tab where no captain takes rentals", async () => {
+  mockSelfDrive = "open";
+  mockAvailability = { ...EVERYWHERE, rental: [] };
+  mockParams = { tab: "RENTAL" };
+  const view = await renderHome();
+
+  expect(view.getByRole("button", { name: /^Self-drive/ })).toBeTruthy();
+  expect(view.queryByRole("button", { name: /^With driver/ })).toBeNull();
 });

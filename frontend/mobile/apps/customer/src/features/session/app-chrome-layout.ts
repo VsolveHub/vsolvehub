@@ -53,7 +53,9 @@ export function appChromeLayout(pathname: string): AppChromeLayout {
     normalized.startsWith("/requests") ||
     normalized.startsWith("/bookings/") ||
     normalized.startsWith("/book/") ||
-    normalized.startsWith("/rides")
+    normalized.startsWith("/rides") ||
+    // Self-drive draws its own header and its own action bar.
+    normalized.startsWith("/rentals/self-drive")
   ) {
     return REQUEST_CHROME_LAYOUT;
   }

@@ -1,12 +1,47 @@
 """Fixtures shared across app test packages."""
 
+from collections.abc import Iterator
+from datetime import UTC, datetime
+
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from django.utils import timezone
+from freezegun import freeze_time
 from pytest_django.fixtures import SettingsWrapper
 
 #: Wider than the furthest bookable visit (`M1_SCHEDULED_MAX_DAYS`) plus slack.
 _WIDE_OPEN_MINUTES = 30 * 24 * 60
+
+#: Monday 2026-08-10, 10:00 in Asia/Kolkata: inside business hours and every seeded rota.
+_MONDAY_MORNING = datetime(2026, 8, 10, 4, 30, tzinfo=UTC)
+
+
+@pytest.fixture
+def instant_bookings(monkeypatch: MonkeyPatch) -> Iterator[None]:
+    """Make `_plan` book "as soon as possible", with every `_partner` online nearby.
+
+    Only an instant booking is offered to Partners; a scheduled one is assigned directly and has
+    no `PartnerOffer`. An instant booking needs an online Partner inside business hours, so the
+    clock starts at a weekday morning and runs on from there.
+    """
+    monkeypatch.setattr("tests.carts.test_fulfilment_planning.default_booking_mode", "INSTANT")
+    with freeze_time(_MONDAY_MORNING, tick=True):
+        yield
+
+
+@pytest.fixture
+def replacement_search_waits(monkeypatch: MonkeyPatch) -> None:
+    """Hold back the automatic search that follows a Partner handing a paid job back.
+
+    A worker runs it moments later in real life. Tests run it at once, and with nobody else to
+    find it cancels and refunds the visit before the test can look at the released state. The
+    search itself is tested in `tests/fulfilment/test_replacement.py`.
+    """
+
+    def _not_yet(*, booking_id: object) -> None:
+        del booking_id
+
+    monkeypatch.setattr("apps.fulfilment.handlers.attempt_booking_replacement", _not_yet)
 
 
 @pytest.fixture

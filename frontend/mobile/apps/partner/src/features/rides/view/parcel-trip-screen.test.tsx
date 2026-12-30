@@ -159,10 +159,7 @@ describe("the way to the pickup", () => {
     }
     expect(view.getByLabelText("Call Ravi")).toBeTruthy();
     expect(view.getByLabelText("Call Asha")).toBeTruthy();
-    // "Pickup" and "Drop" are both a progress step and the title of an end, so they appear twice.
-    for (const label of ["Pickup", "Code", "Drop", "Hand over", "Done"]) {
-      expect(view.getAllByText(label).length).toBeGreaterThan(0);
-    }
+    expect(view.queryByRole("progressbar")).toBeNull(); // no step timeline
   });
 
   it("calls the person with India's code added", async () => {
@@ -395,9 +392,6 @@ describe("taking it back", () => {
 
     expect(view.getByText("Take it back to the pickup")).toBeTruthy();
     expect(view.getByText("Return it to Ravi · Return fare ₹30")).toBeTruthy();
-    for (const label of ["Pickup", "Code", "Return", "Payment", "Done"]) {
-      expect(view.getAllByText(label).length).toBeGreaterThan(0);
-    }
     await fireEvent.changeText(view.getByLabelText("Pickup code"), "5678");
     await fireEvent.press(view.getByText("Parcel returned"));
 

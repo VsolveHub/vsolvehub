@@ -8,12 +8,13 @@ import {
   type PlacePrediction,
   type PlaceSuggestion,
 } from "@vsolve/mobile-core";
-import { Button, COLOR_TOKENS, Text, fluidTextStyle, useFluidType, useKeyboardHeight } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, fluidTextStyle, useFluidType, useKeyboardHeight } from "@vsolve/mobile-ui";
+import { Banner, Header, MainButton } from "@/features/pickup-drop";
 import { describeError } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import * as Crypto from "expo-crypto";
 import {
-  ArrowLeft,
+  ArrowRight,
   ArrowUpDown,
   Briefcase,
   CalendarDays,
@@ -43,6 +44,7 @@ import {
 import MapView, { Marker, PROVIDER_DEFAULT, PROVIDER_GOOGLE, type MapPressEvent } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Chips, Note } from "@/features/self-drive/kit";
 import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 
 import { useAddresses, type Address } from "../../addresses/queries";
@@ -79,8 +81,6 @@ const NAVY = COLOR_TOKENS.text;
 const MUTED = COLOR_TOKENS.textMuted;
 const SIGNAL = COLOR_TOKENS.action;
 
-const TAB_NAMES: Record<RideTab, string> = { RIDE: "Ride", RENTAL: "Rental", OUTSTATION: "Outstation" };
-
 /** "Forum Mall, Koramangala, Bengaluru" -> a bold name and a grey line for the rest. */
 function splitLabel(label: string): { title: string; subtitle: string } {
   const [title, ...rest] = label.split(",");
@@ -114,8 +114,8 @@ export interface WhereToProps {
   initialTab?: RideTab;
   /**
    * Inside a tab of the Pick up & Drop home (docs/rides-v3/DECISIONS.md V4): no header of its
-   * own, no Ride · Rental · Outstation chips (the home's tabs are those), and no field is opened
-   * until the rider taps one, so changing tab never brings the keyboard up.
+   * own, and no field is opened until the rider taps one, so changing tab never brings the
+   * keyboard up.
    */
   embedded?: boolean;
   /** The pickup the home already found or the rider chose there. */
@@ -186,13 +186,16 @@ export function WhereToScreen({
   // Rides only: how far ahead this pickup can be booked. Pick up & Drop is always now.
   const availability = useAvailability(parcel ? null : pickup);
   const limits = !parcel && availability.data?.vehicle_types.length ? availability.data.book_ahead : null;
-  // Ride · Rental · Outstation, each only where it runs (Taxi brief D1, D19).
+  // Ride · Rental · Outstation, each only where it runs (Taxi brief D1, D19). The rider chooses on
+  // the home's tabs; this screen has no switch of its own (V29).
   const tabs = rideTabs(availability.data, kind);
-  // Home's Rental and Outstation tiles open on their tab; one that does not run here shows Ride.
+  // Opened by its address on Rental or Outstation, one that does not run here shows Ride.
   // Inside the home's tab, the tab is the home's (V4): it never turns into a Ride.
-  const [tab, setTab] = useState<RideTab>(initialTab);
+  const tab = initialTab;
   const rental = tab === "RENTAL" && (embedded || tabs.includes("RENTAL"));
   const outstation = tab === "OUTSTATION" && (embedded || tabs.includes("OUTSTATION"));
+  // The Rental tab's own look (Vehicle Rentals V3, C2): a banner, the pickup and time in one card.
+  const driverHire = embedded && rental;
   // The home showed this tab before it knew the place (V3); the server has now said it does not run here.
   const notHere =
     embedded &&
@@ -464,11 +467,14 @@ export function WhereToScreen({
 
   if (mapMode) {
     return (
-      <View
-        style={{ paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 16) }}
-        className="flex-1 gap-3 bg-canvas px-4"
-      >
-        <View className="min-h-40 flex-1 overflow-hidden rounded-3xl">
+      <View className="flex-1 bg-canvas">
+        <Header
+          title={mapField === "pickup" ? "Set pickup" : "Set destination"}
+          onBack={closeMap}
+          backLabel="Back to search"
+        />
+        <View style={{ paddingBottom: Math.max(insets.bottom, 16) }} className="flex-1 gap-3 px-4 pt-3">
+        <View className="min-h-40 flex-1 overflow-hidden rounded-[20px]">
           <MapView
             ref={mapRef}
             provider={Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
@@ -499,26 +505,16 @@ export function WhereToScreen({
             {drop && mapField !== "drop" && <Marker coordinate={drop} title="Drop" pinColor={SIGNAL} />}
             {pin && <Marker coordinate={pin} title={mapField === "pickup" ? "Pickup" : "Drop"} pinColor={SIGNAL} />}
           </MapView>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back to search"
-            onPress={closeMap}
-            className="absolute left-3 top-3 h-11 w-11 items-center justify-center rounded-full bg-surface shadow-lg active:bg-surface-hover"
-          >
-            <ArrowLeft size={22} color={NAVY} />
-          </Pressable>
         </View>
-        <View className="gap-1.5 rounded-3xl bg-surface p-4 shadow-md">
-          <Text className="text-xs font-bold uppercase tracking-wide text-text-muted">
-            {mapField === "pickup" ? "Set pickup" : "Set destination"}
-          </Text>
+        <View className="gap-1.5 rounded-[20px] bg-surface p-4 shadow-md">
           <LineClamp lines={2} className="text-lg font-extrabold text-text">
             {pin ? pin.label : "No pin yet"}
           </LineClamp>
           <Text className="text-sm text-text-muted">Tap to place the pin. Drag the map to explore or pinch to zoom.</Text>
-          <Button variant="secondary" size="lg" block disabled={!pin} onPress={confirmPin} className="mt-2 rounded-2xl">
+          <MainButton disabled={!pin} onPress={confirmPin} className="mt-2">
             Confirm location
-          </Button>
+          </MainButton>
+        </View>
         </View>
       </View>
     );
@@ -613,6 +609,8 @@ export function WhereToScreen({
     !notHere &&
     !samePlace &&
     (rental ? chosenHours !== null : drop !== null && (!outstation || !roundTrip || returnTime !== null));
+  // C2: with no usable pickup, the one thing left to do is choose one.
+  const needsPickup = driverHire && (notHere || (!pickup && (pickupStatus === "denied" || pickupStatus === "failed")));
   const heading = rental ? "Rental" : outstation ? "Outstation" : parcel ? "Parcel locations" : "Plan your ride";
   const routeShown = pickup !== null && drop !== null && !rental && active === null;
 
@@ -627,8 +625,8 @@ export function WhereToScreen({
         onPress={openMap}
         className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
       >
-        <View className="h-10 w-10 items-center justify-center rounded-full bg-action-surface">
-          <MapIcon size={20} color={SIGNAL} />
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
+          <MapIcon size={20} color={NAVY} />
         </View>
         <Text className="flex-1 text-base font-semibold text-text">Set location on map</Text>
         <ChevronRight size={18} color={MUTED} />
@@ -639,8 +637,8 @@ export function WhereToScreen({
         onPress={() => void locateMe()}
         className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
       >
-        <View className="h-10 w-10 items-center justify-center rounded-full bg-action-surface">
-          <LocateFixed size={20} color={SIGNAL} />
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
+          <LocateFixed size={20} color={NAVY} />
         </View>
         <Text className="flex-1 text-base font-semibold text-text">Use current location</Text>
         <ChevronRight size={18} color={MUTED} />
@@ -651,24 +649,14 @@ export function WhereToScreen({
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ paddingTop: embedded ? 0 : insets.top }}
       className="flex-1 bg-canvas"
     >
       {embedded ? null : (
-        <View className="flex-row items-center gap-3 px-4 py-3">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            // Opened by its address, with no page before it: back to the Pick up & Drop home, on this tab.
-            onPress={() => goBackOr(router, { pathname: "/rides/start", params: { tab: parcel ? "PARCEL" : tab } } as never)}
-            className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-surface-hover"
-          >
-            <ArrowLeft size={22} color={NAVY} />
-          </Pressable>
-          <Text accessibilityRole="header" className="flex-1 text-xl font-extrabold text-text">
-            {heading}
-          </Text>
-        </View>
+        <Header
+          title={heading}
+          // Opened by its address, with no page before it: back to the Pick up & Drop home, on this tab.
+          onBack={() => goBackOr(router, { pathname: "/rides/start", params: { tab: parcel ? "PARCEL" : tab } } as never)}
+        />
       )}
 
       {/* Everything under the header scrolls, as the preview's search page, so a short phone or
@@ -677,40 +665,17 @@ export function WhereToScreen({
         ref={scrollRef}
         className="flex-1"
         // Inside the home's tab, the space above the card is the scroller's, so its shadow shows.
-        contentContainerClassName={embedded ? "pb-2 pt-2" : "pb-2"}
+        contentContainerClassName={embedded && !driverHire ? "pb-2 pt-2" : "pb-2"}
         keyboardShouldPersistTaps="handled"
       >
+        {driverHire && active === null ? <Banner kind="withDriver" /> : null}
+        <View className={driverHire ? (active === null ? "-mt-8" : "pt-2") : undefined}>
+        {driverHire ? null : (
+          <>
         {notHere ? (
           <Text accessibilityRole="alert" className="mx-4 mb-2 text-sm text-danger-text">
             {`${rental ? "Rental" : "Outstation"} isn't available at this pickup yet. Choose a different pickup.`}
           </Text>
-        ) : null}
-
-        {tabs.length > 0 && !embedded ? (
-          <View accessibilityRole="tablist" className="mx-4 mb-2 flex-row gap-2">
-            {tabs.map((name) => {
-              const selected = name === tab;
-              return (
-                <Pressable
-                  key={name}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                  onPress={() => {
-                    setTab(name);
-                    if (name === "RENTAL") {
-                      Keyboard.dismiss();
-                      activate(null);
-                    }
-                  }}
-                  className={`min-h-11 justify-center rounded-full px-4 ${selected ? "bg-selected" : "bg-surface-sunken"}`}
-                >
-                  <Text className={`text-sm font-semibold ${selected ? "text-white" : "text-text"}`}>
-                    {TAB_NAMES[name]}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
         ) : null}
 
         {pickupStatus === "denied" && !pickup ? (
@@ -732,8 +697,10 @@ export function WhereToScreen({
             <Text className="flex-1 text-sm text-text">We couldn&apos;t find your location. Type your pickup.</Text>
           </View>
         ) : null}
+          </>
+        )}
 
-        <View className="mx-4 rounded-3xl border border-line bg-surface py-1 shadow-sm">
+        <View className="mx-4 rounded-[20px] border border-line bg-surface py-1 shadow-sm">
           {pickupStatus === "locating" && active !== "pickup" ? (
             <View accessibilityRole="progressbar" className="min-h-touch flex-row items-center gap-3 px-3 py-3">
               <ActivityIndicator size="small" color={NAVY} />
@@ -748,9 +715,58 @@ export function WhereToScreen({
               {renderField("drop", drop, question)}
             </>
           )}
+          {driverHire && limits ? (
+            <>
+              <View className="mx-3 h-px bg-line" />
+              <View className="flex-row flex-wrap items-center justify-between gap-2 px-3 py-2">
+                <Text className="text-base font-bold text-text">Pickup time</Text>
+                <Chips
+                  label="Pickup time"
+                  options={[
+                    { value: "now", label: "Now" },
+                    { value: "later", label: "Later" },
+                  ]}
+                  chosen={pickupAt ? "later" : "now"}
+                  onChoose={(value) => {
+                    Keyboard.dismiss();
+                    if (value === "now") setPickupAt(null);
+                    else setWhenOpen(true);
+                  }}
+                />
+              </View>
+              {pickupAt ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Scheduled pickup, ${whenLabel(pickupAt)}`}
+                  onPress={() => setWhenOpen(true)}
+                  className="min-h-touch flex-row items-center gap-3 px-3 active:opacity-70"
+                >
+                  <Clock size={20} color={NAVY} />
+                  <Text className="flex-1 text-sm font-semibold text-text">{whenLabel(pickupAt)}</Text>
+                  <ChevronRight size={18} color={MUTED} />
+                </Pressable>
+              ) : null}
+            </>
+          ) : null}
         </View>
 
-        {limits ? (
+        {driverHire ? (
+          needsPickup ? (
+            <View
+              accessibilityRole="alert"
+              className="mx-4 mt-3 flex-row items-start gap-2 rounded-2xl border border-warning-line bg-warning-surface p-3"
+            >
+              <Info size={16} color={COLOR_TOKENS.warningText} />
+              <Text className="flex-1 text-sm text-text">
+                {notHere
+                  ? "No rentals at this pickup. Choose another location."
+                  : "Location is off. Select a pickup point."}
+              </Text>
+            </View>
+          ) : null
+        ) : null}
+
+        {limits && !driverHire ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Choose when"
@@ -811,6 +827,14 @@ export function WhereToScreen({
           </View>
         ) : null}
 
+        {driverHire && packages.length > 0 ? (
+          <View className="mx-4 mt-4">
+            <Text accessibilityRole="header" className="text-xl font-extrabold text-text">
+              Choose a package
+            </Text>
+            <Text className="mt-0.5 text-sm text-text-secondary">Stop as many times as you like.</Text>
+          </View>
+        ) : null}
         {rental ? (
           <View className="mx-4 mt-3 flex-row gap-2">
             {packages.map((pack) => {
@@ -822,15 +846,29 @@ export function WhereToScreen({
                   accessibilityState={{ checked: selected }}
                   accessibilityLabel={`${pack.hours} hours, ${pack.km} km`}
                   onPress={() => setHours(pack.hours)}
-                  className={`min-h-touch flex-1 items-center justify-center rounded-card border ${
-                    selected ? "border-selected bg-action-surface" : "border-line bg-surface"
-                  }`}
+                  className={
+                    driverHire
+                      ? `min-h-24 flex-1 items-center justify-center gap-1 rounded-[16px] border ${
+                          selected ? "border-navy-700 bg-navy-700" : "border-line bg-surface"
+                        }`
+                      : `min-h-touch flex-1 items-center justify-center rounded-card border ${
+                          selected ? "border-selected bg-action-surface" : "border-line bg-surface"
+                        }`
+                  }
                 >
-                  <Text className="text-base font-bold text-text">{`${pack.hours} h`}</Text>
-                  <Text className="text-xs text-text-muted">{`${pack.km} km`}</Text>
+                  <Text className={`${driverHire ? "text-xl" : "text-base"} font-bold ${driverHire && selected ? "text-text-inverse" : "text-text"}`}>
+                    {`${pack.hours} h`}
+                  </Text>
+                  <Text className={`text-xs ${driverHire && selected ? "text-text-inverse" : "text-text-muted"}`}>{`${pack.km} km`}</Text>
                 </Pressable>
               );
             })}
+          </View>
+        ) : null}
+
+        {driverHire && packages.length > 0 ? (
+          <View className="mx-4 mt-3">
+            <Note icon={Clock}>Extra time and distance are charged separately.</Note>
           </View>
         ) : null}
 
@@ -839,7 +877,7 @@ export function WhereToScreen({
         ) : null}
         <View className="mt-2">
           {routeShown ? (
-            <View className="mx-4 mb-2 mt-1 gap-2 rounded-3xl border border-line bg-surface px-4 pb-2 pt-4">
+            <View className="mx-4 mb-2 mt-1 gap-2 rounded-[20px] border border-line bg-surface px-4 pb-2 pt-4">
               <View accessible accessibilityLabel={`Pickup ${pickup.label}. Drop ${drop.label}`}>
                 <View className="flex-row items-center gap-3">
                   <View className="w-3 items-center">{fieldMark("pickup")}</View>
@@ -863,7 +901,8 @@ export function WhereToScreen({
             </View>
           ) : null}
 
-          {typed ? null : shortcuts}
+          {/* On the Rental tab they show once the pickup is being chosen. */}
+          {typed || (driverHire && active === null && pickup !== null) ? null : shortcuts}
 
           {active && !showResults && query.trim() !== "" ? (
             <Text className="px-4 py-3 text-sm text-text-muted">
@@ -987,6 +1026,7 @@ export function WhereToScreen({
           {/* With a place typed, the matches come first and these two follow them. */}
           {typed ? shortcuts : null}
         </View>
+        </View>
       </ScrollView>
 
       {/* While the keyboard is open the matches take the room: Continue comes back with a place. */}
@@ -996,19 +1036,14 @@ export function WhereToScreen({
           style={{ paddingBottom: embedded ? 12 : insets.bottom + 12 }}
           className="gap-1 border-t border-line bg-surface px-4 pt-3"
         >
-          <Button
-            variant="secondary"
-            size="xl"
-            labelSize="lg"
-            block
-            disabled={!ready}
-            onPress={next}
-            accessibilityLabel="Continue"
-            icon={null}
-            className="rounded-2xl"
+          <MainButton
+            disabled={!ready && !needsPickup}
+            onPress={needsPickup ? () => activate("pickup") : next}
+            accessibilityLabel={needsPickup ? "Choose pickup" : "Continue"}
+            icon={driverHire && !needsPickup ? <ArrowRight size={20} color={COLOR_TOKENS.actionText} /> : null}
           >
-            Continue
-          </Button>
+            {needsPickup ? "Choose pickup" : "Continue"}
+          </MainButton>
           {embedded ? null : (
             <Pressable
               accessibilityRole="link"
@@ -1029,6 +1064,9 @@ export function WhereToScreen({
           limits={limits}
           value={pickupAt}
           onChange={setPickupAt}
+          // C4: a hired cab is waited for, so the sheet talks about the car.
+          title={rental ? "When do you need the car?" : undefined}
+          nowLabel={rental ? "Pick me up now" : undefined}
         />
       ) : null}
       {limits && outstation ? (

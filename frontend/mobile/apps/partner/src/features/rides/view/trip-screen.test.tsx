@@ -88,8 +88,6 @@ async function renderTrip() {
   );
 }
 
-const STEP_LABELS = ["Pickup", "Code", "Trip", "Payment", "Rate"];
-
 beforeEach(() => {
   mockReplace.mockClear();
   for (const fn of Object.values(mockApi)) fn.mockReset();
@@ -127,18 +125,16 @@ test("to the pickup: the rider's first name, the place, and Arrived", async () =
   await waitFor(() => expect(mockApi.markArrived).toHaveBeenCalledWith("ride-1"));
 });
 
-test("shows where the captain is in the ride, the fare, and Navigate, Call and SOS together", async () => {
+test("shows the fare, and Navigate, Call and SOS together", async () => {
   const view = await renderTrip();
 
-  // "Pickup" is also the label over the pickup address.
-  for (const label of STEP_LABELS) expect(view.getAllByText(label).length).toBeGreaterThan(0);
   expect(view.getByText("₹51")).toBeTruthy();
   expect(view.getByText("Navigate")).toBeTruthy();
   expect(view.getByText("Call Priya")).toBeTruthy();
   expect(view.getByText("SOS")).toBeTruthy();
 });
 
-test("is one page from pickup to review: the bar and both addresses stay as the steps change", async () => {
+test("is one page from pickup to review: both addresses stay as the steps change, with no step timeline", async () => {
   const steps: [string, Record<string, unknown>][] = [
     ["CAPTAIN_ASSIGNED", {}],
     ["CAPTAIN_ARRIVED", {}],
@@ -149,7 +145,7 @@ test("is one page from pickup to review: the bar and both addresses stay as the 
     mockRide = ride(state, extra);
     const view = await renderTrip();
 
-    for (const label of STEP_LABELS) expect(view.getAllByText(label).length).toBeGreaterThan(0);
+    expect(view.queryByRole("progressbar")).toBeNull();
     expect(view.getByText("Gachibowli Stadium")).toBeTruthy();
     expect(view.getByText("Hitec City")).toBeTruthy();
     await view.unmount();
@@ -182,22 +178,7 @@ test("with the keyboard open at the start code, the big icon steps aside and the
   spy.mockRestore();
 });
 
-test("the step bar marks the current step", async () => {
-  const wanted: [string, number, string][] = [
-    ["CAPTAIN_ASSIGNED", 1, "Pickup"],
-    ["CAPTAIN_ARRIVED", 2, "Code"],
-    ["IN_TRIP", 3, "Trip"],
-    ["COMPLETED", 4, "Payment"],
-  ];
-  for (const [state, now, label] of wanted) {
-    mockRide = ride(state);
-    const view = await renderTrip();
-    expect(view.getByRole("progressbar").props.accessibilityValue).toEqual(expect.objectContaining({ now, text: label }));
-    await view.unmount();
-  }
-});
-
-test("the review is on the same page too: stars, Submit and Skip, with the bar complete", async () => {
+test("the review is on the same page too: stars, Submit and Skip", async () => {
   mockApi.markPaymentReceived.mockResolvedValue(ride("COMPLETED", { payment_status: "PAID" }));
   mockRide = ride("COMPLETED", { payment_status: "DUE" });
   const view = await renderTrip();
@@ -205,7 +186,6 @@ test("the review is on the same page too: stars, Submit and Skip, with the bar c
   await fireEvent.press(view.getByText("Payment received"));
 
   await waitFor(() => expect(view.getByText("How was Priya?")).toBeTruthy());
-  expect(view.getByRole("progressbar").props.accessibilityValue).toEqual(expect.objectContaining({ now: 5, text: "Rate" }));
   expect(view.getByText("Gachibowli Stadium")).toBeTruthy(); // the trip is still on the page
   expect(view.getByText("Skip")).toBeTruthy();
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { friendlyErrorMessage, usePagedList } from "@vsolve/query";
-import { Badge, Button, Dialog, EmptyState, ErrorState, Field, LoadMore, Spinner, Textarea } from "@vsolve/ui";
+import { Badge, Button, Dialog, EmptyState, ErrorState, Field, LoadMore, Spinner, Textarea, cn } from "@vsolve/ui";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -47,10 +47,11 @@ function ResolveDialog({ sos, onClose }: { sos: OpsSos; onClose: () => void }) {
   );
 }
 
-/** Open SOS alerts, oldest first, checked every 10 s. */
-export function SosQueue() {
-  const list = usePagedList([...sosKey, "OPEN"], (cursor) => fetchSosPage("OPEN", cursor));
-  useLiveRefresh(list.refetch, true);
+/** SOS alerts from private rides. Open ones are checked every 10 s. */
+export function SosQueue({ status = "OPEN" }: { status?: "OPEN" | "RESOLVED" }) {
+  const open = status === "OPEN";
+  const list = usePagedList([...sosKey, status], (cursor) => fetchSosPage(status, cursor));
+  useLiveRefresh(list.refetch, open);
   const [resolving, setResolving] = useState<OpsSos | null>(null);
 
   if (list.isLoading) return <Spinner />;
@@ -65,25 +66,35 @@ export function SosQueue() {
     );
   }
   if (list.items.length === 0) {
-    return <EmptyState title="No open SOS alerts" description="This list checks again every 10 seconds." />;
+    return (
+      <EmptyState
+        title={open ? "No open SOS alerts" : "No resolved SOS alerts"}
+        description={open ? "This list checks again every 10 seconds." : undefined}
+      />
+    );
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-text-secondary">
-        {list.items.length} open {list.items.length === 1 ? "alert" : "alerts"}, oldest first. This list checks again
-        every 10 seconds.
-      </p>
+      {open ? (
+        <p className="text-sm text-text-secondary">
+          {list.items.length} open {list.items.length === 1 ? "alert" : "alerts"}, oldest first. This list checks again
+          every 10 seconds.
+        </p>
+      ) : null}
       {list.items.map((sos) => {
         const map = mapLink(sos.latitude, sos.longitude);
         return (
           <div
             key={sos.id}
-            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-danger-line border-l-4 bg-surface p-4"
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-surface p-4",
+              open ? "border-l-4 border-danger-line" : "border-line",
+            )}
           >
             <div className="flex min-w-0 flex-col gap-1.5 text-sm">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="danger">SOS</Badge>
+                <Badge tone={open ? "danger" : "success"}>{open ? "SOS" : "Resolved"}</Badge>
                 <span className="font-semibold text-text">
                   {sos.raised_by_name} · {codeText(sos.raised_by_kind)}
                 </span>
@@ -99,6 +110,17 @@ export function SosQueue() {
                 <dd>{WHEN.format(new Date(sos.created_at))}</dd>
                 <dt className="text-text-secondary">Ride status</dt>
                 <dd>{stateLabel(sos.ride_state)}</dd>
+                {sos.resolved_at ? (
+                  <>
+                    <dt className="text-text-secondary">What we did</dt>
+                    <dd className="break-words">{sos.resolution_note}</dd>
+                    <dt className="text-text-secondary">Resolved</dt>
+                    <dd>
+                      {WHEN.format(new Date(sos.resolved_at))}
+                      {sos.resolved_by_name ? ` by ${sos.resolved_by_name}` : ""}
+                    </dd>
+                  </>
+                ) : null}
               </dl>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -120,9 +142,11 @@ export function SosQueue() {
               ) : (
                 <span className="text-sm text-text-secondary">No location sent</span>
               )}
-              <Button size="sm" onClick={() => setResolving(sos)}>
-                Resolve
-              </Button>
+              {open ? (
+                <Button size="sm" onClick={() => setResolving(sos)}>
+                  Resolve
+                </Button>
+              ) : null}
             </div>
           </div>
         );

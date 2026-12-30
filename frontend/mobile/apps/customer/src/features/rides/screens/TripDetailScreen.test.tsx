@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render } from "@testing-library/react-native";
 import { Linking } from "react-native";
 
-import { tripTime } from "../later";
+import { timeLabel, tripTime } from "../later";
 import { TripDetailScreen } from "./TripDetailScreen";
 
 const mockPush = jest.fn();
@@ -31,6 +31,11 @@ jest.mock("../queries", () => ({
 }));
 
 /** A time as this page writes it, in the test machine's own time zone. */
+/** A time on the route, as the page shows it under each place. */
+function clock(iso: string): string {
+  return timeLabel(new Date(iso));
+}
+
 function shown(iso: string): string {
   return tripTime(new Date(iso), new Date());
 }
@@ -108,13 +113,18 @@ test("shows the route, captain, masked plate and the fare line by line", async (
   expect(view.getByText("Cash or UPI to your captain")).toBeTruthy();
 });
 
-test("is the one page that shows each address whole (V25)", async () => {
+test("shows each place as its name and one line, and the whole address on a tap (V27)", async () => {
   const pickup = "Alappuzha Beach Road, Near the Lighthouse, Alappuzha, Kerala 688001";
   mockRide = ride({ pickup: { latitude: "9.48", longitude: "76.34", address: pickup } });
   const view = await renderDetail();
 
-  expect(view.getByText(pickup).props.numberOfLines).toBeUndefined();
-  expect(view.getByText("Boat jetty").props.numberOfLines).toBeUndefined();
+  expect(view.getByText("Alappuzha Beach Road").props.numberOfLines).toBe(1);
+  expect(view.getByText("Near the Lighthouse, Alappuzha, Kerala 688001").props.numberOfLines).toBe(1);
+  // A screen reader hears the whole address, and when it was picked up.
+  expect(view.getByLabelText(`${pickup}. Picked up ${clock("2026-11-11T10:00:00Z")}`)).toBeTruthy();
+
+  await fireEvent.press(view.getByLabelText(`${pickup}. Picked up ${clock("2026-11-11T10:00:00Z")}`));
+  expect(view.getByText("Near the Lighthouse, Alappuzha, Kerala 688001").props.numberOfLines).toBeUndefined();
 });
 
 test("names the trip with its status, when it was booked and the reference support gets", async () => {
@@ -125,20 +135,18 @@ test("names the trip with its status, when it was booked and the reference suppo
   expect(view.getByText(`Booked ${shown("2026-11-11T09:50:00Z")} · #1234abcd`)).toBeTruthy();
 });
 
-test("shows when the trip began and when it ended", async () => {
+test("shows when the trip began and when it ended, under each place", async () => {
   const view = await renderDetail();
 
-  expect(view.getByText("Pickup")).toBeTruthy();
-  expect(view.getByText(shown("2026-11-11T10:00:00Z"))).toBeTruthy();
-  expect(view.getByText("Drop")).toBeTruthy();
-  expect(view.getByText(shown("2026-11-11T10:20:00Z"))).toBeTruthy();
+  expect(view.getByText(`Picked up ${clock("2026-11-11T10:00:00Z")}`)).toBeTruthy();
+  expect(view.getByText(`Dropped ${clock("2026-11-11T10:20:00Z")}`)).toBeTruthy();
 });
 
 test("a trip that never started shows no times", async () => {
   mockRide = ride({ state: "CANCELLED", cancelled_by: "OPERATIONS", started_at: null, completed_at: null });
   const view = await renderDetail();
 
-  expect(view.queryByText("Pickup")).toBeNull();
+  expect(view.queryByText(/^Picked up/)).toBeNull();
   expect(view.getByText("VSolve support cancelled this ride.")).toBeTruthy();
 });
 
@@ -146,8 +154,8 @@ test("a trip stopped on the way shows when it began and makes up no end", async 
   mockRide = ride({ state: "CANCELLED", cancelled_by: "OPERATIONS", completed_at: null });
   const view = await renderDetail();
 
-  expect(view.getByText("Pickup")).toBeTruthy();
-  expect(view.queryByText("Drop")).toBeNull();
+  expect(view.getByText(`Picked up ${clock("2026-11-11T10:00:00Z")}`)).toBeTruthy();
+  expect(view.queryByText(/^Dropped/)).toBeNull();
 });
 
 test("a ride not yet rated offers Rate your captain, which opens the review sheet", async () => {
@@ -213,9 +221,8 @@ test("a returned parcel says when it came back and asks for no rating", async ()
   const view = await renderDetail();
 
   expect(view.getByText("Parcel returned")).toBeTruthy();
-  expect(view.getByText("Returned")).toBeTruthy();
-  expect(view.getByText(shown("2026-11-11T11:05:00Z"))).toBeTruthy();
-  expect(view.queryByText("Drop")).toBeNull();
+  expect(view.getByText(`Returned ${clock("2026-11-11T11:05:00Z")}`)).toBeTruthy();
+  expect(view.queryByText(/^Delivered/)).toBeNull();
   expect(view.queryByText("Rate your captain")).toBeNull();
 });
 

@@ -8,7 +8,6 @@ import {
   isPinComplete,
   meetText,
   needsDeliveryPin,
-  parcelProgress,
   parcelStateLabel,
   parcelStep,
   type ParcelRideLike,
@@ -134,7 +133,7 @@ describe("collectReason", () => {
   });
 });
 
-describe("hand over and the progress bar", () => {
+describe("hand over", () => {
   it("needs the PIN only when PIN confirmation is on", () => {
     expect(needsDeliveryPin(ride("IN_TRIP"))).toBe(true);
     expect(needsDeliveryPin(ride("IN_TRIP", {}, { pin_required: false }))).toBe(false);
@@ -143,19 +142,6 @@ describe("hand over and the progress bar", () => {
   it("accepts exactly four digits", () => {
     expect(isPinComplete("1234")).toBe(true);
     for (const bad of ["", "123", "12345", "12a4", "12 4"]) expect(isPinComplete(bad)).toBe(false);
-  });
-
-  it("shows the way out or the way back", () => {
-    const out = parcelProgress(ride("IN_TRIP"), "to_drop");
-    expect(out.labels).toEqual(["Pickup", "Code", "Drop", "Hand over", "Done"]);
-    expect(out.at).toBe(2);
-    expect(parcelProgress(ride("IN_TRIP"), "hand_over").at).toBe(3);
-    const back = parcelProgress(ride("RETURNING"), "returning");
-    expect(back.labels).toEqual(["Pickup", "Code", "Return", "Payment", "Done"]);
-    expect(back.at).toBe(2);
-    expect(parcelProgress(ride("RETURNED"), "collect_sender").at).toBe(3);
-    expect(parcelProgress(ride("RETURNED"), "done").labels[2]).toBe("Return");
-    expect(parcelProgress(ride("COMPLETED"), "done").labels[2]).toBe("Drop");
   });
 });
 

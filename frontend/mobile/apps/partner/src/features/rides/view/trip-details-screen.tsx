@@ -6,6 +6,8 @@ import { useMemo, type ReactNode } from "react";
 import { ActivityIndicator, Image, View, useWindowDimensions } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 
+import { isInAppMapAvailable } from "@/features/work/route";
+
 import { ART_RATIO, tripArt } from "../art";
 import mapStyle from "../map-style.json";
 import { decodePolyline, routeRegion } from "../polyline";
@@ -17,7 +19,8 @@ import { EARNING_STATES, StateTag, Stars, useTripName } from "./trip-parts";
 /** The trip's route on a still map: the pickup's green ring, the drop's orange square. */
 function RouteMap({ polyline, height }: { polyline: string; height: number }) {
   const route = useMemo(() => decodePolyline(polyline), [polyline]);
-  if (route.length < 2) {
+  // No route, or a build that cannot draw maps (a browser; Android without the Maps key).
+  if (route.length < 2 || !isInAppMapAvailable()) {
     return (
       <View style={{ height }} className="items-center justify-center bg-info-surface">
         <MapPin size={64} strokeWidth={1.25} color={PALETTE.navy[700]} />

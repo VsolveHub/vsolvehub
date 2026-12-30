@@ -19,7 +19,7 @@ import { ChevronRight, Coins, Tag, Wallet } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, Switch, View } from "react-native";
 
-function unlockDate(value: string): string {
+export function unlockDate(value: string): string {
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
@@ -39,7 +39,7 @@ function AmountRow({ label, paise, minus }: { label: string; paise: number; minu
   );
 }
 
-function RetryLine({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+export function RetryLine({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
     <View className="mt-3">
       <Text className="text-sm text-text-secondary" accessibilityRole="alert">
@@ -87,7 +87,7 @@ function SwitchRow({
   );
 }
 
-function CouponSheet({
+export function CouponSheet({
   box,
   reference,
   open,
@@ -189,7 +189,13 @@ export function AmountChangedNotice() {
  *
  * Every figure is from the server's payment preview (`usePaymentBox`). Nothing is worked out here.
  */
-export function PayBox({ box, reference }: { box: PaymentBox; reference: PaymentReference }) {
+export function PayBox({
+  box,
+  reference,
+}: {
+  box: PaymentBox;
+  reference: PaymentReference;
+}) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const { preview, locked } = box;
 

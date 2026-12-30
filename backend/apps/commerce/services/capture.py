@@ -371,7 +371,7 @@ def _validate_payment_amount(*, attempt: PaymentAttempt, payment: ProviderPaymen
     return True
 
 
-def run_after_capture(*, attempt: PaymentAttempt) -> Order | None:  # noqa: PLR0911
+def run_after_capture(*, attempt: PaymentAttempt) -> Order | None:  # noqa: PLR0911, PLR0912
     """Give the Customer what a captured payment bought. Safe to run twice.
 
     The one place that knows the after-capture step of each purpose, shared by a payment the
@@ -401,6 +401,25 @@ def run_after_capture(*, attempt: PaymentAttempt) -> Order | None:  # noqa: PLR0
         from apps.rental.services import complete_rental_booking_payment  # noqa: PLC0415
 
         complete_rental_booking_payment(payment_attempt_id=attempt.id)
+        return None
+    if attempt.purpose == PaymentAttempt.Purpose.A7_RENTAL_CHARGE:
+        from apps.rental.vehicles.after import FINE_KEY, complete_fine_payment  # noqa: PLC0415
+        from apps.rental.vehicles.returns import complete_charge_payment  # noqa: PLC0415
+
+        if attempt.idempotency_key.startswith(f"{FINE_KEY}:"):
+            complete_fine_payment(payment_attempt_id=attempt.id)
+        else:
+            complete_charge_payment(payment_attempt_id=attempt.id)
+        return None
+    if attempt.purpose == PaymentAttempt.Purpose.A7_RENTAL_EXTENSION:
+        from apps.rental.vehicles.road import complete_extension_payment  # noqa: PLC0415
+
+        complete_extension_payment(payment_attempt_id=attempt.id)
+        return None
+    if attempt.purpose == PaymentAttempt.Purpose.SHARED_TRIP:
+        from apps.shared_trips.bookings import complete_payment  # noqa: PLC0415
+
+        complete_payment(payment_attempt_id=attempt.id)
         return None
     if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_RESERVATION:
         from apps.stay.services import confirm_reservation_payment  # noqa: PLC0415

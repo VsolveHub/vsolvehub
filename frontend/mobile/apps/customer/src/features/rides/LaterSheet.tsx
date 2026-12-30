@@ -1,11 +1,12 @@
 // The "When?" sheet (Taxi brief §5.2) in the preview's look (docs/rides-v3/DECISIONS.md V6):
 // Now · Later, day cards, a pickup time field. All JavaScript: no native date picker. The limits
 // are the server's `book_ahead`; the server checks the time again when it prices the trip.
-import { Button, COLOR_TOKENS, Sheet, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { ChevronDown, ChevronUp, Clock } from "lucide-react-native";
 import { type ComponentRef, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
+import { BottomSheet, MainButton, Segments, pickup } from "@/features/pickup-drop";
 import {
   aheadText,
   bookableDays,
@@ -30,6 +31,8 @@ interface Props {
   /** Count the times from this moment (the leave time) instead of now. */
   from?: Date;
   title?: string;
+  /** What the button says when the choice is Now. */
+  nowLabel?: string;
 }
 
 // The day cards' width and gap (w-16, gap 8), to bring the chosen day into view; a time row's
@@ -37,7 +40,7 @@ interface Props {
 const DAY_STEP = 64 + 8;
 const TIME_ROW = 44;
 
-function WhenForm({ onOpenChange, limits, value, onChange, allowNow = true, from }: Omit<Props, "open" | "title">) {
+function WhenForm({ onOpenChange, limits, value, onChange, allowNow = true, from, nowLabel = "Ride now" }: Omit<Props, "open" | "title">) {
   const [today] = useState(() => new Date());
   const now = from ?? today;
   // It opens on Later with the first time, as the preview's sheet does (V17); Now is one tap away.
@@ -63,24 +66,15 @@ function WhenForm({ onOpenChange, limits, value, onChange, allowNow = true, from
   return (
     <View className="gap-3">
       {allowNow ? (
-        <View accessibilityRole="radiogroup" className="flex-row rounded-2xl bg-surface-sunken p-1">
-          {[false, true].map((isLater) => {
-            const selected = later === isLater;
-            return (
-              <Pressable
-                key={String(isLater)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                onPress={() => setLater(isLater)}
-                className={`min-h-touch flex-1 items-center justify-center rounded-xl ${selected ? "bg-surface shadow-sm" : ""}`}
-              >
-                <Text className={`text-sm font-bold ${selected ? "text-text" : "text-text-secondary"}`}>
-                  {isLater ? "Later" : "Now"}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Segments
+          label="When"
+          chosen={later ? "later" : "now"}
+          onChoose={(value) => setLater(value === "later")}
+          options={[
+            { value: "now", label: "Now" },
+            { value: "later", label: "Later" },
+          ]}
+        />
       ) : null}
 
       {!later ? (
@@ -107,11 +101,11 @@ function WhenForm({ onOpenChange, limits, value, onChange, allowNow = true, from
                   accessibilityLabel={dayLabel(d, today)}
                   onPress={() => setChosen(timeOnDay(d, time, now, limits))}
                   className={`w-16 items-center gap-0.5 rounded-2xl border px-1.5 py-2.5 ${
-                    selected ? "border-action bg-action-surface" : "border-line bg-surface"
+                    selected ? pickup.selected : pickup.idleCard
                   }`}
                 >
-                  <Text className="text-xs font-semibold text-text-secondary">{weekdayLabel(d, today)}</Text>
-                  <Text className="text-lg font-extrabold text-text">{String(d.getDate())}</Text>
+                  <Text className={`text-xs font-semibold ${selected ? pickup.selectedText : "text-text-secondary"}`}>{weekdayLabel(d, today)}</Text>
+                  <Text className={`text-lg font-extrabold ${selected ? pickup.selectedText : "text-text"}`}>{String(d.getDate())}</Text>
                 </Pressable>
               );
             })}
@@ -159,9 +153,9 @@ function WhenForm({ onOpenChange, limits, value, onChange, allowNow = true, from
                         setChosen(t);
                         setListOpen(false);
                       }}
-                      className={`h-11 items-center justify-center ${selected ? "bg-action-surface" : "active:bg-surface-hover"}`}
+                      className={`h-11 items-center justify-center ${selected ? "bg-navy-700" : "active:bg-surface-hover"}`}
                     >
-                      <Text className={`text-base ${selected ? "font-bold text-text" : "text-text-secondary"}`}>
+                      <Text className={`text-base ${selected ? "font-bold text-text-inverse" : "text-text-secondary"}`}>
                         {timeLabel(t)}
                       </Text>
                     </Pressable>
@@ -179,26 +173,21 @@ function WhenForm({ onOpenChange, limits, value, onChange, allowNow = true, from
       )}
 
       {/* No-break spaces in the time: on a narrow phone it breaks after "Set pickup ·", never inside "1:30 AM" (V24). */}
-      <Button
-        variant="secondary"
-        size="xl"
-        labelSize="lg"
-        block
-        className="rounded-2xl"
+      <MainButton
         disabled={later && time === null}
         onPress={done}
       >
-        {later ? (time ? `Set ${what} · ${whenLabel(time).replace(/ /g, "\u00a0")}` : `Set ${what}`) : "Ride now"}
-      </Button>
+        {later ? (time ? `Set ${what} · ${whenLabel(time).replace(/ /g, "\u00a0")}` : `Set ${what}`) : nowLabel}
+      </MainButton>
     </View>
   );
 }
 
 export function LaterSheet({ open, title = "When do you need a ride?", ...form }: Props) {
   return (
-    <Sheet open={open} onOpenChange={form.onOpenChange} title={title}>
+    <BottomSheet open={open} onOpenChange={form.onOpenChange} title={title}>
       {/* Mounted only while open, so it starts from the current choice and the current time. */}
       {open ? <WhenForm {...form} /> : null}
-    </Sheet>
+    </BottomSheet>
   );
 }

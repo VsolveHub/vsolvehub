@@ -1,5 +1,6 @@
 /**
- * The Partner app's one background location service, shared by Rides duty and Services presence.
+ * The Partner app's one background location service, shared by Rides duty, a shared trip under way
+ * and Services presence.
  *
  * ## Why one service
  *
@@ -38,7 +39,7 @@ export const LOCATION_TASK = "rides-location";
 /** The brand orange of the service's notification icon tint (Android draws it, not a screen). */
 export const BRAND_NOTIFICATION_COLOR = COLOR_TOKENS.action;
 
-export type LocationConsumerId = "rides" | "services";
+export type LocationConsumerId = "rides" | "shared-trip" | "services";
 
 export interface LocationConsumer {
   /** Higher wins when more than one is active: its options run the one service. */
@@ -54,7 +55,7 @@ export interface LocationConsumer {
 
 const ACTIVE_KEY = "location.activeConsumers";
 const APPLIED_KEY = "location.appliedConsumer";
-const CONSUMER_IDS: readonly LocationConsumerId[] = ["rides", "services"];
+const CONSUMER_IDS: readonly LocationConsumerId[] = ["rides", "shared-trip", "services"];
 
 const consumers = new Map<LocationConsumerId, LocationConsumer>();
 

@@ -48,12 +48,13 @@ import { announceTestAlertArrived } from "@/features/job-alerts/model/test-alert
 import { PartnerUpdateRequired } from "@/features/app-update/update-required";
 import { isJobAlertTestPush, isOfferPush, resolvePartnerPushData } from "@/features/notifications/push-routing";
 import { requestOpenAlerts } from "@/features/notifications/alerts-bus";
-// The shared location service (Rides duty and Services presence): its task and both consumers are
-// registered at start-up, so they exist when Android wakes the app without a screen (Rides brief
+// The shared location service (Rides duty, shared trips and Services presence): its task and every
+// consumer are registered at start-up, so they exist when Android wakes the app without a screen (Rides brief
 // §5.13). Each consumer registers itself on import; the lifecycle is installed below.
 import { installLocationLifecycle } from "@/features/location/tracking";
 import "@/features/rides/location-task";
 import "@/features/presence/model/background-location";
+import "@/features/shared-rides/trip-location";
 
 import { LogBox, Platform, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";

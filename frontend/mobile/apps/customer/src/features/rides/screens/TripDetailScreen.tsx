@@ -1,4 +1,4 @@
-import { Badge, Button, COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { Badge, COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -7,9 +7,10 @@ import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { MainButton, Panel as Card } from "@/features/pickup-drop";
 import { talkToUsUrl } from "@/lib/support";
 
-import { tripTime } from "../later";
+import { timeLabel, tripTime } from "../later";
 import { parcelCopy } from "../parcel/model";
 import { rideKey, useRide, type Ride } from "../queries";
 import { rideStatus } from "../ride-status";
@@ -17,7 +18,7 @@ import { NO_CAPTAIN_TEXT, cancelledText } from "../ride-stage";
 import { sameTripParams } from "../trip-params";
 import { VEHICLES } from "../vehicles";
 import { RideMap } from "./RideMap";
-import { CaptainCard, RatedStars, ReviewSheet, TextLink, TripSummary } from "./ride-parts";
+import { CaptainCard, FareCard, RatedStars, ReviewSheet, StopList, TextLink } from "./ride-parts";
 
 /** The date and time as support reads them, with the year: only for the help message. */
 function stamp(iso: string | null | undefined): string | null {
@@ -47,14 +48,16 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Panel({ children }: { children: ReactNode }) {
-  return <View className="gap-3 rounded-3xl border border-line bg-surface p-3.5">{children}</View>;
+  return <Card padding="sm">{children}</Card>;
 }
 
 /**
- * A finished trip, as the V3 preview's trip page: the route map, what it was with its status and
- * when it was booked, when it began and ended, why it ended early, who drove, the route and the
- * fare, who sent and received a parcel, and the rider's rating (or Rate your captain). Book again
- * and Get help stay at the bottom. The server decides every fact shown; this page lays them out.
+ * A finished trip, as the V3 preview's trip page (DECISIONS.md V23, V27): the route map, what it
+ * was with its status and when it was booked, why it ended early, who drove, the route as places
+ * (each its name and one line, the whole address on a tap) with when it was picked up and dropped,
+ * the fare with how it was paid, who sent and received a parcel, and the rider's rating (or Rate
+ * your captain). Book again and Get help stay at the bottom. The server decides every fact shown;
+ * this page lays them out.
  */
 export function TripDetailScreen() {
   const router = useRouter();
@@ -76,7 +79,7 @@ export function TripDetailScreen() {
     return (
       <View className="flex-1 items-center justify-center gap-4 bg-canvas px-4">
         <Text className="text-center text-text-secondary">{describeError(ride.error, "read").message}</Text>
-        <Button onPress={() => void ride.refetch()}>Try again</Button>
+        <MainButton onPress={() => void ride.refetch()}>Try again</MainButton>
       </View>
     );
   }
@@ -87,9 +90,11 @@ export function TripDetailScreen() {
   const vehicle = VEHICLES[data.vehicle_type]?.name ?? data.vehicle_type;
   const now = new Date();
   const at = (iso: string | null | undefined) => (iso ? tripTime(new Date(iso), now) : null);
+  const clock = (iso: string | null | undefined) => (iso ? timeLabel(new Date(iso)) : null);
   const returned = data.state === "RETURNED";
-  const started = at(data.started_at);
-  const ended = at(returned ? (data.parcel?.returned_at ?? data.completed_at) : data.completed_at);
+  const started = clock(data.started_at);
+  const endedAt = clock(returned ? (data.parcel?.returned_at ?? data.completed_at) : data.completed_at);
+  const ended = endedAt ? `${returned ? "Returned" : parcel ? "Delivered" : "Dropped"} ${endedAt}` : null;
   const note = endNote(data);
   const rateable = data.state === "COMPLETED" && data.captain != null;
 
@@ -123,13 +128,6 @@ export function TripDetailScreen() {
             <Text className="text-xs text-text-secondary">{`Booked ${at(data.created_at)} · #${data.id.slice(0, 8)}`}</Text>
           </View>
 
-          {started ? (
-            <Panel>
-              <Line label="Pickup">{started}</Line>
-              {ended ? <Line label={returned ? "Returned" : "Drop"}>{ended}</Line> : null}
-            </Panel>
-          ) : null}
-
           {note ? (
             <View className="flex-row items-start gap-2.5 rounded-2xl bg-info-surface p-3">
               <Info size={18} color={COLOR_TOKENS.infoText} />
@@ -138,7 +136,10 @@ export function TripDetailScreen() {
           ) : null}
 
           <CaptainCard ride={data} layout="details" />
-          <TripSummary ride={data} fullAddresses />
+          <Panel>
+            <StopList ride={data} pickupTime={started ? `Picked up ${started}` : null} dropTime={ended} />
+          </Panel>
+          <FareCard ride={data} />
 
           {parcel && data.parcel ? (
             <Panel>
@@ -149,9 +150,11 @@ export function TripDetailScreen() {
 
           {rateable ? (
             data.my_rating != null ? (
-              <Line label="Your rating">
-                <RatedStars stars={data.my_rating} size={18} />
-              </Line>
+              <Panel>
+                <Line label="Your rating">
+                  <RatedStars stars={data.my_rating} size={18} />
+                </Line>
+              </Panel>
             ) : (
               <Pressable
                 accessibilityRole="button"
@@ -166,9 +169,9 @@ export function TripDetailScreen() {
       </ScrollView>
 
       <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className="gap-1 border-t border-line bg-surface px-4 pt-3">
-        <Button variant="secondary" size="xl" labelSize="lg" block className="rounded-2xl" onPress={bookAgain}>
+        <MainButton onPress={bookAgain}>
           Book again
-        </Button>
+        </MainButton>
         <TextLink label="Get help" onPress={help} />
       </View>
 
@@ -176,6 +179,7 @@ export function TripDetailScreen() {
         <ReviewSheet
           ride={data}
           parcel={parcel}
+          later
           open
           onOpenChange={(open) => {
             if (!open) setRating(false);

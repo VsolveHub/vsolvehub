@@ -869,7 +869,7 @@ def _stuck_definitions(moment: datetime) -> list[_StuckDefinition]:
         first_quote_due_at__lte=moment,
     )
     expired = CustomerRequirement.objects.filter(
-        live, service_by__isnull=False, service_by__lt=moment.date()
+        live, service_by__isnull=False, service_by__lt=timezone.localdate(moment)
     )
     unconfirmed = RateCardBooking.objects.filter(
         status=RateCardBooking.Status.OFFER_HELD,

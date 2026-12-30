@@ -88,6 +88,11 @@ class RentalStateError(ValueError):
         self.code = code
 
 
+def is_vehicle(asset: RentalAsset) -> bool:
+    """A self-drive vehicle follows `apps.rental.vehicles`; everything else follows this module."""
+    return hasattr(asset, "vehicle")
+
+
 HANDOVER_PIN_LENGTH = 4
 #: The longest magic number checked below (PNG's 8-byte signature).
 IMAGE_SIGNATURE_BYTES = 8
@@ -613,6 +618,8 @@ def _notify_rental(
 
 #: The feed target for every booking notice: both apps open the booking from it.
 RENTAL_BOOKING_TARGET = "RENTAL_BOOKING"
+#: A vehicle rental has a page of its own in every app.
+VEHICLE_BOOKING_TARGET = "RENTAL_VEHICLE_BOOKING"
 #: Operations hears about an unreturned item once it is this many days late.
 OVERDUE_ESCALATION_DAYS = 2
 
@@ -634,7 +641,9 @@ def _booking_context(booking: RentalBooking, **extra: Any) -> dict[str, Any]:
         "asset_title": booking.asset.title,
         "start_date": str(booking.start_date),
         "end_date": str(booking.end_date),
-        "target_kind": RENTAL_BOOKING_TARGET,
+        "target_kind": (
+            VEHICLE_BOOKING_TARGET if is_vehicle(booking.asset) else RENTAL_BOOKING_TARGET
+        ),
         "target_id": str(booking.id),
         **extra,
     }
@@ -705,6 +714,15 @@ def _notify_booking_confirmed(booking: RentalBooking) -> None:
         purpose="rental.booking.confirmed",
         customer_name=_customer_name(booking.customer),
     )
+    if is_vehicle(booking.asset):
+        # No PIN: a vehicle's code is shown only at the handover, after its condition is agreed.
+        _notify_customer(
+            booking,
+            "rental_vehicle_booked",
+            f"rental-booking-confirmed:{booking.id}",
+            purpose="rental.booking.confirmed",
+        )
+        return
     _notify_customer(
         booking,
         "rental_booking_confirmed",
@@ -834,6 +852,9 @@ def moderate_asset(
     action: str,
     reason: str,
 ) -> RentalAsset:
+    if is_vehicle(asset):
+        # Its papers must be checked first (`vehicles.listings`).
+        raise RentalStateError("Use the Vehicles tab for this.", code="rental_is_vehicle")
     reason = (reason or "").strip()
     if not reason:
         raise RentalStateError("A moderation reason is required.")
@@ -1049,6 +1070,8 @@ def create_booking(
         .select_related("partner", "variant")
         .get(id=_as_uuid(asset_id))
     )
+    if is_vehicle(asset):
+        raise RentalStateError("Update the app to book this vehicle.", code="rental_is_vehicle")
     if not has_approved_application(asset.partner):
         # A suspended or offboarded owner's items are hidden from browse; a saved link must not
         # still take a booking.
@@ -1155,6 +1178,12 @@ def handover_booking(*, booking: RentalBooking, partner: Any, pin: str = "") -> 
     _require_rental_capability(partner)
     if booking.asset.partner_id != partner.id:
         raise PermissionError("Not your booking.")
+    if is_vehicle(booking.asset):
+        # A vehicle needs a licence check and a condition record first, which this never asks for.
+        raise RentalStateError(
+            "Update the V Solve Hub partner app to hand over this vehicle.",
+            code="rental_is_vehicle",
+        )
     if booking.status != RentalBooking.Status.CONFIRMED:
         raise RentalStateError("Booking must be CONFIRMED to handover.")
     if not verify_handover_pin(booking=booking, pin=pin):
@@ -1162,6 +1191,11 @@ def handover_booking(*, booking: RentalBooking, partner: Any, pin: str = "") -> 
             "Incorrect handover PIN.",
             code="handover_pin_invalid",
         )
+    return begin_rental(booking)
+
+
+def begin_rental(booking: RentalBooking) -> RentalBooking:
+    """The customer has it. The caller has already checked the code."""
     booking.status = RentalBooking.Status.HANDOVER
     booking.save(update_fields=("status", "updated_at"))
     if booking.pickup_or_delivery_mode == RentalBooking.Mode.DELIVERY:
@@ -1184,6 +1218,15 @@ def handover_booking(*, booking: RentalBooking, partner: Any, pin: str = "") -> 
         purpose="rental.booking.handover",
     )
     return booking
+
+
+def _refuse_vehicle_deposit_action(booking: RentalBooking) -> None:
+    """A vehicle's deposit is settled charge by charge, never through these."""
+    if is_vehicle(booking.asset):
+        raise RentalStateError(
+            "Update the V Solve Hub partner app to settle this vehicle.",
+            code="rental_is_vehicle",
+        )
 
 
 def _refund_deposit_residual(
@@ -1261,6 +1304,7 @@ def dispute_deposit(
     _require_rental_capability(partner)
     if booking.asset.partner_id != partner.id:
         raise PermissionError("Not your booking.")
+    _refuse_vehicle_deposit_action(booking)
 
     booking = (
         RentalBooking.objects.select_for_update(of=("self",))
@@ -1352,6 +1396,7 @@ def decide_deposit_dispute(
     decision: str,
 ) -> RentalBooking:
     """Operations approves the partner's claim, or returns the full deposit."""
+    _refuse_vehicle_deposit_action(booking)
     booking = (
         RentalBooking.objects.select_for_update(of=("self",))
         .select_related("deposit", "asset", "asset__partner")
@@ -1427,6 +1472,12 @@ def return_booking(*, booking: RentalBooking, partner: Any) -> RentalBooking:
     _require_rental_capability(partner)
     if booking.asset.partner_id != partner.id:
         raise PermissionError("Not your booking.")
+    if is_vehicle(booking.asset):
+        # A vehicle comes back through its own inspection, which settles km, fuel and lateness.
+        raise RentalStateError(
+            "Update the V Solve Hub partner app to take back this vehicle.",
+            code="rental_is_vehicle",
+        )
     booking = (
         RentalBooking.objects.select_for_update(of=("self",))
         .select_related("reservation")
@@ -1434,6 +1485,14 @@ def return_booking(*, booking: RentalBooking, partner: Any) -> RentalBooking:
     )
     if booking.status != RentalBooking.Status.HANDOVER:
         raise RentalStateError("Booking must be HANDOVER to mark returned.")
+    return finish_return(booking)
+
+
+def finish_return(booking: RentalBooking) -> RentalBooking:
+    """The item is back: free it, write the owner's rent earning and tell the customer.
+
+    The caller holds the lock on the booking and has checked it is out on rent.
+    """
     booking.status = RentalBooking.Status.RETURNED
     booking.save(update_fields=("status", "updated_at"))
 
@@ -1480,6 +1539,7 @@ def release_deposit(*, booking: RentalBooking, partner: Any) -> RentalDeposit:
     _require_rental_capability(partner)
     if booking.asset.partner_id != partner.id:
         raise PermissionError("Not your booking.")
+    _refuse_vehicle_deposit_action(booking)
 
     booking = (
         RentalBooking.objects.select_for_update(of=("self",))
@@ -1565,6 +1625,13 @@ def cancel_booking(
     )
 
 
+def _record_vehicle_cancellation(booking: RentalBooking, *, by: str, reason: str) -> None:
+    if is_vehicle(booking.asset):
+        from apps.rental.vehicles.bookings import record_cancellation  # noqa: PLC0415
+
+        record_cancellation(booking, by=by, reason=reason)
+
+
 @transaction.atomic
 def _cancel_booking(
     *,
@@ -1572,8 +1639,8 @@ def _cancel_booking(
     customer: Any = None,
     partner: Any = None,
     is_ops: bool = False,
-    # Accepted from every caller, not stored: migration 0020 dropped the cancellation columns.
-    reason: str = "",  # noqa: ARG001
+    # Kept for a vehicle only: migration 0020 dropped the cancellation columns of the others.
+    reason: str = "",
 ) -> RentalBooking:
     """Customer, Partner or Ops cancels a rental booking before equipment handover.
 
@@ -1653,6 +1720,7 @@ def _cancel_booking(
         reservation.save(update_fields=("status", "updated_at"))
 
     cancelled_by = "operations" if is_ops else ("customer" if customer is not None else "partner")
+    _record_vehicle_cancellation(booking, by=cancelled_by, reason=reason)
     _notify_cancelled(booking=booking, status_before=status_before, cancelled_by=cancelled_by)
     return booking
 
@@ -1739,6 +1807,8 @@ def public_assets(
     qs = (
         RentalAsset.objects.exclude(partner__user_id__in=pending_deletion_user_ids())
         .filter(
+            # Self-drive vehicles are found at /rentals/vehicles, never here.
+            vehicle__isnull=True,
             moderation_status="APPROVED",
             current_status=RentalAsset.Status.ACTIVE,
             # Only while the owner's account is active: suspending them hides every item at once.
@@ -1836,6 +1906,10 @@ def booking_amount_due(booking: RentalBooking) -> int:
 def initiate_rental_booking_payment(
     *, booking: RentalBooking, funding: FundingRequest = NO_FUNDING
 ) -> Any:
+    if is_vehicle(booking.asset):
+        from apps.rental.vehicles.bookings import before_payment  # noqa: PLC0415
+
+        before_payment(booking)
     amount_paise = booking_amount_due(booking)
     # A delivery booking is charged once per accepted quote, so the key carries the quote
     # number: a re-quote after an abandoned payment gets a fresh attempt.
@@ -2033,6 +2107,7 @@ def cancel_booking_on_refund(*, payment_attempt_id: UUID) -> None:
     booking.status = RentalBooking.Status.CANCELLED
     booking.save(update_fields=("status", "updated_at"))
     _close_transport(booking_id=booking.id)
+    _record_vehicle_cancellation(booking, by="operations", reason="")
     _notify_cancelled(booking=booking, status_before=status_before, cancelled_by="operations")
 
     deposit = RentalDeposit.objects.select_for_update(of=("self",)).get(id=booking.deposit_id)

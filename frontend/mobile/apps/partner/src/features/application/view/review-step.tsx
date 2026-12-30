@@ -457,11 +457,11 @@ export function ReviewStep() {
               <View style={styles.summaryDivider} />
               <View style={styles.summaryRow}>
                 <View style={styles.summaryLeftCol}>
-                  <Text style={styles.summaryLabel}>Your vehicle</Text>
+                  <Text style={styles.summaryLabel}>{t("rides.vehicle.title")}</Text>
                   <Text style={styles.summaryValue}>
                     {vehicle
                       ? `${vehicleTypeName(vehicle.vehicle_type)} · ${vehicle.registration_number}`
-                      : "Not added yet"}
+                      : t("screens.shown.notAddedYet")}
                   </Text>
                 </View>
                 <Pressable

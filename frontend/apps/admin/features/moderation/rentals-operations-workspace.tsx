@@ -50,12 +50,34 @@ const MoneyTab = dynamic(() => import("@/features/money/money-tab").then((m) => 
 const RentalDisputeQueue = dynamic(() => import("./rental-disputes").then((m) => m.RentalDisputeQueue), {
   loading: TabLoading,
 });
+const VehicleCharges = dynamic(() => import("./vehicle-charges").then((m) => m.VehicleCharges), {
+  loading: TabLoading,
+});
+const VehicleFines = dynamic(() => import("./vehicle-fines").then((m) => m.VehicleFines), {
+  loading: TabLoading,
+});
+const VehicleReviews = dynamic(() => import("./vehicle-reviews").then((m) => m.VehicleReviews), {
+  loading: TabLoading,
+});
+const RoadCases = dynamic(() => import("./road-cases").then((m) => m.RoadCases), {
+  loading: TabLoading,
+});
+const VehicleApprovals = dynamic(() => import("./vehicle-approvals").then((m) => m.VehicleApprovals), {
+  loading: TabLoading,
+});
+const SelfDriveRules = dynamic(() => import("./self-drive-rules").then((m) => m.SelfDriveRules), {
+  loading: TabLoading,
+});
 
 const TABS = [
   { key: "listings", label: "Listings" },
   { key: "bookings", label: "Bookings" },
   { key: "money", label: "Money" },
   { key: "disputes", label: "Disputes" },
+  { key: "road-help", label: "Road help" },
+  { key: "vehicles", label: "Vehicles" },
+  { key: "reviews", label: "Reviews" },
+  { key: "self-drive-rules", label: "Self-drive rules" },
 ] as const;
 
 type StatusFilter = "ALL" | "ACTIVE" | "PAUSED" | "REMOVED" | "PENDING";
@@ -241,7 +263,17 @@ export function RentalsOperationsWorkspace() {
 
       {tab === "bookings" ? <RentalBookings /> : null}
       {tab === "money" ? <MoneyTab service="rentals" /> : null}
-      {tab === "disputes" ? <RentalDisputeQueue /> : null}
+      {tab === "road-help" ? <RoadCases /> : null}
+      {tab === "reviews" ? <VehicleReviews /> : null}
+      {tab === "disputes" ? (
+        <div className="flex flex-col gap-8">
+          <VehicleCharges />
+          <VehicleFines />
+          <RentalDisputeQueue />
+        </div>
+      ) : null}
+      {tab === "vehicles" ? <VehicleApprovals /> : null}
+      {tab === "self-drive-rules" ? <SelfDriveRules /> : null}
 
       {tab === "listings" ? (
       <>

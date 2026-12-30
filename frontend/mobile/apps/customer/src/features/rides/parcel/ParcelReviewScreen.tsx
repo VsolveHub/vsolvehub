@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isApiRequestError } from "@vsolve/api-client";
-import { Button, COLOR_TOKENS, Text, cn, formatMoney } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, cn, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -8,6 +8,8 @@ import { ArrowDownLeft, ArrowUpRight, ChevronRight, Package, Pencil, Plus, Shiel
 import { useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { MainButton, pickup } from "@/features/pickup-drop";
 
 import { ART_RATIO, VEHICLE_ART } from "../art";
 import { goBackOr } from "../go-back";
@@ -46,7 +48,7 @@ function errorText(error: unknown): string {
 
 /** The preview's white panel. */
 function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <View className={cn("rounded-[20px] border border-line bg-surface p-4 shadow-sm", className)}>{children}</View>;
+  return <View className={cn(pickup.card, "p-4", className)}>{children}</View>;
 }
 
 /** A panel's title, with a link or a value at the right. */
@@ -181,9 +183,9 @@ export function ParcelReviewScreen() {
   if (trip === null) {
     return (
       <Notice text="Trip details are missing. Go back and choose where it should go.">
-        <Button variant="secondary" onPress={() => goBackOr(router, "/rides/parcel" as never)}>
+        <MainButton onPress={() => goBackOr(router, "/rides/parcel" as never)}>
           Back
-        </Button>
+        </MainButton>
       </Notice>
     );
   }
@@ -198,18 +200,18 @@ export function ParcelReviewScreen() {
   if (quotes.isError) {
     return (
       <Notice title="Price unavailable" text={describeError(quotes.error, "read").message}>
-        <Button variant="secondary" onPress={() => void quotes.refetch()}>
+        <MainButton onPress={() => void quotes.refetch()}>
           Refresh price
-        </Button>
+        </MainButton>
       </Notice>
     );
   }
   if (quote === null) {
     return (
       <Notice title="Vehicle unavailable" text="This vehicle isn't available for this trip. Go back and choose another.">
-        <Button variant="secondary" onPress={changeVehicle}>
+        <MainButton onPress={changeVehicle}>
           Choose another
-        </Button>
+        </MainButton>
       </Notice>
     );
   }
@@ -301,7 +303,7 @@ export function ParcelReviewScreen() {
         <Pressable
           accessibilityRole="button"
           onPress={() => setGuideOpen(true)}
-          className="min-h-touch flex-row items-center gap-2.5 rounded-[20px] border border-line bg-surface p-4 shadow-sm active:opacity-70"
+          className={cn(pickup.card, "min-h-touch flex-row items-center gap-2.5 p-4 active:opacity-70")}
         >
           <Package size={20} color={COLOR_TOKENS.textSecondary} />
           <View className="flex-1 gap-0.5">
@@ -325,18 +327,13 @@ export function ParcelReviewScreen() {
             {errorText(book.error)}
           </Text>
         ) : null}
-        <Button
-          variant="secondary"
-          size="xl"
-          labelSize="lg"
-          block
-          className="rounded-2xl"
+        <MainButton
           disabled={!ready}
           loading={book.isPending}
           onPress={() => book.mutate()}
         >
           {`Confirm parcel · ${fare}`}
-        </Button>
+        </MainButton>
       </View>
 
       <GuidelinesSheet

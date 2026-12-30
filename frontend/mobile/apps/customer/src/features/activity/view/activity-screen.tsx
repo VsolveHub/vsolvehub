@@ -51,6 +51,7 @@ import { RequestStateBadge } from "@/features/requirement/view/request-state";
 import type { RentalBooking } from "@/features/rentals/model";
 import { fetchMyRentalsPage } from "@/features/rentals/queries";
 import { RentalBookingCard } from "@/features/rentals/view";
+import { VehicleBookingCard } from "@/features/self-drive/vehicle-booking-card";
 import {
   fetchMyStayEnquiriesPage,
   fetchMyStayReservationsPage,
@@ -566,7 +567,13 @@ function BookingTimelineRow({ item }: { item: BookingItem }) {
           <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
             {MARKETPLACE_LABEL[item.kind]}
           </Text>
-          {item.kind === "rental" ? <RentalBookingCard booking={item.booking} /> : null}
+          {item.kind === "rental" ? (
+            item.booking.vehicle ? (
+              <VehicleBookingCard booking={item.booking} vehicle={item.booking.vehicle} />
+            ) : (
+              <RentalBookingCard booking={item.booking} />
+            )
+          ) : null}
           {item.kind === "stay-visit" ? <StayVisitCard visit={item.visit} /> : null}
           {item.kind === "stay-enquiry" ? <StayEnquiryCard enquiry={item.enquiry} /> : null}
           {item.kind === "stay-reservation" ? (

@@ -157,6 +157,8 @@ const DOCUMENT_LABEL_KEYS: Record<DocumentKind, { key: string; label: string }> 
     key: "apply.overview.documentLabels.vehicleInsurance",
     label: "Vehicle insurance",
   },
+  COMMERCIAL_PERMIT: { key: "apply.overview.documentLabels.commercialPermit", label: "Commercial permit" },
+  CAR_PHOTO: { key: "apply.overview.documentLabels.carPhoto", label: "Car photo" },
   OTHER: { key: "apply.overview.documentLabels.other", label: "Document" },
 };
 
@@ -174,6 +176,7 @@ const TRACK_LABELS: Record<Schemas["TrackEnum"], { key: string; label: string }>
   RENTAL_OWNER: { key: "apply.track.rentals", label: "Rentals" },
   EMPLOYER: { key: "apply.track.employer", label: "Hiring" },
   RIDE_CAPTAIN: { key: "apply.track.rideCaptain", label: "Rides" },
+  SHARED_DRIVER: { key: "apply.track.sharedDriver", label: "Shared rides" },
 };
 
 export function trackLabelKey(track: Schemas["TrackEnum"] | null | undefined): string {

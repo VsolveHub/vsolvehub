@@ -52,6 +52,7 @@ def _has_customer_activity(user: User) -> bool:
     from apps.rental.models import RentalBooking  # noqa: PLC0415
     from apps.requirements.models import CustomerRequirement  # noqa: PLC0415
     from apps.rides.models import Ride  # noqa: PLC0415
+    from apps.shared_trips.models import SharedBooking  # noqa: PLC0415
     from apps.stay.models import StayEnquiry, StayReservation, StayVisit  # noqa: PLC0415
     from apps.wallet.models import WalletAccount  # noqa: PLC0415
 
@@ -68,6 +69,7 @@ def _has_customer_activity(user: User) -> bool:
             StayEnquiry.objects.filter(customer=user),
             StayVisit.objects.filter(customer=user),
             Ride.objects.filter(rider=user),
+            SharedBooking.objects.filter(rider=user),
             JobSeekerProfile.objects.filter(user=user),
             Application.objects.filter(applicant=user),
             CustomerPushSubscription.objects.filter(user=user),

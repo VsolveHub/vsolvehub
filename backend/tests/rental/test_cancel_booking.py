@@ -15,7 +15,7 @@ from apps.catalog.models import (
     Subcategory,
 )
 from apps.commerce.models import PaymentAttempt
-from apps.identity.models import Role, UserRole
+from apps.identity.models import AccessAuditEvent, Role, UserRole
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 from apps.rental.models import AssetReservation, RentalBooking, RentalDeposit
 from apps.rental.services import (
@@ -29,6 +29,7 @@ from apps.rental.services import (
     submit_asset,
 )
 from tests.helpers import force_role_client
+from tests.rental.conftest import role_client, with_listing_basics
 
 User = get_user_model()
 
@@ -96,7 +97,7 @@ def _booked(rental_world, *, hold_deposit_for_demo: bool = False) -> RentalBooki
         deposit_paise=100000,
         **LISTABLE_ASSET,
     )
-    submit_asset(asset=asset, partner=rental_world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=rental_world["partner"])
     moderate_asset(asset=asset, actor=rental_world["owner"], action="APPROVE", reason="ok")
     start = timezone.localdate() + timedelta(days=1)
     return create_booking(
@@ -197,7 +198,7 @@ def test_cancel_http_forbidden_after_handover(rental_world):
 def test_partner_cancel_booking(rental_world):
     booking = _booked(rental_world)
     reservation_id = booking.reservation_id
-    client = force_role_client(user=rental_world["owner"], role_code="partner")
+    client = role_client(rental_world["owner"], "partner")
     response = client.post(
         f"/api/v1/partner/rentals/bookings/{booking.id}/cancel",
         {"reason": "Partner unavailable"},
@@ -250,12 +251,13 @@ def test_ops_force_cancel_booking(rental_world):
     )
     assert response.status_code == status.HTTP_200_OK
     assert response.data["status"] == RentalBooking.Status.CANCELLED
-    assert response.data["cancellation_reason"] == "Owner reported the drill broken"
 
     booking.refresh_from_db()
     assert booking.status == RentalBooking.Status.CANCELLED
-    assert booking.cancellation_reason == "Owner reported the drill broken"
-    assert booking.cancelled_at is not None
+    recorded = AccessAuditEvent.objects.get(action="operations.rental_booking_cancelled")
+    assert recorded.actor == ops_user
+    assert recorded.object_id == booking.id
+    assert recorded.metadata == {"reason": "Owner reported the drill broken"}
     reservation = AssetReservation.objects.get(id=reservation_id)
     assert reservation.status == AssetReservation.Status.RELEASED
 
@@ -271,7 +273,7 @@ def test_per_booking_handover_pins_are_unique(rental_world):
         deposit_paise=100000,
         **LISTABLE_ASSET,
     )
-    submit_asset(asset=asset, partner=rental_world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=rental_world["partner"])
     moderate_asset(asset=asset, actor=rental_world["owner"], action="APPROVE", reason="ok")
     start = timezone.localdate() + timedelta(days=1)
     first = create_booking(
@@ -344,8 +346,7 @@ def test_ops_cancel_requires_a_reason(rental_world):
 
 
 @pytest.mark.django_db
-def test_customer_cancel_stamps_the_time_without_a_reason(rental_world):
+def test_customer_cancel_needs_no_reason(rental_world):
     booking = _booked(rental_world)
     cancelled = cancel_booking(booking=booking, customer=rental_world["customer"])
-    assert cancelled.cancelled_at is not None
-    assert cancelled.cancellation_reason == ""
+    assert cancelled.status == RentalBooking.Status.CANCELLED

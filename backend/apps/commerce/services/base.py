@@ -206,7 +206,9 @@ def _issue_document(
     refund_id: UUID | None = None,
 ) -> TaxDocument:
     now = timezone.now()
-    financial_year, series, sequence = _document_sequence(kind=kind, issued_on=now.date())
+    financial_year, series, sequence = _document_sequence(
+        kind=kind, issued_on=timezone.localdate(now)
+    )
     quote = order.quote
     # The rate frozen on the quote, not the live policy: a later policy change must not
     # change the tax printed on an invoice that was priced earlier.

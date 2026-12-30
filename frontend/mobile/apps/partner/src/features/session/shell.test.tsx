@@ -45,6 +45,26 @@ describe("chrome", () => {
     expect(focusedHeaderTitle("/me/delete-account", null)).toBe("Delete Account");
   });
 
+  it("names the vehicle screens and keeps the tabs on the list only", () => {
+    expect(getPartnerChromeMode("/rentals/vehicles")).toBe("full");
+    expect(getPartnerChromeMode("/rentals/vehicles/new")).toBe("focused");
+    expect(getPartnerChromeMode("/rentals/vehicles/bookings")).toBe("full");
+    expect(getPartnerChromeMode("/rentals/vehicles/reviews")).toBe("full");
+    expect(getPartnerChromeMode("/rentals/vehicles/bookings/b1")).toBe("focused");
+    expect(focusedHeaderTitle("/rentals/vehicles/bookings/b1", null)).toBe("Booking details");
+    expect(focusedHeaderTitle("/rentals/vehicles/bookings/b1/handover", null)).toBe("Start handover");
+    expect(focusedHeaderTitle("/rentals/vehicles/bookings/b1/return", null)).toBe("Return inspection");
+    expect(focusedHeaderTitle("/rentals/vehicles/bookings/b1/late", null)).toBe("Late return");
+    expect(focusedHeaderTitle("/rentals/vehicles/bookings/b1/help", null)).toBe("Roadside help");
+    expect(focusedHeaderTitle("/rentals/vehicles/bookings/b1/fine", null)).toBe("Charge after return");
+    expect(focusedHeaderTitle("/rentals/vehicles/reviews", null)).toBe("Reviews");
+    expect(focusedHeaderTitle("/rentals/vehicles/new", null)).toBe("Add vehicle");
+    expect(focusedHeaderTitle("/rentals/vehicles/abc", null)).toBe("Edit vehicle");
+    expect(focusedHeaderTitle("/rentals/vehicles/calendar", null)).toBe("Vehicle calendar");
+    expect(focusedHeaderTitle("/rentals/vehicles/abc/papers", null)).toBe("Vehicle papers");
+    expect(focusedHeaderTitle("/rentals/bookings", null)).toBe("Rental Bookings");
+  });
+
   it("keeps tabs off apply and on home", () => {
     expect(getPartnerChromeMode("/apply/about")).toBe("onboarding");
     expect(getPartnerChromeMode("/home")).toBe("full");

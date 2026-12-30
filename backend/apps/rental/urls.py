@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 
 from apps.rental import money, views
 
@@ -109,6 +109,7 @@ urlpatterns = [
         views.OpsRentalBookingCancelView.as_view(),
         name="ops-rental-booking-cancel",
     ),
+    path("", include("apps.rental.vehicles.urls")),
     # Last: "rentals/<key>" would otherwise swallow fixed addresses such as "rentals/book".
     path("rentals/<str:key>", views.RentalDetailView.as_view(), name="rental-detail"),
 ]

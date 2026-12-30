@@ -1,5 +1,8 @@
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
+import { Platform } from "react-native";
+
+import { discardTemporaryStayPhoto, prepareNativeStayPhoto } from "@/features/stays/stay-photo-file";
 
 import type {
   CreateAssetRequest,
@@ -50,18 +53,6 @@ export function callRentalApi<T>(
   }>);
 }
 
-interface ReactNativeFile {
-  uri: string;
-  name: string;
-  type: string;
-}
-
-declare global {
-  interface FormData {
-    append(name: string, value: string | Blob | ReactNativeFile): void;
-  }
-}
-
 export async function fetchPartnerDefaultLocation(): Promise<string> {
   try {
     const data = await callRentalApi<{ default_location_text?: string }>("GET", "/api/v1/partner/me/");
@@ -91,52 +82,44 @@ export async function fetchPartnerRentalBookings(status?: string): Promise<Partn
   return [];
 }
 
-export async function uploadPartnerRentalPhoto(
+async function uploadRentalPhoto<T>(kind: "ad" | "dispute", uri: string, fileName: string): Promise<T> {
+  const form = new FormData();
+  const send = () =>
+    callRentalApi<T>("POST", "/api/v1/partner/rentals/photos", {
+      body: form,
+      bodySerializer: () => form,
+    });
+  form.append("kind", kind);
+
+  if (Platform.OS === "web") {
+    // This fetch reads the local picker blob, never the API.
+    form.append("file", await fetch(uri).then((response) => response.blob()), fileName);
+    return send();
+  }
+
+  // Expo's fetch cannot encode React Native's `{ uri, name, type }` parts: it throws before
+  // anything is sent. It needs a File, whose bytes it can read.
+  const { file, temporary } = await prepareNativeStayPhoto({ uri });
+  try {
+    form.append("file", file);
+    return await send();
+  } finally {
+    if (temporary) discardTemporaryStayPhoto(temporary);
+  }
+}
+
+export function uploadPartnerRentalPhoto(
   uri: string,
   fileName?: string,
 ): Promise<{ upload_id: string; url: string }> {
-  const file: ReactNativeFile = {
-    uri,
-    name: fileName || "rental_photo.jpg",
-    type: "image/jpeg",
-  };
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("kind", "ad");
-
-  const data = await callRentalApi<{ upload_id: string; url: string }>(
-    "POST",
-    "/api/v1/partner/rentals/photos",
-    {
-      body: formData,
-      bodySerializer: () => formData,
-    },
-  );
-  return data;
+  return uploadRentalPhoto("ad", uri, fileName || "rental_photo.jpg");
 }
 
-export async function uploadPartnerDisputePhoto(
+export function uploadPartnerDisputePhoto(
   uri: string,
   fileName?: string,
 ): Promise<{ upload_id: string }> {
-  const file: ReactNativeFile = {
-    uri,
-    name: fileName || "dispute_photo.jpg",
-    type: "image/jpeg",
-  };
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("kind", "dispute");
-
-  const data = await callRentalApi<{ upload_id: string }>(
-    "POST",
-    "/api/v1/partner/rentals/photos",
-    {
-      body: formData,
-      bodySerializer: () => formData,
-    },
-  );
-  return data;
+  return uploadRentalPhoto("dispute", uri, fileName || "dispute_photo.jpg");
 }
 
 export async function createPartnerRentalAsset(

@@ -175,6 +175,7 @@ def test_bearer_post_does_not_need_csrf_and_cookie_post_still_does() -> None:
     cookie_client.cookies[settings.SESSION_COOKIE_NAME] = cookie_setup.cookies[
         settings.SESSION_COOKIE_NAME
     ].value
-    denied = cookie_client.post("/api/v1/auth/logout/", {}, format="json")
+    # Not sign-out: that one answers a dead or missing session too, so it takes no CSRF token.
+    denied = cookie_client.patch("/api/v1/auth/profile/", {"full_name": "Asha"}, format="json")
     assert denied.status_code == HTTPStatus.FORBIDDEN
     assert denied.json()["error"]["code"] == "csrf_failed"

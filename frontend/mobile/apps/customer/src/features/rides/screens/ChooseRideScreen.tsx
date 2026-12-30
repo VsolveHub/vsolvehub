@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isApiRequestError } from "@vsolve/api-client";
 import { useAuthStore } from "@vsolve/mobile-core";
-import { Button, COLOR_TOKENS, PALETTE, Text, formatMoney } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, PALETTE, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -11,8 +11,10 @@ import { Animated, Pressable, ScrollView, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { MainButton } from "@/features/pickup-drop";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 
+import { placeParts } from "../place-parts";
 import { ART_RATIO, VEHICLE_ART } from "../art";
 import { goBackOr } from "../go-back";
 import { whenLabel } from "../later";
@@ -56,7 +58,7 @@ function km(metres: number): string {
 
 /** "Forum Mall, Koramangala" -> "Forum Mall", for the route line at the top of the sheet. */
 function placeName(label: string | undefined): string {
-  return (label ?? "").split(",")[0]?.trim() ?? "";
+  return placeParts(label ?? "").name;
 }
 
 /**
@@ -186,9 +188,9 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   const vehicleNames = list.map((quote) => VEHICLES[quote.vehicle_type].name);
 
   const footer = !trip ? null : !signedIn ? (
-    <Button variant="secondary" size="xl" labelSize="lg" block className="rounded-2xl" onPress={() => setLoginOpen(true)}>
+    <MainButton onPress={() => setLoginOpen(true)}>
       Log in to continue
-    </Button>
+    </MainButton>
   ) : !quotes.isPending && !quotes.isError ? (
     <View className="gap-1">
       {rental && selected ? (
@@ -222,17 +224,13 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         </Text>
       ) : null}
       {selected && !parcel ? (
-        <Button
-          variant="secondary"
-          size="xl"
-          labelSize="lg"
-          block
-          className="mt-1 rounded-2xl"
+        <MainButton
+          className="mt-1"
           loading={book.isPending}
           onPress={() => book.mutate(selected.id)}
         >
           {`Book ${VEHICLES[selected.vehicle_type].name} · ${formatMoney(selected.fare_paise)}`}
-        </Button>
+        </MainButton>
       ) : null}
     </View>
   ) : null;
@@ -288,6 +286,14 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
                     : `${placeName(trip.pickup.address)} → ${placeName(trip.drop?.address)}`}
                 </LineClamp>
                 <Text className="text-sm text-text-muted">{pickupAt ? whenLabel(new Date(pickupAt)) : "Pickup now"}</Text>
+                {rental && selected?.included_km != null ? (
+                  <View className="mt-1 flex-row items-center gap-1.5 self-start rounded-full bg-action-surface px-2.5 py-1">
+                    <Clock size={13} color={COLOR_TOKENS.action} />
+                    <Text className="text-xs font-bold text-action-strong">
+                      {`Rental · ${selected.included_km} km included`}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
               <Pencil size={18} color={COLOR_TOKENS.textMuted} />
             </Pressable>
@@ -297,9 +303,9 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
 
         {trip === null ? (
           <Message text="Trip details are missing. Go back and choose your pickup and drop.">
-            <Button variant="secondary" onPress={changeRoute}>
+            <MainButton onPress={changeRoute}>
               Back
-            </Button>
+            </MainButton>
           </Message>
         ) : !signedIn ? (
           <View className="items-center gap-2 px-2 py-3">
@@ -475,9 +481,9 @@ function useCountdown(seconds: number): number {
 
 function Action({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
-    <Button variant="secondary" size="lg" block className="rounded-2xl" disabled={disabled} onPress={onPress}>
+    <MainButton disabled={disabled} onPress={onPress}>
       {label}
-    </Button>
+    </MainButton>
   );
 }
 

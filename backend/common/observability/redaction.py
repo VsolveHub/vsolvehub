@@ -65,6 +65,8 @@ SENSITIVE_KEY_FRAGMENTS: tuple[str, ...] = (
     "kyc",
     "document_number",
     "id_number",
+    "licence_number",
+    "date_of_birth",
     # Direct contact details. Not secret, but personal, and a log aggregator is not the place a
     # Customer's phone number should be searchable from.
     "phone",

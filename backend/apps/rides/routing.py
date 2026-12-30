@@ -11,9 +11,11 @@ in the URL.
 """
 
 import hashlib
+import itertools
 import json
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 from typing import cast
@@ -83,6 +85,11 @@ class Route:
     distance_m: int
     duration_s: int
     encoded_polyline: str
+    #: Metres and seconds between one point and the next. Only for a route with stops on the way;
+    #: empty otherwise.
+    legs: tuple[tuple[int, int], ...] = ()
+    #: Usual tolls in paise, when asked for and known. None = not known; never guessed.
+    toll_paise: int | None = None
 
 
 def _provider() -> str:
@@ -95,43 +102,60 @@ def check_routing_provider() -> None:
         raise ImproperlyConfigured("RIDES_ROUTING_PROVIDER must not be 'fake' outside DEBUG.")
 
 
-def get_route(*, pickup: Point, drop: Point, vehicle_type: str) -> Route:
+def get_route(
+    *,
+    pickup: Point,
+    drop: Point,
+    vehicle_type: str,
+    via: Sequence[Point] = (),
+    tolls: bool = False,
+) -> Route:
+    """The road route from pickup to drop through `via`, in that order.
+
+    `tolls` also asks what the tolls usually come to. Google charges more for that, so it is
+    asked only while `RIDES_TOLL_ESTIMATES` is on.
+    """
     if vehicle_type not in TRAVEL_MODES:
         raise ValueError(f"Unknown vehicle type: {vehicle_type}")
 
     provider = _provider()
     if provider == "fake":
-        return _fake_route(pickup, drop, vehicle_type)
+        return _fake_route([pickup, *via, drop], vehicle_type)
     if provider == "google":
-        return _google_route(pickup, drop, TRAVEL_MODES[vehicle_type])
+        return _google_route(
+            [pickup, *via, drop],
+            TRAVEL_MODES[vehicle_type],
+            tolls=tolls and bool(settings.RIDES_TOLL_ESTIMATES),
+        )
     raise RoutingUnavailableError("No routing provider is configured.")
 
 
 # --- Google -----------------------------------------------------------------------------------
 
 
-def _cache_key(pickup: Point, drop: Point, mode: str) -> str:
-    raw = f"{mode}:{pickup[0]:.6f},{pickup[1]:.6f}->{drop[0]:.6f},{drop[1]:.6f}"
-    return f"rides:routing:v1:{hashlib.sha256(raw.encode()).hexdigest()}"
+def _cache_key(points: Sequence[Point], mode: str, *, tolls: bool) -> str:
+    path = "->".join(f"{point[0]:.6f},{point[1]:.6f}" for point in points)
+    raw = f"{mode}:{path}{':tolls' if tolls else ''}"
+    return f"rides:routing:v2:{hashlib.sha256(raw.encode()).hexdigest()}"
 
 
 def _waypoint(point: Point) -> dict[str, object]:
     return {"location": {"latLng": {"latitude": float(point[0]), "longitude": float(point[1])}}}
 
 
-def _google_route(pickup: Point, drop: Point, mode: str) -> Route:
+def _google_route(points: Sequence[Point], mode: str, *, tolls: bool = False) -> Route:
     key = cast(str, settings.GOOGLE_MAPS_SERVER_KEY)
     if not key:
         raise RoutingUnavailableError("GOOGLE_MAPS_SERVER_KEY is not set.")
 
-    cache_key = _cache_key(pickup, drop, mode)
+    cache_key = _cache_key(points, mode, tolls=tolls)
     cached = cache.get(cache_key)
     if isinstance(cached, dict):
         return Route(**cached)
 
     body: dict[str, object] = {
-        "origin": _waypoint(pickup),
-        "destination": _waypoint(drop),
+        "origin": _waypoint(points[0]),
+        "destination": _waypoint(points[-1]),
         "travelMode": mode,
         # Live traffic, so the upfront fare reflects how long the trip will really take.
         "routingPreference": "TRAFFIC_AWARE",
@@ -142,19 +166,28 @@ def _google_route(pickup: Point, drop: Point, mode: str) -> Route:
         "units": "METRIC",
     }
 
-    route = _parse(_post_with_retry(body, key))
+    mask = _FIELD_MASK
+    via = points[1:-1]
+    if via:
+        body["intermediates"] = [_waypoint(point) for point in via]
+        mask += ",routes.legs.distanceMeters,routes.legs.duration"
+    if tolls:
+        body["extraComputations"] = ["TOLLS"]
+        mask += ",routes.travelAdvisory.tollInfo"
+
+    route = _parse(_post_with_retry(body, key, mask), leg_count=len(via) + 1 if via else 0)
     cache.set(cache_key, asdict(route), timeout=CACHE_SECONDS)
     return route
 
 
-def _post_with_retry(body: dict[str, object], key: str) -> object:
+def _post_with_retry(body: dict[str, object], key: str, mask: str = _FIELD_MASK) -> object:
     request = Request(
         GOOGLE_ROUTES_URL,
         data=json.dumps(body).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
             "X-Goog-Api-Key": key,
-            "X-Goog-FieldMask": _FIELD_MASK,
+            "X-Goog-FieldMask": mask,
         },
         method="POST",
     )
@@ -174,7 +207,31 @@ def _post_with_retry(body: dict[str, object], key: str) -> object:
     raise RoutingUnavailableError("Routing provider request failed.")  # pragma: no cover
 
 
-def _parse(payload: object) -> Route:
+def _parse_legs(raw: object, leg_count: int) -> tuple[tuple[int, int], ...]:
+    if not leg_count:
+        return ()
+    legs: list[tuple[int, int]] = []
+    for leg in raw if isinstance(raw, list) else []:
+        seconds = _DURATION.match(str(leg.get("duration", ""))) if isinstance(leg, dict) else None
+        if seconds is None:
+            break
+        legs.append((int(leg.get("distanceMeters") or 0), int(seconds.group(1))))
+    if len(legs) != leg_count:
+        raise RoutingUnavailableError("Routing provider returned an incomplete route.")
+    return tuple(legs)
+
+
+def _parse_tolls(advisory: object) -> int | None:
+    """Rupee tolls in paise. Google leaves the price out for a road whose toll it doesn't know."""
+    info = advisory.get("tollInfo") if isinstance(advisory, dict) else None
+    prices = info.get("estimatedPrice") if isinstance(info, dict) else None
+    for price in prices if isinstance(prices, list) else []:
+        if isinstance(price, dict) and price.get("currencyCode") == "INR":
+            return int(price.get("units") or 0) * 100 + int(price.get("nanos") or 0) // 10_000_000
+    return None
+
+
+def _parse(payload: object, *, leg_count: int = 0) -> Route:
     routes = payload.get("routes") if isinstance(payload, dict) else None
     if not isinstance(routes, list) or not routes or not isinstance(routes[0], dict):
         raise RoutingUnavailableError("Routing provider found no route.")
@@ -189,6 +246,8 @@ def _parse(payload: object) -> Route:
         distance_m=int(first.get("distanceMeters") or 0),
         duration_s=int(duration.group(1)),
         encoded_polyline=encoded,
+        legs=_parse_legs(first.get("legs"), leg_count),
+        toll_paise=_parse_tolls(first.get("travelAdvisory")),
     )
 
 
@@ -204,13 +263,17 @@ def _straight_line_m(a: Point, b: Point) -> float:
     return 2 * 6_371_000 * math.asin(math.sqrt(h))
 
 
-def _fake_route(pickup: Point, drop: Point, vehicle_type: str) -> Route:
-    distance_m = round(_straight_line_m(pickup, drop) * _FAKE_ROAD_FACTOR)
+def _fake_route(points: list[Point], vehicle_type: str) -> Route:
     metres_per_second = _FAKE_SPEED_KMH[vehicle_type] * 1000 / 3600
+    metres = [
+        round(_straight_line_m(a, b) * _FAKE_ROAD_FACTOR) for a, b in itertools.pairwise(points)
+    ]
+    legs = tuple((leg, round(leg / metres_per_second)) for leg in metres)
     return Route(
-        distance_m=distance_m,
-        duration_s=round(distance_m / metres_per_second),
-        encoded_polyline=encode_polyline([pickup, drop]),
+        distance_m=sum(metres),
+        duration_s=round(sum(metres) / metres_per_second),
+        encoded_polyline=encode_polyline(points),
+        legs=legs if len(legs) > 1 else (),
     )
 
 

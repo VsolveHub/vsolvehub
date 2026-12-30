@@ -519,6 +519,188 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "Overdue rental return",
         "{asset_title} was due back on {end_date} and the owner has not confirmed the return.",
     ),
+    #: Self-drive vehicles (partner)
+    "rental_vehicle_approved": (
+        "Listing approved",
+        "{vehicle_title} is approved. Open it to see your listing.",
+    ),
+    "rental_vehicle_changes_needed": (
+        "Changes needed",
+        "{vehicle_title} needs a change before it can go live. {reason}",
+    ),
+    "rental_vehicle_paper_expiring": (
+        "A paper expires soon",
+        "{paper} for {vehicle_title} expires on {expires_on}. Upload the new one in time.",
+    ),
+    "rental_vehicle_paper_expired": (
+        "Listing hidden",
+        "{paper} for {vehicle_title} expired on {expires_on}. Upload the new one to go live again.",
+    ),
+    #: A paid rental whose vehicle has lost a paper (Operations)
+    "rental_vehicle_paper_expired_booked": (
+        "Paper expired on a booked vehicle",
+        "{paper} for {asset_title} expired on {expires_on}, and it is rented from {start_date} to "
+        "{end_date}. Contact the partner.",
+    ),
+    #: Vehicle rentals (customer)
+    "rental_vehicle_booked": (
+        "Booking confirmed",
+        "{asset_title} is booked from {start_date} to {end_date}. Bring your original driving "
+        "licence.",
+    ),
+    "rental_vehicle_out_for_delivery": (
+        "Out for delivery",
+        "{asset_title} is on its way. Keep your original driving licence ready.",
+    ),
+    #: An hour before the start time (two for the customer, two for the partner)
+    "rental_vehicle_pickup_soon": (
+        "Pickup at {start_time}",
+        "Collect {asset_title} from {place}. Bring your original driving licence.",
+    ),
+    "rental_vehicle_delivery_soon": (
+        "Your rental starts at {start_time}",
+        "{asset_title} will be delivered to you. Keep your original driving licence ready.",
+    ),
+    "rental_vehicle_handover_open": (
+        "Handover at {start_time}",
+        "{customer_name} is renting {asset_title}. You can check the licence and record the "
+        "vehicle's condition now.",
+    ),
+    "rental_vehicle_delivery_due": (
+        "Delivery due at {start_time}",
+        "{customer_name} is waiting for {asset_title}. Start the delivery in time.",
+    ),
+    #: Handing a vehicle over (customer, then partner, then Operations)
+    "rental_condition_ready": (
+        "Check the vehicle's condition",
+        "Look at the photos and readings of {asset_title}, then confirm them to get your "
+        "collection code.",
+    ),
+    "rental_condition_confirmed": (
+        "Condition confirmed",
+        "{customer_name} confirmed the condition of {asset_title}. Ask for the four-digit "
+        "collection code.",
+    ),
+    "rental_condition_different": (
+        "Difference reported",
+        "{customer_name} found something different on {asset_title}. Open the booking and update "
+        "the record.",
+    ),
+    "rental_licence_mismatch_cleared": (
+        "Licence problem resolved",
+        "You can check the licence again and hand over {asset_title}.",
+    ),
+    "rental_licence_mismatch": (
+        "Licence does not match",
+        "{partner_name} says the licence does not match the customer renting {asset_title}. The "
+        "handover is on hold until you resolve it.",
+    ),
+    #: Returning a vehicle
+    "rental_vehicle_return_reported": (
+        "Vehicle returned",
+        "{customer_name} says {asset_title} is back. Inspect it now, or the full deposit is "
+        "returned.",
+    ),
+    "rental_vehicle_not_returned": (
+        "Partner has not received the vehicle",
+        "The partner says {asset_title} is not back yet. Call them or contact support.",
+    ),
+    "rental_vehicle_not_returned_ops": (
+        "Return disputed",
+        "{partner_name} says {asset_title} was not returned, though the customer marked it "
+        "returned.",
+    ),
+    "rental_vehicle_charges_sent": (
+        "Review a charge",
+        "{partner_name} asked for ₹{amount_asked} on {asset_title}. Accept or dispute it.",
+    ),
+    "rental_vehicle_charges_disputed": (
+        "Vehicle charge to decide",
+        "A charge of ₹{amount_asked} on {asset_title} is waiting for your decision.",
+    ),
+    "rental_vehicle_refund": (
+        "Deposit refund started",
+        "₹{refund_amount} of your deposit for {asset_title} is on its way. Charges: "
+        "₹{deducted_amount}.",
+    ),
+    "rental_vehicle_settled_owner": (
+        "Rental settled",
+        "The charges on {asset_title} are settled at ₹{approved_amount}.",
+    ),
+    "rental_vehicle_balance_due": (
+        "Balance to pay",
+        "Charges on {asset_title} are above your deposit. Pay ₹{amount_asked}.",
+    ),
+    "rental_vehicle_balance_paid": (
+        "Balance paid",
+        "The customer paid ₹{amount_asked} for {asset_title}.",
+    ),
+    "rental_vehicle_fine_sent": (
+        "Charge after your rental",
+        "A fine or toll of ₹{amount_asked} was added for {asset_title}. Pay or dispute it.",
+    ),
+    "rental_vehicle_fine_disputed": (
+        "Fine disputed",
+        "A fine or toll of ₹{amount_asked} on {asset_title} needs a decision.",
+    ),
+    "rental_vehicle_fine_decided": (
+        "Dispute decided",
+        "Approved amount for {asset_title}: ₹{approved_amount}.",
+    ),
+    "rental_vehicle_fine_decided_owner": (
+        "Dispute decided",
+        "Approved amount for {asset_title}: ₹{approved_amount}.",
+    ),
+    "rental_vehicle_fine_paid": (
+        "Fine paid",
+        "The customer paid ₹{amount_asked} for {asset_title}.",
+    ),
+    "rental_vehicle_extension_requested": (
+        "Extension request",
+        "{customer_name} wants to keep {asset_title} longer. Answer within 2 hours.",
+    ),
+    "rental_vehicle_extension_approved": (
+        "Extension approved",
+        "Pay ₹{amount_asked} to keep {asset_title} longer.",
+    ),
+    "rental_vehicle_extension_declined": (
+        "Extension declined",
+        "The partner declined more time for {asset_title}.",
+    ),
+    "rental_vehicle_extension_expired": (
+        "Extension closed",
+        "The time to answer or pay passed. Your return time for {asset_title} is unchanged.",
+    ),
+    "rental_vehicle_extension_paid": (
+        "Extension paid",
+        "₹{amount_asked} was paid. The return time of {asset_title} has changed.",
+    ),
+    "rental_vehicle_overdue": (
+        "Vehicle overdue",
+        "{asset_title} is reported as not returned. Return it or call the partner now.",
+    ),
+    "rental_vehicle_incident_reported": (
+        "Help needed: {incident_kind}",
+        "{customer_name} reported a problem with {asset_title}. Open the booking.",
+    ),
+    "rental_vehicle_incident_ops": (
+        "Road case: {incident_kind}",
+        "A case was opened for {asset_title}. Open Road help.",
+    ),
+    "rental_vehicle_help_coming": (
+        "Help is being arranged",
+        "{partner_name} is arranging help for {asset_title}.",
+    ),
+    "rental_vehicle_incident_resolved": (
+        "Case resolved",
+        "The {incident_kind} report for {asset_title} is closed.",
+    ),
+    #: Driving licence (customer). No longer sent: kept so that a notice already stored still opens.
+    "rental_licence_approved": (
+        "Licence approved",
+        "You can use this licence for future rentals.",
+    ),
+    "rental_licence_rejected": ("Upload your licence again", "{reason}"),
     #: Booking lifecycle (customer)
     "rental_payment_expired": (
         "Booking not completed",
@@ -733,6 +915,121 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     "rides_sos_raised": (
         "SOS on a ride",
         "A rider or captain pressed SOS on a live ride. Open the SOS queue now.",
+    ),
+    # ---- Shared outstation trips (`apps.shared_trips.notify`) --------------------------------
+    "shared_request_received": (
+        "{customer_name} wants {seat_text}",
+        "{from_town} to {to_town}, {trip_time}. Reply before the request expires.",
+    ),
+    "shared_request_missed": (
+        "Request missed",
+        "You didn't reply to {customer_name} in time. {from_town} to {to_town}, {trip_time}.",
+    ),
+    "shared_request_expired": (
+        "No reply from the driver",
+        "Your request for {from_town} to {to_town} expired. You weren't charged.",
+    ),
+    "shared_request_approved": (
+        "Your request was approved",
+        "{from_town} to {to_town}, {trip_time}. Pay now to keep your seats.",
+    ),
+    "shared_request_declined": (
+        "Request declined",
+        "{partner_name} couldn't take your request for {from_town} to {to_town}. "
+        "You weren't charged.",
+    ),
+    "shared_seats_released": (
+        "Seats released",
+        "The time to pay for {from_town} to {to_town} is over. You weren't charged.",
+    ),
+    "shared_hold_expired": (
+        "Payment timed out",
+        "{customer_name} didn't pay in time. {seat_text} from {from_town} to {to_town} can be "
+        "booked again.",
+    ),
+    "shared_booked": (
+        "Your seats are booked",
+        "{from_town} to {to_town}, {trip_time}, with {partner_name}. Your boarding PIN is in the "
+        "app.",
+    ),
+    "shared_new_booking": (
+        "New booking: {seat_text}",
+        "{customer_name}, {from_town} to {to_town}, {trip_time}.",
+    ),
+    "shared_seats_sold": (
+        "Those seats were just sold",
+        "Your payment for {from_town} to {to_town} came too late. A full refund has been started.",
+    ),
+    "shared_passenger_cancelled": (
+        "{customer_name} cancelled",
+        "{freed_text} free again from {from_town} to {to_town}, {trip_time}.",
+    ),
+    "shared_driver_cancelled": (
+        "Your driver cancelled",
+        "{from_town} to {to_town}, {trip_time}. If you paid, a full refund has been started.",
+    ),
+    "shared_cancelled_by_operations": (
+        "Your shared trip was cancelled",
+        "VSolve support cancelled {from_town} to {to_town}, {trip_time}. If you paid, a full "
+        "refund has been started.",
+    ),
+    "shared_ride_changed": (
+        "Your pickup changed",
+        "New pickup: {new_time}, {place}. Accept it, or cancel for a full refund.",
+    ),
+    "shared_driver_heading": (
+        "{partner_name} has set off",
+        "Follow the car in the app and be at your pickup 5 minutes early.",
+    ),
+    "shared_driver_arrived": (
+        "{partner_name} has arrived",
+        "Your driver is at {place}. Show your boarding PIN.",
+    ),
+    "shared_no_show": (
+        "You missed your pickup",
+        "{partner_name} waited, then left without you. If this is wrong, dispute the charge in "
+        "the app within 24 hours.",
+    ),
+    "shared_trip_completed": (
+        "You've arrived",
+        "Thank you for sharing the trip to {to_town}. Rate {partner_name} in the app.",
+    ),
+    "shared_new_message": (
+        "New message",
+        "About your trip from {from_town} to {to_town}. Open the app to read it.",
+    ),
+    "shared_alert_matched": (
+        "New ride: {from_town} to {to_town}",
+        "Leaves {trip_time}. Book before the seats go.",
+    ),
+    "shared_report_reviewed": (
+        "We reviewed your report",
+        "Report {reference} is closed. Thank you for telling us.",
+    ),
+    "shared_dispute_refunded": (
+        "You'll get a refund",
+        "We agreed with your dispute {reference}. A full refund has been started.",
+    ),
+    "shared_dispute_kept": (
+        "Your dispute was reviewed",
+        "We checked {reference} and the charge stays. Contact support if you have more to tell us.",
+    ),
+    "shared_dispute_driver_unpaid": (
+        "A passenger was refunded",
+        "Booking {reference} was refunded after a dispute, so it isn't in your earnings.",
+    ),
+    "shared_dispute_driver_paid": (
+        "A dispute was decided",
+        "The charge for booking {reference} stays. Your money is released.",
+    ),
+    "shared_warning": (
+        "A message from VSolve",
+        "Someone reported a problem on your {from_town} to {to_town} trip. Please follow the "
+        "shared trip rules, or you may lose access.",
+    ),
+    "shared_sos_raised": (
+        "SOS on a shared trip",
+        "A {raised_by} pressed SOS on a shared trip. Open the SOS queue now.",
     ),
     # ---- VSolve Pick up & Drop (docs/parcel/README.md §4.3) --------------------------------
     "parcel_offer_new": (

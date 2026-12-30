@@ -50,7 +50,8 @@ def rental_money_summary(period: Period) -> dict[str, Any]:
         owners_total=Coalesce(models.Sum("owner_share"), 0),
     )
     percent = current_platform_fee_percent()
-    assets = RentalAsset.objects.all()
+    # The Listings tab's own rows; vehicles have a tab of their own.
+    assets = RentalAsset.objects.filter(vehicle__isnull=True)
     moderation = RentalAsset.ModerationStatus
     listing_counts = counts(
         [

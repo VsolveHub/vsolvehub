@@ -2,13 +2,15 @@
 // (docs/rides-v3/DECISIONS.md V1, V5, V6). It only gathers where and when: the next screens price
 // and book with the server, exactly as before.
 import type { Schemas } from "@vsolve/api-client";
-import { COLOR_TOKENS, PALETTE, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, PALETTE, Text, cn } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, Clock, LocateFixed, MapPin, Mic, Search } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+
+import { Segments, pickup as pickup_ } from "@/features/pickup-drop";
 
 import { PARCEL_ART, PLAN_AHEAD_ART, VEHICLE_ART, ART_RATIO } from "../art";
 import { FitLabel } from "../fit-label";
@@ -115,11 +117,23 @@ export function QuickBook({
         </Pressable>
       ) : null}
 
+      <View className={cn(pickup_.card, "gap-2 p-3")}>
+      {parcel ? (
+        <Segments
+          label="Sending or receiving"
+          chosen={mode}
+          onChoose={onMode}
+          options={[
+            { value: "SEND", label: "I'm sending" },
+            { value: "RECEIVE", label: "I'm receiving" },
+          ]}
+        />
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Pickup, ${pickupText}. Change pickup`}
         onPress={() => search("pickup")}
-        className="min-h-touch flex-row items-center gap-2 active:opacity-80"
+        className="min-h-touch flex-row items-center gap-2 px-1 active:opacity-80"
       >
         <MapPin size={20} color={COLOR_TOKENS.action} fill={COLOR_TOKENS.action} />
         {/* One line, as the preview's pickup: the search page shows the rest (V25). */}
@@ -127,28 +141,7 @@ export function QuickBook({
         <ChevronDown size={18} color={COLOR_TOKENS.text} />
       </Pressable>
 
-      {parcel ? (
-        <View accessibilityRole="radiogroup" className="flex-row rounded-2xl bg-surface-sunken p-1">
-          {(["SEND", "RECEIVE"] as const).map((value) => {
-            const chosen = mode === value;
-            return (
-              <Pressable
-                key={value}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: chosen }}
-                onPress={() => onMode(value)}
-                className={`min-h-touch flex-1 items-center justify-center rounded-xl ${chosen ? "bg-surface shadow-sm" : ""}`}
-              >
-                <Text className={`text-sm font-bold ${chosen ? "text-text" : "text-text-secondary"}`}>
-                  {value === "SEND" ? "I'm sending" : "I'm receiving"}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-
-      <View className="flex-row items-center gap-1 rounded-3xl border border-line bg-surface py-2 pl-4 pr-2 shadow-md">
+      <View className={cn("flex-row items-center gap-1 bg-surface-sunken py-1 pl-3 pr-1", pickup_.tile)}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={parcel ? "Where should it go?" : "Where to?"}
@@ -171,12 +164,13 @@ export function QuickBook({
             accessibilityRole="button"
             accessibilityLabel={time ? "Change pickup time" : "Book for later"}
             onPress={() => setWhenOpen(true)}
-            className="min-h-touch flex-row items-center gap-1.5 rounded-2xl bg-surface-sunken px-3 active:opacity-80"
+            className="min-h-touch flex-row items-center gap-1.5 rounded-xl bg-surface px-3 shadow-sm active:opacity-80"
           >
             <CalendarDays size={16} color={COLOR_TOKENS.text} />
             <Text className="text-sm font-bold text-text">{time ? "Edit" : "Later"}</Text>
           </Pressable>
         ) : null}
+      </View>
       </View>
 
       {time ? (
@@ -193,7 +187,11 @@ export function QuickBook({
       ) : null}
 
       {recents.length > 0 ? (
-        <View>
+        <View className="gap-2">
+        <Text accessibilityRole="header" className="text-xl font-extrabold text-text">
+          Recent places
+        </Text>
+        <View className={cn(pickup_.card, "px-3.5")}>
           {recents.map((place, index) => {
             const { title, subtitle } = splitLabel(place.label);
             return (
@@ -216,6 +214,7 @@ export function QuickBook({
             );
           })}
         </View>
+        </View>
       ) : null}
 
       {tiles.length > 0 ? (
@@ -228,18 +227,11 @@ export function QuickBook({
                 accessibilityRole="button"
                 accessibilityLabel={tile.limit ? `${VEHICLES[tile.type].name}, ${tile.limit}` : VEHICLES[tile.type].name}
                 onPress={() => search("drop", { vehicle: tile.type })}
-                className="flex-1 overflow-hidden rounded-2xl border border-signal-100 active:opacity-80"
+                className={cn("flex-1 items-center border border-line bg-surface pb-2.5 pt-1.5 shadow-sm active:opacity-80", pickup_.tile)}
               >
-                <LinearGradient
-                  colors={[PALETTE.signal[50], PALETTE.warm[100]]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={{ alignItems: "center", paddingTop: 6, paddingBottom: 10 }}
-                >
-                  <Image source={VEHICLE_ART[tile.type]} contentFit="contain" style={{ width: "80%", aspectRatio: ART_RATIO }} />
-                  <Text className="text-base font-bold text-text">{VEHICLES[tile.type].name}</Text>
-                  {tile.limit ? <Text className="text-xs font-bold text-text-muted">{tile.limit}</Text> : null}
-                </LinearGradient>
+                <Image source={VEHICLE_ART[tile.type]} contentFit="contain" style={{ width: "80%", aspectRatio: ART_RATIO }} />
+                <Text className="text-base font-bold text-text">{VEHICLES[tile.type].name}</Text>
+                {tile.limit ? <Text className="text-xs font-bold text-text-muted">{tile.limit}</Text> : null}
               </Pressable>
             ))}
           </View>

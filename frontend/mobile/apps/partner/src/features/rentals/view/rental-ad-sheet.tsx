@@ -20,6 +20,8 @@ import { ActivityIndicator, Alert, Image, Pressable, ScrollView, View } from "re
 
 import { isApiRequestError } from "@vsolve/api-client";
 import { getCurrentPosition, PlaceSearch, useReverseGeocode } from "@vsolve/mobile-core";
+import { GALLERY_AS_JPEG } from "@/lib/gallery-photo";
+
 import type { AssetSchema, PartnerRentalAsset } from "../model";
 import {
   createPartnerRentalAsset,
@@ -296,6 +298,7 @@ export function RentalAdSheet({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
       quality: 0.8,
+      ...GALLERY_AS_JPEG,
     });
     if (result.canceled) return;
 

@@ -385,6 +385,16 @@ export function CaptainHome() {
           <View className="gap-3 border-b border-line bg-surface px-4 py-3.5">
             {gpsNote}
             {endedKey ? <Note tone="warning">{t(endedKey)}</Note> : null}
+            {data.permit && data.permit.status !== "APPROVED" ? (
+              <Note
+                tone="warning"
+                title={t(data.permit.status === "CHECKING" ? "rides.permit.checking" : "rides.permit.title")}
+                action={t("rides.permit.action")}
+                onAction={() => router.push("/me/documents")}
+              >
+                {t("rides.permit.body")}
+              </Note>
+            ) : null}
             {blocked.length > 0 ? (
               <Note
                 tone="warning"
@@ -472,7 +482,9 @@ export function CaptainHome() {
                   <Image
                     source={VEHICLE_ART[vehicle.vehicle_type as VehicleType]}
                     resizeMode="contain"
-                    className="h-11 w-11"
+                    // A fixed size, not a class: on the web a bundled picture otherwise keeps its own
+                    // size and fills the row.
+                    style={{ width: 44, height: 44 / ART_RATIO }}
                     accessibilityIgnoresInvertColors
                   />
                 ) : (

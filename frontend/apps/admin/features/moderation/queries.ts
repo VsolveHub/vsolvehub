@@ -3,7 +3,7 @@ import { fetchAllPages, type Page } from "@vsolve/query";
 
 import { getApiClient } from "@/lib/api/browser";
 
-export type OpsRentalAsset = Schemas["RentalAsset"];
+export type OpsRentalAsset = Schemas["OpsRentalAsset"];
 export type OpsStayProperty = Schemas["OpsProperty"];
 export type ModerationAction = "APPROVE" | "REJECT" | "REMOVE" | "REINSTATE";
 
@@ -112,6 +112,44 @@ export function withdrawOpsRentalPlatformFee(versionId: string) {
   );
 }
 
+export function fetchOpsSelfDriveRules() {
+  return request(() => getApiClient().GET("/api/v1/ops/rentals/vehicles/rules"));
+}
+
+/** Add a version of the self-drive rules. No `effective_from` means it starts now. */
+export function scheduleOpsSelfDriveRules(body: Schemas["SelfDriveRulesScheduleRequest"]) {
+  return request(() => getApiClient().POST("/api/v1/ops/rentals/vehicles/rules", { body }));
+}
+
+/** Withdraw a version of the self-drive rules that has not started yet. */
+export function withdrawOpsSelfDriveRules(versionId: string) {
+  return request(() =>
+    getApiClient().DELETE("/api/v1/ops/rentals/vehicles/rules/{version_id}", {
+      params: { path: { version_id: versionId } },
+    }),
+  );
+}
+
+/** Vehicles waiting for a check, with links to their papers that work for 10 minutes. */
+export function fetchOpsVehiclesPage(cursor?: string) {
+  return request(() =>
+    getApiClient().GET("/api/v1/ops/rentals/vehicles", { params: { query: { cursor } } }),
+  );
+}
+
+/** Approve, reject or ask for a paper. Refused when the partner changed the vehicle since. */
+export async function decideOpsVehicle(
+  vehicleId: string,
+  body: Schemas["VehicleDecisionRequest"],
+): Promise<void> {
+  await request(() =>
+    getApiClient().POST("/api/v1/ops/rentals/vehicles/{vehicle_id}/decision", {
+      params: { path: { vehicle_id: vehicleId } },
+      body,
+    }),
+  );
+}
+
 export async function moderateOpsStay(
   propertyId: string,
   action: ModerationAction,
@@ -203,6 +241,9 @@ export type OpsRentalBooking = {
   cancellation_reason?: string;
   transport?: { status?: string; quote_paise?: number };
   asset?: { title?: string };
+  /** Both are set only for a self-drive vehicle. */
+  vehicle?: Schemas["OpsRentalBooking"]["vehicle"];
+  vehicle_details?: Schemas["OpsRentalBooking"]["vehicle_details"];
 };
 
 /**
@@ -220,6 +261,100 @@ export function fetchOpsRentalBookingsPage(
     ...(cursor ? { cursor } : {}),
   });
   return request(() => opsGet<Page<OpsRentalBooking>>(`/api/v1/ops/rentals/bookings?${query.toString()}`));
+}
+
+/** The licence a partner reported. The server records each call with who made it. */
+export function openReportedLicence(bookingId: string) {
+  return request(() =>
+    getApiClient().GET("/api/v1/ops/rentals/vehicles/bookings/{booking_id}/licence", {
+      params: { path: { booking_id: bookingId } },
+    }),
+  );
+}
+
+/** The licence mismatch the partner reported is settled, so the handover can go on. */
+export function clearLicenceMismatch(bookingId: string) {
+  return request(() =>
+    getApiClient().POST("/api/v1/ops/rentals/vehicles/bookings/{booking_id}/licence-mismatch/clear", {
+      params: { path: { booking_id: bookingId } },
+    }),
+  );
+}
+
+/** Disputed and unanswered charges on returned vehicles, oldest first. */
+export function fetchOpsVehicleCharges() {
+  return request(() => getApiClient().GET("/api/v1/ops/rentals/vehicles/charges"));
+}
+
+export function decideOpsVehicleCharge(chargeId: string, approvedPaise: number, note: string) {
+  return request(() =>
+    getApiClient().POST("/api/v1/ops/rentals/vehicles/charges/{charge_id}/decision", {
+      params: { path: { charge_id: chargeId } },
+      body: { approved_paise: approvedPaise, note },
+    }),
+  );
+}
+
+/** Disputed fines and tolls, oldest first. */
+export function fetchOpsVehicleFines() {
+  return request(() => getApiClient().GET("/api/v1/ops/rentals/vehicles/fines"));
+}
+
+export function decideOpsVehicleFine(fineId: string, approvedPaise: number, note: string) {
+  return request(() =>
+    getApiClient().POST("/api/v1/ops/rentals/vehicles/fines/{fine_id}/decision", {
+      params: { path: { fine_id: fineId } },
+      body: { approved_paise: approvedPaise, note },
+    }),
+  );
+}
+
+export function fetchOpsReviews() {
+  return request(() => getApiClient().GET("/api/v1/ops/rentals/vehicles/reviews"));
+}
+
+export function setOpsReviewHidden(reviewId: string, hidden: boolean, reason: string) {
+  return request(() =>
+    getApiClient().POST("/api/v1/ops/rentals/vehicles/reviews/{review_id}/visibility", {
+      params: { path: { review_id: reviewId } },
+      body: { hidden, reason },
+    }),
+  );
+}
+
+/** Breakdowns, accidents and vehicles not returned, the most urgent first. */
+export function fetchOpsRoadCases() {
+  return request(() => getApiClient().GET("/api/v1/ops/rentals/vehicles/cases"));
+}
+
+export function takeOpsRoadCase(caseId: string) {
+  return request(() =>
+    getApiClient().POST("/api/v1/ops/rentals/vehicles/cases/{incident_id}/take", {
+      params: { path: { incident_id: caseId } },
+    }),
+  );
+}
+
+export function addOpsRoadNote(caseId: string, text: string) {
+  return request(() =>
+    getApiClient().POST("/api/v1/ops/rentals/vehicles/cases/{incident_id}/notes", {
+      params: { path: { incident_id: caseId } },
+      body: { text },
+    }),
+  );
+}
+
+export function resolveOpsRoadCase(
+  caseId: string,
+  resolution: Schemas["VehicleCaseResolutionEnum"],
+  note: string,
+) {
+  return request(() =>
+    getApiClient().POST("/api/v1/ops/rentals/vehicles/cases/{incident_id}/resolve", {
+      params: { path: { incident_id: caseId } },
+      body: { resolution, note },
+    }),
+  );
 }
 
 // The cancel endpoint currently takes no body, so the reason is not stored server-side (4ad77c4b

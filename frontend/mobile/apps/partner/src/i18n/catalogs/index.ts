@@ -1,5 +1,7 @@
 import { catalogsByLocale as plans } from "./stays-plans";
 import { catalogsByLocale as bookings } from "./stays-bookings";
+import { partnerVehicleBookingCopy } from "@vsolve/query/partner-vehicle-booking-copy";
+import { vehicleListingCopy } from "@vsolve/query/vehicle-listing-copy";
 import type { Catalog, Locale } from "@vsolve/mobile-ui";
 
 import { catalogsByLocale as common } from "./common";
@@ -27,6 +29,8 @@ import { catalogsByLocale as screens } from "./screens";
 import { catalogsByLocale as jobAlerts } from "./job-alerts";
 import { catalogsByLocale as appUpdate } from "./app-update";
 import { catalogsByLocale as rides } from "./rides";
+import { catalogsByLocale as sharedRides } from "./shared-rides";
+import { catalogsByLocale as vehicles } from "./vehicles";
 
 /**
  * One domain file per feature area, each holding en/te/hi side by side so a
@@ -54,11 +58,15 @@ const MODULES: readonly Record<Locale, Catalog>[] = [
   staysRooms,
   staysSetup,
   rentals,
+  vehicleListingCopy,
+  partnerVehicleBookingCopy,
   workPicker,
   screens,
   jobAlerts,
   appUpdate,
   rides,
+  sharedRides,
+  vehicles,
 ];
 
 function merge(locale: Locale): Catalog {

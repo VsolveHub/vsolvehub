@@ -58,3 +58,23 @@ def role_client(user, code):
     role, _ = Role.objects.get_or_create(code=code, defaults={"name": code.title()})
     UserRole.objects.get_or_create(user=user, role=role, revoked_at=None)
     return force_role_client(user=user, role_code=code)
+
+
+_PICKUP = {
+    "pickup_address_line": "Shop 4, Main Road",
+    "pickup_area": "Kukatpally",
+    "pickup_city": "Hyderabad",
+    "pickup_pincode": "500072",
+}
+
+
+def with_listing_basics(asset):
+    """What publishing asks for beyond the price: a photo, and where the item is picked up."""
+    if not asset.media.exists():
+        asset.media.create(url="https://images.example.test/item.jpg", display_order=0)
+    missing = [field for field in _PICKUP if not getattr(asset, field)]
+    for field in missing:
+        setattr(asset, field, _PICKUP[field])
+    if missing:
+        asset.save(update_fields=[*missing, "updated_at"])
+    return asset

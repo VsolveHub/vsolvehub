@@ -186,18 +186,17 @@ describe("the Rental tab", () => {
     };
   });
 
-  it("is not there where no rental runs", async () => {
+  it("shows the Ride search where no rental runs", async () => {
     mockAvailability = { vehicle_types: ["CAB"], rental: [], outstation: [], book_ahead: BOOK_AHEAD };
 
-    const view = await render(<WhereToScreen />);
+    const view = await render(<WhereToScreen initialTab="RENTAL" />);
 
-    expect(view.queryByText("Rental")).toBeNull();
+    expect(view.getByText("Plan your ride")).toBeTruthy();
+    expect(view.queryByLabelText("4 hours, 40 km")).toBeNull();
   });
 
   it("asks for a package instead of a destination, starting on 4 h", async () => {
-    const view = await render(<WhereToScreen />);
-
-    await fireEvent.press(view.getByText("Rental"));
+    const view = await render(<WhereToScreen initialTab="RENTAL" />);
 
     expect(view.queryByLabelText("Where to?")).toBeNull();
     expect(view.getByLabelText("2 hours, 20 km")).toBeTruthy();
@@ -205,8 +204,7 @@ describe("the Rental tab", () => {
   });
 
   it("goes on with the pickup and the chosen package only", async () => {
-    const view = await render(<WhereToScreen />);
-    await fireEvent.press(view.getByText("Rental"));
+    const view = await render(<WhereToScreen initialTab="RENTAL" />);
     await fireEvent.press(view.getByLabelText("8 hours, 80 km"));
 
     await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
@@ -224,17 +222,17 @@ describe("the Outstation tab", () => {
     mockAvailability = { vehicle_types: ["CAB"], rental: [], outstation: ["CAB"], book_ahead: BOOK_AHEAD };
   });
 
-  it("is not there where no outstation trip runs", async () => {
+  it("shows the Ride search where no outstation trip runs", async () => {
     mockAvailability = { vehicle_types: ["CAB"], rental: [], outstation: [], book_ahead: BOOK_AHEAD };
 
-    const view = await render(<WhereToScreen />);
+    const view = await render(<WhereToScreen initialTab="OUTSTATION" />);
 
-    expect(view.queryByText("Outstation")).toBeNull();
+    expect(view.getByText("Plan your ride")).toBeTruthy();
+    expect(view.queryByText("Round trip")).toBeNull();
   });
 
   it("asks for a return time on a round trip, and passes the trip on", async () => {
-    const view = await render(<WhereToScreen />);
-    await fireEvent.press(view.getByText("Outstation"));
+    const view = await render(<WhereToScreen initialTab="OUTSTATION" />);
     await fireEvent.changeText(view.getByLabelText("Where to?"), "Warangal");
     await waitFor(() => expect(view.getByLabelText("Kapil Towers, Financial District")).toBeTruthy());
     await fireEvent.press(view.getByLabelText("Kapil Towers, Financial District"));
@@ -419,6 +417,22 @@ describe("search like a ride app", () => {
 });
 
 describe("the preview's search page", () => {
+  it("has no Ride · Rental · Outstation switch: the home's tabs are those (V29)", async () => {
+    mockAvailability = {
+      vehicle_types: ["CAB"],
+      rental: [{ vehicle_type: "CAB", packages: [pack(4)] }],
+      outstation: ["CAB"],
+      book_ahead: BOOK_AHEAD,
+    };
+
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+
+    expect(view.queryByText("Ride")).toBeNull();
+    expect(view.queryByText("Rental")).toBeNull();
+    expect(view.queryByText("Outstation")).toBeNull();
+  });
+
   it("keeps Continue on screen but off until both places are set", async () => {
     const view = await render(<WhereToScreen />);
     await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());

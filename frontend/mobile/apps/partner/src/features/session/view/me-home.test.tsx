@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { Text } from "@vsolve/mobile-ui";
 import { Linking, Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { MeHome } from "./me-home";
@@ -63,6 +64,21 @@ it("opens account deletion from Me", async () => {
   await render(<MeHome />);
   await fireEvent.press(screen.getByText("Delete account"));
   expect(mockPush).toHaveBeenCalledWith("/me/delete-account");
+});
+
+it("shows a car owner their card and rows, and none of the home-services work", async () => {
+  mockGrants.mockReturnValue({ grants: [], isPending: false });
+  await render(<MeHome owner={{ card: <Text>Car card</Text>, rows: <Text>Owner rows</Text> }} />);
+  for (const text of ["Car card", "Owner rows", "Personal Profile", "App Language", "Partner Helpline", "Delete account", "Sign Out"]) expect(screen.getByText(text)).toBeTruthy();
+  for (const text of ["Lakeview PG", "Money & Earnings", "My work", "Application & KYC Documents"]) expect(screen.queryByText(text)).toBeNull();
+  expect(mockPresence).not.toHaveBeenCalled();
+  expect(mockEmbedded).toHaveBeenLastCalledWith({ embedded: true, sharing: true });
+});
+
+it("keeps the job alert wording for a car owner who also does other work", async () => {
+  mockGrants.mockReturnValue({ grants: [{ workspaceKey: "home_services", actions: [] }], isPending: false });
+  await render(<MeHome owner={{ card: <Text>Car card</Text>, rows: null }} />);
+  expect(mockEmbedded).toHaveBeenLastCalledWith({ embedded: true });
 });
 
 describe("a captain", () => {

@@ -199,7 +199,8 @@ def retake_released_funding(*, attempt: PaymentAttempt) -> bool:
     wallet_held, coins_held = funding_held(attempt)
     if wallet_held and coins_held:
         return True
-    customer = attempt.checkout.customer if attempt.checkout_id else None
+    checkout = attempt.checkout
+    customer = checkout.customer if checkout is not None else None
     if customer is None:
         return False
     try:

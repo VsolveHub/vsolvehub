@@ -1,8 +1,10 @@
 import { Stack, useGlobalSearchParams } from "expo-router";
 import { useState } from "react";
 
+import { BelowHeader } from "@/features/rides/below-header";
 import { ParcelDraftProvider } from "@/features/rides/parcel/draft";
 import type { ParcelMode } from "@/features/rides/parcel/model";
+import { StackHeader } from "@/features/rides/stack-header";
 
 /**
  * Pick up & Drop: Where should it go → Choose vehicle → Review → details. The provider keeps what
@@ -15,7 +17,16 @@ export default function ParcelLayout() {
   const [initialMode] = useState<ParcelMode>(() => (mode === "RECEIVE" ? "RECEIVE" : "SEND"));
   return (
     <ParcelDraftProvider initialMode={initialMode}>
-      <Stack screenOptions={{ headerShown: true, headerTitle: "Pick up & Drop", headerBackTitle: "Back" }}>
+      <Stack
+        // Each page starts under its header, also where iOS 26's glass header would cover it.
+        screenLayout={({ children }) => <BelowHeader>{children}</BelowHeader>}
+        screenOptions={{
+          headerShown: true,
+          headerTitle: "Pick up & Drop",
+          headerBackTitle: "Back",
+          header: (props) => <StackHeader {...props} />,
+        }}
+      >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="choose" options={{ headerTitle: "Choose vehicle" }} />
         <Stack.Screen name="review" options={{ headerTitle: "Review parcel" }} />

@@ -38,7 +38,6 @@ import {
   collectReason,
   isPinComplete,
   needsDeliveryPin,
-  parcelProgress,
   parcelStep,
   type ParcelStep,
 } from "../model/parcel-trip";
@@ -58,7 +57,7 @@ import {
   useCurrentRide,
   type CaptainRide,
 } from "../queries";
-import { Disk, Note, Places, StepBar, type Tone } from "./captain-kit";
+import { Disk, Note, Places, type Tone } from "./captain-kit";
 import { LineClamp } from "./line-clamp";
 import {
   CancelLink,
@@ -78,17 +77,6 @@ const ITEM_NOT_ALLOWED = "ITEM_NOT_ALLOWED";
 
 type Parcel = NonNullable<CaptainRide["parcel"]>;
 type End = NonNullable<Parcel["pickup"]>;
-
-/** The step bar's words: the model names them in English, the screen says them in the captain's language. */
-const STEP_WORD: Record<string, string> = {
-  Pickup: "rides.parcel.step.pickup",
-  Code: "rides.parcel.step.code",
-  Drop: "rides.parcel.step.drop",
-  "Hand over": "rides.parcel.step.handOver",
-  Return: "rides.parcel.step.return",
-  Payment: "rides.parcel.step.payment",
-  Done: "rides.parcel.step.done",
-};
 
 /** What the money is for, from the model's sentence (`collectReason`). */
 const REASON_WORD: Record<string, string> = {
@@ -211,7 +199,7 @@ function Contacts({ ride, parcel, atDrop }: { ride: CaptainRide; parcel: Parcel;
 }
 
 /** The finished job: delivered, returned or ended, with what was left unpaid said out loud. */
-function Finished({ ride, steps, onHome }: { ride: CaptainRide; steps: readonly string[]; onHome: () => void }) {
+function Finished({ ride, onHome }: { ride: CaptainRide; onHome: () => void }) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const returned = ride.state === "RETURNED";
@@ -225,7 +213,6 @@ function Finished({ ride, steps, onHome }: { ride: CaptainRide; steps: readonly 
   return (
     <View className="flex-1 bg-surface" style={{ paddingTop: insets.top }}>
       <TripHeader title={t("rides.home.yourParcel")} />
-      <StepBar steps={steps} current={steps.length - 1} />
       <View className="flex-1 items-center justify-center gap-3 bg-canvas px-6">
         <Disk icon={returned ? Undo2 : PackageCheck} tone={tone} size="xl" />
         <Text accessibilityRole="header" className="text-center text-2xl font-extrabold text-text">
@@ -338,9 +325,7 @@ export function ParcelTripScreen() {
     );
   }
 
-  const { labels, at } = parcelProgress(ride, step);
-  const steps = labels.map((label) => (STEP_WORD[label] ? t(STEP_WORD[label]) : label));
-  if (step === "done") return <Finished ride={ride} steps={steps} onHome={home} />;
+  if (step === "done") return <Finished ride={ride} onHome={home} />;
 
   const sender = parcel.pickup ? firstName(parcel.pickup.name) : t("rides.parcel.sender");
   const receiver = parcel.drop ? firstName(parcel.drop.name) : t("rides.parcel.receiver");
@@ -614,7 +599,6 @@ export function ParcelTripScreen() {
     // "padding" lifts the whole page above the keyboard, as on the Rides trip screen.
     <KeyboardAvoidingView behavior="padding" className="flex-1 bg-surface" style={{ paddingTop: insets.top }}>
       <TripHeader title={t("rides.home.yourParcel")} tag={tripTag(ride)} tone="warning" />
-      <StepBar steps={steps} current={at} />
 
       <View className="flex-1" style={keyboardOpen ? { minHeight: 48 } : { minHeight: 140 }}>
         <LiveMap

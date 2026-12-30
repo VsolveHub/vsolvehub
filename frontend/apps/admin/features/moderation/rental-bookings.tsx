@@ -15,6 +15,7 @@ import {
   Sheet,
   Textarea,
   formatDate,
+  formatDateTime,
   formatMoney,
 } from "@vsolve/ui";
 import { Phone, Truck, Warehouse } from "lucide-react";
@@ -29,14 +30,22 @@ import {
   TRANSPORT_STATUS_LABEL,
   addressLine,
   canCancelRental,
+  vehicleEnding,
 } from "./model/bookings";
-import { cancelOpsRentalBooking, fetchOpsRentalBookingsPage, type OpsRentalBooking } from "./queries";
+import { ReportedLicence } from "./reported-licence";
+import { cancelOpsRentalBooking, clearLicenceMismatch, fetchOpsRentalBookingsPage, type OpsRentalBooking } from "./queries";
 
 const STATUS_FILTERS = ["", ...Object.keys(RENTAL_STATUS_LABEL)];
 
 function day(iso: string | null | undefined): string {
   return iso ? formatDate(`${iso}T12:00:00`) : "—";
 }
+
+/** A vehicle is rented by the hour, for 24-hour days. Everything else by the date. */
+const vehiclePeriod = (vehicle: NonNullable<OpsRentalBooking["vehicle"]>): string =>
+  `${formatDateTime(vehicle.starts_at)} – ${formatDateTime(vehicle.ends_at)} · ${vehicle.days} ${
+    vehicle.days === 1 ? "day" : "days"
+  }`;
 
 /**
  * Every rental booking, newest first: who rented what from whom, how it reaches the customer,
@@ -53,6 +62,7 @@ export function RentalBookings() {
   const params = useSearchParams();
   const [search, setSearch] = useState(() => params.get("q") ?? "");
   const [cancelling, setCancelling] = useState<OpsRentalBooking | null>(null);
+  const [clearing, setClearing] = useState<OpsRentalBooking | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
 
@@ -75,13 +85,21 @@ export function RentalBookings() {
     onError: (err: unknown) => setError(friendlyErrorMessage(err)),
   });
 
+  const clear = useMutation({
+    mutationFn: clearLicenceMismatch,
+    onSuccess: () => {
+      setClearing(null);
+      void qc.invalidateQueries({ queryKey: ["ops-rental-bookings"] });
+    },
+  });
+
   return (
     <section className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_16rem]">
         <Field label="Search bookings" showOptional={false}>
           <Input
             value={search}
-            placeholder="Customer, phone, owner, equipment or booking id"
+            placeholder="Customer, phone, owner, equipment, vehicle or booking id"
             onChange={(event) => setSearch(event.target.value)}
           />
         </Field>
@@ -115,10 +133,10 @@ export function RentalBookings() {
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
         {rows.map((row) => <li key={row.id} className="rounded-card border border-line bg-surface p-4 sm:p-5">
           <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-center">
-            <div className="min-w-0"><h3 className="break-words font-semibold text-navy-900">{row.asset?.title ?? "Rental"}</h3><p className="mt-1 text-sm text-text-secondary">{day(row.start_date)} ? {day(row.end_date)} ? Qty {row.quantity ?? 1}</p><p className="mt-1 text-xs text-text-secondary">{row.pickup_or_delivery_mode === "DELIVERY" ? "Delivery" : "Pickup"}</p></div>
-            <div className="text-sm"><p className="text-xs text-text-muted">Customer / owner</p><p className="mt-1 break-words">{row.customer_name || "?"}</p><p className="break-words text-text-secondary">{row.partner_name || "?"}</p></div>
+            <div className="min-w-0"><h3 className="break-words font-semibold text-navy-900">{row.asset?.title ?? "Rental"}</h3>{row.vehicle_details ? <p className="mt-0.5 text-xs font-semibold text-text-secondary">#{row.vehicle_details.reference} · {row.vehicle_details.registration_number}</p> : null}<p className="mt-1 text-sm text-text-secondary">{row.vehicle ? vehiclePeriod(row.vehicle) : <>{day(row.start_date)} – {day(row.end_date)} · Qty {row.quantity ?? 1}</>}</p><p className="mt-1 text-xs text-text-secondary">{row.pickup_or_delivery_mode === "DELIVERY" ? "Delivery" : "Pickup"}</p></div>
+            <div className="text-sm"><p className="text-xs text-text-muted">Customer / owner</p><p className="mt-1 break-words">{row.customer_name || "–"}</p><p className="break-words text-text-secondary">{row.partner_name || "–"}</p></div>
             <div><p className="text-xs text-text-muted">Customer pays</p><p className="mt-1 font-semibold tabular-nums">{formatMoney(row.amount_due_paise ?? 0)}</p></div>
-            <div className="flex flex-wrap items-center gap-3 xl:flex-col xl:items-end"><Badge tone={RENTAL_STATUS_TONE[row.status ?? ""] ?? "neutral"}>{RENTAL_STATUS_LABEL[row.status ?? ""] ?? row.status}</Badge><Button size="sm" variant="outline" onClick={() => setSelected(row)}>View details</Button></div>
+            <div className="flex flex-wrap items-center gap-3 xl:flex-col xl:items-end"><Badge tone={RENTAL_STATUS_TONE[row.status ?? ""] ?? "neutral"}>{RENTAL_STATUS_LABEL[row.status ?? ""] ?? row.status}</Badge>{row.vehicle_details?.licence_mismatch ? <Badge tone="danger">Licence mismatch</Badge> : null}<Button size="sm" variant="outline" onClick={() => setSelected(row)}>View details</Button></div>
           </div>
         </li>)}
       </ul>
@@ -132,7 +150,9 @@ export function RentalBookings() {
                   <div className="min-w-0">
                     <p className="font-semibold text-navy-900">{row.asset?.title ?? "Rental"}</p>
                     <p className="text-sm text-text-secondary">
-                      {day(row.start_date)} – {day(row.end_date)} · Qty {row.quantity ?? 1}
+                      {row.vehicle
+                        ? vehiclePeriod(row.vehicle)
+                        : `${day(row.start_date)} – ${day(row.end_date)} · Qty ${row.quantity ?? 1}`}
                     </p>
                   </div>
                   <Badge tone={RENTAL_STATUS_TONE[row.status ?? ""] ?? "neutral"}>
@@ -141,6 +161,18 @@ export function RentalBookings() {
                 </div>
 
                 <dl className="mt-3 grid grid-cols-1 gap-3 text-sm grid-cols-1">
+                  {row.vehicle_details ? (
+                    <div>
+                      <dt className="text-xs font-semibold uppercase text-text-muted">Vehicle</dt>
+                      <dd className="text-navy-900">{row.vehicle_details.registration_number}</dd>
+                      <dd className="text-xs text-text-secondary">
+                        Booking #{row.vehicle_details.reference} ·{" "}
+                        {row.vehicle_details.licence_added
+                          ? "Driving licence added"
+                          : "No driving licence yet"}
+                      </dd>
+                    </div>
+                  ) : null}
                   <div>
                     <dt className="text-xs font-semibold uppercase text-text-muted">Customer</dt>
                     <dd className="text-navy-900">{row.customer_name || "—"}</dd>
@@ -183,7 +215,32 @@ export function RentalBookings() {
                   </div>
                 </div>
 
-                {row.cancellation_reason ? (
+                {row.vehicle_details?.licence_mismatch ? (
+                  <div className="mt-3 rounded-card bg-warning-surface p-3 text-sm text-warning-text">
+                    <p className="font-semibold">Licence mismatch reported</p>
+                    <p>
+                      The partner says the original does not match. The handover is on hold. If the
+                      licence is not valid, cancel the booking: the customer gets a full refund.
+                    </p>
+                    <ReportedLicence bookingId={row.id} />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="mt-2"
+                      onClick={() => {
+                        clear.reset();
+                        setSelected(null);
+                        setClearing(row);
+                      }}
+                    >
+                      Mark as resolved
+                    </Button>
+                  </div>
+                ) : null}
+
+                {row.vehicle_details?.ended_by ? (
+                  <p className="mt-2 text-sm text-text-secondary">{vehicleEnding(row.vehicle_details)}</p>
+                ) : row.cancellation_reason ? (
                   <p className="mt-2 text-sm text-text-secondary">Cancelled: {row.cancellation_reason}</p>
                 ) : null}
 
@@ -211,12 +268,30 @@ export function RentalBookings() {
       <LoadMore hasMore={bookings.hasMore} loading={bookings.loadingMore} onLoadMore={bookings.loadMore} />
 
       <ConfirmAction
+        open={clearing !== null}
+        onOpenChange={(open) => (open ? null : setClearing(null))}
+        title="Resolve this licence mismatch"
+        consequence="The handover can go on. The partner checks the original licence again first."
+        confirmLabel="Resolve mismatch"
+        pending={clear.isPending}
+        onConfirm={() => {
+          if (clearing) clear.mutate(clearing.id);
+        }}
+      >
+        {clear.error ? (
+          <p role="alert" className="text-sm text-danger-text">
+            {friendlyErrorMessage(clear.error)}
+          </p>
+        ) : null}
+      </ConfirmAction>
+
+      <ConfirmAction
         open={cancelling !== null}
         onOpenChange={(open) => (open ? null : setCancelling(null))}
         title="Cancel this rental booking"
         consequence={
           <>
-            The booking is cancelled and the equipment is free again. Anything the customer paid
+            The booking is cancelled and the item is free again. Anything the customer paid
             — rent, deposit and delivery — is refunded in full. This cannot be undone.
           </>
         }

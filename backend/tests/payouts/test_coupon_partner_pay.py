@@ -72,7 +72,7 @@ def test_a2_a_fixed_price_partner_gets_the_job_less_commission() -> None:
     booked: Any = _in_progress_booking("g9-fixed-price")
     booking = booked.booking
     unit = booking.fulfilment_unit
-    (task,) = WorkTask.objects.filter(booking=booking)
+    task = WorkTask.objects.get(booking=booking, fulfilment_unit_line__kind="SERVICE")
     WorkTask.objects.filter(id=task.id).update(amount_paise=49_900)
     quote = unit.quote_unit.quote
     Quote.objects.filter(id=quote.id).update(

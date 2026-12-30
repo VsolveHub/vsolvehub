@@ -62,15 +62,17 @@ def test_creating_an_offer_notifies_the_offered_partner() -> None:
         "fulfilment_unit_id": str(unit.id),
         "requested_start": unit.requested_start.isoformat(),
         "expires_at": offer.expires_at.isoformat(),
+        "service_label": offer.partner_projection_snapshot["service_lines"][0]["service_label"],
+        "area": unit.service_area.name,
+        "net_paise": offer.partner_projection_snapshot["estimated_net"]["amount_paise"],
     }
 
 
 @freeze_time(FROZEN_NOW)
-def test_the_notification_carries_no_money() -> None:
-    """Earnings reach the Partner through the offer projection, which is server-priced.
+def test_the_notification_shows_the_offer_cards_own_amount_and_nothing_private() -> None:
+    """The phone's job alert shows the pay, so the amount must be the offer card's exactly.
 
-    An event is a signal to go read the authoritative row, never a second source of
-    truth for a rupee amount.
+    The Customer's name and address stay out: an alert can be read on a locked phone.
     """
 
     call_command("seed_technician_catalog")
@@ -79,7 +81,22 @@ def test_the_notification_carries_no_money() -> None:
     offer = same_day_offer(phone=CUSTOMER, key="notify-no-money")
 
     context = _intents(offer)[0].context
-    assert set(context) == {"offer_id", "fulfilment_unit_id", "requested_start", "expires_at"}
+    assert (
+        context["net_paise"] == offer.partner_projection_snapshot["estimated_net"]["amount_paise"]
+    )
+    assert set(context) == {
+        "offer_id",
+        "fulfilment_unit_id",
+        "requested_start",
+        "expires_at",
+        "service_label",
+        "area",
+        "net_paise",
+    }
+    customer = offer.fulfilment_unit.booking_group.customer
+    address = offer.fulfilment_unit.booking_group.address
+    assert customer.phone_number not in str(context)
+    assert address.line1 not in str(context)
 
 
 @freeze_time(FROZEN_NOW)

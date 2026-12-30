@@ -52,3 +52,20 @@ export function sameTripParams(ride: Ride): Record<string, string> {
   }
   return { ...pickup, ...drop };
 }
+
+/**
+ * The way back (DECISIONS.md V28): the drop becomes the pickup and the pickup the drop, for now.
+ * Null when the trip has no drop to start from (a rental).
+ */
+export function returnTripParams(ride: Ride): Record<string, string> | null {
+  if (ride.kind === "RENTAL" || ride.kind === "OUTSTATION" || ride.kind === "PARCEL") return null;
+  if (!ride.drop.latitude || !ride.drop.longitude || !ride.drop.address) return null;
+  return {
+    pickupLat: ride.drop.latitude,
+    pickupLng: ride.drop.longitude,
+    pickupLabel: ride.drop.address,
+    dropLat: ride.pickup.latitude,
+    dropLng: ride.pickup.longitude,
+    dropLabel: ride.pickup.address,
+  };
+}

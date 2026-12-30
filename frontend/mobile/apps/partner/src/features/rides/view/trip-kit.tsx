@@ -237,6 +237,39 @@ function LinkButton({
   );
 }
 
+/** SOS asks first, and once sent says who to call. */
+export function useSos(rideId: string): { ask: () => void; busy: boolean; failure: string | null } {
+  const t = useT();
+  const confirm = useConfirm();
+  const sos = useMutation({
+    mutationFn: () => raiseCaptainSos(rideId),
+    onSuccess: async (answer) => {
+      const callNow = await confirm({
+        title: t("rides.trip.sosSent.title"),
+        message: t("rides.trip.sosSent.message"),
+        confirmLabel: t("rides.trip.sosSent.call", { number: answer.emergency_number }),
+        cancelLabel: t("common.done"),
+      });
+      if (callNow) void Linking.openURL(`tel:${answer.emergency_number}`);
+    },
+  });
+  const ask = async () => {
+    const sure = await confirm({
+      title: t("rides.trip.sos.title"),
+      message: t("rides.trip.sos.message"),
+      confirmLabel: t("rides.trip.sos.action"),
+      cancelLabel: t("common.cancel"),
+      destructive: true,
+    });
+    if (sure) sos.mutate();
+  };
+  return {
+    ask: () => void ask(),
+    busy: sos.isPending,
+    failure: sos.isError ? t("rides.trip.sosFailed", { reason: describeError(sos.error, "mutation").message }) : null,
+  };
+}
+
 /**
  * Navigate, Call and SOS, while the trip is under way (as in the build: not at a parcel's
  * collect step, not once it is done). SOS asks first, and once sent says who to call.
@@ -252,29 +285,7 @@ export function TripLinks({
   call?: { label: string; phone: string } | null;
 }) {
   const t = useT();
-  const confirm = useConfirm();
-  const sos = useMutation({
-    mutationFn: () => raiseCaptainSos(rideId),
-    onSuccess: async (answer) => {
-      const callNow = await confirm({
-        title: t("rides.trip.sosSent.title"),
-        message: t("rides.trip.sosSent.message"),
-        confirmLabel: t("rides.trip.sosSent.call", { number: answer.emergency_number }),
-        cancelLabel: t("common.done"),
-      });
-      if (callNow) void Linking.openURL(`tel:${answer.emergency_number}`);
-    },
-  });
-  const askSos = async () => {
-    const sure = await confirm({
-      title: t("rides.trip.sos.title"),
-      message: t("rides.trip.sos.message"),
-      confirmLabel: t("rides.trip.sos.action"),
-      cancelLabel: t("common.cancel"),
-      destructive: true,
-    });
-    if (sure) sos.mutate();
-  };
+  const sos = useSos(rideId);
   return (
     <View className="gap-2">
       <View className="flex-row gap-2">
@@ -289,11 +300,9 @@ export function TripLinks({
         {call ? (
           <LinkButton label={call.label} icon={Phone} onPress={() => void Linking.openURL(`tel:${call.phone}`)} />
         ) : null}
-        <LinkButton grow={0.7} danger label={t("rides.trip.sos.short")} icon={ShieldAlert} onPress={() => void askSos()} />
+        <LinkButton grow={0.7} danger label={t("rides.trip.sos.short")} icon={ShieldAlert} onPress={sos.ask} />
       </View>
-      {sos.isError ? (
-        <FailLine>{t("rides.trip.sosFailed", { reason: describeError(sos.error, "mutation").message })}</FailLine>
-      ) : null}
+      {sos.failure ? <FailLine>{sos.failure}</FailLine> : null}
     </View>
   );
 }

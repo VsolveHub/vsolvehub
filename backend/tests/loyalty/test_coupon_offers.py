@@ -138,7 +138,11 @@ def test_somebody_elses_payment_is_a_404() -> None:
 def test_signing_in_is_required() -> None:
     _booked, amendment = _proposed("offers-signed-out")
 
-    assert _offers(None, amendment).status_code == HTTPStatus.UNAUTHORIZED
+    response = _offers(None, amendment)
+
+    # Session sign-in has no challenge to send back, so the API refuses with 403 everywhere.
+    assert response.status_code == HTTPStatus.FORBIDDEN
+    assert response.json()["error"]["code"] == "not_authenticated"
 
 
 @pytest.mark.parametrize(

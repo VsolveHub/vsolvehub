@@ -201,11 +201,12 @@ export function Dialog({
  * the button under it stay in view.
  */
 /** `errorScroll` lets a form in the sheet scroll to its first error; see `useScrollToError`. */
-export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?: () => void }) {
+/** `scrollEnabled={false}` holds the sheet still while a finger drags something inside it, such as a map. */
+export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?: () => void; scrollEnabled?: boolean }) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const keyboardHeight = keyboardRoom(useKeyboardHeight(), insets.bottom);
-  const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true, side = "bottom", portal = false, webParity = false, errorScroll } = props;
+  const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true, side = "bottom", portal = false, webParity = false, errorScroll, scrollEnabled = true } = props;
   const atEnd = side === "end" && windowWidth >= 1024;
   const maxSheetHeight = Math.min(
     webParity ? windowHeight - keyboardHeight - insets.top : windowHeight - keyboardHeight - Math.max(insets.top, 24) - 24,
@@ -259,6 +260,7 @@ export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?
             {children ? (
               <ScrollView
                 ref={errorScroll?.scrollRef}
+                scrollEnabled={scrollEnabled}
                 className={portal ? "px-2 pt-2" : webParity ? "py-2" : "mt-3"}
                 style={atEnd ? { flex: 1 } : { flexShrink: 1 }}
                 keyboardShouldPersistTaps="handled"

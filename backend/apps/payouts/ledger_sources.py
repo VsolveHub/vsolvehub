@@ -21,6 +21,8 @@ from datetime import date
 from typing import Any, Final
 from uuid import UUID
 
+from django.utils import timezone
+
 from apps.carts.models import QuoteLine
 from apps.commerce.models import Booking
 from apps.payouts.models import PartnerLedgerEntry
@@ -35,6 +37,7 @@ ADJUSTMENT: Final = "ADJUSTMENT"
 WITHDRAWAL_FEE: Final = "WITHDRAWAL_FEE"
 WITHDRAWAL_FEE_REFUND: Final = "WITHDRAWAL_FEE_REFUND"
 CANCELLATION_FEE_SHARE: Final = "CANCELLATION_FEE_SHARE"
+SHARED_RIDE: Final = "SHARED_RIDE"
 TDS: Final = "TDS"
 OTHER: Final = "OTHER"
 
@@ -49,6 +52,7 @@ SOURCE_TYPES: Final = (
     (WITHDRAWAL_FEE, "Withdrawal fee"),
     (WITHDRAWAL_FEE_REFUND, "Withdrawal fee refunded"),
     (CANCELLATION_FEE_SHARE, "Share of a cancellation fee"),
+    (SHARED_RIDE, "Seats on a shared ride"),
     (TDS, "Income tax held back (TDS)"),
     (OTHER, "Other"),
 )
@@ -69,6 +73,9 @@ class LedgerSource:
     booking_id: UUID | None = None
     rental_booking_id: UUID | None = None
     engagement_id: UUID | None = None
+    shared_ride_id: UUID | None = None
+    #: For a self-drive rental: a car or a two-wheeler. None for any other item.
+    vehicle_kind: str | None = None
 
 
 def _booking_title(booking: Booking) -> str:
@@ -109,6 +116,7 @@ class _Lookups:
             EngagementStage,
             VisitPlanShare,
         )
+        from apps.shared_trips.models import SharedBooking  # noqa: PLC0415
 
         lines: list[PartnerLedgerEntry] = list(entries)
         lines += [entry.corrects for entry in entries if entry.corrects is not None]
@@ -123,6 +131,13 @@ class _Lookups:
         engagement_ids = {_snapshot_id(line, "engagement_id") for line in lines} - {None}
         fee_ids = {_snapshot_id(line, "booking_fee_id") for line in lines} - {None}
         share_ids = {_snapshot_id(line, "visit_plan_share_id") for line in lines} - {None}
+        seat_ids = {_snapshot_id(line, "shared_booking_id") for line in lines} - {None}
+        self.seats = {
+            seat.id: seat
+            for seat in SharedBooking.objects.filter(id__in=seat_ids).select_related(
+                "from_stop", "to_stop"
+            )
+        }
 
         self.bookings = {
             booking.id: booking
@@ -132,7 +147,9 @@ class _Lookups:
         }
         self.rentals = {
             rental.id: rental
-            for rental in RentalBooking.objects.filter(id__in=rental_ids).select_related("asset")
+            for rental in RentalBooking.objects.filter(id__in=rental_ids).select_related(
+                "asset__vehicle"
+            )
         }
         self.stages = {
             stage.id: stage for stage in EngagementStage.objects.filter(id__in=stage_ids)
@@ -166,13 +183,21 @@ class _Lookups:
         source_code = (entry.calculation_snapshot or {}).get("source")
         if source_code == "tds_194o":
             return LedgerSource(type=TDS)
+        seat = self.seats.get(_snapshot_id(entry, "shared_booking_id") or UUID(int=0))
+        if source_code == "shared_ride" and seat is not None:
+            return LedgerSource(
+                type=SHARED_RIDE,
+                title=f"{seat.from_stop.town} \u2192 {seat.to_stop.town}",
+                starts_on=timezone.localdate(seat.from_stop.planned_at),
+                shared_ride_id=seat.ride_id,
+            )
         shared_booking_id = _snapshot_id(entry, "booking_id")
         if source_code == "cancellation_fee_share" and shared_booking_id in self.bookings:
             booking = self.bookings[shared_booking_id]
             return LedgerSource(
                 type=CANCELLATION_FEE_SHARE,
                 title=_booking_title(booking),
-                starts_on=booking.scheduled_start.date(),
+                starts_on=timezone.localdate(booking.scheduled_start),
                 booking_id=booking.id,
             )
         return None
@@ -192,17 +217,19 @@ class _Lookups:
             return LedgerSource(
                 type=HOME_VISIT,
                 title=_booking_title(booking),
-                starts_on=booking.scheduled_start.date(),
+                starts_on=timezone.localdate(booking.scheduled_start),
                 booking_id=booking.id,
             )
         if entry.rental_booking_id and entry.rental_booking_id in self.rentals:
             rental = self.rentals[entry.rental_booking_id]
+            vehicle = getattr(rental.asset, "vehicle", None)
             return LedgerSource(
                 type=RENTAL,
                 title=rental.asset.title if rental.asset else "",
                 starts_on=rental.start_date,
                 ends_on=rental.end_date,
                 rental_booking_id=rental.id,
+                vehicle_kind=vehicle.kind if vehicle is not None else None,
             )
         source = (entry.calculation_snapshot or {}).get("source")
         stage = self.stages.get(_snapshot_id(entry, "engagement_stage_id") or UUID(int=0))
@@ -248,6 +275,8 @@ class _Lookups:
                     booking_id=base.booking_id,
                     rental_booking_id=base.rental_booking_id,
                     engagement_id=base.engagement_id,
+                    shared_ride_id=base.shared_ride_id,
+                    vehicle_kind=base.vehicle_kind,
                 )
             if entry.kind == PartnerLedgerEntry.Kind.ADJUSTMENT:
                 return LedgerSource(type=ADJUSTMENT)

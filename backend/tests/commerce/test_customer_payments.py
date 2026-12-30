@@ -25,6 +25,7 @@ COUPON_AND_COINS = {
     P.M2_MATERIAL_ADVANCE: (BookingType.PROJECT, PaymentKind.MATERIAL_ADVANCE),
     P.M2_SCOPE_AMENDMENT: (BookingType.PROJECT, PaymentKind.EXTRA_WORK),
     P.A7_RENTAL_BOOKING: (BookingType.RENTAL, PaymentKind.RENT),
+    P.SHARED_TRIP: (BookingType.SHARED_TRIP, PaymentKind.PLATFORM_FEE),
 }
 
 # Never a coupon and never coins: top-ups would turn coins into cash, deposits come back as
@@ -41,6 +42,8 @@ NEVER = (
     P.A9_STAY_RESERVATION,
     P.A9_STAY_SUBSCRIPTION,
     P.M2_SITE_VISIT_FEE,
+    P.A7_RENTAL_CHARGE,
+    P.A7_RENTAL_EXTENSION,
 )
 
 

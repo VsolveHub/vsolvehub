@@ -28,6 +28,9 @@ export function getPartnerChromeMode(pathname: string): PartnerChromeMode {
     usesWebsiteAccountHeader(pathname) ||
     pathname === "/rentals" ||
     pathname === "/rentals/bookings" ||
+    pathname === "/rentals/vehicles" ||
+    pathname === "/rentals/vehicles/bookings" ||
+    pathname === "/rentals/vehicles/reviews" ||
     pathname === "/stays" ||
     pathname === "/stays/enquiries" ||
     pathname === "/stays/visits" ||
@@ -62,6 +65,19 @@ export function routeRequiresPartnerRole(pathname: string): boolean {
   return true;
 }
 
+/** The self-drive vehicle screens, by the last part of the path. */
+const VEHICLE_TITLES: Readonly<Record<string, string>> = {
+  reviews: "Reviews",
+  new: "Add vehicle",
+  details: "Photos and details",
+  papers: "Vehicle papers",
+  price: "Price and availability",
+  preview: "Preview listing",
+  status: "Listing status",
+  calendar: "Vehicle calendar",
+  hours: "Pickup hours",
+};
+
 export function focusedHeaderTitle(pathname: string, titleOverride: string | null): string {
   let title = "Details";
   if (pathname.startsWith("/dispatch")) title = "Instant Job Offer";
@@ -81,6 +97,20 @@ export function focusedHeaderTitle(pathname: string, titleOverride: string | nul
   else if (pathname === "/me/delete-account") title = "Delete Account";
   else if (pathname === "/money/bank-account") title = "Bank account";
   else if (pathname.startsWith("/account") || pathname.startsWith("/me")) title = "Account";
+  else if (pathname.startsWith("/rentals/vehicles/bookings/"))
+    title = pathname.endsWith("/handover")
+      ? "Start handover"
+      : pathname.endsWith("/return")
+        ? "Return inspection"
+        : pathname.endsWith("/fine")
+          ? "Charge after return"
+          : pathname.endsWith("/late")
+          ? "Late return"
+          : pathname.endsWith("/help")
+            ? "Roadside help"
+            : "Booking details";
+  else if (pathname.startsWith("/rentals/vehicles/"))
+    title = VEHICLE_TITLES[pathname.split("/").at(-1) ?? ""] ?? "Edit vehicle";
   else if (pathname.startsWith("/rentals/bookings")) title = "Rental Bookings";
   else if (pathname.startsWith("/rentals")) title = "Rental Management";
   else if (pathname.startsWith("/stays/enquiries")) title = "Stay Enquiries";
