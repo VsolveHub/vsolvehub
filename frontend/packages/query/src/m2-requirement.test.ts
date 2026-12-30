@@ -35,6 +35,7 @@ const row = (id: string): RequirementSummary => ({
   closure_reason: null,
   last_activity_at: "2026-08-13T09:00:00Z",
   engagement_id: null,
+  payment_summary: { status: "NOT_PAID", payments: [], refunds: [] } as unknown as RequirementSummary["payment_summary"],
 });
 
 const page = (...rows: readonly RequirementSummary[]): RequirementSummaryPage => ({

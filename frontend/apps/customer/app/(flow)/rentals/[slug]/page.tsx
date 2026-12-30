@@ -10,9 +10,8 @@ import {
   ShieldCheck,
   Wrench,
 } from "lucide-react";
-import { Badge, ErrorState, Skeleton } from "@vsolve/ui";
+import { Badge, ErrorState, Skeleton, formatMoney } from "@vsolve/ui";
 
-import { formatPaise } from "@/features/rentals/model";
 import { fetchRentalAsset } from "@/features/rentals/queries";
 import { RentalBookPanel } from "@/features/rentals/view";
 import { StayImageGallery } from "@/features/stays/view";
@@ -126,14 +125,14 @@ export default function RentalDetailPage() {
               <div>
                 <span className="text-xs text-text-secondary font-medium">Daily Rental Rate</span>
                 <div className="text-xl font-extrabold text-text">
-                  {formatPaise(asset.daily_rate_paise)}
+                  {formatMoney(asset.daily_rate_paise)}
                   <span className="text-xs font-medium text-text-secondary"> / day</span>
                 </div>
               </div>
               <div>
                 <span className="text-xs text-text-secondary font-medium">Security Deposit</span>
                 <div className="text-xl font-extrabold text-text">
-                  {formatPaise(asset.deposit_paise)}
+                  {formatMoney(asset.deposit_paise)}
                 </div>
                 <span className="text-[10px] font-semibold text-emerald-700">100% Refundable</span>
               </div>

@@ -53,11 +53,12 @@ export interface PaymentAttemptHandoff {
   provider: string;
   provider_public_key: string | null;
   provider_order_id: string;
-  amount_paise?: number;
+  /** What is paid online. Zero when there is nothing to open Razorpay for. */
+  amount_paise: number;
 }
 
 export function handoffTarget(attempt: PaymentAttemptHandoff): HandoffTarget | null {
-  if (!isInteractiveProvider(attempt.provider)) return null;
+  if (!isInteractiveProvider(attempt.provider) || attempt.amount_paise <= 0) return null;
   if (
     !attempt.provider_public_key ||
     !attempt.provider_order_id ||
@@ -70,7 +71,7 @@ export function handoffTarget(attempt: PaymentAttemptHandoff): HandoffTarget | n
     provider: attempt.provider,
     publicKey: attempt.provider_public_key,
     providerOrderId: attempt.provider_order_id,
-    amountPaise: attempt.amount_paise ?? 0,
+    amountPaise: attempt.amount_paise,
     currency: "INR",
   };
 }

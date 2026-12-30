@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { Schemas } from "@vsolve/api-client";
 import { queryKeys } from "@vsolve/query";
 import { ToastProvider } from "@vsolve/ui";
+import { paymentSummary } from "@/features/bookings/fixtures";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -118,6 +119,11 @@ function mockBooking(overrides: Partial<Schemas["RentalBooking"]> = {}): Schemas
     transport_fee_paise: 0,
     amount_due_paise: 300000,
     transport: null,
+    price_lines: [
+      { code: "rent", label: "Rent", amount_paise: 100000 },
+      { code: "deposit", label: "Refundable deposit", amount_paise: 200000 },
+    ],
+    payment_summary: paymentSummary(),
     pickup_hours: { is_set: false, days: [], summary: "", closed_dates: [] },
     notes: "",
     asset: mockAsset(),
@@ -133,6 +139,12 @@ function mockBooking(overrides: Partial<Schemas["RentalBooking"]> = {}): Schemas
   };
 }
 
+const RENTAL_LINES = [
+  { code: "rent", label: "Rent", amount_paise: 100_000 },
+  { code: "platform_fee", label: "Platform fee", amount_paise: 10_050 },
+  { code: "deposit", label: "Refundable deposit", amount_paise: 200_000 },
+];
+
 const PREVIEW_PATH = "/api/v1/customer/payment-preview/";
 
 function paymentPreview(toPayPaise = 300000): Schemas["PaymentPreview"] {
@@ -141,6 +153,7 @@ function paymentPreview(toPayPaise = 300000): Schemas["PaymentPreview"] {
     price_paise: toPayPaise,
     taxes_and_fee_paise: 0,
     deposit_paise: 0,
+    lines: [],
     payment_attempt_id: null,
     coupon: null,
     coupon_error: null,
@@ -214,23 +227,22 @@ describe("RentalBookPanel", () => {
 
     expect(screen.getByRole("heading", { name: "Book This Rental" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Self Pickup" })).toBeChecked();
-    expect(screen.getByText("Refundable Security Deposit")).toBeInTheDocument();
+    expect(screen.getByText(/The refundable deposit comes back/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm booking" })).toBeInTheDocument();
     expect(screen.queryByText(/Platform fee/)).not.toBeInTheDocument();
     expect(window.alert).not.toHaveBeenCalled();
   });
 
-  it("shows the platform fee on top of the rental and adds it to the total", async () => {
-    client.GET.mockResolvedValue(ok({ percent: 10 }));
-    // The total comes from the server's payment preview, as it does in the pay box.
-    answerPosts(ok({}), 310000);
+  it("shows the server's rent, platform fee, deposit and total, to the paisa", async () => {
+    client.POST.mockResolvedValue(
+      ok({ ...paymentPreview(310_050), lines: RENTAL_LINES }),
+    );
 
     render(<RentalBookPanel asset={mockAsset()} />, { wrapper });
 
-    expect(await screen.findByText("Platform fee (10%)")).toBeInTheDocument();
-    // Two days at ₹500, plus 10% (₹100), plus the ₹2,000 deposit.
-    // The total, and the pay box's To pay: the same with no coupon or V Coins.
-    expect((await screen.findAllByText("₹3,100")).length).toBeGreaterThan(0);
+    expect((await screen.findByText("Platform fee")).nextElementSibling).toHaveTextContent("₹100.50");
+    expect(screen.getByText("Refundable deposit").nextElementSibling).toHaveTextContent("₹2,000");
+    expect(screen.getByText("To pay").nextElementSibling).toHaveTextContent("₹3,100.50");
   });
 
   it("shows permanently out of stock banner and disables button when quantity_available is 0", () => {
@@ -398,12 +410,14 @@ describe("RentalBookPanel", () => {
     expect(block).toHaveTextContent("Closed");
   });
 
-  it("asks a signed-out visitor to sign in instead of showing Book", () => {
+  it("asks a signed-out visitor to sign in instead of showing Book", async () => {
     session.signedIn = false;
+    client.GET.mockResolvedValue(ok({ lines: RENTAL_LINES, total_paise: 310_050 }));
     render(<RentalBookPanel asset={mockAsset()} />, { wrapper });
 
     // The price is still open to everyone.
-    expect(screen.getByText("Refundable Security Deposit")).toBeInTheDocument();
+    expect(await screen.findByText("Refundable deposit")).toBeInTheDocument();
+    expect(screen.getByText("₹3,100.50")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Confirm booking" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Sign in to book this rental" })).toBeInTheDocument();
   });

@@ -8,12 +8,16 @@ before one is asked for money. Clarification and the site-visit shapes both role
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
 from rest_framework import serializers
 
+from apps.commerce.services.payment_summary import PaymentSummary, payment_summaries
+from apps.commerce.summary_serializers import PaymentSummaryField
 from apps.requirements.models import CustomerRequirement, RequirementAttachment
+from apps.requirements.payments import requirement_payment_ids
 from apps.requirements.selectors import (
     closure_reason,
     confirmed_teaser_count,
@@ -121,6 +125,10 @@ class AttachmentFinalizeSerializer(serializers.Serializer[dict[str, Any]]):
     upload_id = serializers.UUIDField()
 
 
+def _requirement_payments(rows: Sequence[CustomerRequirement]) -> dict[uuid.UUID, PaymentSummary]:
+    return payment_summaries(requirement_payment_ids([row.id for row in rows]))
+
+
 class RequirementDraftSerializer(serializers.ModelSerializer[CustomerRequirement]):
     """The full record the four-screen flow reads after every write.
 
@@ -156,6 +164,8 @@ class RequirementDraftSerializer(serializers.ModelSerializer[CustomerRequirement
     attachments = RequirementAttachmentSerializer(many=True, read_only=True)
     engagement_id = serializers.SerializerMethodField()
     server_now = serializers.SerializerMethodField()
+    #: Everything paid for this request and what came back. Only the Customer reads this record.
+    payment_summary = PaymentSummaryField(load=_requirement_payments)
 
     class Meta:
         model = CustomerRequirement
@@ -183,6 +193,7 @@ class RequirementDraftSerializer(serializers.ModelSerializer[CustomerRequirement
             "additional_details",
             "attachments",
             "engagement_id",
+            "payment_summary",
             "server_now",
         )
         read_only_fields = fields
@@ -250,6 +261,7 @@ class RequirementSummarySerializer(serializers.ModelSerializer[CustomerRequireme
     closure_reason = serializers.SerializerMethodField()
     last_activity_at = serializers.DateTimeField(source="updated_at", read_only=True)
     engagement_id = serializers.SerializerMethodField()
+    payment_summary = PaymentSummaryField(load=_requirement_payments)
 
     class Meta:
         model = CustomerRequirement
@@ -265,6 +277,7 @@ class RequirementSummarySerializer(serializers.ModelSerializer[CustomerRequireme
             "closure_reason",
             "last_activity_at",
             "engagement_id",
+            "payment_summary",
         )
         read_only_fields = fields
 

@@ -39,6 +39,7 @@ const stage: Schemas["EngagementStage"] = {
   approved_at: null,
   released_at: null,
   disputed_at: null,
+  payment_summary: null,
 };
 
 describe("stageDeadline", () => {

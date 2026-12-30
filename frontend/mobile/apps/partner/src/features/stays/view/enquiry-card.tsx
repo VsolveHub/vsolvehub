@@ -1,13 +1,8 @@
-import { Badge, Button, Card, Text, useT } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, Text, useT, formatMoney } from "@vsolve/mobile-ui";
 import { Linking, Pressable, View } from "react-native";
 import { Calendar, ChevronRight, Phone, User } from "lucide-react-native";
 
-import {
-  type StayEnquiry,
-  formatPaise,
-  getEnquiryStatusBadge,
-  stayLengthLabel,
-} from "../model";
+import { type StayEnquiry, getEnquiryStatusBadge, stayLengthLabel } from "../model";
 import { THEME_COLORS } from "../theme-colors";
 
 const OPEN_STATUSES = new Set(["SUBMITTED", "RESPONDED", "OPEN"]);
@@ -71,7 +66,7 @@ export function EnquiryCard({
           <View className="flex-row items-center gap-1">
             <Text className="text-xs text-text-muted">{t("screens.estimate")}</Text>
             <Text className="text-xs font-bold text-action">
-              {formatPaise(enquiry.total_quote_paise)}
+              {formatMoney(enquiry.total_quote_paise)}
             </Text>
           </View>
         ) : null}

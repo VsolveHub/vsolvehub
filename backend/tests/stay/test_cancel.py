@@ -143,7 +143,7 @@ def test_cancel_reservation_pre_checkin_and_refund():
     assert attempt is not None
     attempt.status = PaymentAttempt.Status.CAPTURED
     attempt.save(update_fields=("status", "updated_at"))
-    confirm_reservation_payment(attempt.id)
+    assert confirm_reservation_payment(payment_attempt_id=attempt.id)
     res.refresh_from_db()
     assert res.status == StayReservation.Status.CONFIRMED
 

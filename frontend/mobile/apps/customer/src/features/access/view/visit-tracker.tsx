@@ -233,6 +233,7 @@ export function VisitTracker({
                 key={row.id}
                 row={row}
                 planSize={tracker.planSize}
+                isCharged={tracker.isCharged}
                 visitHref={visitHref}
                 requirementId={requirementId}
                 siblingStarts={tracker.rows
@@ -522,7 +523,7 @@ function VisitPlanRail({
               ) : null}
             </Text>
             <Text className="mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-text">
-              {checkoutPriceLabel ?? tracker.priceLabel}
+              {paid && tracker.paidLabel !== null ? tracker.paidLabel : (checkoutPriceLabel ?? tracker.priceLabel)}
             </Text>
           </View>
         </View>
@@ -571,7 +572,7 @@ function VisitPlanRail({
           accessibilityLiveRegion="polite"
           className="rounded-card border border-warning-line bg-warning-surface p-3 text-sm leading-6 text-text"
         >
-          The professional’s hold on this time ended. Nothing was charged — we are offering your visit again.
+          The professional’s hold on this time ended. If any payment was taken, it will be returned. We are offering your visit again.
         </Text>
       ) : phase === "chosen" ? (
         <Text className="text-sm font-medium leading-5 text-text-secondary">
@@ -622,6 +623,7 @@ function VisitPlanRail({
 function PlanStatement({ phase, tracker }: { phase: VisitPlanPhase; tracker: VisitTrackerView | null }) {
   const size = tracker?.planSize ?? 0;
   const price = tracker?.priceLabel ?? null;
+  const paidLabel = tracker?.paidLabel ?? null;
   const body = (children: ReactNode) => (
     <Text className="mt-1 text-sm leading-6 text-text-secondary">{children}</Text>
   );
@@ -645,11 +647,11 @@ function PlanStatement({ phase, tracker }: { phase: VisitPlanPhase; tracker: Vis
       );
     case "active":
       return body(
-        `You paid ${price ?? "for the plan"} for ${size === 1 ? "one visit" : `${size} visits`}. Any slot nobody fills refunds its share of that on its own — you do not have to ask.`,
+        `${paidLabel === null ? "You paid" : `You paid ${paidLabel}`} for ${size === 1 ? "one visit" : `${size} visits`}. Any slot nobody fills refunds its share of that on its own — you do not have to ask.`,
       );
     case "failed":
       return body(
-        "The payment for these visits did not go through, so you have not been charged and the slot that was being held has gone back.",
+        "The payment for these visits did not go through and the slot that was being held has gone back. If money left your account, we will complete this or return it.",
       );
     case "void":
       return body("This request closed before any professional confirmed a visit. Nothing was charged.");
@@ -820,12 +822,14 @@ function isToday(scheduledFor: string | null): boolean {
 function VisitRow({
   row,
   planSize,
+  isCharged,
   visitHref,
   requirementId,
   siblingStarts,
 }: {
   row: VisitSlotRow;
   planSize: number;
+  isCharged: boolean;
   visitHref: (visitId: string) => string;
   requirementId: string;
   siblingStarts: readonly string[];
@@ -843,6 +847,7 @@ function VisitRow({
         planSize={planSize}
         requirementId={requirementId}
         shareAmountLabel={row.money.amountLabel}
+        isCharged={isCharged}
         siblingStarts={siblingStarts}
       />
     );
@@ -968,6 +973,7 @@ function UnmatchedVisitRow({
   planSize,
   requirementId,
   shareAmountLabel,
+  isCharged,
   siblingStarts,
 }: {
   row: VisitSlotRow;
@@ -975,6 +981,8 @@ function UnmatchedVisitRow({
   requirementId: string;
   siblingStarts: readonly string[];
   shareAmountLabel: string | null;
+  /** The plan is paid, so this visit's share is refunded instead of never being taken. */
+  isCharged: boolean;
 }) {
   const drop = useDropVisitSlot();
   const replace = useReplaceVisitSlot();
@@ -1004,7 +1012,7 @@ function UnmatchedVisitRow({
           <Text className="mt-1 text-sm font-medium leading-6 text-text-secondary">
             {`We asked every verified professional who covers your area, and none of them could make this time. Your other ${planSize === 2 ? "visit is" : "visits are"} unaffected.`}
           </Text>
-          {shareAmountLabel !== null ? (
+          {shareAmountLabel !== null && !isCharged ? (
             <Text className="mt-2 text-sm font-bold text-text">You have not been charged for this visit.</Text>
           ) : null}
         </View>

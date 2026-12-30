@@ -1,12 +1,8 @@
-import { Badge, Button, Card, COLOR_TOKENS, Text, useT } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, COLOR_TOKENS, Text, useT, formatMoney } from "@vsolve/mobile-ui";
 import { Alert, Linking, Pressable, View } from "react-native";
 import { Calendar, ChevronRight, Phone, User } from "lucide-react-native";
 
-import {
-  formatPaise,
-  getRentalBookingStatusBadge,
-  type PartnerRentalBooking,
-} from "../model";
+import { getRentalBookingStatusBadge, type PartnerRentalBooking } from "../model";
 
 export function RentalBookingCard({
   booking,
@@ -89,14 +85,14 @@ export function RentalBookingCard({
           <View>
             <Text className="text-xs text-text-muted">{t("screens.totalRent")}</Text>
             <Text className="text-sm font-bold text-text tabular-nums">
-              {formatPaise((booking.price_paise ?? 0) + (booking.platform_fee_paise ?? 0))}
+              {formatMoney(booking.price_paise ?? 0)}
             </Text>
           </View>
 
           <View className="items-end">
             <Text className="text-xs text-text-muted">{t("screens.securityDeposit")}</Text>
             <Text className="text-sm font-bold text-success-text tabular-nums">
-              {formatPaise(booking.deposit?.amount_paise ?? booking.deposit_paise ?? 0)}
+              {formatMoney(booking.deposit?.amount_paise ?? booking.deposit_paise ?? 0)}
             </Text>
           </View>
         </View>

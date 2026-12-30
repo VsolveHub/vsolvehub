@@ -7,6 +7,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.catalog.models import A9VariantConfiguration
+from apps.commerce.summary_serializers import PaymentSummaryField, summaries_of
 from apps.locations.nearby import DISTANCE_KM, distance_of
 from apps.locations.pins import area_of, combine_pin, latitude_field, longitude_field
 from apps.stay.models import (
@@ -1236,7 +1237,7 @@ class StayReservationSerializer(serializers.ModelSerializer[StayReservation]):
 
     class Meta:
         model = StayReservation
-        fields = (
+        fields: tuple[str, ...] = (
             "id",
             "property",
             "property_title",
@@ -1272,6 +1273,15 @@ class StayReservationSerializer(serializers.ModelSerializer[StayReservation]):
             "cancellation_reason",
             "created_at",
         )
+
+
+class CustomerStayReservationSerializer(StayReservationSerializer):
+    """The reservation as its guest and Operations read it. A host never sees how it was paid."""
+
+    payment_summary = PaymentSummaryField(load=summaries_of("payment_attempt_id"))
+
+    class Meta(StayReservationSerializer.Meta):
+        fields = (*StayReservationSerializer.Meta.fields, "payment_summary")
 
 
 class CreateReservationSerializer(serializers.Serializer[dict[str, Any]]):
@@ -1706,6 +1716,7 @@ class StayContactPassSerializer(serializers.ModelSerializer[StayContactPass]):
     plan_name = serializers.SerializerMethodField()
     payment_attempt_id = serializers.UUIDField(read_only=True, allow_null=True)
     credits_remaining = serializers.IntegerField(read_only=True)
+    payment_summary = PaymentSummaryField(load=summaries_of("payment_attempt_id"))
 
     class Meta:
         model = StayContactPass
@@ -1721,6 +1732,7 @@ class StayContactPassSerializer(serializers.ModelSerializer[StayContactPass]):
             "gst_paise",
             "starts_at",
             "ends_at",
+            "payment_summary",
         )
 
     def get_plan_name(self, obj: StayContactPass) -> str:

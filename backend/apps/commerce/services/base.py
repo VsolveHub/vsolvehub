@@ -38,6 +38,8 @@ PAYMENT_FINAL_STATES = {
     PaymentAttempt.Status.PARTIALLY_REFUNDED,
     PaymentAttempt.Status.REFUNDED,
 }
+#: A late capture whose wallet share or coins the Customer has since spent.
+UNFUNDED_CAPTURE_CODE = "capture_after_funding_released"
 
 if TYPE_CHECKING:
     from apps.payouts.models import PartnerLedgerEntry
@@ -164,11 +166,12 @@ def _tax_on_top_allocations(
     kept_paise = sum(
         allocation.amount_paise - allocation.refunded_paise for allocation in unit_allocations
     )
+    # On every line of the visit: a credit note may put tax on a line that is not a TAX line.
     already_reversed = (
         TaxDocumentLine.objects.filter(
             document__order=order,
             document__kind=TaxDocument.Kind.CREDIT_NOTE,
-            payment_allocation_id__in=tax_allocation_ids,
+            payment_allocation__in=unit_allocations,
         ).aggregate(total=Sum("tax_paise"))["total"]
         or 0
     )
@@ -193,6 +196,37 @@ def _tax_on_top_allocations(
         spill = _allocate_exact(left, other_weights)
         result = [first + second for first, second in zip(result, spill, strict=True)]
     return result
+
+
+def _tax_included_reversal(*, order: Order, allocation_list: list[PaymentAllocation]) -> list[int]:
+    """The tax a credit note reverses on each line when the price already includes GST.
+
+    Worked out from running totals: the share of the line's invoiced tax that belongs to
+    everything refunded so far, less what earlier credit notes already reversed. So part refunds
+    never reverse more than their own amount, and the last one reverses exactly the rest.
+    """
+    tax_lines = TaxDocumentLine.objects.filter(
+        document__order=order, payment_allocation__in=allocation_list
+    )
+    invoiced = dict(
+        tax_lines.filter(document__kind=TaxDocument.Kind.INVOICE).values_list(
+            "payment_allocation_id", "tax_paise"
+        )
+    )
+    reversed_before = dict(
+        tax_lines.filter(document__kind=TaxDocument.Kind.CREDIT_NOTE)
+        .order_by()
+        .values_list("payment_allocation_id")
+        .annotate(total=Sum("tax_paise"))
+    )
+    return [
+        max(
+            0,
+            invoiced.get(allocation.id, 0) * allocation.refunded_paise // allocation.amount_paise
+            - reversed_before.get(allocation.id, 0),
+        )
+        for allocation in allocation_list
+    ]
 
 
 def _issue_document(
@@ -234,14 +268,7 @@ def _issue_document(
     elif kind == TaxDocument.Kind.INVOICE:
         tax_allocations = _allocate_exact(quote.tax_paise, line_amounts)
     else:
-        invoice_taxes = dict(
-            TaxDocumentLine.objects.filter(
-                document__order=order,
-                document__kind=TaxDocument.Kind.INVOICE,
-                payment_allocation_id__in=[allocation.id for allocation in allocation_list],
-            ).values_list("payment_allocation_id", "tax_paise")
-        )
-        tax_allocations = [invoice_taxes.get(allocation.id, 0) for allocation in allocation_list]
+        tax_allocations = _tax_included_reversal(order=order, allocation_list=allocation_list)
     tax_total = sum(tax_allocations)
     document = TaxDocument.objects.create(
         order=order,
@@ -343,6 +370,13 @@ def _cancel_domain_booking_on_refund(*, attempt: PaymentAttempt, refund: Refund)
         return
 
     if attempt.purpose != PaymentAttempt.Purpose.BOOKING_GROUP:
+        return
+    if (
+        Order.objects.filter(booking_group_id=attempt.booking_group_id)
+        .exclude(payment_attempt=attempt)
+        .exists()
+    ):
+        # A duplicate payment went back. The payment that booked these visits still stands.
         return
 
     from apps.fulfilment.services import (  # noqa: PLC0415 - avoids a module import cycle

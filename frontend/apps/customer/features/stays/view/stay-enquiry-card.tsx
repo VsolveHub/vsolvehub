@@ -4,15 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Calendar, Clock, MessageSquare } from "lucide-react";
-import { Badge, Button, formatDate } from "@vsolve/ui";
+import { Badge, Button, formatDate, formatMoney } from "@vsolve/ui";
 
-import {
-  formatPaise,
-  getEnquiryStatusBadge,
-  pricePeriodOf,
-  stayLengthLabel,
-  type StayEnquiry,
-} from "../model";
+import { getEnquiryStatusBadge, pricePeriodOf, stayLengthLabel, type StayEnquiry } from "../model";
 import { canCancelStayEnquiry, cancelStayEnquiry } from "../queries";
 import { OwnerContact } from "./owner-contact";
 import { StayPaymentNote } from "./stay-payment-note";
@@ -59,7 +53,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
         <div className="rounded-control border border-line/60 bg-surface-sunken p-3 text-right sm:min-w-40">
           <div className="text-xs text-text-secondary">Estimate</div>
           <div className="text-lg font-extrabold text-action">
-            {formatPaise(enquiry.total_quote_paise ?? 0)}
+            {formatMoney(enquiry.total_quote_paise ?? 0)}
           </div>
           <div className="mt-0.5 text-[11px] text-text-secondary">
             {enquiry.stay_length

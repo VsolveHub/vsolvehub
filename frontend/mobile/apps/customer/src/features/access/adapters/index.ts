@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/access/adapters/index.ts
-import {
+import { isPaid,
   canConfirmArrival,
   canReportVendorNoShow,
   isOutOfBudget,
@@ -388,6 +388,8 @@ export interface VisitTrackerView {
   planSize: number;
   /** What the whole plan cost, from the plan record. Never summed here. */
   priceLabel: string;
+  /** What the Customer really paid for the plan, or null before it is paid. */
+  paidLabel: string | null;
   /** True once a verified callback has charged it. */
   isCharged: boolean;
   /** Slots still waiting for a professional to take them. */
@@ -472,6 +474,9 @@ export function toVisitTrackerView(
     rows,
     planSize: plan.plan_size,
     priceLabel: formatMoney(plan.price_paise),
+    paidLabel: isPaid(state.payment_summary)
+      ? formatMoney(state.payment_summary.customer_paid_paise)
+      : null,
     isCharged,
     openSlots: rows.filter((row) => row.state === "awaiting").length,
     /** Slots the server has given up on and the Customer has not yet answered. */

@@ -276,12 +276,13 @@ export function EngagementScreen({ engagementId }: EngagementScreenProps) {
           <Row label="Tax" value={view.taxLabel} />
           {view.mode === "managed" ? (
             <>
-              <Row label="You have funded" value={view.fundedTotalLabel} />
+              <Row label="Funded" value={view.fundedTotalLabel} />
+              {view.paidTotalLabel !== null ? <Row label="You paid" value={view.paidTotalLabel} /> : null}
               <Row label="Approved" value={view.approvedTotalLabel} />
               <Row label="Paid to the professional" value={view.releasedTotalLabel} />
-              {view.hasRefund ? (
-                <Row label="Refunded to you" value={view.refundedTotalLabel} />
-              ) : null}
+              {view.returned.map((row) => (
+                <Row key={row.key} label={row.label} value={row.value} />
+              ))}
             </>
           ) : null}
           {view.commissionTreatment !== null ? (
@@ -393,7 +394,6 @@ export function EngagementScreen({ engagementId }: EngagementScreenProps) {
                 <AgreementHistory
                   engagement={view}
                   amendments={amendments}
-                  originalTotalPaise={view.stagedTotalPaise - view.amendmentDeltaPaise}
                 />
               )}
             </div>
@@ -413,7 +413,6 @@ export function EngagementScreen({ engagementId }: EngagementScreenProps) {
             <AgreementHistory
               engagement={view}
               amendments={amendments}
-              originalTotalPaise={view.stagedTotalPaise - view.amendmentDeltaPaise}
             />
           )}
         </section>
@@ -765,7 +764,7 @@ function ProjectMoneyFlow({ view }: { view: EngagementView }) {
           <p className="text-xs font-bold uppercase text-text-muted">Project money</p>
           <h2 id="money-flow-heading" className="mt-1 text-xl font-extrabold text-text">Follow every rupee</h2>
         </div>
-        {view.hasRefund ? <Badge tone="info">Refund recorded</Badge> : null}
+        {view.returned.length > 0 ? <Badge tone="info">Refund recorded</Badge> : null}
       </div>
       <div className="mt-3 overflow-hidden rounded-card border border-line bg-surface shadow-card">
         <ol className="grid grid-cols-4 bg-canvas px-2 py-5 sm:px-5" aria-label="Project money flow">
@@ -791,7 +790,9 @@ function ProjectMoneyFlow({ view }: { view: EngagementView }) {
               <Row label={view.amendmentDeltaPaise < 0 ? "Changes took off" : "Changes added"} value={view.amendmentDeltaLabel} />
             ) : null}
             <Row label="Tax" value={view.taxLabel} />
-            {view.hasRefund ? <Row label="Refunded to you" value={view.refundedTotalLabel} /> : null}
+            {view.returned.map((row) => (
+                <Row key={row.key} label={row.label} value={row.value} />
+              ))}
             {view.commissionTreatment !== null ? <Row label="Commission" value={view.commissionTreatment} /> : null}
           </dl>
         </details>

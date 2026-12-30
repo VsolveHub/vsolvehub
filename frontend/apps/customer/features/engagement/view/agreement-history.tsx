@@ -39,15 +39,13 @@ export interface AgreementHistoryProps {
   engagement: EngagementView;
   amendments: AmendmentsView;
   /** The engagement's untouched original total, in paise. Never recomputed. */
-  originalTotalPaise: number;
 }
 
 export function AgreementHistory({
   engagement,
   amendments,
-  originalTotalPaise,
 }: AgreementHistoryProps) {
-  const versions = toAgreementHistory(engagement, amendments, originalTotalPaise);
+  const versions = toAgreementHistory(engagement, amendments);
 
   // One version means nothing has ever changed, and a "history" of one row
   // invites the reader to look for a second. The agreement panel already shows

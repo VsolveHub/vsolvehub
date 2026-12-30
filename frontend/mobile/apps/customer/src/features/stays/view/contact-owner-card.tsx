@@ -4,7 +4,15 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isApiRequestError } from "@vsolve/api-client";
 import { describeError } from "@vsolve/query/native";
-import { Button, COLOR_TOKENS, Dialog, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import {
+  Button,
+  COLOR_TOKENS,
+  Dialog,
+  ErrorState,
+  Skeleton,
+  Text,
+  formatMoney,
+} from "@vsolve/mobile-ui";
 import { Check, Lock, MapPin, MessageCircle, Navigation, Phone } from "lucide-react-native";
 
 import { useAuthStore, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
@@ -25,7 +33,7 @@ import {
   type StayOwnerContact,
   type StayUnlockState,
 } from "../contact-queries";
-import { formatPaise, formatPhone } from "../model";
+import { formatPhone } from "../model";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -326,7 +334,7 @@ function ContactPlansDialog({
       } else {
         onOpenChange(true);
         setMessage(
-          "Payment not completed, so nothing was charged. If money left your account, the contact unlocks in a few minutes.",
+          "We are confirming your payment. If money left your account, the contact unlocks in a few minutes.",
         );
       }
     } catch (error) {
@@ -380,7 +388,7 @@ function ContactPlansDialog({
                 loading={busyPlan === plan.id}
                 disabled={busyPlan !== null && busyPlan !== plan.id}
               >
-                Pay {formatPaise(plan.price.total_paise)}
+                Pay {formatMoney(plan.price.total_paise)}
               </Button>
             </View>
           ))}

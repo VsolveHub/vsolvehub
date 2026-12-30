@@ -158,7 +158,7 @@ export const REQUEST_STATE_COPY: Record<RequestState, RequestStateCopy> = {
     // thing. It also stays distinct from `CLOSED_CANCELLED`'s bare "Cancelled",
     // which is the case where somebody other than the Customer stopped it.
     label: "Cancelled by you",
-    explanation: "You cancelled this request. Nothing was charged.",
+    explanation: "You cancelled this request.",
     nextStep: null,
     tone: "neutral",
   },

@@ -42,8 +42,8 @@ beforeEach(() => {
     if (path.includes("/api/v1/ops/dashboards/overview/")) {
       return Promise.resolve({
         data: isCurrent
-          ? { collected_gmv_paise: 18450000, refunds_paise: 620000, active_partners: 91 }
-          : { collected_gmv_paise: 16620000, refunds_paise: 400000, active_partners: 89 },
+          ? { customer_paid_paise: 18450000, cash_refunded_paise: 620000, active_partners: 91 }
+          : { customer_paid_paise: 16620000, cash_refunded_paise: 400000, active_partners: 89 },
         response: new Response(null, { status: 200 }),
       });
     }
@@ -240,7 +240,7 @@ describe("HomeDashboard", () => {
     expect(within(overviewSection).getByText("96 the week before")).toBeInTheDocument();
     expect(within(overviewSection).getByText("₹1,84,500")).toBeInTheDocument();
     expect(within(overviewSection).getByText("₹6,200")).toBeInTheDocument();
-    expect(within(overviewSection).getByText("Refunds")).toBeInTheDocument();
+    expect(within(overviewSection).getByText("Cash refunded")).toBeInTheDocument();
     expect(within(overviewSection).getByText("Active partners")).toBeInTheDocument();
     expect(within(overviewSection).getByText("91")).toBeInTheDocument();
     expect(within(overviewSection).getByText((_, node) => node?.tagName === "SPAN" && node.textContent === "5 payouts held by cases")).toBeInTheDocument();

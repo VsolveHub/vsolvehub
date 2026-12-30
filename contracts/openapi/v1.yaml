@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.168.0
+  version: 1.169.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -5437,6 +5437,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/finance/refunds/{refund_id}/retry/:
+    post:
+      operationId: finance_refunds_retry_create
+      description: Send again a refund the provider refused. The customer is still
+        owed it.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Stable opaque key for this logical command. Reuse it only when
+          retrying the identical request; using it with a different payload returns
+          409.
+        required: true
+      - in: path
+        name: refund_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Finance
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refund'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/fulfilment-plan-sets/:
     post:
       operationId: fulfilment_plan_sets_create
@@ -6554,7 +6591,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StayReservation'
+                $ref: '#/components/schemas/CustomerStayReservation'
           description: ''
   /api/v1/me/stay-reservations/{reservation_id}/cancel:
     post:
@@ -6577,7 +6614,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StayReservation'
+                $ref: '#/components/schemas/CustomerStayReservation'
           description: ''
   /api/v1/me/stay-unlocks:
     get:
@@ -16271,7 +16308,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StayReservation'
+                $ref: '#/components/schemas/CustomerStayReservation'
           description: ''
   /api/v1/ops/stays/reviews:
     get:
@@ -24861,11 +24898,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/RentalBooking'
           description: ''
+  /api/v1/rentals/estimate:
+    get:
+      operationId: rentals_estimate_retrieve
+      description: The price of an item for some dates, for anyone browsing, signed
+        in or not.
+      parameters:
+      - in: query
+        name: asset_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: quantity
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        required: true
+      tags:
+      - rentals
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RentalEstimate'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/rentals/platform-fee:
     get:
       operationId: rentals_platform_fee_retrieve
-      description: The live platform-fee percent. Customers use it to show the charge
-        before they book.
+      description: The live rental fee percents. Owners use it to see their share
+        of a transport price.
       tags:
       - rentals
       security:
@@ -28180,7 +28265,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StayReservation'
+                $ref: '#/components/schemas/CustomerStayReservation'
           description: ''
   /api/v1/stays/booking-quote:
     post:
@@ -28377,7 +28462,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StayReservation'
+                $ref: '#/components/schemas/CustomerStayReservation'
           description: ''
   /api/v1/stays/reviews:
     post:
@@ -28780,12 +28865,11 @@ components:
         amount_paise:
           type: integer
           readOnly: true
-        coupon_paise:
-          type: integer
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
           readOnly: true
-        coupon_code:
-          type: string
-          readOnly: true
+          nullable: true
         paid_at:
           type: string
           format: date-time
@@ -28793,11 +28877,10 @@ components:
           nullable: true
       required:
       - amount_paise
-      - coupon_code
-      - coupon_paise
       - kind
       - number
       - paid_at
+      - payment_summary
       - sequence
       - series
     Action68eEnum:
@@ -30054,15 +30137,14 @@ components:
           type: integer
           nullable: true
           readOnly: true
-        checkout_coupon_code:
-          type: string
+        pending_payment:
+          allOf:
+          - $ref: '#/components/schemas/PendingPayment'
           nullable: true
           readOnly: true
-        checkout_coupon_discount_paise:
-          type: integer
-          readOnly: true
-        checkout_total_paise:
-          type: integer
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
           readOnly: true
         order_id:
           type: string
@@ -30088,10 +30170,7 @@ components:
           readOnly: true
       required:
       - booking_mode
-      - checkout_coupon_code
-      - checkout_coupon_discount_paise
       - checkout_id
-      - checkout_total_paise
       - checkout_version
       - confirmation_policy
       - created_at
@@ -30099,6 +30178,8 @@ components:
       - id
       - next_transition_at
       - order_id
+      - payment_summary
+      - pending_payment
       - recovery_action
       - server_now
       - service_address
@@ -30500,14 +30581,28 @@ components:
           type: string
         refund_paise:
           type: integer
+          description: 'Money returned: online and wallet.'
+        refund_online_paise:
+          type: integer
+        refund_wallet_paise:
+          type: integer
+        coins_returned:
+          type: integer
+        coupon_share_paise:
+          type: integer
+          description: The part of the bill a coupon paid. It is not returned as money.
         currency:
           type: string
       required:
       - band_code
+      - coins_returned
+      - coupon_share_paise
       - currency
       - fee_paise
       - fee_waiver
+      - refund_online_paise
       - refund_paise
+      - refund_wallet_paise
     CancellationRequestRequest:
       type: object
       description: Ask what calling this job off would mean, and start it.
@@ -35440,6 +35535,152 @@ components:
       - locality
       - postal_code
       - state
+    CustomerStayReservation:
+      type: object
+      description: The reservation as its guest and Operations read it. A host never
+        sees how it was paid.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        property:
+          type: string
+          format: uuid
+        property_title:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          format: uuid
+        unit_name:
+          type: string
+          readOnly: true
+          default: Standard room
+        customer:
+          type: string
+          format: uuid
+        customer_name:
+          type: string
+          readOnly: true
+        customer_phone:
+          type: string
+          readOnly: true
+        payment_attempt:
+          type: string
+          format: uuid
+          nullable: true
+        space:
+          type: string
+          format: uuid
+          nullable: true
+        space_label:
+          type: string
+          readOnly: true
+          default: ''
+        room_number:
+          type: string
+          readOnly: true
+          default: ''
+        floor:
+          type: string
+          readOnly: true
+          default: ''
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        price_period:
+          type: string
+          maxLength: 8
+        stay_length:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        guest_name:
+          type: string
+          maxLength: 120
+        guest_phone:
+          type: string
+          maxLength: 32
+        deposit_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        deposit_deduction_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        deposit_deduction_reason:
+          type: string
+          maxLength: 240
+        due_now_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/Status08cEnum'
+        check_in:
+          type: string
+          format: date
+        check_out:
+          type: string
+          format: date
+        guest_count:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        nights:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        total_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        checked_in_at:
+          type: string
+          format: date-time
+          nullable: true
+        checked_out_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancellation_reason:
+          type: string
+          maxLength: 240
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
+          readOnly: true
+      required:
+      - check_in
+      - check_out
+      - created_at
+      - customer
+      - customer_name
+      - customer_phone
+      - floor
+      - id
+      - payment_summary
+      - property
+      - property_title
+      - room_number
+      - space_label
+      - unit
+      - unit_name
     CustomerTransportActionRequest:
       type: object
       description: '`accept` and `switch-to-pickup` start the payment, so they take
@@ -36596,6 +36837,11 @@ components:
           items:
             $ref: '#/components/schemas/EngagementStage'
           readOnly: true
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -36619,6 +36865,7 @@ components:
       - id
       - partner
       - partner_contact
+      - payment_summary
       - proposal
       - refunded_total_paise
       - released_total_paise
@@ -36668,6 +36915,9 @@ components:
         delta_paise:
           type: integer
           readOnly: true
+        total_after_paise:
+          type: integer
+          readOnly: true
         lines:
           type: array
           items:
@@ -36709,6 +36959,7 @@ components:
       - server_now
       - stage_id
       - status
+      - total_after_paise
     EngagementAmendmentCreateRequest:
       type: object
       properties:
@@ -37043,6 +37294,11 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
+          nullable: true
+          readOnly: true
       required:
       - amount_paise
       - approved_amount_paise
@@ -37060,6 +37316,7 @@ components:
       - id
       - kind
       - label
+      - payment_summary
       - payout_release_due_at
       - position
       - refunded_amount_paise
@@ -37812,12 +38069,16 @@ components:
         payment_purpose:
           type: string
           default: ''
-        payment_amount_paise:
+        payment_online_paise:
           type: integer
           default: 0
-        refund_amount_paise:
+          description: What the payment took online, without any coupon, V Coins or
+            wallet share.
+        refund_cash_paise:
           type: integer
-          default: 0
+          readOnly: true
+          description: The money the refund returns, without its coupon and V Coins
+            shares.
         parties:
           type: object
           additionalProperties: {}
@@ -37828,6 +38089,7 @@ components:
       - id
       - kind
       - parties
+      - refund_cash_paise
       - title
     FinancialAlertKindEnum:
       enum:
@@ -39575,6 +39837,18 @@ components:
         * `SERVICE_AREA` - One service area
         * `SERVICE` - One service
         * `M2_PURCHASES` - New M2 purchases
+    Kind2cfEnum:
+      enum:
+      - HOME_VISIT
+      - RENTAL
+      - STAY
+      - REQUEST
+      type: string
+      description: |-
+        * `HOME_VISIT` - Home-service visit
+        * `RENTAL` - Rental
+        * `STAY` - Stay
+        * `REQUEST` - Crew or project request
     Kind32bEnum:
       enum:
       - TOP_UP
@@ -40772,23 +41046,35 @@ components:
           type: string
         item:
           type: string
-        amount_paise:
+        bill_paise:
           type: integer
-        refunded_paise:
+        coupon_discount_paise:
+          type: integer
+        customer_paid_paise:
+          type: integer
+        cash_refunded_paise:
+          type: integer
+        refund_pending_paise:
+          type: integer
+        online_paise:
           type: integer
         platform_paise:
           type: integer
         status:
           type: string
       required:
-      - amount_paise
+      - bill_paise
+      - cash_refunded_paise
+      - coupon_discount_paise
+      - customer_paid_paise
       - id
       - item
+      - online_paise
       - paid_at
       - payer_name
       - payer_phone
       - platform_paise
-      - refunded_paise
+      - refund_pending_paise
       - status
     MoneyPlan:
       type: object
@@ -41869,6 +42155,33 @@ components:
       - status_history
       - version
       - work_tasks
+    OperationsBookingMoney:
+      type: object
+      properties:
+        bill_paise:
+          type: integer
+        coupon_code:
+          type: string
+        coupon_discount_paise:
+          type: integer
+        customer_paid_paise:
+          type: integer
+        cash_refunded_paise:
+          type: integer
+        refund_pending_paise:
+          type: integer
+        visits:
+          type: integer
+          description: 'Visits this one payment covers: more than one when they were
+            booked together.'
+      required:
+      - bill_paise
+      - cash_refunded_paise
+      - coupon_code
+      - coupon_discount_paise
+      - customer_paid_paise
+      - refund_pending_paise
+      - visits
     OperationsBookingPage:
       type: object
       properties:
@@ -43090,7 +43403,7 @@ components:
       type: object
       properties:
         kind:
-          $ref: '#/components/schemas/OperationsCustomerBookingKindEnum'
+          $ref: '#/components/schemas/Kind2cfEnum'
         id:
           type: string
           format: uuid
@@ -43107,26 +43420,21 @@ components:
         total_paise:
           type: integer
           nullable: true
+          description: Its price before any coupon. Null when it has no one price.
+        payment:
+          allOf:
+          - $ref: '#/components/schemas/OperationsBookingMoney'
+          nullable: true
+          description: What the customer paid. Null when nothing was paid.
       required:
       - id
       - kind
+      - payment
       - status
       - status_label
       - title
       - total_paise
       - when
-    OperationsCustomerBookingKindEnum:
-      enum:
-      - HOME_VISIT
-      - RENTAL
-      - STAY
-      - REQUEST
-      type: string
-      description: |-
-        * `HOME_VISIT` - Home-service visit
-        * `RENTAL` - Rental
-        * `STAY` - Stay
-        * `REQUEST` - Crew or project request
     OperationsCustomerCase:
       type: object
       properties:
@@ -43357,7 +43665,7 @@ components:
         bookings:
           type: array
           items:
-            $ref: '#/components/schemas/OperationsCustomerBooking'
+            $ref: '#/components/schemas/OperationsPartnerBooking'
           description: The 25 most recent.
       required:
       - balance
@@ -43641,6 +43949,36 @@ components:
       - pending_paise
       - reserved_paise
       - withdrawable_paise
+    OperationsPartnerBooking:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/Kind2cfEnum'
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+        status_label:
+          type: string
+        when:
+          type: string
+          format: date-time
+          description: Visit time, start date, check-in or request date.
+        total_paise:
+          type: integer
+          nullable: true
+          description: Its price before any coupon. Null when it has no one price.
+      required:
+      - id
+      - kind
+      - status
+      - status_label
+      - title
+      - total_paise
+      - when
     OperationsPartnerDetail:
       type: object
       description: One Partner, for the management screen.
@@ -46413,6 +46751,10 @@ components:
         delivery_directions_url:
           type: string
           readOnly: true
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
+          readOnly: true
         partner_id:
           type: string
           format: uuid
@@ -46433,6 +46775,7 @@ components:
       - id
       - partner_id
       - partner_name
+      - payment_summary
       - pickup_hours
       - price_paise
       - quantity
@@ -47384,7 +47727,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/StayReservation'
+            $ref: '#/components/schemas/CustomerStayReservation'
       required:
       - next
       - previous
@@ -47735,10 +48078,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/Money'
           readOnly: true
-        payment_split:
+        payment_summary:
           allOf:
-          - $ref: '#/components/schemas/OrderPaymentSplit'
-          nullable: true
+          - $ref: '#/components/schemas/PaymentSummary'
           readOnly: true
         bookings:
           type: array
@@ -47764,51 +48106,13 @@ components:
       - checkout_id
       - created_at
       - id
-      - payment_split
+      - payment_summary
       - quote_id
       - status
       - tax_documents
       - total
       - updated_at
       - version
-    OrderPaymentSplit:
-      type: object
-      description: |-
-        How the Order was paid (contract 1.142.0).
-
-        `paid` is wallet plus online. The legacy `coin_discount` field is V Coins funding.
-        Together they fund the full Order total, with tax unchanged.
-      properties:
-        coins_used:
-          type: integer
-          readOnly: true
-        coin_discount:
-          allOf:
-          - $ref: '#/components/schemas/Money'
-          readOnly: true
-        wallet:
-          allOf:
-          - $ref: '#/components/schemas/Money'
-          readOnly: true
-        online:
-          allOf:
-          - $ref: '#/components/schemas/Money'
-          readOnly: true
-        paid:
-          allOf:
-          - $ref: '#/components/schemas/Money'
-          readOnly: true
-        coupon:
-          allOf:
-          - $ref: '#/components/schemas/Money'
-          readOnly: true
-      required:
-      - coin_discount
-      - coins_used
-      - coupon
-      - online
-      - paid
-      - wallet
     OrderStatusEnum:
       enum:
       - CONFIRMED
@@ -53744,6 +54048,8 @@ components:
           default: 0
         coupon_code:
           type: string
+          description: Leave out to use the coupon chosen at checkout. Blank means
+            no coupon.
           maxLength: 20
         expected_to_pay_paise:
           type: integer
@@ -53845,6 +54151,11 @@ components:
           type: integer
         deposit_paise:
           type: integer
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceLine'
+          description: The bill line by line, when it is more than one thing.
         payment_attempt_id:
           type: string
           format: uuid
@@ -53872,6 +54183,7 @@ components:
       - coupon
       - coupon_error
       - deposit_paise
+      - lines
       - payment_attempt_id
       - price_paise
       - taxes_and_fee_paise
@@ -53981,7 +54293,8 @@ components:
           default: 1
         coupon_code:
           type: string
-          default: ''
+          description: Leave out to start from the coupon chosen at checkout. Blank
+            means no coupon.
           maxLength: 20
         use_coins:
           type: boolean
@@ -54014,6 +54327,129 @@ components:
         * `DUE` - Due
         * `COLLECTED` - Collected
         * `UNPAID` - Not paid
+    PaymentSummary:
+      type: object
+      description: |-
+        What was billed, paid and returned. Captured money only, in whole paise.
+
+        `bill = coupon + coin value + wallet + online`, and `customer_paid = bill - coupon`.
+      properties:
+        currency:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummaryStatusEnum'
+          readOnly: true
+        bill_paise:
+          type: integer
+          readOnly: true
+        coupon_code:
+          type: string
+          readOnly: true
+          description: Blank when no coupon was used, or when the payments used different
+            ones.
+        coupon_discount_paise:
+          type: integer
+          readOnly: true
+        coins_used:
+          type: integer
+          readOnly: true
+        coin_value_paise:
+          type: integer
+          readOnly: true
+        wallet_paise:
+          type: integer
+          readOnly: true
+        online_paise:
+          type: integer
+          readOnly: true
+        customer_paid_paise:
+          type: integer
+          readOnly: true
+        due_paise:
+          type: integer
+          readOnly: true
+          description: What an open payment still has to collect online.
+        cash_refunded_paise:
+          type: integer
+          readOnly: true
+          description: 'Money already returned: wallet and online together.'
+        wallet_refunded_paise:
+          type: integer
+          readOnly: true
+        online_refunded_paise:
+          type: integer
+          readOnly: true
+        coins_returned:
+          type: integer
+          readOnly: true
+        coins_expired:
+          type: integer
+          readOnly: true
+        coupon_refund_share_paise:
+          type: integer
+          readOnly: true
+        gross_refunded_paise:
+          type: integer
+          readOnly: true
+          description: The bill reversed by completed refunds. Not money returned.
+        refund_pending_paise:
+          type: integer
+          readOnly: true
+          description: Money still to be returned.
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummaryPayment'
+          readOnly: true
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummaryRefund'
+          readOnly: true
+      required:
+      - bill_paise
+      - cash_refunded_paise
+      - coin_value_paise
+      - coins_expired
+      - coins_returned
+      - coins_used
+      - coupon_code
+      - coupon_discount_paise
+      - coupon_refund_share_paise
+      - currency
+      - customer_paid_paise
+      - due_paise
+      - gross_refunded_paise
+      - online_paise
+      - online_refunded_paise
+      - payments
+      - refund_pending_paise
+      - refunds
+      - status
+      - wallet_paise
+      - wallet_refunded_paise
+    PaymentSummaryStatusEnum:
+      enum:
+      - NOT_PAID
+      - PENDING
+      - FAILED
+      - PAID
+      - REFUND_PENDING
+      - REFUND_DELAYED
+      - PARTIALLY_REFUNDED
+      - REFUNDED
+      type: string
+      description: |-
+        * `NOT_PAID` - Nothing paid
+        * `PENDING` - Waiting for the payment
+        * `FAILED` - The payment did not go through
+        * `PAID` - Paid
+        * `REFUND_PENDING` - A refund is on its way
+        * `REFUND_DELAYED` - A refund needs our attention
+        * `PARTIALLY_REFUNDED` - Partly refunded
+        * `REFUNDED` - Refunded
     PayoutAccountStatusEnum:
       enum:
       - PENDING
@@ -54524,6 +54960,44 @@ components:
       required:
       - accepted
       - applied
+    PendingPayment:
+      type: object
+      description: What a booking that is not paid yet will ask for. Never evidence
+        of a payment.
+      properties:
+        currency:
+          type: string
+          readOnly: true
+        bill_paise:
+          type: integer
+          readOnly: true
+        coupon_code:
+          type: string
+          readOnly: true
+        coupon_discount_paise:
+          type: integer
+          readOnly: true
+        coupon_error:
+          type: string
+          readOnly: true
+          description: Why the chosen coupon no longer applies. `to_pay_paise` is
+            then without it.
+        payment_attempt_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        to_pay_paise:
+          type: integer
+          readOnly: true
+      required:
+      - bill_paise
+      - coupon_code
+      - coupon_discount_paise
+      - coupon_error
+      - currency
+      - payment_attempt_id
+      - to_pay_paise
     Period23bEnum:
       enum:
       - MONTHLY
@@ -55122,6 +55596,19 @@ components:
             $ref: '#/components/schemas/PriceBookEntry'
       required:
       - items
+    PriceLine:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        amount_paise:
+          type: integer
+      required:
+      - amount_paise
+      - code
+      - label
     PricePeriodEnum:
       enum:
       - HOUR
@@ -58831,6 +59318,11 @@ components:
           - $ref: '#/components/schemas/BookingFee'
           readOnly: true
           nullable: true
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
+          readOnly: true
+          nullable: true
         cascade:
           allOf:
           - $ref: '#/components/schemas/CascadeProgress'
@@ -58865,6 +59357,7 @@ components:
       - confirmed_partner_id
       - confirmed_partner_name
       - engagement_id
+      - payment_summary
       - preview
       - server_now
     RatePreview:
@@ -59399,6 +59892,28 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        cash_paise:
+          type: integer
+          readOnly: true
+          description: 'The money that goes back: `online_paise` and `wallet_paise`
+            together.'
+        online_paise:
+          type: integer
+          readOnly: true
+        wallet_paise:
+          type: integer
+          readOnly: true
+        coin_share_paise:
+          type: integer
+          readOnly: true
+        coupon_share_paise:
+          type: integer
+          readOnly: true
+        replaced_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         status:
           allOf:
           - $ref: '#/components/schemas/RefundStatusEnum'
@@ -59482,19 +59997,25 @@ components:
       required:
       - allocations
       - amount
+      - cash_paise
+      - coin_share_paise
       - completed_at
+      - coupon_share_paise
       - created_at
       - failure_code
       - id
+      - online_paise
       - order_id
       - paid_for
       - payment_attempt_id
       - provider_refund_id
       - reason_code
       - reconciliation_state
+      - replaced_by_id
       - started_by
       - status
       - submitted_at
+      - wallet_paise
     RefundAllocation:
       type: object
       properties:
@@ -59619,6 +60140,11 @@ components:
           items:
             $ref: '#/components/schemas/RefundReference'
           readOnly: true
+        is_duplicate:
+          type: boolean
+          readOnly: true
+          description: True when this returns a second payment for a booking already
+            paid for.
       required:
       - billed
       - coins_returned
@@ -59626,6 +60152,7 @@ components:
       - coupon_not_refunded
       - fulfilment_unit_id
       - initiated_at
+      - is_duplicate
       - kept
       - kept_reason
       - processed
@@ -59714,7 +60241,7 @@ components:
         * `UNDER_REVIEW` - Under review
     RefundSummary:
       type: object
-      description: Where the money of a scheduled home booking is (contract 1.164.0).
+      description: Where the money of a home booking is, Scheduled or Instant.
       properties:
         booking_group_id:
           type: string
@@ -59725,7 +60252,7 @@ components:
           - $ref: '#/components/schemas/RefundStateEnum'
           readOnly: true
           description: |-
-            The most urgent status of any visit. NONE for an Instant booking.
+            The most urgent status of any visit.
 
             * `NONE` - Nothing to refund
             * `IN_PROGRESS` - Refund in progress
@@ -60151,6 +60678,7 @@ components:
       - vehicle_type
     RentalBooking:
       type: object
+      description: The renter's view of the booking.
       properties:
         id:
           type: string
@@ -60225,6 +60753,15 @@ components:
           type: string
           format: date-time
           readOnly: true
+        price_lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceLine'
+          readOnly: true
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
+          readOnly: true
       required:
       - amount_due_paise
       - asset
@@ -60233,7 +60770,9 @@ components:
       - end_date
       - handover_pin
       - id
+      - payment_summary
       - pickup_hours
+      - price_lines
       - price_paise
       - quantity
       - start_date
@@ -60335,6 +60874,20 @@ components:
         * `RELEASED` - Released
         * `PARTIALLY_CONSUMED` - Partially consumed
         * `FULLY_CONSUMED` - Fully consumed
+    RentalEstimate:
+      type: object
+      description: What these dates cost, before any transport. Booking them charges
+        the same amounts.
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceLine'
+        total_paise:
+          type: integer
+      required:
+      - lines
+      - total_paise
     RentalHoursEnum:
       enum:
       - 2
@@ -60905,6 +61458,10 @@ components:
           format: uuid
           nullable: true
           readOnly: true
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
+          readOnly: true
         server_now:
           type: string
           readOnly: true
@@ -60926,6 +61483,7 @@ components:
       - language
       - lifecycle_explanation
       - missing_required_answers
+      - payment_summary
       - quote_delivery_deadline_at
       - requested_start
       - server_now
@@ -61129,6 +61687,10 @@ components:
           format: uuid
           nullable: true
           readOnly: true
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
+          readOnly: true
       required:
       - category_slug
       - closure_reason
@@ -61136,6 +61698,7 @@ components:
       - id
       - last_activity_at
       - lifecycle_explanation
+      - payment_summary
       - quote_delivery_deadline_at
       - service_by
       - service_name
@@ -64498,6 +65061,26 @@ components:
         * `CANCELLED` - Cancelled
         * `RETURNING` - Returning
         * `RETURNED` - Returned
+    Status08cEnum:
+      enum:
+      - AWAITING_APPROVAL
+      - HELD
+      - PAYMENT_PENDING
+      - CONFIRMED
+      - CHECKED_IN
+      - CHECKED_OUT
+      - CANCELLED
+      - NO_SHOW
+      type: string
+      description: |-
+        * `AWAITING_APPROVAL` - Awaiting owner approval
+        * `HELD` - Held (awaiting payment)
+        * `PAYMENT_PENDING` - Payment pending
+        * `CONFIRMED` - Confirmed
+        * `CHECKED_IN` - Checked in
+        * `CHECKED_OUT` - Checked out
+        * `CANCELLED` - Cancelled
+        * `NO_SHOW` - No show
     Status24aEnum:
       enum:
       - DRAFT
@@ -64950,11 +65533,16 @@ components:
           type: string
           format: date-time
           nullable: true
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
+          readOnly: true
       required:
       - credits_remaining
       - credits_total
       - id
       - payment_attempt_id
+      - payment_summary
       - plan_name
     StayContactPlan:
       type: object
@@ -65662,7 +66250,7 @@ components:
           maximum: 2147483647
           minimum: 0
         status:
-          $ref: '#/components/schemas/StayReservationStatusEnum'
+          $ref: '#/components/schemas/Status08cEnum'
         check_in:
           type: string
           format: date
@@ -65729,31 +66317,11 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/StayReservation'
+            $ref: '#/components/schemas/CustomerStayReservation'
       required:
       - next
       - previous
       - results
-    StayReservationStatusEnum:
-      enum:
-      - AWAITING_APPROVAL
-      - HELD
-      - PAYMENT_PENDING
-      - CONFIRMED
-      - CHECKED_IN
-      - CHECKED_OUT
-      - CANCELLED
-      - NO_SHOW
-      type: string
-      description: |-
-        * `AWAITING_APPROVAL` - Awaiting owner approval
-        * `HELD` - Held (awaiting payment)
-        * `PAYMENT_PENDING` - Payment pending
-        * `CONFIRMED` - Confirmed
-        * `CHECKED_IN` - Checked in
-        * `CHECKED_OUT` - Checked out
-        * `CANCELLED` - Cancelled
-        * `NO_SHOW` - No show
     StayReview:
       type: object
       properties:
@@ -66501,6 +67069,170 @@ components:
       required:
       - expected_version
       - outcomes
+    SummaryPayment:
+      type: object
+      description: One payment. While `PENDING` it shows what would be taken; none
+        of it is paid yet.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        purpose:
+          allOf:
+          - $ref: '#/components/schemas/PurposeEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SummaryPaymentStatusEnum'
+          readOnly: true
+        bill_paise:
+          type: integer
+          readOnly: true
+        coupon_code:
+          type: string
+          readOnly: true
+        coupon_discount_paise:
+          type: integer
+          readOnly: true
+        coins_used:
+          type: integer
+          readOnly: true
+        coin_value_paise:
+          type: integer
+          readOnly: true
+        wallet_paise:
+          type: integer
+          readOnly: true
+        online_paise:
+          type: integer
+          readOnly: true
+        customer_paid_paise:
+          type: integer
+          readOnly: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_duplicate:
+          type: boolean
+          readOnly: true
+          description: Taken for something already paid for, and returned. Not in
+            any total.
+      required:
+      - bill_paise
+      - coin_value_paise
+      - coins_used
+      - coupon_code
+      - coupon_discount_paise
+      - customer_paid_paise
+      - id
+      - is_duplicate
+      - label
+      - online_paise
+      - paid_at
+      - purpose
+      - status
+      - wallet_paise
+    SummaryPaymentStatusEnum:
+      enum:
+      - PENDING
+      - PAID
+      type: string
+      description: |-
+        * `PENDING` - Waiting for the payment
+        * `PAID` - Paid
+    SummaryRefund:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        payment_id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+          description: What to quote to support, such as VSH-RF-3F9A2C71.
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SummaryRefundStatusEnum'
+          readOnly: true
+        gross_paise:
+          type: integer
+          readOnly: true
+          description: The bill this reverses. Not the money returned.
+        cash_paise:
+          type: integer
+          readOnly: true
+          description: Wallet and online together.
+        wallet_paise:
+          type: integer
+          readOnly: true
+        online_paise:
+          type: integer
+          readOnly: true
+        coupon_share_paise:
+          type: integer
+          readOnly: true
+        coin_value_paise:
+          type: integer
+          readOnly: true
+        coins_returned:
+          type: integer
+          readOnly: true
+        coins_expired:
+          type: integer
+          readOnly: true
+        requested_at:
+          type: string
+          format: date-time
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_duplicate:
+          type: boolean
+          readOnly: true
+      required:
+      - cash_paise
+      - coin_value_paise
+      - coins_expired
+      - coins_returned
+      - completed_at
+      - coupon_share_paise
+      - gross_paise
+      - id
+      - is_duplicate
+      - online_paise
+      - payment_id
+      - reference
+      - requested_at
+      - status
+      - wallet_paise
+    SummaryRefundStatusEnum:
+      enum:
+      - REQUESTED
+      - PROCESSING
+      - SUCCEEDED
+      - UNDER_REVIEW
+      - FAILED
+      type: string
+      description: |-
+        * `REQUESTED` - Requested
+        * `PROCESSING` - On its way
+        * `SUCCEEDED` - Refunded
+        * `UNDER_REVIEW` - Being checked
+        * `FAILED` - Did not go through yet
     TargetStatusEnum:
       enum:
       - UNDER_REVIEW
@@ -67090,6 +67822,11 @@ components:
       description: 'The A3 paywall as one read: what it costs, whether it can be bought,
         and whether it was.'
       properties:
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
+          readOnly: true
+          nullable: true
         unlock:
           allOf:
           - $ref: '#/components/schemas/QuoteUnlock'
@@ -67115,6 +67852,7 @@ components:
       required:
       - can_read_full_quotes
       - is_available
+      - payment_summary
       - price_paise
       - server_now
       - unlock
@@ -67770,6 +68508,11 @@ components:
           - $ref: '#/components/schemas/VisitPlan'
           readOnly: true
           nullable: true
+        payment_summary:
+          allOf:
+          - $ref: '#/components/schemas/PaymentSummary'
+          readOnly: true
+          nullable: true
         available_tiers:
           type: array
           items:
@@ -67800,6 +68543,7 @@ components:
       - can_read_full_estimates
       - checkout_available
       - hold_expires_at
+      - payment_summary
       - plan
       - server_now
       - visits

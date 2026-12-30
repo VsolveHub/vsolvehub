@@ -39,6 +39,15 @@ class Order(models.Model):
         help_text="Deprecated singleton compatibility field; new Orders are group scoped.",
     )
     quote = models.ForeignKey(Quote, on_delete=models.PROTECT)
+    #: The one payment that paid for this booking. Any other captured payment of the same checkout
+    #: is a duplicate and is sent back, so nothing may pick "the latest payment" instead.
+    payment_attempt = models.OneToOneField(
+        "commerce.PaymentAttempt",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="funded_order",
+    )
     total_paise = models.PositiveBigIntegerField()
     currency = models.CharField(max_length=3, default="INR")
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.CONFIRMED)
@@ -270,7 +279,7 @@ class PaymentAttempt(models.Model):
     amount_paise = models.PositiveBigIntegerField()
     #: Closed-loop wallet reserved for this attempt. The provider is charged the remainder.
     wallet_reserved_paise = models.PositiveBigIntegerField(default=0)
-    #: Coins reserved at attempt creation and burned on capture. Never restored on refund.
+    #: Coins reserved at attempt creation and burned on capture. A refund returns its share.
     coins_burned = models.PositiveIntegerField(default=0)
     coin_discount_paise = models.PositiveBigIntegerField(default=0)
     #: Paid by VSolveHub for the customer. A way to pay, not a price cut: `amount_paise` and the
@@ -295,12 +304,34 @@ class PaymentAttempt(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     captured_at = models.DateTimeField(null=True, blank=True)
+    #: Set when the same thing was already paid for by another payment. The money goes back, and
+    #: this row never counts towards what the customer paid.
+    duplicate_of = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="duplicates",
+    )
+    #: The earlier payment for the same thing, when that one failed or ran out of time.
+    retry_of = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="retries",
+    )
 
     class Meta:
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(amount_paise__gt=0),
                 name="commerce_payment_attempt_positive_amount",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(duplicate_of__isnull=True)
+                | ~models.Q(duplicate_of=models.F("id")),
+                name="commerce_payment_attempt_not_its_own_duplicate",
             ),
             models.CheckConstraint(
                 condition=models.Q(wallet_reserved_paise__gte=0)
@@ -479,6 +510,14 @@ class Refund(models.Model):
         default=PaymentAttempt.ReconciliationState.PENDING,
     )
     failure_code = models.SlugField(max_length=80, blank=True)
+    #: The refund that pays what this failed one did not. Set once, so nobody is paid twice.
+    replaced_by = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="replaces",
+    )
     #: Whether the Customer is told when this refund is processed. False on every refund made
     #: before that notice existed, so finishing or repairing an old one never sends a late message.
     notifies_on_completion = models.BooleanField(default=True, db_default=True)
@@ -515,6 +554,11 @@ class Refund(models.Model):
             models.CheckConstraint(
                 condition=models.Q(coins_returned=0) | models.Q(coin_share_paise__gt=0),
                 name="commerce_refund_coins_need_coin_share",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(replaced_by__isnull=True)
+                | ~models.Q(replaced_by=models.F("id")),
+                name="commerce_refund_not_its_own_replacement",
             ),
             models.UniqueConstraint(
                 fields=("payment_attempt", "idempotency_key"),

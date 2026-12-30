@@ -12,16 +12,18 @@ from django.db import models
 from django.db.models.functions import Coalesce
 
 from apps.commerce.models import PaymentAttempt
+from apps.commerce.money_metrics import money_metrics
 from apps.commerce.ops_money import (
     Period,
     annotated,
     counts,
-    discount_cost_totals,
+    metric_totals,
     money_views,
-    refunded_paise,
+    payment_figures,
     summary,
     total,
 )
+from apps.commerce.services.payment_summary import payment_summaries
 from apps.rental.models import RentalAsset, RentalBooking
 from apps.rental.services import current_platform_fee_percent
 
@@ -92,12 +94,14 @@ def rental_money_summary(period: Period) -> dict[str, Any]:
                 "Rent and transport. The owners' money, not platform revenue.",
             ),
             total("fee_percent", "Platform fee now", "percent", percent, "Set in Fee setting."),
-            # Over every captured rental payment, cancelled bookings included: their refunds
-            # are what brings the cost back down.
-            *discount_cost_totals(
-                PaymentAttempt.objects.filter(
-                    period.filter("captured_at"),
-                    purpose=PaymentAttempt.Purpose.A7_RENTAL_BOOKING,
+            # Over every captured rental payment, cancelled bookings and deposits included:
+            # returned deposits are part of the refunds here.
+            *metric_totals(
+                money_metrics(
+                    PaymentAttempt.objects.filter(
+                        period.filter("captured_at"),
+                        purpose=PaymentAttempt.Purpose.A7_RENTAL_BOOKING,
+                    )
                 )
             ),
         ],
@@ -107,12 +111,12 @@ def rental_money_summary(period: Period) -> dict[str, Any]:
 
 def rental_money_payments(period: Period, *, limit: int, offset: int) -> list[dict[str, Any]]:
     """Paid bookings in the period, newest first: who paid, for what, and the platform's share."""
-    rows = (
+    rows = list(
         _paid_bookings(period)
-        .annotate(refunded=refunded_paise("deposit__payment_attempt"))
         .select_related("customer", "asset", "deposit__payment_attempt")
         .order_by(f"-{PAID_AT}", "-id")[offset : offset + limit]
     )
+    money = payment_summaries({row.id: [row.deposit.payment_attempt_id] for row in rows})
     result = []
     for booking in rows:
         attempt = booking.deposit.payment_attempt
@@ -126,9 +130,8 @@ def rental_money_payments(period: Period, *, limit: int, offset: int) -> list[di
                 "payer_name": (customer.full_name or "").strip(),
                 "payer_phone": customer.phone_number,
                 "item": booking.asset.title,
-                "amount_paise": attempt.amount_paise,
-                # Shown for the record (usually the returned deposit); not taken off the fee.
-                "refunded_paise": annotated(booking, "refunded"),
+                # Refunds here are usually the returned deposit; they never come off the fee.
+                **payment_figures(money[booking.id]),
                 "platform_paise": annotated(booking, "platform"),
                 "status": booking.status,
             }

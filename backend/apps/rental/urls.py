@@ -9,6 +9,7 @@ urlpatterns = [
         views.RentalPlatformFeeView.as_view(),
         name="rental-platform-fee",
     ),
+    path("rentals/estimate", views.RentalEstimateView.as_view(), name="rental-estimate"),
     path("rentals/taxonomy", views.RentalTaxonomyView.as_view(), name="rental-taxonomy"),
     path("rentals/book", views.RentalBookView.as_view(), name="rental-book"),
     path("me/rentals", views.MyRentalsView.as_view(), name="my-rentals"),

@@ -25,6 +25,7 @@ function preview(
     price_paise: 49_900,
     taxes_and_fee_paise: 7_713,
     deposit_paise: 0,
+    lines: [],
     payment_attempt_id: null,
     coupon: null,
     coupon_error: null,

@@ -269,8 +269,6 @@ function LiveAmendment({
     );
   }
 
-  const projectedTotalPaise = engagement.stagedTotalPaise + amendment.deltaPaise;
-
   return (
     <div className="mt-3 rounded-card border-2 border-warning-line bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -307,9 +305,8 @@ function LiveAmendment({
 
       {/* `M2-FE-610`: the comparison against the current agreement, three lines,
           the third one labelled as what it is. `staged_total_paise` is the
-          server's own "agreed" number and does not move until this is applied;
-          the projection is this client adding one published number to another,
-          because nothing publishes a would-be total. */}
+          server's own \"agreed\" number and does not move until this is applied;
+          `total_after_paise` is the server's figure for what it would become. */}
       <dl className="mt-3 rounded-card border border-line bg-surface-sunken p-3">
         <Comparison label={`Agreed for this ${nouns.engagement} now`} value={engagement.stagedTotalLabel} />
         <Comparison
@@ -319,7 +316,7 @@ function LiveAmendment({
         />
         <Comparison
           label="If you accept, it becomes"
-          value={formatProjection(projectedTotalPaise)}
+          value={amendment.totalAfterLabel}
           strong
         />
       </dl>
@@ -407,10 +404,6 @@ function LiveAmendment({
  * you accept" — a projection filed among the real totals is how it starts being
  * read as one. Requested as a published field in §7.
  */
-function formatProjection(projectedPaise: number): string {
-  return formatMoney(projectedPaise);
-}
-
 function Comparison({
   label,
   value,

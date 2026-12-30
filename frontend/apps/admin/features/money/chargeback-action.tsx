@@ -11,14 +11,14 @@ import { useRecordChargeback } from "@/features/m2-cases/queries";
 /**
  * The charges the chargeback command accepts: the crew booking fee, the quote unlock and the
  * visit plan. The labels are the server's own (`apps/requirements/ops_money.py`), and the server
- * still refuses anything else, so this only decides where the button is offered. Exported for
- * tests.
+ * still refuses anything else, so this only decides where the button is offered. A bank can only
+ * take back money that was paid online. Exported for tests.
  */
 const CHARGEBACK_ITEMS = ["Crew booking fee", "Quote unlock", "Visit plan"];
 
-export function canRecordChargeback(row: { item: string; status: string }): boolean {
+export function canRecordChargeback(row: { item: string; online_paise: number }): boolean {
   return (
-    row.status !== "FAILED" &&
+    row.online_paise > 0 &&
     CHARGEBACK_ITEMS.some((label) => row.item === label || row.item.startsWith(`${label}:`))
   );
 }
@@ -28,15 +28,16 @@ export function canRecordChargeback(row: { item: string; status: string }): bool
  * paste a payment id. Recording it opens a Chargeback case, which holds the vendor's money until
  * the case is decided.
  */
-export function ChargebackAction({ paymentId, amountPaise }: { paymentId: string; amountPaise: number }) {
+export function ChargebackAction({ paymentId, onlinePaise }: { paymentId: string; onlinePaise: number }) {
   const record = useRecordChargeback();
   const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState(String(amountPaise / 100));
+  const [amount, setAmount] = useState(String(onlinePaise / 100));
   const [reference, setReference] = useState("");
   const [reason, setReason] = useState("");
 
   const paise = chargebackAmountPaise(amount);
-  const ready = paise !== null && paise > 0 && reference.trim() !== "" && reason.trim() !== "";
+  const isTooMuch = paise !== null && paise > onlinePaise;
+  const ready = paise !== null && paise > 0 && !isTooMuch && reference.trim() !== "" && reason.trim() !== "";
 
   if (record.isSuccess && record.data) {
     return (
@@ -92,7 +93,9 @@ export function ChargebackAction({ paymentId, amountPaise }: { paymentId: string
           {record.isError ? (
             <ErrorState inline title="Not recorded" message={describeError(record.error).message} />
           ) : null}
-          <Field label="Amount reversed (₹)" description="As written on the bank's notice.">
+          <Field label="Amount reversed (₹)" description={`As written on the bank's notice. At most ${formatMoney(onlinePaise)}, the money paid online and not refunded.`}
+            error={isTooMuch ? "This is more than was paid online and is still held." : undefined}
+          >
             <Input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
           </Field>
           <Field label="Bank reference">

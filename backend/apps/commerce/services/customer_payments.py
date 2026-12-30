@@ -152,6 +152,15 @@ class DiscountPart:
 
 
 @dataclass(frozen=True)
+class PriceLine:
+    """One line of the bill, as the Customer reads it before paying."""
+
+    code: str
+    label: str
+    amount_paise: int
+
+
+@dataclass(frozen=True)
 class CustomerPayment:
     purpose: str
     #: The whole charge, before any coupon, coins or wallet.
@@ -162,6 +171,8 @@ class CustomerPayment:
     discount_parts: tuple[DiscountPart, ...]
     #: Phone numbers of the partners on this payment, for the self-booking check.
     partner_phones: frozenset[str]
+    #: What the charge is made of, when it is more than one thing. They add up to it.
+    lines: tuple[PriceLine, ...] = ()
 
     @property
     def coin_base_paise(self) -> int:
@@ -380,6 +391,18 @@ def _engagement_amendment(reference_id: UUID, customer: User) -> CustomerPayment
     )
 
 
+def rental_price_lines(
+    *, rent_paise: int, fee_paise: int, transport_paise: int, deposit_paise: int
+) -> tuple[PriceLine, ...]:
+    lines = (
+        PriceLine("rent", "Rent", rent_paise),
+        PriceLine("platform_fee", "Platform fee", fee_paise),
+        PriceLine("transport", "Transport", transport_paise),
+        PriceLine("deposit", "Refundable deposit", deposit_paise),
+    )
+    return tuple(line for line in lines if line.amount_paise)
+
+
 def _rental_booking(reference_id: UUID, customer: User) -> CustomerPayment:
     from apps.rental.models import RentalTransportRequest  # noqa: PLC0415
     from apps.rental.services import booking_amount_due  # noqa: PLC0415
@@ -399,10 +422,19 @@ def _rental_booking(reference_id: UUID, customer: User) -> CustomerPayment:
             .first()
         )
         amount_paise += int(quote_paise or 0)
+    rent_paise = int(booking.price_paise)
+    fee_paise = int(booking.platform_fee_paise)
+    deposit_paise = int(booking.deposit.amount_paise) if booking.deposit_id else 0
     return CustomerPayment(
         purpose=PaymentAttempt.Purpose.A7_RENTAL_BOOKING,
         amount_paise=amount_paise,
-        deposit_paise=int(booking.deposit.amount_paise) if booking.deposit_id else 0,
+        deposit_paise=deposit_paise,
+        lines=rental_price_lines(
+            rent_paise=rent_paise,
+            fee_paise=fee_paise,
+            transport_paise=amount_paise - rent_paise - fee_paise - deposit_paise,
+            deposit_paise=deposit_paise,
+        ),
         discount_parts=_whole_amount(int(booking.price_paise), booking.asset.variant_id),
         partner_phones=_phones([booking.asset.partner_id]),
     )
@@ -498,6 +530,12 @@ def load_self_pickup_rental_payment(
         purpose=PaymentAttempt.Purpose.A7_RENTAL_BOOKING,
         amount_paise=rent_paise + fee_paise + deposit_paise,
         deposit_paise=deposit_paise,
+        lines=rental_price_lines(
+            rent_paise=rent_paise,
+            fee_paise=fee_paise,
+            transport_paise=0,
+            deposit_paise=deposit_paise,
+        ),
         discount_parts=_whole_amount(rent_paise, asset.variant_id),
         partner_phones=_phones([asset.partner_id]),
     )

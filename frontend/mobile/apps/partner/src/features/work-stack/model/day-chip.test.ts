@@ -38,6 +38,7 @@ function stage(overrides: Partial<EngagementStage> = {}): EngagementStage {
     label: "Day 1",
     amount_paise: 300_000,
     funding_breakdown: null,
+    payment_summary: null,
     shift_summary: summary(),
     kind: "WORK",
     starts_on: null,

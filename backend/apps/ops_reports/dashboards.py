@@ -1,14 +1,22 @@
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from django.db.models import Count, QuerySet, Sum
+from django.db.models import Count, F, QuerySet, Sum
+from django.db.models.expressions import Combinable
 from django.db.models.functions import TruncDate, TruncWeek
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.carts.models import FulfilmentUnit, FulfilmentUnitLine
 from apps.cases.models import OperationsCase
-from apps.commerce.models import Booking, PaymentAttempt
+from apps.commerce.models import Booking, PaymentAttempt, Refund
+from apps.commerce.money_metrics import (
+    REFUND_CASH,
+    counted_payments,
+    money_metrics,
+    payments_missing_funding,
+    refund_metrics,
+)
 from apps.identity.models import User
 from apps.listings.models import Listing, VendorSubscription
 from apps.loyalty.models import CoinTransaction, ReferralAttribution
@@ -87,7 +95,7 @@ def bucketed(
     stop: datetime,
     granularity: str,
     *,
-    total: str | None = None,
+    total: str | Combinable | None = None,
 ) -> dict[date, int]:
     """Count (or sum ``total``) per bucket of ``field``. Buckets with nothing are absent."""
     trunc = TruncWeek if granularity == "week" else TruncDate
@@ -116,6 +124,39 @@ def build_series(
     ]
 
 
+def _between(
+    rows: QuerySet[Any], field: str, start: datetime | None, end: datetime | None
+) -> QuerySet[Any]:
+    if start:
+        rows = rows.filter(**{f"{field}__gte": start})
+    if end:
+        rows = rows.filter(**{f"{field}__lt": end})
+    return rows
+
+
+def _customer_paid_series(
+    payments: QuerySet[PaymentAttempt], begin: datetime, stop: datetime, granularity: str
+) -> dict[date, int]:
+    """What customers paid per bucket, counted as `money_metrics` counts it."""
+    paid = bucketed(
+        payments,
+        "captured_at",
+        begin,
+        stop,
+        granularity,
+        total=F("amount_paise") - F("coupon_discount_paise"),
+    )
+    for attempt, wallet, coins in payments_missing_funding(
+        _between(payments, "captured_at", begin, stop)
+    ):
+        if attempt.captured_at is not None:
+            day = timezone.localtime(attempt.captured_at).date()
+            if granularity == "week":
+                day -= timedelta(days=day.weekday())
+            paid[day] -= wallet + coins
+    return paid
+
+
 def get_business_dashboard(filters: dict[str, Any]) -> dict[str, Any]:
     start, end = get_date_filters(filters)
 
@@ -126,19 +167,13 @@ def get_business_dashboard(filters: dict[str, Any]) -> dict[str, Any]:
         b_qs = b_qs.filter(created_at__lt=end)
     completed_bookings = b_qs.count()
 
-    p_qs = PaymentAttempt.objects.filter(status="CAPTURED")
-    if start:
-        p_qs = p_qs.filter(created_at__gte=start)
-    if end:
-        p_qs = p_qs.filter(created_at__lt=end)
-    gmv_paise = p_qs.aggregate(t=Sum("amount_paise"))["t"] or 0
-
-    r_qs = PaymentAttempt.objects.filter(status="REFUNDED")
-    if start:
-        r_qs = r_qs.filter(created_at__gte=start)
-    if end:
-        r_qs = r_qs.filter(created_at__lt=end)
-    refunds_paise = r_qs.aggregate(t=Sum("amount_paise"))["t"] or 0
+    # A payment counts on the day it was captured, whatever was refunded since; a refund on the
+    # day the money went back, whatever day it was paid.
+    payments = counted_payments()
+    refunds = Refund.objects.filter(payment_attempt__in=counted_payments())
+    money = money_metrics(_between(payments, "captured_at", start, end))
+    returned = refund_metrics(_between(refunds, "completed_at", start, end))
+    owed = refund_metrics(refunds)
 
     active_partners = (
         PartnerApplication.objects.filter(status="APPROVED").values("partner_id").distinct().count()
@@ -158,28 +193,26 @@ def get_business_dashboard(filters: dict[str, Any]) -> dict[str, Any]:
         completed_bookings=bucketed(
             Booking.objects.filter(status="COMPLETED"), "created_at", begin, stop, granularity
         ),
-        collected_gmv_paise=bucketed(
-            PaymentAttempt.objects.filter(status="CAPTURED"),
-            "created_at",
+        customer_paid_paise=_customer_paid_series(payments, begin, stop, granularity),
+        cash_refunded_paise=bucketed(
+            refunds.filter(status=Refund.Status.SUCCEEDED),
+            "completed_at",
             begin,
             stop,
             granularity,
-            total="amount_paise",
-        ),
-        refunds_paise=bucketed(
-            PaymentAttempt.objects.filter(status="REFUNDED"),
-            "created_at",
-            begin,
-            stop,
-            granularity,
-            total="amount_paise",
+            total=REFUND_CASH,
         ),
     )
 
     return {
         "completed_bookings": completed_bookings,
-        "collected_gmv_paise": gmv_paise,
-        "refunds_paise": refunds_paise,
+        "bill_value_paise": money.bill_value,
+        "coupon_funded_paise": money.coupon_funded,
+        "customer_paid_paise": money.customer_paid,
+        "online_collected_paise": money.online_collected,
+        "cash_refunded_paise": returned.cash_refunded,
+        #: Owed right now, whatever the dates.
+        "refunds_owed_paise": owed.outstanding_refund,
         "active_partners": active_partners,
         "wallet_liability_paise": wallet_liability_paise,
         "open_cases": open_cases,
@@ -295,7 +328,8 @@ def get_booking_dashboard(filters: dict[str, Any]) -> dict[str, Any]:
 def get_categories_dashboard(filters: dict[str, Any]) -> dict[str, Any]:
     start, end = get_date_filters(filters)
 
-    # Confirmed/active GMV only — exclude pending payment and cancelled units/bookings.
+    # The bill value of paid work that is still on: before coupons, and never what a customer
+    # paid or what the platform earned. Exclude pending payment and cancelled units/bookings.
     lines = (
         FulfilmentUnitLine.objects.filter(unit__booking__isnull=False)
         .exclude(
@@ -319,7 +353,7 @@ def get_categories_dashboard(filters: dict[str, Any]) -> dict[str, Any]:
 
     qs = lines.values("cart_item__variant__service__subcategory__category__name").annotate(
         bookings_count=Count("unit__booking", distinct=True),
-        revenue_paise=Sum("amount_paise"),
+        bill_value_paise=Sum("amount_paise"),
     )
 
     categories_data: dict[str, dict[str, int]] = {}
@@ -329,22 +363,24 @@ def get_categories_dashboard(filters: dict[str, Any]) -> dict[str, Any]:
         )
         categories_data[cat_name] = {
             "bookings": item["bookings_count"],
-            "revenue_paise": item["revenue_paise"] or 0,
+            "bill_value_paise": item["bill_value_paise"] or 0,
         }
 
-    rental_qs = RentalBooking.objects.exclude(
-        status__in=(
-            RentalBooking.Status.PENDING_PAYMENT,
-            RentalBooking.Status.CANCELLED,
-        )
-    )
+    # Paid bookings only: one waiting for its transport price has paid nothing yet.
+    rental_qs = RentalBooking.objects.filter(
+        deposit__payment_attempt__captured_at__isnull=False
+    ).exclude(status=RentalBooking.Status.CANCELLED)
     if start:
         rental_qs = rental_qs.filter(created_at__gte=start)
     if end:
         rental_qs = rental_qs.filter(created_at__lt=end)
     categories_data["Equipment Rentals"] = {
         "bookings": rental_qs.count(),
-        "revenue_paise": rental_qs.aggregate(t=Sum("price_paise"))["t"] or 0,
+        # Rent, fee and transport. The deposit is returned, so it is not part of the value.
+        "bill_value_paise": rental_qs.aggregate(
+            t=Sum(F("price_paise") + F("platform_fee_paise") + F("transport_paise"))
+        )["t"]
+        or 0,
     }
 
     stay_res_qs = StayReservation.objects.exclude(
@@ -370,7 +406,7 @@ def get_categories_dashboard(filters: dict[str, Any]) -> dict[str, Any]:
         stay_enq_qs = stay_enq_qs.filter(created_at__lt=end)
     categories_data["Rooms / PG / Hotels"] = {
         "bookings": stay_res_qs.count() + stay_enq_qs.count(),
-        "revenue_paise": stay_res_qs.aggregate(t=Sum("total_paise"))["t"] or 0,
+        "bill_value_paise": stay_res_qs.aggregate(t=Sum("total_paise"))["t"] or 0,
     }
 
     return {"categories": categories_data}

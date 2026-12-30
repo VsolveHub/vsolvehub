@@ -1,6 +1,8 @@
 import type { Schemas } from "@vsolve/api-client";
 import { ApiRequestError } from "@vsolve/api-client";
 
+import { paymentSummary, pendingPayment } from "@/features/bookings/fixtures";
+
 /**
  * Contract-shaped fixtures for the group booking flow.
  *
@@ -244,9 +246,8 @@ export function bookingGroup(overrides: Partial<Schemas["BookingGroup"]> = {}) {
     // until capture, which is what makes "paid" impossible to fake in a fixture.
     checkout_id: "checkout-1",
     checkout_version: 1,
-    checkout_coupon_code: null,
-    checkout_coupon_discount_paise: 0,
-    checkout_total_paise: 31742,
+    payment_summary: paymentSummary(),
+    pending_payment: pendingPayment(),
     order_id: null,
     service_address: {
       label: "Home",

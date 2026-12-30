@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { COLOR_TOKENS, Badge, Button, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import { Calendar, Clock, MessageSquare } from "lucide-react-native";
@@ -7,7 +7,6 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import {
-  formatPaise,
   formatStayBookingDate,
   getEnquiryStatusBadge,
   pricePeriodOf,
@@ -67,7 +66,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
         <View className="rounded-control border border-line/60 bg-surface-sunken p-3">
           <Text className="text-right text-xs text-text-secondary">Estimate</Text>
           <Text className="text-right text-lg font-extrabold text-action">
-            {formatPaise(enquiry.total_quote_paise ?? 0)}
+            {formatMoney(enquiry.total_quote_paise ?? 0)}
           </Text>
           <Text className="mt-0.5 text-right text-[11px] text-text-secondary">{duration}</Text>
         </View>

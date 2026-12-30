@@ -27,7 +27,7 @@ const BOOKING_FAQS: readonly {
     id: "faq-invoice",
     question: "How do I get my invoice?",
     answer:
-      "When payment has been captured, use View your receipt on this page. The receipt is the invoice for this booking.",
+      "Once you have paid, use View your receipt on this page.",
   },
   {
     id: "faq-professional",

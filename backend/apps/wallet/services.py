@@ -287,11 +287,11 @@ def initiate_wallet_top_up(
 
 
 @transaction.atomic
-def complete_wallet_top_up_payment(*, payment_attempt_id: UUID) -> None:
+def complete_wallet_top_up_payment(*, payment_attempt_id: UUID) -> bool:
     """Transition a top-up transaction to CAPTURED upon gateway confirmation.
 
     A RELEASED top-up is credited too: its window closed, then the gateway reported that the
-    Customer had paid. The money arrived, so the wallet gets it.
+    Customer had paid. The money arrived, so the wallet gets it. Returns whether it was credited.
     """
     txn = (
         WalletTransaction.objects.select_for_update()
@@ -306,7 +306,8 @@ def complete_wallet_top_up_payment(*, payment_attempt_id: UUID) -> None:
         .first()
     )
     if txn is None:
-        return
+        return False
 
     txn.status = WalletTransaction.Status.CAPTURED
     txn.save(update_fields=("status",))
+    return True

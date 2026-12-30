@@ -12,17 +12,18 @@ from django.db import models
 from django.db.models.functions import Coalesce
 
 from apps.carts.models import FulfilmentUnitLine, QuoteLine
-from apps.commerce.models import Booking, PaymentAttempt, Refund
+from apps.commerce.models import Booking, PaymentAttempt
+from apps.commerce.money_metrics import counted_payments, money_metrics
 from apps.commerce.ops_money import (
     Period,
-    annotated,
     counts,
-    discount_cost_totals,
+    metric_totals,
     money_views,
-    refunded_paise,
+    payment_figures,
     summary,
     total,
 )
+from apps.commerce.services.payment_summary import payment_summaries
 from apps.payouts.models import PartnerLedgerEntry
 
 MODEL = (
@@ -52,14 +53,7 @@ def _earnings(period: Period) -> models.QuerySet[PartnerLedgerEntry]:
 
 
 def home_money_summary(period: Period) -> dict[str, Any]:
-    attempts = _paid_attempts(period)
-    paid = attempts.aggregate(
-        n=models.Count("id"),
-        collected=Coalesce(models.Sum("amount_paise"), 0),
-    )
-    paid["refunded_total"] = Refund.objects.filter(
-        payment_attempt__in=attempts, status=Refund.Status.SUCCEEDED
-    ).aggregate(t=Coalesce(models.Sum("amount_paise"), 0))["t"]
+    metrics = money_metrics(_paid_attempts(period))
     earned = _earnings(period).aggregate(
         commission=Coalesce(models.Sum("commission_paise"), 0),
         partners=Coalesce(models.Sum("net_paise"), 0),
@@ -98,26 +92,11 @@ def home_money_summary(period: Period) -> dict[str, Any]:
             ),
         ]
     )
-    collected = int(paid["collected"]) - int(paid["refunded_total"])
     return summary(
         period,
         model=MODEL,
         totals=[
-            total(
-                "collected",
-                "Collected from customers",
-                "money",
-                collected,
-                "Captured payments, less refunds.",
-            ),
-            total("payments", "Paid bookings", "count", paid["n"], "Including scope changes."),
-            total(
-                "refunded",
-                "Refunded",
-                "money",
-                paid["refunded_total"],
-                "On payments in this period.",
-            ),
+            total("payments", "Payments", "count", metrics.payments, "Including scope changes."),
             total(
                 "revenue",
                 "Commission earned",
@@ -132,7 +111,7 @@ def home_money_summary(period: Period) -> dict[str, Any]:
                 earned["partners"],
                 "The partners' money, not platform revenue.",
             ),
-            *discount_cost_totals(attempts),
+            *metric_totals(metrics),
         ],
         listing_counts=visit_counts,
     )
@@ -170,14 +149,14 @@ def _services_by_group(group_ids: list[Any]) -> dict[Any, list[str]]:
 def home_money_payments(period: Period, *, limit: int, offset: int) -> list[dict[str, Any]]:
     """Captured home-service payments in the period, newest first."""
     attempts = list(
-        _paid_attempts(period)
-        .annotate(refunded=refunded_paise("pk"))
+        counted_payments(_paid_attempts(period))
         .select_related("checkout__customer", "booking_group__customer")
         .order_by("-captured_at", "-id")[offset : offset + limit]
     )
     group_ids = [attempt.booking_group_id for attempt in attempts if attempt.booking_group_id]
     commission = _commission_by_group(group_ids)
     services = _services_by_group(group_ids)
+    money = payment_summaries({attempt.id: [attempt.id] for attempt in attempts})
     result = []
     for attempt in attempts:
         group = attempt.booking_group
@@ -196,9 +175,14 @@ def home_money_payments(period: Period, *, limit: int, offset: int) -> list[dict
                 "payer_name": (customer.full_name or "").strip() if customer else "",
                 "payer_phone": customer.phone_number if customer else "",
                 "item": item,
-                "amount_paise": attempt.amount_paise,
-                "refunded_paise": annotated(attempt, "refunded"),
-                "platform_paise": commission.get(attempt.booking_group_id, 0),
+                **payment_figures(money[attempt.id]),
+                # Commission is earned on the whole visit, so it is on the booking's own payment
+                # and not repeated on each payment for extra work.
+                "platform_paise": (
+                    commission.get(attempt.booking_group_id, 0)
+                    if attempt.purpose == PaymentAttempt.Purpose.BOOKING_GROUP
+                    else 0
+                ),
                 "status": attempt.status,
             }
         )

@@ -112,7 +112,13 @@ export function StayReservations() {
                     {day(row.check_in)} – {day(row.check_out)} · {row.nights ?? "?"} night
                     {row.nights === 1 ? "" : "s"} · {row.guest_count ?? 1} guest
                     {row.guest_count === 1 ? "" : "s"}
-                    {typeof row.total_paise === "number" ? ` · ${formatMoney(row.total_paise)}` : ""}
+                    {typeof row.total_paise === "number" ? ` · Price ${formatMoney(row.total_paise)}` : ""}
+                    {row.payment_summary.customer_paid_paise > 0
+                      ? ` · Customer paid ${formatMoney(row.payment_summary.customer_paid_paise)}`
+                      : ""}
+                    {row.payment_summary.cash_refunded_paise > 0
+                      ? ` · Refunded ${formatMoney(row.payment_summary.cash_refunded_paise)}`
+                      : ""}
                   </p>
                 </div>
                 <Badge tone={STAY_TONE[row.status ?? ""] ?? "neutral"}>

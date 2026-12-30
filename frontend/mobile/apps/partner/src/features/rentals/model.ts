@@ -138,6 +138,7 @@ export interface PartnerRentalBooking {
   transport?: RentalTransport | null;
   transport_paise?: number | null;
   transport_fee_percent?: number | null;
+  transport_fee_paise?: number | null;
   delivery_address?: {
     line?: string;
     area?: string;
@@ -147,11 +148,6 @@ export interface PartnerRentalBooking {
   } | null;
   delivery_directions_url?: string | null;
   created_at?: string;
-}
-
-export function formatPaise(paise?: number | null): string {
-  if (paise == null) return "₹0";
-  return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
 }
 
 export function getRentalStatusBadge(status?: string, moderation?: string): {

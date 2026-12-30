@@ -13,6 +13,7 @@ import {
   toTimelineEvent,
   toTimelineEvents,
 } from "./index";
+import { paymentSummary } from "@/features/bookings/fixtures";
 
 /**
  * `M2-FE-213` and `M2-FE-214`, against contract 1.21.0.
@@ -31,6 +32,7 @@ function summary(overrides: Partial<RequirementSummary> = {}): RequirementSummar
     status: "MATCHING",
     category_slug: "housekeeping-staff",
     service_name: "Housekeeping staff",
+    payment_summary: paymentSummary(),
     lifecycle_explanation: "You are hiring people for a period of time.",
     service_by: "2026-08-24",
     quote_delivery_deadline_at: "2026-08-12T18:00:00Z",
@@ -132,6 +134,7 @@ describe("the detail header", () => {
       status: "MATCHING",
       category_slug: "housekeeping-staff",
       service_name: "Housekeeping staff",
+      payment_summary: paymentSummary(),
       inferred_lifecycle: "A3_TIME_BLOCK",
       lifecycle_explanation: "You are hiring people for a period of time.",
       answers: {},

@@ -10,7 +10,7 @@ import { Truck } from "lucide-react-native";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
 
-import { formatPaise, type RentalBooking } from "../model";
+import { type RentalBooking } from "../model";
 import { getApiClient, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
 import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { rentalTransportAction } from "../queries";
@@ -112,9 +112,9 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
         if (result.attempt.status === "CAPTURED") {
           toast.notify("Paid. Nothing was left to pay.", "success");
         } else if (result.mode === "pending") {
-          toast.notify("Payment is still preparing — open My Rentals shortly to pay.", "info");
+          toast.notify("Your payment is still getting ready. Use Pay Now on this booking in a moment.", "info");
         } else {
-          toast.notify("Payment submitted. Waiting for Razorpay capture.", "success");
+          toast.notify("We are confirming your payment. This booking updates once it is confirmed.", "info");
         }
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Could not complete payment.");
@@ -146,7 +146,6 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
 
   if (!transport) return null;
   const quote = transport.quote_paise ?? 0;
-  const totalWithTransport = (booking.amount_due_paise ?? 0) + quote;
   const address = booking.delivery_address as
     | { line?: string; area?: string; city?: string; pincode?: string; contact_phone?: string }
     | undefined;
@@ -184,7 +183,7 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
           <Text className="text-xs text-navy-900">
             Transport price:{" "}
             <Text className="text-sm font-extrabold text-action tabular-nums">
-              {formatPaise(quote)}
+              {formatMoney(quote)}
             </Text>
             {transport.trip ? ` · ${TRANSPORT_TRIP_LABELS[transport.trip] ?? transport.trip}` : ""}
           </Text>
@@ -253,7 +252,9 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
                     ? "Opening payment…"
                     : toPay === 0
                       ? "Accept & confirm"
-                      : `Accept & pay ${toPay === null ? formatPaise(totalWithTransport) : formatMoney(toPay)}`}
+                      : toPay === null
+                        ? "Accept & pay"
+                        : `Accept & pay ${formatMoney(toPay)}`}
                 </Text>
               </Button>
               <Button
@@ -290,7 +291,9 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
                 ? "Opening payment…"
                 : toPay === 0
                   ? "Switch to self pickup & confirm"
-                  : `Switch to self pickup & pay ${formatMoney(toPay ?? booking.amount_due_paise ?? 0)}`}
+                  : toPay === null
+                    ? "Switch to self pickup & pay"
+                    : `Switch to self pickup & pay ${formatMoney(toPay)}`}
             </Text>
           </Button>
         </View>

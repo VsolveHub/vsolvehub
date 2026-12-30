@@ -306,7 +306,7 @@ def test_full_stay_refund_cancels_reservation_and_releases_unit() -> None:
     attempt = res.payment_attempt
     assert attempt is not None
     _capture_standalone(attempt, payment_id=f"fake_stay_t5_{res.id.hex[:8]}")
-    confirm_reservation_payment(attempt.id)
+    assert confirm_reservation_payment(payment_attempt_id=attempt.id)
     res.refresh_from_db()
     assert res.status == StayReservation.Status.CONFIRMED
 

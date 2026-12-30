@@ -325,6 +325,7 @@ def decide_project_transfer(
         refunded_total += _return_unearned_funding(
             stage=stage,
             reason_code="m2_project_transferred",
+            event_key=f"transfer:{transfer.id}",
         )
         locked = EngagementStage.objects.select_for_update().get(pk=stage.id)
         # `apply_transfer_amount` is one of the two doors in `EngagementStage` that may move an
@@ -485,6 +486,7 @@ def terminate_project_early(
         refunded_total += _return_unearned_funding(
             stage=stage,
             reason_code="m2_project_terminated",
+            event_key="terminated",
         )
         _cancel_stage(stage=stage, reason_code=CANCELLED_BY_TERMINATION, actor=actor)
 
@@ -534,7 +536,7 @@ def terminate_project_early(
     return engagement
 
 
-def _return_unearned_funding(*, stage: EngagementStage, reason_code: str) -> int:
+def _return_unearned_funding(*, stage: EngagementStage, reason_code: str, event_key: str) -> int:
     """Give back everything the Customer funded on this stage that nobody has earned.
 
     Returns the amount refunded, which is zero on an unfunded stage — the ordinary case, and not a
@@ -551,6 +553,7 @@ def _return_unearned_funding(*, stage: EngagementStage, reason_code: str) -> int
             stage_id=stage.id,
             amount_paise=refundable,
             reason_code=reason_code[:80],
+            event_key=event_key,
         )
         if refund is not None:
             refunded = refundable

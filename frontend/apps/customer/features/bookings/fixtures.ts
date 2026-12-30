@@ -50,6 +50,88 @@ export function unit(overrides: Partial<Schemas["FulfilmentUnit"]> = {}) {
   } satisfies Schemas["FulfilmentUnit"];
 }
 
+/** A payment summary with nothing paid yet, as Django sends it before the first payment. */
+export function paymentSummary(overrides: Partial<Schemas["PaymentSummary"]> = {}): Schemas["PaymentSummary"] {
+  return {
+    currency: "INR",
+    status: "NOT_PAID",
+    bill_paise: 0,
+    coupon_code: "",
+    coupon_discount_paise: 0,
+    coins_used: 0,
+    coin_value_paise: 0,
+    wallet_paise: 0,
+    online_paise: 0,
+    customer_paid_paise: 0,
+    due_paise: 0,
+    cash_refunded_paise: 0,
+    wallet_refunded_paise: 0,
+    online_refunded_paise: 0,
+    coins_returned: 0,
+    coins_expired: 0,
+    coupon_refund_share_paise: 0,
+    gross_refunded_paise: 0,
+    refund_pending_paise: 0,
+    payments: [],
+    refunds: [],
+    ...overrides,
+  };
+}
+
+/**
+ * One paid payment. By default the reference booking: a ₹358.93 bill, coupon SAVE100 (−₹100.00),
+ * so the Customer paid ₹258.93.
+ */
+export function paidSummary(
+  payment: Partial<Schemas["SummaryPayment"]> = {},
+  overrides: Partial<Schemas["PaymentSummary"]> = {},
+): Schemas["PaymentSummary"] {
+  const paid: Schemas["SummaryPayment"] = {
+    id: "payment-1",
+    label: "Booking",
+    purpose: "BOOKING_GROUP",
+    status: "PAID",
+    bill_paise: 35_893,
+    coupon_code: "SAVE100",
+    coupon_discount_paise: 10_000,
+    coins_used: 0,
+    coin_value_paise: 0,
+    wallet_paise: 0,
+    online_paise: 25_893,
+    customer_paid_paise: 25_893,
+    paid_at: "2026-08-03T09:20:00Z",
+    is_duplicate: false,
+    ...payment,
+  };
+  return paymentSummary({
+    status: "PAID",
+    bill_paise: paid.bill_paise,
+    coupon_code: paid.coupon_code,
+    coupon_discount_paise: paid.coupon_discount_paise,
+    coins_used: paid.coins_used,
+    coin_value_paise: paid.coin_value_paise,
+    wallet_paise: paid.wallet_paise,
+    online_paise: paid.online_paise,
+    customer_paid_paise: paid.customer_paid_paise,
+    payments: [paid],
+    ...overrides,
+  });
+}
+
+/** What a booking waiting to be paid still costs. */
+export function pendingPayment(overrides: Partial<Schemas["PendingPayment"]> = {}): Schemas["PendingPayment"] {
+  return {
+    currency: "INR",
+    bill_paise: 31742,
+    coupon_code: "",
+    coupon_discount_paise: 0,
+    coupon_error: "",
+    payment_attempt_id: null,
+    to_pay_paise: 31742,
+    ...overrides,
+  };
+}
+
 export function group(overrides: Partial<Schemas["BookingGroup"]> = {}): Schemas["BookingGroup"] {
   return {
     id: "group-1",
@@ -64,9 +146,8 @@ export function group(overrides: Partial<Schemas["BookingGroup"]> = {}): Schemas
     // after a reload or from another device; `order_id` is null until capture.
     checkout_id: "checkout-1",
     checkout_version: 1,
-    checkout_coupon_code: null,
-    checkout_coupon_discount_paise: 0,
-    checkout_total_paise: 31742,
+    payment_summary: paymentSummary(),
+    pending_payment: pendingPayment(),
     order_id: null,
     service_address: {
       label: "Home",

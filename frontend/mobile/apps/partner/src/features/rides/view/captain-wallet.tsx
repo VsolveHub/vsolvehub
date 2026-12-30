@@ -22,7 +22,7 @@ type Outcome = "active" | "submitted" | "preparing";
 
 const OUTCOME_TEXT: Record<Outcome, string> = {
   active: "Your pass is active. You can go on duty.",
-  submitted: "Payment sent. Your pass turns on as soon as Razorpay confirms it.",
+  submitted: "Payment sent. Your pass turns on as soon as it is confirmed.",
   preparing: "The payment is still being prepared. Try again in a moment.",
 };
 

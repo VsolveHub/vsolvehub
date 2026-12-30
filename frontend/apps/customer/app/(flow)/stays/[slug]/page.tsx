@@ -16,7 +16,7 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { Badge, Button, Dialog, ErrorState, Sheet, Skeleton, Textarea, formatDate } from "@vsolve/ui";
+import { Badge, Button, Dialog, ErrorState, Sheet, Skeleton, Textarea, formatDate, formatMoney } from "@vsolve/ui";
 import { MapEmbed } from "@vsolve/ui/map-embed";
 import { friendlyErrorMessage, useRestOfList } from "@vsolve/query";
 
@@ -24,7 +24,6 @@ import {
   MAX_PHOTO_BYTES,
   MAX_REVIEW_PHOTOS,
   PHOTO_TOO_LARGE,
-  formatPaise,
   formatVisitTime,
   startingPriceText,
   unitPriceText,
@@ -303,7 +302,7 @@ export default function StayDetailPage() {
                     </div>
                     <div className="max-w-full space-y-2 sm:max-w-60 sm:text-right">
                       <p className="text-sm font-bold text-action">{unitPriceText(unit)}</p>
-                      {unit.deposit_paise != null ? <p className="text-xs text-text-secondary">Deposit {formatPaise(unit.deposit_paise)} · paid to owner</p> : null}
+                      {unit.deposit_paise != null ? <p className="text-xs text-text-secondary">Deposit {formatMoney(unit.deposit_paise)} · paid to owner</p> : null}
                       <Button variant="secondary" className="min-h-11" onClick={() => { setSelectedUnitId(unit.id); setActionMode("enquire"); setActionOpen(true); }}>Enquire</Button>
                     </div>
                   </div>

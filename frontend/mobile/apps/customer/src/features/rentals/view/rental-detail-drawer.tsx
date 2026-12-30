@@ -1,5 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { COLOR_TOKENS, Text, ErrorScrollScope, useScrollToError } from "@vsolve/mobile-ui";
+import {
+  COLOR_TOKENS,
+  Text,
+  ErrorScrollScope,
+  useScrollToError,
+  formatMoney,
+} from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { ArrowRight, MapPin, ShieldCheck, Wrench, X } from "lucide-react-native";
@@ -8,7 +14,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
-import { formatPaise, type RentalAsset } from "../model";
+import { type RentalAsset } from "../model";
 import { fetchRentalAsset } from "../queries";
 import { RentalBookPanel } from "./rental-book-panel";
 
@@ -153,7 +159,7 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
               Daily rate
             </Text>
             <Text numberOfLines={1} className="mt-0.5 text-xl font-extrabold tabular-nums text-navy-900">
-              {formatPaise(displayAsset.daily_rate_paise)}/day
+              {formatMoney(displayAsset.daily_rate_paise)}/day
             </Text>
           </View>
 

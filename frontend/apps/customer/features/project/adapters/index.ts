@@ -184,7 +184,6 @@ export interface TransferView {
   /** The published difference, unsigned for the sentence. Never subtracted here. */
   deltaLabel: string;
   /** What actually went back. Zero on a proposal — nothing has moved yet. */
-  refundedLabel: string;
   hasRefund: boolean;
   /** Money already spent on goods, which this transfer leaves where it is. */
   materialOutstandingLabel: string;
@@ -224,7 +223,6 @@ function toTransferView(
     // carried by `direction` rather than by a minus sign in the middle of a
     // paragraph. The same thing the amendment panel does with its own delta.
     deltaLabel: formatMoney(Math.abs(transfer.delta_paise)),
-    refundedLabel: formatMoney(transfer.refunded_paise),
     hasRefund: transfer.refunded_paise > 0,
     materialOutstandingLabel: formatMoney(transfer.material_advance_outstanding_paise),
     hasMaterialOutstanding: hasOutstandingMaterialAdvance(transfer),

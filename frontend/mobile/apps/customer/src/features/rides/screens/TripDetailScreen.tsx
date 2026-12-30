@@ -1,4 +1,4 @@
-import { Badge, Button, COLOR_TOKENS, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Badge, Button, COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -9,14 +9,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { talkToUsUrl } from "@/lib/support";
 
-import { paymentNote } from "../parcel/model";
 import { rideKey, useRide, type Ride } from "../queries";
 import { rideStatus } from "../ride-status";
 import { cancelledText, firstName } from "../ride-stage";
 import { sameTripParams } from "../trip-params";
 import { VEHICLES } from "../vehicles";
 import { RideMap } from "./RideMap";
-import { CaptainAvatar, FareLines, ReviewSheet } from "./ride-parts";
+import { CaptainAvatar, FareLines, ReviewSheet, RideTotal } from "./ride-parts";
 
 function stamp(iso: string | null | undefined): string | null {
   return iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : null;
@@ -140,12 +139,7 @@ export function TripDetailScreen() {
         <View className="gap-2 rounded-2xl border border-line bg-surface p-3">
           <Text className="text-sm font-bold text-text">Fare</Text>
           <FareLines ride={data} />
-          <View className="flex-row items-center justify-between gap-3 border-t border-line pt-2">
-            <Text className="flex-1 text-xs text-text-muted">
-              {data.kind === "PARCEL" && data.parcel ? paymentNote(data.parcel.payer) : "Cash or UPI to your captain"}
-            </Text>
-            <Text className="text-base font-bold text-text">{formatMoney(data.final_fare_paise ?? data.fare_paise)}</Text>
-          </View>
+          <RideTotal ride={data} />
         </View>
 
         <Button size="lg" block onPress={bookAgain}>

@@ -1,4 +1,4 @@
-import type { PaymentFunding } from "@vsolve/query/native";
+import { isPaid, type PaymentFunding } from "@vsolve/query/native";
 // Ported from frontend/apps/customer/features/rentals/model.ts
 import type { Schemas } from "@vsolve/api-client";
 
@@ -91,7 +91,9 @@ export interface RentalBooking {
   delivery_note?: string;
   delivery_directions_url?: string | null;
   transport?: RentalTransport;
-  amount_due_paise?: number | null;
+  amount_due_paise: number;
+  price_lines: Schemas["PriceLine"][];
+  payment_summary: Schemas["PaymentSummary"] | null;
   created_at?: string;
 }
 
@@ -124,10 +126,6 @@ export function rentalMineBucket(status?: string): Exclude<RentalMineTab, "ALL">
   if (["RETURNED", "CLOSED"].includes(value)) return "RETURNED";
   if (["HANDOVER", "HANDED_OVER"].includes(value)) return "ONGOING";
   return "UPCOMING";
-}
-
-export function formatPaise(paise: number): string {
-  return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
 }
 
 export function calculateRentalDays(start: string, end: string): number {
@@ -165,20 +163,26 @@ export function getRentalStatusBadge(status?: string): {
   }
 }
 
-export function getDepositStatusBadge(status?: string): {
+/** Where the deposit is. A released deposit is only "refunded" once its money has arrived. */
+export function getDepositStatusBadge(booking: Pick<RentalBooking, "deposit" | "payment_summary">): {
   label: string;
   tone: "success" | "warning" | "neutral" | "danger";
 } {
-  switch ((status ?? "").toUpperCase()) {
+  const summary = booking.payment_summary;
+  switch (booking.deposit?.status) {
     case "HELD":
-      return { label: "Deposit Held (Protected)", tone: "warning" };
+      return { label: "Deposit held safely", tone: "warning" };
     case "RELEASED":
-      return { label: "Deposit Refunded", tone: "success" };
-    case "DEDUCTED":
-    case "FORFEITED":
-      return { label: "Deposit Deducted", tone: "danger" };
+      if (!isPaid(summary)) return { label: "No deposit taken", tone: "neutral" };
+      return summary.refund_pending_paise > 0
+        ? { label: "Deposit being returned", tone: "warning" }
+        : { label: "Deposit refunded", tone: "success" };
+    case "PARTIALLY_CONSUMED":
+      return { label: "Part of the deposit kept", tone: "danger" };
+    case "FULLY_CONSUMED":
+      return { label: "Deposit kept", tone: "danger" };
     default:
-      return { label: status ? `Deposit ${status}` : "Deposit Pending", tone: "neutral" };
+      return { label: "Deposit pending", tone: "neutral" };
   }
 }
 

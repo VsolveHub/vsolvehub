@@ -239,7 +239,7 @@ def test_rentals_earn_the_platform_fee_not_the_rent_or_deposit(rental_world):  #
     assert body["plans"] == []
     assert len(rows) == 1
     assert rows[0]["platform_paise"] == 5000
-    assert rows[0]["refunded_paise"] == 100000
+    assert rows[0]["cash_refunded_paise"] == 100000
 
 
 def test_listing_counts_are_true_totals(rental_world):  # noqa: F811

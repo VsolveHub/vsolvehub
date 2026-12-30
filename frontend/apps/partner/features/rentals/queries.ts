@@ -7,7 +7,6 @@ import { getApiClient } from "@/lib/api/browser";
 
 export type RentalAsset = Schemas["RentalAsset"];
 export type PartnerRentalAsset = RentalAsset;
-export type RentalBooking = Schemas["RentalBooking"];
 /** The owner's view of a booking: adds the renter's name and phone. */
 export type PartnerRentalBooking = Schemas["PartnerRentalBooking"];
 export type CreateAssetRequest = Schemas["CreateAssetRequest"];
@@ -170,7 +169,7 @@ export async function partnerRentalBookingAction(
   bookingId: string,
   action: "handover" | "return" | "release-deposit" | "dispute-deposit" | "cancel",
   body?: Partial<PartnerBookingActionRequest> & { photo_ids?: string[] },
-): Promise<RentalBooking> {
+): Promise<PartnerRentalBooking> {
   const payload = {
     pin: body?.pin ?? "",
     reason: body?.reason ?? "",
@@ -184,7 +183,7 @@ export async function partnerRentalBookingAction(
       body: payload as PartnerBookingActionRequest,
     }),
   );
-  return data as RentalBooking;
+  return data;
 }
 
 /** Approved A7 variants the partner may list against. */

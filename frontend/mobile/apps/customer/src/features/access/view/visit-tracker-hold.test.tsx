@@ -3,6 +3,7 @@ import type { Schemas } from "@vsolve/api-client";
 
 import { toVisitTrackerView } from "../adapters";
 import { VisitTracker } from "./visit-tracker";
+import { paymentSummary } from "@/features/bookings/fixtures";
 
 /**
  * A professional holds the accepted visit time while the Customer pays, for a limited time. The
@@ -43,6 +44,7 @@ function share(position: number): Schemas["VisitPlanShare"] {
 
 function state(holdExpiresAt: string): Schemas["VisitPlanState"] {
   return {
+    payment_summary: paymentSummary(),
     plan: {
       id: "plan-1",
       status: "CHOSEN",

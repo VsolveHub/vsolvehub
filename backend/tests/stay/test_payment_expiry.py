@@ -7,7 +7,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from apps.commerce.models import PaymentAttempt
+from apps.commerce.models import PaymentAttempt, Refund
 from apps.commerce.tasks import expire_abandoned_payment_attempts
 from apps.stay.models import StayReservation, UnitReservation
 from apps.stay.services import (
@@ -15,6 +15,7 @@ from apps.stay.services import (
     initiate_reservation_payment,
     repair_stay_ghost_holds,
 )
+from tests.commerce.reference_booking import event
 from tests.stay.test_cancel import _seed
 
 User = get_user_model()
@@ -80,6 +81,57 @@ def test_expired_payment_releases_stay_reservation():
     assert again.status == StayReservation.Status.PAYMENT_PENDING
     window = timedelta(seconds=settings.M1_PAYMENT_WINDOW_SECONDS)
     assert again.payment_attempt.expires_at <= timezone.now() + window
+
+
+def _paying(slug: str, phone: str) -> tuple[StayReservation, PaymentAttempt]:
+    prop, unit, _partner, _seed_customer = _seed(booking_mode="RESERVATION", slug=slug)
+    start = timezone.localdate() + timedelta(days=1)
+    res = create_reservation(
+        customer=User.objects.create_user(phone_number=phone),
+        property_id=prop.id,
+        unit_id=unit.id,
+        check_in=start,
+        check_out=start + timedelta(days=2),
+    )
+    attempt = initiate_reservation_payment(res.id)
+    PaymentAttempt.objects.filter(id=attempt.id).update(
+        created_at=timezone.now() - timedelta(minutes=5),
+        expires_at=timezone.now() - timedelta(seconds=1),
+        provider_order_id=f"order_{slug}",
+    )
+    attempt.refresh_from_db()
+    res.refresh_from_db()
+    return res, attempt
+
+
+def test_a_stay_paid_after_its_dates_went_back_is_refunded_once():
+    res, attempt = _paying("late-stay", "+919933330015")
+    assert expire_abandoned_payment_attempts() == 1
+
+    for _ in range(3):
+        event(attempt)
+
+    res.refresh_from_db()
+    assert res.status == StayReservation.Status.CANCELLED
+    assert res.unit_reservation.status == UnitReservation.Status.RELEASED
+    refund = Refund.objects.get()
+    assert refund.payment_attempt_id == attempt.id
+    assert refund.amount_paise == attempt.amount_paise
+
+
+def test_a_stay_whose_payment_was_declined_frees_its_dates_after_the_window():
+    res, attempt = _paying("declined-stay", "+919933330016")
+    event(attempt, "failed")
+    res.refresh_from_db()
+    assert res.status == StayReservation.Status.PAYMENT_PENDING
+
+    assert expire_abandoned_payment_attempts() == 1
+    assert expire_abandoned_payment_attempts() == 0
+
+    res.refresh_from_db()
+    assert res.status == StayReservation.Status.CANCELLED
+    attempt.refresh_from_db()
+    assert attempt.status == PaymentAttempt.Status.FAILED
 
 
 def test_repair_stay_ghost_hold_releases_cancelled_unit_reservation():

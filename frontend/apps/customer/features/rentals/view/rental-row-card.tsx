@@ -1,12 +1,13 @@
 "use client";
 
+import { formatMoney } from "@vsolve/ui";
 import Link from "next/link";
 import { MapPin, Wrench } from "lucide-react";
 
 import { SaveHeart, useSavedItems } from "@/features/part-a";
 import { rentalHref } from "@/lib/routes";
 
-import { formatPaise, type RentalAsset } from "../model";
+import { type RentalAsset } from "../model";
 
 interface RentalRowCardProps {
   asset: RentalAsset;
@@ -67,7 +68,7 @@ export function RentalRowCard({ asset, onQuickBook }: RentalRowCardProps) {
               Daily rate
             </span>
             <span className="mt-0.5 block text-[13px] font-extrabold text-navy-900 whitespace-nowrap" data-numeric>
-              {formatPaise(asset.daily_rate_paise)}
+              {formatMoney(asset.daily_rate_paise)}
               <span className="text-[11px] font-medium text-text-secondary">/day</span>
             </span>
           </div>
@@ -144,13 +145,13 @@ export function RentalRowCard({ asset, onQuickBook }: RentalRowCardProps) {
               data-numeric
               className="text-[16px] font-extrabold tabular-nums text-navy-900"
             >
-              {formatPaise(asset.daily_rate_paise)}
+              {formatMoney(asset.daily_rate_paise)}
             </span>
             <span className="text-[11px] font-medium text-text-secondary">/day</span>
           </div>
           {asset.deposit_paise && asset.deposit_paise > 0 ? (
             <span className="block text-[11px] text-text-muted">
-              Deposit: {formatPaise(asset.deposit_paise)}
+              Deposit: {formatMoney(asset.deposit_paise)}
             </span>
           ) : null}
         </div>

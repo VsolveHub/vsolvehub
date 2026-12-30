@@ -1,21 +1,10 @@
 import {
   canSubmitAsset,
-  formatPaise,
   getRentalBookingStatusBadge,
   getRentalStatusBadge,
 } from "./model";
 
 describe("Partner Rentals Model & Status Mappings", () => {
-  describe("formatPaise", () => {
-    it("formats paise to Indian Rupee strings with en-IN separators", () => {
-      expect(formatPaise(0)).toBe("₹0");
-      expect(formatPaise(null)).toBe("₹0");
-      expect(formatPaise(undefined)).toBe("₹0");
-      expect(formatPaise(50000)).toBe("₹500");
-      expect(formatPaise(1250000)).toBe("₹12,500");
-    });
-  });
-
   describe("canSubmitAsset", () => {
     it("permits submission only for DRAFT or REJECTED assets", () => {
       expect(canSubmitAsset("DRAFT")).toBe(true);

@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { paidSummary } from "@/features/bookings/fixtures";
+
 import { Receipt } from "./receipt";
 
 const state = vi.hoisted(() => ({ settled: false, delta: 0, hasCoupon: false }));
@@ -16,8 +18,9 @@ vi.mock("../adapters", () => ({
     stagedTotalLabel: "\u20b91,750",
     accessReceipt: {
       number: "FEE-123",
-      amountLabel: "₹100",
-      coupon: state.hasCoupon ? { label: "Coupon NEW100", amountLabel: "₹40" } : null,
+      payment: state.hasCoupon
+        ? paidSummary({ bill_paise: 10_000, coupon_discount_paise: 4_000, online_paise: 6_000, customer_paid_paise: 6_000 })
+        : paidSummary({ bill_paise: 10_000, coupon_code: "", coupon_discount_paise: 0, online_paise: 10_000, customer_paid_paise: 10_000 }),
       paidLabel: state.hasCoupon ? "₹60" : "₹100",
       paidOn: "14 Dec",
       purpose: "Booking fee",
@@ -62,7 +65,7 @@ describe("inline booking payment summary", () => {
     state.hasCoupon = true;
     const result = render(<Receipt engagementId="booking-1" variant="inline" />);
     expect(result.getByText("₹60")).toBeVisible();
-    expect(result.getByText("₹100 less Coupon NEW100 (−₹40)")).toBeVisible();
+    expect(result.getByText("₹100 less Coupon · SAVE100 (−₹40)")).toBeVisible();
   });
 
   it("distinguishes original terms from the updated server crew charges", () => {

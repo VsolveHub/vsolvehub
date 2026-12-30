@@ -101,13 +101,20 @@ def route_suspended_capability_engagements(
         ):
             unstarted = stage.status == EngagementStage.Status.PENDING
             is_material = stage.kind == EngagementStage.Kind.MATERIAL_ADVANCE
-            if unstarted and not is_material and stage.funded_paise > stage.refunded_amount_paise:
-                refundable = stage.funded_paise - stage.refunded_amount_paise
+            if (
+                unstarted
+                and not is_material
+                and (stage.funded_paise > stage.refunded_amount_paise + stage.released_amount_paise)
+            ):
+                refundable = (
+                    stage.funded_paise - stage.refunded_amount_paise - stage.released_amount_paise
+                )
                 if (
                     stages.refund_stage_amount(
                         stage_id=stage.id,
                         amount_paise=refundable,
                         reason_code=f"m2_capability_suspended:{reason_code}"[:80],
+                        event_key="suspension",
                     )
                     is not None
                 ):

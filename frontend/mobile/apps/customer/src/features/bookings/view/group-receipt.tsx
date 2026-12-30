@@ -14,19 +14,17 @@ import { formatBookingDate, formatBookingTime } from "@/features/bookings/view/b
 import {
   ORDER_STATUS_LABELS,
   arrivalEndsAt,
-  couponDiscount,
   documentTitle,
   hasTestDocument,
   isTaxInvoice,
   paymentDocument,
   pdfFileName,
   receiptLines,
-  totalPaid,
-  walletOrCoinsSplit,
 } from "@/features/payment/model/receipt";
 import { useOrder, type TaxDocument } from "@/features/payment/queries";
 import { useBookingRefunds } from "@/features/payment/refund-queries";
 import { Money } from "@/features/payment/view/money";
+import { PaymentTotals } from "@/features/payment/view/payment-totals";
 import { ReferenceRow } from "@/features/payment/view/reference-row";
 import { RefundCard } from "@/features/payment/view/refund-card";
 import { SharingUnavailableError, sharePdf } from "@/lib/pdf-document";
@@ -183,38 +181,6 @@ const REFUND_MARKS: Record<string, OrderStatus> = {
   "Refund processed": "REFUNDED",
 };
 
-/** Wallet money, V Coins and the online payment, so the total never hides where it came from. */
-function HowYouPaid({ split }: { split: Schemas["OrderPaymentSplit"] }) {
-  const discounted = split.coin_discount.amount_paise > 0;
-  return (
-    <View className="mt-4 gap-2 border-t border-line pt-4">
-      <Text className="text-xs font-semibold uppercase tracking-wider text-text-muted" accessibilityRole="header">
-        How you paid
-      </Text>
-      {discounted ? (
-        <View className="flex-row justify-between gap-3">
-          <Text className="min-w-0 flex-1 text-sm text-text">V Coins ({split.coins_used} coins)</Text>
-          <Text className="shrink-0 text-sm tabular-nums text-success-text">
-            <Money value={split.coin_discount} className="text-sm tabular-nums text-success-text" />
-          </Text>
-        </View>
-      ) : null}
-      {split.wallet.amount_paise > 0 ? (
-        <View className="flex-row justify-between gap-3">
-          <Text className="min-w-0 flex-1 text-sm text-text">From your wallet</Text>
-          <Money value={split.wallet} className="shrink-0 text-sm tabular-nums text-text" />
-        </View>
-      ) : null}
-      {split.online.amount_paise > 0 ? (
-        <View className="flex-row justify-between gap-3">
-          <Text className="min-w-0 flex-1 text-sm text-text">Paid online</Text>
-          <Money value={split.online} className="shrink-0 text-sm tabular-nums text-text" />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 export function GroupReceipt({ groupId }: { groupId: string }) {
   const groupQuery = useBookingGroup(groupId);
   const group = groupQuery.data;
@@ -291,16 +257,11 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
         </Screen>
       );
     }
-    const isUnchargedKnown = !tracksRefunds(group) || refunds.summary !== undefined;
     return framed(
       <ErrorState
         severity="info"
         title="There is no receipt yet"
-        message={
-          isUnchargedKnown
-            ? "A receipt appears once your payment is confirmed. You have not been charged."
-            : "A receipt appears once your payment is confirmed."
-        }
+        message="A receipt appears once your payment is confirmed."
       />,
     );
   }
@@ -324,9 +285,10 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
   const order = orderQuery.data;
   const document = paymentDocument(order);
   const isTracked = tracksRefunds(group);
-  const split = walletOrCoinsSplit(order);
-  const coupon = couponDiscount(order);
-  const paid = totalPaid(order);
+  const paid = {
+    amount_paise: order.payment_summary.customer_paid_paise,
+    currency: order.payment_summary.currency,
+  };
   // The Order's own status speaks for the whole booking, so a scheduled one asks its visits. When
   // they differ, the payment is still a payment and the refund card names the visit.
   const status = isTracked
@@ -410,27 +372,9 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
             </View>
           ))}
         </View>
-        {coupon !== null ? (
-          <View className="gap-2 border-t border-line py-4">
-            <View className="flex-row justify-between gap-3">
-              <Text className="min-w-0 flex-1 text-sm text-text">Bill total</Text>
-              <Money value={order.total} className="shrink-0 text-sm tabular-nums text-text" />
-            </View>
-            <View className="flex-row justify-between gap-3">
-              <Text className="min-w-0 flex-1 text-sm text-text">
-                {`Coupon ${group.checkout_coupon_code ?? "discount"}`}
-              </Text>
-              <Text className="shrink-0 text-sm tabular-nums text-success-text">
-                −<Money value={coupon} className="text-sm tabular-nums text-success-text" />
-              </Text>
-            </View>
-          </View>
-        ) : null}
-        <View className="flex-row items-baseline justify-between gap-3 border-t border-line-strong pt-4">
-          <Text className="text-base font-bold text-text">Total paid</Text>
-          <Money value={paid} className="text-lg font-bold tabular-nums text-text" />
+        <View className="border-t border-line-strong pt-4">
+          <PaymentTotals summary={order.payment_summary} showsReturned={false} />
         </View>
-        {split !== null ? <HowYouPaid split={split} /> : null}
       </View>
 
       {order.tax_documents.length > 1 ? (

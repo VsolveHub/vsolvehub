@@ -17,7 +17,6 @@ from apps.commerce.providers import ProviderPayment
 from apps.commerce.services import create_provider_order
 from apps.fulfilment.amendments import (
     approve_scope_amendment,
-    confirm_scope_amendment_payment,
     propose_scope_amendment,
 )
 from apps.fulfilment.completion import OutcomeInput, confirm_completion, submit_completion
@@ -25,6 +24,7 @@ from apps.fulfilment.models import WorkOutcome, WorkTask
 from apps.fulfilment.otp import operations_assisted_start
 from apps.fulfilment.services import mark_arrived, mark_en_route
 from apps.identity.models import User
+from tests.fulfilment.amendment_support import capture_extra_work
 from tests.fulfilment.conftest import BookedGroup, create_booked_group
 
 pytestmark = [
@@ -101,9 +101,9 @@ def _pay_for_an_amendment(booked: BookedGroup, *, key: str) -> PaymentAttempt:
         amendment_id=amendment.id, customer_id=booked.customer.id, idempotency_key=key
     )
     attempt = create_provider_order(attempt_id=attempt.id)
-    confirm_scope_amendment_payment(
-        payment_attempt_id=attempt.id,
-        payment=ProviderPayment(
+    capture_extra_work(
+        attempt,
+        ProviderPayment(
             provider_payment_id=f"fake_{key}",
             provider_order_id=attempt.provider_order_id,
             amount_paise=attempt.amount_paise,

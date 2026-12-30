@@ -18,7 +18,6 @@ export function humanize(key: string): string {
   return noPaise
     .split("_")
     .map(w => {
-       if (w.toLowerCase() === 'gmv') return 'GMV';
        if (w.toLowerCase() === 'kyc') return 'KYC';
        if (w.toLowerCase() === 'sla') return 'SLA';
        return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
@@ -56,12 +55,10 @@ export const METRIC_KEY_HREF: Record<string, string> = {
   ops_reports: "/operations/reports",
   business_reports: "/operations/reports",
   completed_bookings: "/operations/reports",
-  collected_gmv_paise: "/operations/reports",
-  collected_gmv: "/operations/reports",
-  gmv_paise: "/operations/reports",
-  gmv: "/operations/reports",
-  revenue_paise: "/operations/reports",
-  revenue: "/operations/reports",
+  bill_value_paise: "/operations/reports",
+  coupon_funded_paise: "/operations/reports",
+  customer_paid_paise: "/operations/reports",
+  online_collected_paise: "/operations/reports",
   overview: "/operations/reports",
   business: "/operations/reports",
 
@@ -72,8 +69,6 @@ export const METRIC_KEY_HREF: Record<string, string> = {
   rental: "/operations/rentals",
   equipment_rentals: "/operations/rentals",
   "equipment rentals": "/operations/rentals",
-  rental_revenue: "/operations/rentals",
-  rental_revenue_paise: "/operations/rentals",
   rentals_active: "/operations/rentals",
   total_rentals: "/operations/rentals",
 
@@ -89,8 +84,6 @@ export const METRIC_KEY_HREF: Record<string, string> = {
   rooms_pg_hotels: "/operations/stays",
   "rooms / pg / hotels": "/operations/stays",
   "rooms/pg/hotels": "/operations/stays",
-  stay_revenue: "/operations/stays",
-  stay_revenue_paise: "/operations/stays",
   stays_active: "/operations/stays",
   total_stays: "/operations/stays",
 
@@ -139,7 +132,8 @@ export const METRIC_KEY_HREF: Record<string, string> = {
   settlement: "/operations/payouts",
 
   // Finance & refunds
-  refunds_paise: "/finance",
+  cash_refunded_paise: "/finance",
+  refunds_owed_paise: "/finance",
   refunds: "/finance",
   refund: "/finance",
 
@@ -174,7 +168,7 @@ export function hrefForMetric(kind: string, key: string): string | null {
   if (k.includes("partner") || k.includes("vendor") || k.includes("kyc")) return "/operations/partners";
   if (k.includes("wallet") || k.includes("loyalty") || k.includes("coin") || k.includes("signup") || k.includes("referral")) return "/operations/loyalty";
   if (k.includes("refund")) return "/finance";
-  if (k.includes("report") || k.includes("gmv") || k.includes("revenue")) return "/operations/reports";
+  if (k.includes("report")) return "/operations/reports";
   if (k.includes("request")) return "/operations/requests";
   if (k.includes("booking")) return "/operations/home-services";
   if (kind === "overview" || kind === "business") return "/operations/reports";
@@ -230,15 +224,15 @@ function TrendCharts({
     return (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <TrendChart
-          title="Money collected"
+          title="What customers paid"
           subtitle={subtitle}
           data={series}
           granularity={granularity}
           money
           variant="area"
           series={[
-            { key: "collected_gmv_paise", label: "Collected GMV", color: CHART_COLORS.primary },
-            { key: "refunds_paise", label: "Refunded", color: CHART_COLORS.secondary },
+            { key: "customer_paid_paise", label: "Customer paid", color: CHART_COLORS.primary },
+            { key: "cash_refunded_paise", label: "Cash refunded", color: CHART_COLORS.secondary },
           ]}
         />
         <TrendChart
@@ -303,13 +297,13 @@ function breakdownRows(kind: string, key: string, table: Record<string, unknown>
     const href = hrefForMetric(kind, name) ?? hrefForMetric(kind, key);
     if (typeof raw === "object" && raw !== null) {
       const metrics = raw as Record<string, unknown>;
-      const revenue = typeof metrics.revenue_paise === "number" ? metrics.revenue_paise : 0;
+      const billValue = typeof metrics.bill_value_paise === "number" ? metrics.bill_value_paise : 0;
       const bookings = typeof metrics.bookings === "number" ? metrics.bookings : null;
       return {
         key: name,
         label: name,
-        value: revenue,
-        display: formatMoney(revenue, { showPaise: false }),
+        value: billValue,
+        display: formatMoney(billValue),
         detail: bookings === null ? undefined : `${bookings.toLocaleString("en-IN")} booking${bookings === 1 ? "" : "s"}`,
         href,
       };
@@ -343,7 +337,7 @@ function BreakdownCard({ kind, metricKey, table }: { kind: string; metricKey: st
   const href = hrefForMetric(kind, metricKey);
   const title =
     metricKey === "categories"
-      ? "Revenue by category"
+      ? "Bill value by category"
       : metricKey === "status_breakdown"
         ? "Bookings by status"
         : metricKey === "partner_review_stats"
@@ -375,7 +369,7 @@ function BreakdownCard({ kind, metricKey, table }: { kind: string; metricKey: st
                   <th className="py-3 px-5 font-semibold">Name</th>
                   {metricKeys.map((m) => (
                     <th key={m} className="py-3 px-5 font-semibold text-right">
-                      {m === "revenue_paise" ? "Revenue" : humanize(m)}
+                      {humanize(m)}
                     </th>
                   ))}
                 </tr>
@@ -404,7 +398,7 @@ function BreakdownCard({ kind, metricKey, table }: { kind: string; metricKey: st
                               className="flex items-center justify-between gap-3 py-1 text-right text-text md:table-cell md:px-5 md:py-3"
                             >
                               <span className="text-left font-normal text-text-secondary md:hidden">
-                                {m === "revenue_paise" ? "Revenue" : humanize(m)}
+                                {humanize(m)}
                               </span>
                               <span data-numeric>
                                 {m.includes("paise") && typeof metricVal === "number"

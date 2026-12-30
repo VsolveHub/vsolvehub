@@ -9,6 +9,7 @@ import {
   toQuestionSet,
   toServerAttachmentItems,
 } from "./index";
+import { paymentSummary } from "@/features/bookings/fixtures";
 
 /**
  * The three field shapes the 1.21.0 re-point had to absorb, plus the two the
@@ -27,6 +28,7 @@ function draft(overrides: Partial<RequirementDraft> = {}): RequirementDraft {
     category_slug: "housekeeping-staff",
     // Required since contract 1.24.0 — the name a row is titled by, where the slug was standing in.
     service_name: "Housekeeping staff",
+    payment_summary: paymentSummary(),
     inferred_lifecycle: "A3_TIME_BLOCK",
     lifecycle_explanation: "You are hiring people for a period of time.",
     answers: { worker_count: 4 },

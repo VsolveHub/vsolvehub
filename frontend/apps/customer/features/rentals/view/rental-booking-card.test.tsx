@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Schemas } from "@vsolve/api-client";
 import { ToastProvider } from "@vsolve/ui";
+import { paidSummary, paymentSummary } from "@/features/bookings/fixtures";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -46,6 +47,11 @@ function mockBooking(overrides: Partial<Schemas["RentalBooking"]> = {}): Schemas
     transport_fee_paise: 0,
     amount_due_paise: 300000,
     transport: null,
+    price_lines: [
+      { code: "rent", label: "Rent", amount_paise: 150000 },
+      { code: "deposit", label: "Refundable deposit", amount_paise: 200000 },
+    ],
+    payment_summary: paymentSummary(),
     pickup_hours: { is_set: false, days: [], summary: "", closed_dates: [] },
     notes: "",
     asset: {
@@ -108,6 +114,7 @@ function paymentPreview(toPayPaise = 300000): Schemas["PaymentPreview"] {
     price_paise: toPayPaise,
     taxes_and_fee_paise: 0,
     deposit_paise: 0,
+    lines: [],
     payment_attempt_id: null,
     coupon: null,
     coupon_error: null,
@@ -214,7 +221,7 @@ describe("RentalBookingCard", () => {
     fireEvent.click(cancelBtn);
 
     expect(
-      screen.getByText("Cancel before handover? Any captured payment will be refunded."),
+      screen.getByText("Cancel before handover? If you have paid, everything you paid is returned."),
     ).toBeInTheDocument();
     const confirmBtn = screen.getByRole("button", { name: "Confirm cancel" });
     fireEvent.click(confirmBtn);
@@ -256,16 +263,33 @@ describe("RentalBookingCard", () => {
     expect(screen.queryByRole("button", { name: "Cancel booking" })).not.toBeInTheDocument();
   });
 
-  it("shows the platform fee that was charged with the rental", () => {
+  it("shows rent, fee, transport and deposit less the coupon, and how it was paid", () => {
     const booking = mockBooking({
-      price_paise: 150000,
-      platform_fee_percent: 10,
-      platform_fee_paise: 15000,
+      price_lines: [
+        { code: "rent", label: "Rent", amount_paise: 150_000 },
+        { code: "platform_fee", label: "Platform fee", amount_paise: 15_050 },
+        { code: "transport", label: "Transport", amount_paise: 50_000 },
+        { code: "deposit", label: "Refundable deposit", amount_paise: 200_000 },
+      ],
+      payment_summary: paidSummary({
+        bill_paise: 415_050,
+        coupon_discount_paise: 10_000,
+        coins_used: 100,
+        coin_value_paise: 1_000,
+        online_paise: 404_050,
+        customer_paid_paise: 405_050,
+      }),
     });
     render(<RentalBookingCard booking={booking} />, { wrapper });
 
-    expect(screen.getByText("Platform fee (10%): ₹150")).toBeInTheDocument();
-    expect(screen.getByText("₹1,650")).toBeInTheDocument();
+    const row = (label: string) => screen.getByText(label).nextElementSibling;
+    expect(row("Platform fee")).toHaveTextContent("₹150.50");
+    expect(row("Transport")).toHaveTextContent("₹500");
+    expect(row("Bill total")).toHaveTextContent("₹4,150.50");
+    expect(row("Coupon · SAVE100")).toHaveTextContent("−₹100");
+    expect(row("Total paid")).toHaveTextContent("₹4,050.50");
+    expect(row("100 V Coins")).toHaveTextContent("₹10");
+    expect(row("Online payment")).toHaveTextContent("₹4,040.50");
   });
 
   it("shows Pay Now for pending payment bookings", () => {
@@ -353,7 +377,8 @@ describe("RentalBookingCard", () => {
     expect(screen.queryByRole("button", { name: /Accept/ })).not.toBeInTheDocument();
   });
 
-  it("a declined request offers self pickup instead", () => {
+  it("a declined request offers self pickup instead, at its own price", async () => {
+    answerPosts(ok(deliveryBooking({})), 300000);
     render(
       <RentalBookingCard
         booking={deliveryBooking({ status: "DECLINED", quote_paise: null, trip: null })}
@@ -362,7 +387,7 @@ describe("RentalBookingCard", () => {
     );
     expect(screen.getByText("The owner can’t deliver this one")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Switch to self pickup & pay ₹3,000" }),
+      await screen.findByRole("button", { name: "Switch to self pickup & pay ₹3,000" }),
     ).toBeInTheDocument();
   });
 

@@ -174,14 +174,16 @@ function Payments({ service, period }: { service: MoneyService; period: MoneyPer
         <p className="px-4 py-6 text-sm text-text-secondary">No payments in this period.</p>
       ) : (
         <div className="p-3 lg:overflow-x-auto lg:p-0">
-          <table className="block w-full text-left text-sm lg:table lg:min-w-[720px]">
+          <table className="block w-full text-left text-sm lg:table lg:min-w-[960px]">
             <thead className="hidden text-xs text-text-secondary lg:table-header-group">
               <tr>
                 <th className="px-4 py-2 font-medium">Paid on</th>
                 <th className="px-4 py-2 font-medium">Who</th>
                 <th className="px-4 py-2 font-medium">For</th>
-                <th className="px-4 py-2 font-medium">Charged</th>
-                <th className="px-4 py-2 font-medium">Refunded</th>
+                <th className="px-4 py-2 font-medium">Bill value</th>
+                <th className="px-4 py-2 font-medium">Coupon</th>
+                <th className="px-4 py-2 font-medium">Customer paid</th>
+                <th className="px-4 py-2 font-medium">Cash refunded</th>
                 <th className="px-4 py-2 font-medium">Platform share</th>
                 <th className="px-4 py-2 font-medium">Status</th>
                 {service === "workforce" ? <th className="px-4 py-2 font-medium"><span className="sr-only">Actions</span></th> : null}
@@ -206,12 +208,27 @@ function Payments({ service, period }: { service: MoneyService; period: MoneyPer
                     <span className="text-right lg:text-left">{row.item}</span>
                   </td>
                   <td className="flex items-center justify-between gap-3 py-0.5 lg:table-cell lg:px-4 lg:py-2.5">
-                    <span className="text-xs text-text-secondary lg:hidden">Charged</span>
-                    <span>{formatMoney(row.amount_paise)}</span>
+                    <span className="text-xs text-text-secondary lg:hidden">Bill value</span>
+                    <span>{formatMoney(row.bill_paise)}</span>
                   </td>
                   <td className="flex items-center justify-between gap-3 py-0.5 lg:table-cell lg:px-4 lg:py-2.5">
-                    <span className="text-xs text-text-secondary lg:hidden">Refunded</span>
-                    <span>{row.refunded_paise ? formatMoney(row.refunded_paise) : "—"}</span>
+                    <span className="text-xs text-text-secondary lg:hidden">Coupon</span>
+                    <span>{row.coupon_discount_paise ? `−${formatMoney(row.coupon_discount_paise)}` : "—"}</span>
+                  </td>
+                  <td className="flex items-center justify-between gap-3 py-0.5 lg:table-cell lg:px-4 lg:py-2.5">
+                    <span className="text-xs text-text-secondary lg:hidden">Customer paid</span>
+                    <span className="font-semibold">{formatMoney(row.customer_paid_paise)}</span>
+                  </td>
+                  <td className="flex items-center justify-between gap-3 py-0.5 lg:table-cell lg:px-4 lg:py-2.5">
+                    <span className="text-xs text-text-secondary lg:hidden">Cash refunded</span>
+                    <span className="text-right lg:text-left">
+                      {row.cash_refunded_paise ? formatMoney(row.cash_refunded_paise) : "—"}
+                      {row.refund_pending_paise ? (
+                        <span className="block text-xs text-warning-text">
+                          {formatMoney(row.refund_pending_paise)} still to return
+                        </span>
+                      ) : null}
+                    </span>
                   </td>
                   <td className="flex items-center justify-between gap-3 py-0.5 font-semibold lg:table-cell lg:px-4 lg:py-2.5">
                     <span className="text-xs font-normal text-text-secondary lg:hidden">Platform share</span>
@@ -224,7 +241,7 @@ function Payments({ service, period }: { service: MoneyService; period: MoneyPer
                   {service === "workforce" ? (
                     <td className="flex justify-end pt-2 border-t border-line/60 lg:table-cell lg:border-t-0 lg:px-4 lg:py-2.5 lg:text-right">
                       {canRecordChargeback(row) ? (
-                        <ChargebackAction paymentId={row.id} amountPaise={row.amount_paise} />
+                        <ChargebackAction paymentId={row.id} onlinePaise={row.online_paise} />
                       ) : null}
                     </td>
                   ) : null}

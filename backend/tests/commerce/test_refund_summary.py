@@ -417,7 +417,7 @@ def test_a_payment_that_never_became_a_booking_is_shown_as_unassigned() -> None:
     assert {visit["status"] for visit in body["visits"]} == {RefundState.NONE}
 
 
-def test_instant_bookings_are_left_out() -> None:
+def test_an_instant_booking_tracks_its_refund_too() -> None:
     booked = create_booked_group(key_prefix="summary-instant")
     _cancel(booked)
     BookingGroup.objects.filter(id=booked.group.id).update(
@@ -426,7 +426,12 @@ def test_instant_bookings_are_left_out() -> None:
 
     body = booked.client.get(_url(booked.group)).json()
 
-    assert (body["status"], body["visits"], body["unassigned"]) == (RefundState.NONE, [], None)
+    assert body["status"] == RefundState.IN_PROGRESS
+    refund = Refund.objects.get()
+    [visit] = body["visits"]
+    assert visit["status"] == RefundState.IN_PROGRESS
+    assert visit["refund"]["amount_paise"] == refund.gateway_refund_paise > 0
+    assert [visit["fulfilment_unit_id"] for visit in body["visits"]] == [str(booked.unit.id)]
 
 
 # --- who may see it, and what it costs ------------------------------------------------------------
@@ -465,7 +470,8 @@ def test_the_receipt_says_what_the_coupon_paid() -> None:
     booked = create_booked_group(key_prefix="summary-coupon")
     PaymentAttempt.objects.filter(checkout=booked.checkout).update(coupon_discount_paise=1_000)
 
-    split = booked.client.get(f"/api/v1/orders/{booked.order.id}/").json()["payment_split"]
+    paid = booked.client.get(f"/api/v1/orders/{booked.order.id}/").json()["payment_summary"]
 
-    assert split["coupon"] == {"amount_paise": 1_000, "currency": "INR"}
-    assert split["paid"]["amount_paise"] == booked.order.total_paise - 1_000
+    assert paid["bill_paise"] == booked.order.total_paise
+    assert paid["coupon_discount_paise"] == 1_000
+    assert paid["customer_paid_paise"] == booked.order.total_paise - 1_000

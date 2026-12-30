@@ -50,7 +50,12 @@ from apps.requirements.serializers import (
     ProjectTransferProposeSerializer,
     ProjectTransferSerializer,
 )
-from apps.requirements.views.base import _idempotency_key, _partner_profile, _raise_api_error
+from apps.requirements.views.base import (
+    _engagement_payload,
+    _idempotency_key,
+    _partner_profile,
+    _raise_api_error,
+)
 from common.errors.serializers import ApiErrorSerializer
 from common.schema import IDEMPOTENCY_KEY_HEADER
 
@@ -352,7 +357,7 @@ class EngagementHandoverView(APIView):
                 )
             except RequirementDomainError as exc:
                 _raise_api_error(exc)
-            return status.HTTP_200_OK, cast(dict[str, object], EngagementSerializer(updated).data)
+            return status.HTTP_200_OK, _engagement_payload(updated, viewer=actor)
 
         result = execute_idempotent(
             actor=actor,
@@ -410,7 +415,7 @@ class EngagementHandoverAcceptanceView(APIView):
                 )
             except RequirementDomainError as exc:
                 _raise_api_error(exc)
-            return status.HTTP_200_OK, cast(dict[str, object], EngagementSerializer(accepted).data)
+            return status.HTTP_200_OK, _engagement_payload(accepted, viewer=actor)
 
         result = execute_idempotent(
             actor=actor,
@@ -646,7 +651,7 @@ class EngagementTerminationView(APIView):
                 raise NotFound("That engagement does not exist.") from exc
             except RequirementDomainError as exc:
                 _raise_api_error(exc)
-            return status.HTTP_200_OK, cast(dict[str, object], EngagementSerializer(ended).data)
+            return status.HTTP_200_OK, _engagement_payload(ended, viewer=actor, operations=True)
 
         result = execute_idempotent(
             actor=actor,

@@ -29,8 +29,10 @@ from django.db.models import Count, Q, QuerySet, Sum
 from django.utils import timezone
 
 from apps.cases.models import OperationsCase
+from apps.commerce.documents.money import format_money
 from apps.commerce.models import FinancialException, PaymentAttempt, Refund
 from apps.commerce.services import PAYMENT_FINAL_STATES
+from apps.commerce.services.payment_summary import PAYMENT_LABELS, payment_summary
 from apps.identity.models import User
 from apps.notifications.models import NotificationIntent
 from apps.notifications.services import request_notification
@@ -132,6 +134,16 @@ def record_fee_chargeback(
     requirement = _requirement_for_attempt(attempt)
     if requirement is None:
         raise RequirementNotFoundError()
+    known = FinancialException.objects.filter(
+        kind=FinancialException.Kind.CHARGEBACK, payment_attempt=attempt
+    ).exists()
+    # A coupon, V Coins and wallet money never went through the bank. A refund does not lower the
+    # limit: a bank can pull back money we already returned, and that loss has to be recorded.
+    limit = attempt.gateway_amount_paise
+    if not known and amount_paise > limit:
+        raise RequirementTransitionError(
+            f"The bank can only pull back what was paid online: {format_money(limit)}."
+        )
 
     FinancialException.objects.get_or_create(
         kind=FinancialException.Kind.CHARGEBACK,
@@ -141,22 +153,29 @@ def record_fee_chargeback(
             "context": {
                 "purpose": attempt.purpose,
                 "amount_paise": amount_paise,
-                "attempt_amount_paise": attempt.amount_paise,
+                "online_paise": attempt.gateway_amount_paise,
+                "online_refunded_paise": payment_summary(attempt.id).online_refunded_paise,
                 "provider_reference": provider_reference,
                 "requirement_id": str(requirement.id),
             },
         },
     )
     engagement = Engagement.objects.filter(requirement=requirement).first()
+    charge = PAYMENT_LABELS[attempt.purpose].lower()
     case = disputes.open_linked_case(
         kind=OperationsCase.Kind.CHARGEBACK,
-        summary=f"Chargeback on {attempt.purpose} of {amount_paise} paise",
+        # The vendor reads the summary too, and how the Customer paid is private. The amount is
+        # on the financial exception and in the detail, which only Operations sees.
+        summary=f"Chargeback on a {charge}",
         source_kind="payment_attempt_chargeback",
         source_id=attempt.id,
         requirement=requirement,
         engagement=engagement,
         severity=OperationsCase.Severity.URGENT,
-        detail=f"provider reference {provider_reference}; reason {reason_code}",
+        detail=(
+            f"{format_money(amount_paise)} pulled back; provider reference {provider_reference}; "
+            f"reason {reason_code}"
+        ),
         opened_by=actor,
     )
     _alert_on_chargeback_rate(requirement=requirement)

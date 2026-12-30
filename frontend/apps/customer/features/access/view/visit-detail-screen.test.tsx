@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { Schemas } from "@vsolve/api-client";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { paymentSummary } from "@/features/bookings/fixtures";
 
 const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() };
 
@@ -15,6 +16,7 @@ function ok<T>(data: T) {
 }
 
 const baseState: Schemas["VisitPlanState"] = {
+  payment_summary: paymentSummary(),
   plan: {
     id: "plan-1",
     status: "ACTIVE",

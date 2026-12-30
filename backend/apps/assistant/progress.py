@@ -16,6 +16,8 @@ from datetime import datetime, timedelta
 
 from apps.carts.models import BookingGroup, FulfilmentUnit
 from apps.carts.serializers import BookingGroupSerializer
+from apps.commerce.services.payment_preview import pending_payment
+from apps.commerce.services.payment_summary import booking_group_payment_summaries
 
 from .formatting import format_inr, format_when, format_window
 from .llm import JsonObject
@@ -95,7 +97,6 @@ def describe(group: BookingGroup) -> BookingProgress:  # noqa: PLR0911 - one ret
         else "your chosen time"
     )
     href = f"/bookings/{group.id}"
-    amount = format_inr(group.quote.total_paise)
     phase = phase_of(group.status)
     view = {"type": "VIEW_BOOKING", "label": "View booking", "href": href}
     if phase == PHASE_FINDING:
@@ -111,16 +112,24 @@ def describe(group: BookingGroup) -> BookingProgress:  # noqa: PLR0911 - one ret
         if deadline and unit is not None:
             held_at = format_when(datetime.fromisoformat(deadline), unit.service_area.timezone)
             held_until = f" The slot is held until {held_at}."
+        pending = pending_payment(group=group)
+        to_pay = pending.to_pay_paise if pending is not None else group.quote.total_paise
+        amount = format_inr(to_pay)
+        ask = f"Pay {amount}" if to_pay else "Confirm booking"
+        accepted = f"A professional has accepted your visit for {when}."
+        text = f"Pay {amount} to confirm it." if to_pay else "Nothing to pay. Please confirm it."
         return BookingProgress(
             phase,
-            f"A professional has accepted your visit for {when}. Pay {amount} to confirm it."
-            f"{held_until}",
-            [{"type": "PAY", "label": f"Pay {amount}", "amount": amount, "href": href}],
+            f"{accepted} {text}{held_until}",
+            [{"type": "PAY", "label": ask, "amount": amount, "href": href}],
         )
     if phase == PHASE_CONFIRMED:
+        summary = booking_group_payment_summaries([group.id]).get(group.id)
+        paid = summary.customer_paid_paise if summary is not None else 0
+        received = f"Payment received: {format_inr(paid)}. Your" if paid else "Your"
         return BookingProgress(
             phase,
-            f"Payment received — your booking for {when} is confirmed. "
+            f"{received} booking for {when} is confirmed. "
             "You'll get updates when your professional is on the way.",
             [view],
         )

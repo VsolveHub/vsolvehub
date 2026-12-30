@@ -398,8 +398,8 @@ def start_contact_plan_purchase(
 
 
 @transaction.atomic
-def complete_contact_plan_payment(*, payment_attempt_id: UUID | str) -> None:
-    """Commerce calls this on capture. Running it twice changes nothing."""
+def complete_contact_plan_payment(*, payment_attempt_id: UUID | str) -> bool:
+    """Commerce calls this on capture. False when no pass is waiting for this payment."""
     contact_pass = (
         # Lock the pass alone: its plan and property are optional, and Postgres refuses to lock
         # the optional side of a join.
@@ -409,7 +409,7 @@ def complete_contact_plan_payment(*, payment_attempt_id: UUID | str) -> None:
         .first()
     )
     if contact_pass is None or contact_pass.status != StayContactPass.Status.PENDING:
-        return
+        return False
     customer = contact_pass.customer
     _lock_customer(customer)
     now = timezone.now()
@@ -423,9 +423,9 @@ def complete_contact_plan_payment(*, payment_attempt_id: UUID | str) -> None:
     issue_stay_invoice(contact_pass)
     prop = contact_pass.unlock_property
     if prop is None or prop.host.user_id == customer.id:
-        return
+        return True
     if _owner_unlock(customer, prop) is not None:
-        return
+        return True
     # Paid for this property: spend this pass's credit on it even if a free contact is left,
     # and even if the listing was paused while the customer paid.
     contact_pass.credits_used = 1
@@ -437,6 +437,7 @@ def complete_contact_plan_payment(*, payment_attempt_id: UUID | str) -> None:
         contact_pass=contact_pass,
     )
     _notify_host_of_unlock(prop)
+    return True
 
 
 @transaction.atomic
@@ -713,14 +714,15 @@ def start_featured_slot_purchase(
 
 
 @transaction.atomic
-def complete_featured_slot_payment(*, payment_attempt_id: UUID | str) -> None:
+def complete_featured_slot_payment(*, payment_attempt_id: UUID | str) -> bool:
+    """Start a paid slot. False when no slot is waiting for this payment."""
     slot = (
         StayFeaturedSlot.objects.select_for_update()
         .filter(payment_attempt_id=UUID(str(payment_attempt_id)))
         .first()
     )
     if slot is None or slot.status != StayFeaturedSlot.Status.PENDING:
-        return
+        return False
     now = timezone.now()
     slot.status = StayFeaturedSlot.Status.ACTIVE
     slot.starts_at = now
@@ -730,6 +732,7 @@ def complete_featured_slot_payment(*, payment_attempt_id: UUID | str) -> None:
     from apps.stay.documents import issue_stay_invoice  # noqa: PLC0415
 
     issue_stay_invoice(slot)
+    return True
 
 
 @transaction.atomic

@@ -1,7 +1,16 @@
 // Ported from frontend/apps/partner/features/stays/view/configuration-editor.tsx
 import { configName, configurationBathroom, configurationPhotoSets, copyName, defaultRoomFloor, ROOM_FACILITIES, seedFacilities, uniqueConfigName } from "./room-management-model";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, ChoiceChips, Dialog, Text, useT, ErrorAnchor, useScrollToError } from "@vsolve/mobile-ui";
+import {
+  Card,
+  ChoiceChips,
+  Dialog,
+  Text,
+  useT,
+  ErrorAnchor,
+  useScrollToError,
+  formatMoney,
+} from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, Building2, Check, Eye, Plus, X } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
@@ -9,7 +18,6 @@ import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import {
   PRICE_PERIODS,
-  formatPaise,
   paiseToRupeeInput,
   rupeesToPaise,
   unitCustomFeatures,
@@ -456,7 +464,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                           <Text className="text-sm font-semibold text-navy-900">{same ? t("stays.price.useStandard") : t("stays.price.setDifferent")}</Text>
                           <Text className="mt-1 text-xs text-text-secondary">
                             {same
-                              ? unitPrices(root, property.price_period).map((price) => `${formatPaise(price.amount_paise)} ${t(`stays.price.per.${price.period}`)}`).join(" · ")
+                              ? unitPrices(root, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(`stays.price.per.${price.period}`)}`).join(" · ")
                               : t("stays.price.thisConfigurationOnly")}
                           </Text>
                         </Pressable>

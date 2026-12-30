@@ -15,7 +15,7 @@ import { markPayStarted } from "@/features/bookings/model/celebrations";
 import type { BookingGroup } from "@/features/bookings/queries";
 
 import { paymentPhase, type PaymentAttempt } from "./model/outcome";
-import { serverNow, useCheckoutPayment, useStartPayment } from "./queries";
+import { isNoAttemptStarted, serverNow, useCheckoutPayment, useStartPayment } from "./queries";
 
 /** How often the booking is re-read while a payment is being confirmed. */
 const CONFIRM_POLL_MS = 2_000;
@@ -34,8 +34,8 @@ export type BookingPaymentState = "ready" | "confirming" | "check" | "not-charge
 
 /**
  * Pay for a booking in one tap from the booking page: reuse the open payment or start one, wait
- * until Razorpay can open, open it (the app-root checkout host), then re-read the booking. The
- * separate payment page is only the details view now.
+ * until the provider can open, open it (the app-root checkout host), then re-read the booking. The
+ * booking screen and the payment screen both pay through this.
  */
 export function useBookingPayment(group: BookingGroup) {
   const queryClient = useQueryClient();
@@ -117,7 +117,7 @@ export function useBookingPayment(group: BookingGroup) {
       } else if (paymentPhase(outcome.attempt, serverNow()) === "paid") {
         setJustPaid(true);
       } else {
-        setPayError("Your payment is still being set up. Please try again in a moment.");
+        setPayError("This payment is still preparing. Please try again in a moment.");
       }
     } catch (error) {
       if (isPaymentPreviewChanged(error)) {
@@ -152,6 +152,11 @@ export function useBookingPayment(group: BookingGroup) {
     state,
     box,
     reference,
+    attempt,
+    /** Whether a payment was already started is not known yet. */
+    isChecking: attemptQuery.isPending && attempt === null,
+    checkError: attemptQuery.isError && !isNoAttemptStarted(attemptQuery.error) ? attemptQuery.error : null,
+    refresh: refreshBooking,
     profileDialog: profileGate.dialog,
   };
 }

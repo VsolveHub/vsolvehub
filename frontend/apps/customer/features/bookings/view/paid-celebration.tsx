@@ -1,7 +1,7 @@
 "use client";
 
-import { describeError } from "@vsolve/query";
-import { Button, Dialog, WhatsAppUpdatesSwitch } from "@vsolve/ui";
+import { couponSaving, describeError, paidHeadline } from "@vsolve/query";
+import { Button, Dialog, WhatsAppUpdatesSwitch, formatMoney } from "@vsolve/ui";
 import { CheckCircle2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -12,8 +12,6 @@ import {
   WHATSAPP_UPDATES_PURPOSE,
   isWhatsAppOptedIn,
 } from "@/features/account/view/whatsapp-updates-prompt";
-import { Money } from "@/features/checkout/view/money";
-
 import { bookingTitle } from "../model/booking-phase";
 import {
   markPaidCelebrated,
@@ -73,10 +71,8 @@ export function PaidCelebration({
 
   const first = group.units[0];
   const visits = group.units.length;
-  const total = {
-    amount_paise: group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0),
-    currency: first?.total.currency ?? "INR",
-  };
+  const paid = group.payment_summary;
+  const saving = couponSaving(paid, formatMoney);
   const name = visits === 1 ? first?.professional?.display_name?.trim() || null : null;
 
   return (
@@ -90,10 +86,10 @@ export function PaidCelebration({
           )}
         </div>
 
-        {/* Not "paid ₹X": coins or wallet may have covered part of it. */}
-        <p className="text-base font-semibold text-text">
-          Total <Money value={total} />
-        </p>
+        <div>
+          <p className="text-base font-semibold text-text">{paidHeadline(paid, formatMoney)}</p>
+          {saving !== null ? <p className="mt-1 text-sm font-semibold text-success-text">{saving}</p> : null}
+        </div>
 
         {first !== undefined ? (
           <div className="w-full rounded-control bg-surface-sunken p-4 text-left text-sm">

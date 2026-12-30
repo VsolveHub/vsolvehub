@@ -555,7 +555,12 @@ def case_payload(case: OperationsCase) -> dict[str, Any]:
         "id": str(case.id),
         "kind": case.kind,
         "status": case.status,
-        "summary": case.summary,
+        # Cases opened before the amount left the summary still carry it.
+        "summary": (
+            "Chargeback on a payment"
+            if case.kind == OperationsCase.Kind.CHARGEBACK
+            else case.summary
+        ),
         "opened_at": case.created_at,
         "response_due_at": case.response_due_at,
         "resolution": case.resolution,

@@ -14,12 +14,15 @@ The rules asserted here:
   paid one, and a provider failure there does not stop the cancel.
 """
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
 import pytest
+from django.utils import timezone
 
 from apps.commerce.models import FinancialException, PaymentAttempt, Refund
+from apps.commerce.tasks import expire_abandoned_payment_attempts
 from apps.rental.models import AssetReservation, RentalBooking, RentalDeposit
 from apps.rental.services import (
     PAID_AFTER_CANCELLATION,
@@ -27,6 +30,7 @@ from apps.rental.services import (
     complete_rental_booking_payment,
     mark_deposit_held,
 )
+from tests.commerce.reference_booking import event
 from tests.rental.test_cancel_booking import _booked, rental_world  # noqa: F401
 
 
@@ -210,3 +214,33 @@ def test_an_unpaid_booking_without_a_provider_order_is_not_looked_up(
         cancel_booking(booking=booking, customer=rental_world["customer"]).status
         == RentalBooking.Status.CANCELLED
     )
+
+
+@pytest.mark.django_db
+def test_a_rental_whose_payment_was_declined_frees_its_dates_after_the_window(
+    rental_world: dict[str, Any],  # noqa: F811
+) -> None:
+    booking = _booked(rental_world)
+    attempt = _attempt(booking)
+    PaymentAttempt.objects.filter(id=attempt.id).update(provider_order_id="order_declined")
+    attempt.refresh_from_db()
+    event(attempt, "failed")
+    # The customer can still try again until the window ends.
+    assert expire_abandoned_payment_attempts() == 0
+
+    PaymentAttempt.objects.filter(id=attempt.id).update(
+        created_at=timezone.now() - timedelta(minutes=30),
+        expires_at=timezone.now() - timedelta(seconds=1),
+    )
+    assert expire_abandoned_payment_attempts() == 1
+    assert expire_abandoned_payment_attempts() == 0
+
+    booking.refresh_from_db()
+    assert booking.status == RentalBooking.Status.CANCELLED
+    reservation = AssetReservation.objects.get(id=booking.reservation_id)
+    assert reservation.status == AssetReservation.Status.RELEASED
+    # Paying that old order after all buys nothing, so the money goes back once.
+    event(attempt)
+    event(attempt)
+    [refund] = _refunds(attempt)
+    assert refund.amount_paise == attempt.amount_paise

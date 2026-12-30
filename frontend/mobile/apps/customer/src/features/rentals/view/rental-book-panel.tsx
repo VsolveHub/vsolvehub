@@ -9,6 +9,7 @@ import {
   useToast,
   ErrorAnchor,
   useShowFirstError,
+  formatMoney,
 } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { AlertCircle, Calendar, CheckCircle2, ShieldCheck, Store, Truck } from "lucide-react-native";
@@ -27,10 +28,11 @@ import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { useCustomerProfile } from "@/features/account/queries";
 import { preferredAddressId, useAddresses } from "@/features/addresses/queries";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
-import { calculateRentalDays, formatPaise, type RentalAsset, type RentalBooking } from "../model";
+import { calculateRentalDays, type RentalAsset, type RentalBooking } from "../model";
 import { addDaysIso, todayIso } from "../pickup-time";
-import { bookRental, fetchMyRentals, fetchRentalPlatformFee } from "../queries";
+import { bookRental, fetchMyRentals } from "../queries";
 import { deliveryAddressFrom, deliveryProblem, extractPhoneDigits } from "./delivery-helpers";
+import { RentalPriceBox } from "./rental-price-box";
 
 function formatDmy(iso: string): string {
   if (!iso || !iso.includes("-")) return iso;
@@ -181,18 +183,6 @@ export function RentalBookPanel({
   const maxQty = Math.max(1, asset.quantity_available ?? 1);
   const clampedQty = Math.min(Math.max(1, quantity), maxQty);
   const days = calculateRentalDays(startDate, endDate);
-  const rentalChargePaise = days * asset.daily_rate_paise * clampedQty;
-  const depositPaise = asset.deposit_paise * clampedQty;
-
-  const platformFeeQuery = useQuery({
-    queryKey: ["rental-platform-fee"],
-    queryFn: fetchRentalPlatformFee,
-    staleTime: 30_000,
-  });
-  const feePercent = platformFeeQuery.data?.percent ?? 0;
-  const platformFeePaise = Math.floor((rentalChargePaise * feePercent) / 100);
-  const totalDuePaise = rentalChargePaise + platformFeePaise + depositPaise;
-
   const overlap = checkDateOverlap(startDate, endDate, asset.reserved_ranges);
   const dateAwareUnavailable = Boolean(overlap) && !permanentlyOutOfStock;
   const blockBooking = permanentlyOutOfStock || dateAwareUnavailable;
@@ -243,9 +233,9 @@ export function RentalBookPanel({
           if (result.attempt.status === "CAPTURED") {
             toast.notify("Paid. Nothing was left to pay.", "success");
           } else if (result.mode === "pending") {
-            toast.notify("Booking created and unpaid (Pending). Payment is still preparing — open My Rentals shortly to pay.", "info");
+            toast.notify("Your dates are held. Payment is still getting ready: open My Rentals in a moment to pay.", "info");
           } else {
-            toast.notify("Payment submitted. Waiting for Razorpay capture — booking stays Pending until then.", "success");
+            toast.notify("We are confirming your payment. This booking updates once it is confirmed.", "info");
           }
         } else {
           toast.notify("Rental booking confirmed.", "success");
@@ -786,51 +776,14 @@ export function RentalBookPanel({
         />
       </View>
 
-      {/* Pricing breakdown */}
-      <View className="gap-2 rounded-xl border border-warm-200 bg-warm-50 p-4">
-        <View className="flex-row justify-between">
-          <Text className="text-xs text-text-secondary">
-            Rental ({days}d × {formatPaise(asset.daily_rate_paise)}
-            {clampedQty > 1 ? ` × ${clampedQty}` : ""})
-          </Text>
-          <Text className="text-xs font-bold text-navy-900 tabular-nums">
-            {formatPaise(rentalChargePaise)}
-          </Text>
-        </View>
-
-        {feePercent > 0 ? (
-          <View className="flex-row justify-between">
-            <Text className="text-xs text-text-secondary">Platform fee ({feePercent}%)</Text>
-            <Text className="text-xs font-bold text-navy-900 tabular-nums">
-              {formatPaise(platformFeePaise)}
-            </Text>
-          </View>
-        ) : null}
-
-        <View className="flex-row justify-between">
-          <View className="flex-row items-center gap-1">
-            <Text className="text-xs text-text-secondary">Refundable Deposit</Text>
-            <ShieldCheck size={12} color={COLOR_TOKENS.successText} />
-          </View>
-          <Text className="text-xs font-bold text-navy-900 tabular-nums">
-            {formatPaise(depositPaise)}
-          </Text>
-        </View>
-
-        {/* With the pay box below, the total is its server-priced "To pay". */}
-        {reference === null ? (
-          <View className="border-t border-warm-200 pt-2 flex-row justify-between items-center">
-            <Text className="text-sm font-extrabold text-navy-900">Total Payable</Text>
-            <Text className="text-base font-extrabold text-action-strong tabular-nums">
-              {formatPaise(totalDuePaise)}
-            </Text>
-          </View>
-        ) : null}
-
-        <Text className="mt-1 text-[11px] text-text-secondary leading-snug">
-          The security deposit is 100% refundable upon return after condition check.
-        </Text>
-      </View>
+      <RentalPriceBox
+        asset={asset}
+        startDate={startDate}
+        endDate={endDate}
+        quantity={clampedQty}
+        isDelivery={mode === "DELIVERY"}
+        isPricedBelow={reference !== null}
+      />
 
       {reference ? (
         <View>

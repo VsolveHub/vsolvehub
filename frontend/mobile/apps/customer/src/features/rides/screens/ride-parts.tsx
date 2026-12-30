@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Alert, Linking, Pressable, Share, View } from "react-native";
 
 import { rateCaptain, raiseRiderSos, type Place, type Ride } from "../queries";
-import { paymentNote } from "../parcel/model";
+import { paymentNote, returnedParcelMoney } from "../parcel/model";
 import { firstName, rideStage, shareTripText } from "../ride-stage";
 import { VEHICLES } from "../vehicles";
 
@@ -97,9 +97,34 @@ export function FareLines({ ride }: { ride: Ride }) {
   );
 }
 
+/** What to pay and who pays it. A returned parcel shows the fare and the return on their own. */
+export function RideTotal({ ride }: { ride: Ride }) {
+  const parcel = ride.kind === "PARCEL" ? ride.parcel : null;
+  const returned = returnedParcelMoney(ride);
+  const total = returned?.paise ?? ride.final_fare_paise ?? ride.fare_paise;
+  return (
+    <>
+      {returned?.rows.map((row) => (
+        <View key={row.label} className="flex-row items-center justify-between gap-3">
+          <Text className="flex-1 text-sm text-text-muted">{row.label}</Text>
+          <Text className="text-sm text-text">{formatMoney(row.paise)}</Text>
+        </View>
+      ))}
+      <View className="flex-row items-center justify-between gap-3 border-t border-line pt-2">
+        <View className="flex-1">
+          {returned !== null ? <Text className="text-sm font-bold text-text">{returned.label}</Text> : null}
+          <Text className="text-xs text-text-muted">
+            {returned?.note ?? (parcel ? paymentNote(parcel.payer) : "Cash or UPI to your captain")}
+          </Text>
+        </View>
+        <Text className="text-base font-bold text-text">{formatMoney(total)}</Text>
+      </View>
+    </>
+  );
+}
+
 /** Where from, where to, and what to pay. The fare is paid to the captain, in cash or UPI. */
 export function TripSummary({ ride }: { ride: Ride }) {
-  const parcel = ride.kind === "PARCEL" ? ride.parcel : null;
   return (
     <View className="gap-2 rounded-2xl border border-line bg-surface p-3">
       <View className="flex-row items-start gap-3">
@@ -113,18 +138,7 @@ export function TripSummary({ ride }: { ride: Ride }) {
         </Text>
       </View>
       <FareLines ride={ride} />
-      <View className="flex-row items-center justify-between gap-3 border-t border-line pt-2">
-        <Text className="flex-1 text-xs text-text-muted">
-          {parcel ? paymentNote(parcel.payer) : "Cash or UPI to your captain"}
-        </Text>
-        <Text className="text-base font-bold text-text">{formatMoney(ride.final_fare_paise ?? ride.fare_paise)}</Text>
-      </View>
-      {parcel?.return_fare_paise != null ? (
-        <View className="flex-row items-center justify-between">
-          <Text className="text-xs text-text-muted">Includes the return trip</Text>
-          <Text className="text-sm font-bold text-text">{formatMoney(parcel.return_fare_paise)}</Text>
-        </View>
-      ) : null}
+      <RideTotal ride={ride} />
     </View>
   );
 }

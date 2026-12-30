@@ -6,7 +6,8 @@ three tabs count money the same way:
 - A purchase counts once its payment was **captured**, in the period its capture falls in.
   Created, pending, failed and expired attempts never count.
 - The amount is what was paid then (the attempt or booking snapshot), never today's plan price.
-- Successful refunds on that payment are subtracted.
+- Refunds on that payment are the money that reached the customer; `money_metrics` says what each
+  figure means.
 
 Each service only ever reads its own records, so a tab never shows another service's money.
 """
@@ -23,13 +24,16 @@ from drf_spectacular.utils import OpenApiParameter
 from rest_framework import serializers
 from rest_framework.request import Request
 
-from apps.commerce.models import PaymentAttempt, Refund
+from apps.commerce.models import Refund
+from apps.commerce.money_metrics import REFUND_CASH, MoneyMetrics
+from apps.commerce.services.payment_summary import PaymentSummary
 from apps.pricing.tax import gst_kept_after_refund_paise
 from common.pagination import browse_window
 
 if TYPE_CHECKING:
     from rest_framework.views import APIView
 
+COST_NOTE = "Paid by Vsolve, less what came back in refunds."
 PERIODS = ("this_month", "last_month", "all")
 DEFAULT_PERIOD = "this_month"
 
@@ -90,14 +94,14 @@ def period_from(request: Request, *, now: datetime | None = None) -> Period:
 
 
 def refunded_paise(attempt_ref: str) -> Coalesce:
-    """Successful refunds on the payment at ``attempt_ref`` (an ``OuterRef`` path), in paise."""
+    """Money returned on the payment at ``attempt_ref`` (an ``OuterRef`` path), in paise."""
     total = (
         Refund.objects.filter(
             payment_attempt=models.OuterRef(attempt_ref), status=Refund.Status.SUCCEEDED
         )
         .order_by()
         .values("payment_attempt")
-        .annotate(total=models.Sum("amount_paise"))
+        .annotate(total=models.Sum(REFUND_CASH))
         .values("total")
     )
     return Coalesce(
@@ -107,36 +111,50 @@ def refunded_paise(attempt_ref: str) -> Coalesce:
     )
 
 
-def discount_costs(attempts: models.QuerySet[PaymentAttempt]) -> tuple[int, int]:
-    """What coupons and V Coins cost on the captured payments in ``attempts``, in paise.
-
-    ``(coupon_paise, coin_paise)``: the discount given, less the share of it that came back in
-    successful refunds. A payment refunded in full costs nothing.
-    """
-    paid = PaymentAttempt.objects.filter(
-        id__in=attempts.order_by().values("id"), captured_at__isnull=False
+def metric_totals(metrics: MoneyMetrics) -> list[dict[str, Any]]:
+    """The money tiles every tab shares, in the order the money moves."""
+    rows = (
+        ("bill_value", "Bill value", metrics.bill_value, "The full price, before any coupon."),
+        ("coupon_funded", "Coupon funded", metrics.coupon_funded, "Paid by Vsolve, not customers."),
+        ("customer_paid", "Customer paid", metrics.customer_paid, "Bill value less coupons."),
+        ("coins_used", "V Coins used", metrics.coins_used, "Part of what customers paid."),
+        ("wallet_used", "Wallet used", metrics.wallet_used, "Part of what customers paid."),
+        ("online_collected", "Online collected", metrics.online_collected, "Through Razorpay."),
+        (
+            "cash_refunded",
+            "Cash refunded",
+            metrics.cash_refunded,
+            "Money returned on these payments, online or to the wallet.",
+        ),
+        ("coins_restored", "V Coins restored", metrics.coins_restored, "Value put back."),
+        (
+            "outstanding_refund",
+            "Refunds still owed",
+            metrics.outstanding_refund,
+            "Asked for, not completed.",
+        ),
+        (
+            "net_customer_payment",
+            "Net customer payment",
+            metrics.net_customer_payment,
+            "Customer paid, less cash and V Coins returned.",
+        ),
+        ("coupon_cost", "Coupon cost", metrics.coupon_cost, COST_NOTE),
+        ("coin_cost", "V Coins cost", metrics.coin_cost, COST_NOTE),
     )
-    given = paid.aggregate(
-        coupon=Coalesce(models.Sum("coupon_discount_paise"), 0),
-        coins=Coalesce(models.Sum("coin_discount_paise"), 0),
-    )
-    back = Refund.objects.filter(
-        payment_attempt__in=paid, status=Refund.Status.SUCCEEDED
-    ).aggregate(
-        coupon=Coalesce(models.Sum("coupon_share_paise"), 0),
-        coins=Coalesce(models.Sum("coin_share_paise"), 0),
-    )
-    return int(given["coupon"] - back["coupon"]), int(given["coins"] - back["coins"])
+    return [total(key, label, "money", value, note) for key, label, value, note in rows]
 
 
-def discount_cost_totals(attempts: models.QuerySet[PaymentAttempt]) -> list[dict[str, Any]]:
-    """The "Coupon cost" and "V Coins cost" tiles of a Money tab."""
-    coupon_paise, coin_paise = discount_costs(attempts)
-    note = "Paid by Vsolve, less what came back in refunds."
-    return [
-        total("coupon_cost", "Coupon cost", "money", coupon_paise, note),
-        total("coin_cost", "V Coins cost", "money", coin_paise, note),
-    ]
+def payment_figures(summary: PaymentSummary) -> dict[str, int]:
+    """The money columns of one "who paid" row."""
+    return {
+        "bill_paise": summary.bill_paise,
+        "coupon_discount_paise": summary.coupon_discount_paise,
+        "customer_paid_paise": summary.customer_paid_paise,
+        "cash_refunded_paise": summary.cash_refunded_paise,
+        "refund_pending_paise": summary.refund_pending_paise,
+        "online_paise": summary.online_paise,
+    }
 
 
 def annotated(row: Any, name: str) -> int:
@@ -202,9 +220,16 @@ class MoneyPaymentSerializer(serializers.Serializer[dict[str, Any]]):
     payer_phone = serializers.CharField(allow_blank=True)
     #: What was bought: a plan name, "Premium upgrade: …", or the rented item.
     item = serializers.CharField()
-    #: What was charged.
-    amount_paise = serializers.IntegerField()
-    refunded_paise = serializers.IntegerField()
+    #: The full price, before any coupon.
+    bill_paise = serializers.IntegerField()
+    coupon_discount_paise = serializers.IntegerField()
+    #: The bill less the coupon: V Coins, wallet and online together.
+    customer_paid_paise = serializers.IntegerField()
+    #: Money that reached the customer. A refund still on its way is in `refund_pending_paise`.
+    cash_refunded_paise = serializers.IntegerField()
+    refund_pending_paise = serializers.IntegerField()
+    #: What was paid online: the most the customer's bank could reverse.
+    online_paise = serializers.IntegerField()
     #: The platform's share of it.
     platform_paise = serializers.IntegerField()
     status = serializers.CharField()

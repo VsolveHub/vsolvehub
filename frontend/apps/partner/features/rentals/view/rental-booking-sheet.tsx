@@ -22,7 +22,7 @@ import {
   partnerBookingAction,
   type BookingAction,
 } from "@/features/rentals/booking-actions";
-import type { PartnerRentalBooking, RentalBooking } from "@/features/rentals/queries";
+import type { PartnerRentalBooking } from "@/features/rentals/queries";
 import { DeliverySection } from "@/features/rentals/view/delivery-section";
 import { Phone } from "lucide-react";
 import { InvoiceNotice } from "@/features/workspace/view/invoice-notice";
@@ -124,7 +124,7 @@ export function RentalBookingDetailSheet({
   onAction,
   isPending,
 }: {
-  booking: RentalBooking | null;
+  booking: PartnerRentalBooking | null;
   onOpenChange: (open: boolean) => void;
   onAction: (bookingId: string, action: BookingAction) => void;
   isPending: boolean;
@@ -137,9 +137,8 @@ export function RentalBookingDetailSheet({
   const deposit = booking?.deposit;
   // The owner's booking carries the renter's name and phone, as the rentals list shows them;
   // the customer's own view of a booking does not.
-  const owned = booking !== null && "customer_name" in booking ? (booking as PartnerRentalBooking) : null;
-  const customerName = owned?.customer_name ?? "";
-  const customerPhone = owned?.customer_phone ?? "";
+  const customerName = booking?.customer_name ?? "";
+  const customerPhone = booking?.customer_phone ?? "";
 
   return (
     <Sheet
@@ -235,7 +234,7 @@ export function RentalBookingDetailSheet({
           </SheetSection>
 
           {booking.pickup_or_delivery_mode === "DELIVERY" ? (
-            <DeliverySection booking={booking as PartnerRentalBooking} />
+            <DeliverySection booking={booking} />
           ) : null}
 
           <SheetSection title={t("rentals.sheet.amounts")}>

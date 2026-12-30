@@ -17,6 +17,7 @@ the booking's status link (`notifications.channel_router`); partner notices targ
 """
 
 import logging
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -25,11 +26,11 @@ from django.utils import timezone
 
 from apps.carts.models import FulfilmentUnitLine
 from apps.commerce.models import Booking, Refund
-from apps.commerce.payment_split import order_total_paid_paise
+from apps.commerce.services.payment_summary import payment_summary
 from apps.commerce.services.refund_summary import (
     RefundOutcome,
+    home_booking_of,
     refund_outcome,
-    scheduled_group_of,
 )
 from apps.notifications.services import request_notification
 
@@ -193,7 +194,9 @@ def notify_customer_booking_confirmed(*, booking: Booking) -> None:
             "partner_name": _partner_name(booking),
             "when": _when(booking.scheduled_start),
             # What the customer paid for the whole booking: the SMS is their receipt.
-            "paid_amount": rupees(order_total_paid_paise(booking.order)),
+            "paid_amount": rupees(
+                payment_summary(booking.order.payment_attempt_id).customer_paid_paise
+            ),
             "target_kind": "BOOKING_GROUP",
             "target_id": str(unit.booking_group_id),
         },
@@ -287,11 +290,33 @@ def notify_visit_late(*, booking: Booking) -> None:
         )
 
 
-def notify_customer_booking_cancelled(*, booking: Booking, refund_paise: int) -> None:
-    """A paid visit was cancelled with money going back. Nothing is sent without a refund."""
+#: No number yet: coins that expire before the refund is processed do not come back.
+#: `customer_refund_processed` says how many did.
+_COINS_NOTE = " Any V Coins due back will also return to your balance."
+
+
+def notify_customer_booking_cancelled(*, booking: Booking, refunds: Sequence[Refund]) -> None:
+    """A paid visit was cancelled and something is going back. Silent when nothing is.
+
+    The amount is the money the Customer gets back: never the bill, and never the coupon's share.
+    V Coins are named as coins, not money. A refund of coins alone has its own notice,
+    which stays in the app: the approved WhatsApp and SMS texts can only state money.
+    """
 
     target = _customer_target(booking)
-    if target is None or refund_paise <= 0:
+    cash_paise = sum(refund.cash_paise for refund in refunds)
+    coins_due = any(refund.coin_share_paise for refund in refunds)
+    if target is None or (cash_paise <= 0 and not coins_due):
+        return
+    if cash_paise <= 0:
+        _notify(
+            recipient_id=booking.customer_id,
+            purpose="booking.cancelled",
+            audience="CUSTOMER",
+            template_code="customer_booking_cancelled_coins",
+            context={"service": _service_label(booking), **target},
+            idempotency_key=f"booking-cancelled:{booking.id}",
+        )
         return
     _notify(
         recipient_id=booking.customer_id,
@@ -300,7 +325,8 @@ def notify_customer_booking_cancelled(*, booking: Booking, refund_paise: int) ->
         template_code="customer_booking_cancelled",
         context={
             "service": _service_label(booking),
-            "refund_amount": rupees(refund_paise),
+            "refund_amount": rupees(cash_paise),
+            "coins_note": _COINS_NOTE if coins_due else "",
             **target,
         },
         idempotency_key=f"booking-cancelled:{booking.id}",
@@ -334,7 +360,7 @@ def notify_customer_refund_processed(*, refund_id: UUID) -> None:
     """
 
     refund = Refund.objects.select_related("payment_attempt__booking_group").get(id=refund_id)
-    group = scheduled_group_of(refund)
+    group = home_booking_of(refund)
     if group is None or not refund.notifies_on_completion:
         return
     outcome = refund_outcome(group=group, refund_id=refund.id)
@@ -361,7 +387,7 @@ def notify_customer_refund_processed(*, refund_id: UUID) -> None:
     )
 
 
-def notify_visit_no_show(*, booking: Booking, refund_paise: int, standing: str) -> None:
+def notify_visit_no_show(*, booking: Booking, refunds: Sequence[Refund], standing: str) -> None:
     """Nobody came: the Customer hears it was cancelled and refunded, the Partner that they did.
 
     `standing` is the sentence saying what this miss means for the Partner
@@ -370,16 +396,23 @@ def notify_visit_no_show(*, booking: Booking, refund_paise: int, standing: str) 
 
     target = _customer_target(booking)
     if target is not None:
+        cash_paise = sum(refund.cash_paise for refund in refunds)
+        coins_due = any(refund.coin_share_paise for refund in refunds)
+        note = _COINS_NOTE if coins_due else ""
+        context = {"service": _service_label(booking), **target}
+        if cash_paise > 0:
+            template_code = "customer_visit_no_show"
+            context |= {"refund_amount": rupees(cash_paise), "coins_note": note}
+        else:
+            # Paid by coupon or V Coins alone: "a full refund of ₹0" would be nonsense.
+            template_code = "customer_visit_no_show_no_cash"
+            context["coins_note"] = note.replace(" also", "")
         _notify(
             recipient_id=booking.customer_id,
             purpose="booking.visit_no_show",
             audience="CUSTOMER",
-            template_code="customer_visit_no_show",
-            context={
-                "service": _service_label(booking),
-                "refund_amount": rupees(refund_paise),
-                **target,
-            },
+            template_code=template_code,
+            context=context,
             idempotency_key=f"visit-no-show:{booking.id}",
         )
     if booking.partner.user_id is not None:

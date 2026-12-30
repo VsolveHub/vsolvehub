@@ -42,7 +42,7 @@ function num(data: Aggregate, key: string): number {
   return typeof value === "number" ? value : 0;
 }
 
-function categoriesOf(data: Aggregate): Record<string, { bookings?: number; revenue_paise?: number }> {
+function categoriesOf(data: Aggregate): Record<string, { bookings?: number; bill_value_paise?: number }> {
   const value = data?.categories;
   return value && typeof value === "object" ? (value as Record<string, { bookings?: number }>) : {};
 }
@@ -786,8 +786,8 @@ export function HomeDashboard({ today: todayProp }: { today?: Date }) {
   const bookingsNow = totalBookings(categoriesOf(categories.data));
   const bookingsBefore = totalBookings(categoriesOf(categoriesBefore.data));
 
-  const collected = num(overview.data, "collected_gmv_paise");
-  const refunds = num(overview.data, "refunds_paise");
+  const collected = num(overview.data, "customer_paid_paise");
+  const refunds = num(overview.data, "cash_refunded_paise");
   const holdingPayout = casesSummary.data?.holding_payout ?? 0;
 
   // The server's own figure or nothing: no quiet swap to a different number from another endpoint.
@@ -841,16 +841,16 @@ export function HomeDashboard({ today: todayProp }: { today?: Date }) {
               loading={loadingAggregates(categories, categoriesBefore)}
             />
             <KpiCard
-              label="Money collected"
-              value={formatMoney(collected, { showPaise: false })}
-              footnote="Across all 5 verticals"
+              label="Customer paid"
+              value={formatMoney(collected)}
+              footnote="After coupons, wallet and V Coins included"
               href="/operations/dashboards/overview"
               icon={IndianRupee}
               loading={overview.isPending}
             />
             <KpiCard
-              label="Refunds"
-              value={formatMoney(refunds, { showPaise: false })}
+              label="Cash refunded"
+              value={formatMoney(refunds)}
               footnote={
                 holdingPayout > 0 ? (
                   <>

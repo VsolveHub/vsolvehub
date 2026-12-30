@@ -18,7 +18,15 @@ jest.mock("expo-router", () => ({
 jest.mock("../queries", () => ({
   bookRental: (...args: unknown[]) => mockBook(...args),
   fetchMyRentals: () => Promise.resolve([]),
-  fetchRentalPlatformFee: () => Promise.resolve({ percent: 10 }),
+  fetchRentalEstimate: () =>
+    Promise.resolve({
+      lines: [
+        { code: "rent", label: "Rent", amount_paise: 100000 },
+        { code: "platform_fee", label: "Platform fee", amount_paise: 10050 },
+        { code: "deposit", label: "Refundable deposit", amount_paise: 200000 },
+      ],
+      total_paise: 310050,
+    }),
 }));
 
 jest.mock("@vsolve/mobile-core", () => ({
@@ -107,16 +115,18 @@ describe("RentalBookPanel pay box", () => {
       expect.objectContaining({ kind: "SELF_PICKUP_RENTAL", asset_id: "asset-1", quantity: 1 }),
     );
     expect(view.getByText("pay box")).toBeTruthy();
-    expect(view.queryByText("Total Payable")).toBeNull();
+    expect(view.queryByText("Total before transport")).toBeNull();
   });
 
-  it("hides the pay box for delivery", async () => {
+  it("shows the server's price instead of the pay box for delivery", async () => {
     const view = await renderPanel();
 
     fireEvent.press(view.getByLabelText("Choose doorstep delivery"));
 
     await waitFor(() => expect(view.queryByText("pay box")).toBeNull());
-    expect(view.getByText("Total Payable")).toBeTruthy();
+    expect(await view.findByText("Total before transport")).toBeTruthy();
+    expect(view.getByText("₹3,100.50")).toBeTruthy();
+    expect(view.getByText("₹100.50")).toBeTruthy();
   });
 
   it("books with the coupon, coins and total the Customer was shown", async () => {

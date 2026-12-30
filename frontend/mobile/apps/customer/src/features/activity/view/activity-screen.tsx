@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/activity/view/activity-screen.tsx
-import { describeError, usePagedList, useServerCountdown } from "@vsolve/query/native";
+import { describeError, listAmount, returnedRows, usePagedList, useServerCountdown } from "@vsolve/query/native";
 import {
   Badge,
   Button,
@@ -624,8 +624,10 @@ function BookingGroupRow({ group }: { group: BookingGroup }) {
   const first = group.units[0];
   const serviceLine = first?.lines.find((line) => line.kind === "SERVICE") ?? first?.lines[0] ?? null;
   const baseName = serviceLine?.label ?? "Booking";
-  const hidePrice = new Set<BookingGroup["status"]>(["REPLAN_REQUIRED", "CANCELLED", "EXPIRED", "FAILED"]).has(group.status);
-  const showPrice = first !== undefined && first.total.amount_paise > 0 && !hidePrice;
+  // The whole booking: every visit and any additional work. Never one visit's price.
+  const amount = listAmount(group.payment_summary, group.pending_payment);
+  const returned = returnedRows(group.payment_summary);
+  const currency = group.payment_summary.currency;
   const line = groupListLine(group);
   // The row is already a link, so a line that asks for something is styled text, not a second link.
   const detail =
@@ -645,8 +647,23 @@ function BookingGroupRow({ group }: { group: BookingGroup }) {
       title={baseName}
       detail={detail}
       amount={
-        showPrice && first ? (
-          <Money value={first.total} className="shrink-0 text-base font-semibold tabular-nums text-navy-900" />
+        amount !== null ? (
+          <View className="shrink-0 items-end">
+            <Text className="text-xs text-text-secondary">{amount.label}</Text>
+            <Money
+              value={{ amount_paise: amount.paise, currency }}
+              className="text-base font-semibold tabular-nums text-navy-900"
+            />
+            {returned.map((row) => (
+              <Text key={row.key} className="text-xs text-text-secondary">
+                {row.label}{" "}
+                <Money
+                  value={{ amount_paise: row.paise, currency }}
+                  className="text-xs tabular-nums text-text-secondary"
+                />
+              </Text>
+            ))}
+          </View>
         ) : null
       }
     />

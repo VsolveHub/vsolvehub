@@ -20,7 +20,7 @@ const day: ShiftDay = {
 };
 
 function extra(applied: boolean): Schemas["EngagementAmendment"] {
-  return { id: "extra-1", engagement_id: "job-1", stage_id: "day-1", kind: "TIME_EXTENSION", status: applied ? "AUTHORIZED" : "PROPOSED", reason: "Extra work", delta_paise: 5000, lines: [{ position: 1, kind: "LABOUR_DAY", title: "floor_above_first_per_worker_day: 1 worker-days", quantity: 1, amount_paise: 5000 }], expires_at: "2026-12-16T14:00:00Z", responded_at: null, applied_at: applied ? "2026-12-14T13:00:00Z" : null, created_at: "2026-12-14T12:00:00Z", server_now: "2026-12-14T14:00:00Z" };
+  return { id: "extra-1", engagement_id: "job-1", stage_id: "day-1", kind: "TIME_EXTENSION", status: applied ? "AUTHORIZED" : "PROPOSED", reason: "Extra work", delta_paise: 5000, total_after_paise: 185000, lines: [{ position: 1, kind: "LABOUR_DAY", title: "floor_above_first_per_worker_day: 1 worker-days", quantity: 1, amount_paise: 5000 }], expires_at: "2026-12-16T14:00:00Z", responded_at: null, applied_at: applied ? "2026-12-14T13:00:00Z" : null, created_at: "2026-12-14T12:00:00Z", server_now: "2026-12-14T14:00:00Z" };
 }
 
 function show(value: ShiftDay = day, readOnly = false) {

@@ -1,5 +1,7 @@
 import { fireEvent, render } from "@testing-library/react-native";
 
+import { paidSummary } from "@/features/bookings/fixtures";
+
 import { ProblemSheet } from "./problem-sheet";
 
 /**
@@ -8,6 +10,7 @@ import { ProblemSheet } from "./problem-sheet";
  */
 
 const mockMutate = jest.fn();
+const mockPaid = paidSummary();
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -17,7 +20,7 @@ jest.mock("@/features/crew/queries", () => ({
   useReportCrewNoShow: () => ({ mutate: mockMutate, isPending: false }),
   useConfirmCrewArrival: () => ({ mutate: mockMutate, isPending: false }),
   useCancelBooking: () => ({ mutate: mockMutate, isPending: false }),
-  useRateCardState: () => ({ data: { booking_fee: { amount_paise: 5000 } } }),
+  useRateCardState: () => ({ data: { payment_summary: mockPaid } }),
 }));
 
 jest.mock("@/features/shift-day/view/cash-demand-report", () => {
@@ -59,7 +62,7 @@ test("'Nobody came' says the server's refund before anything is reported", async
 
   await fireEvent.press(screen.getByLabelText("Nobody came"));
 
-  expect(screen.getAllByText(/refunded and we find another crew at the same rate\./).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/What you paid, ₹258\.93, is returned and we find another crew at the same rate\./).length).toBeGreaterThan(0);
   expect(mockMutate).not.toHaveBeenCalled();
 });
 

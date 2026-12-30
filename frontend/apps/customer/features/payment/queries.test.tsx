@@ -100,7 +100,7 @@ describe("paymentIntentKey", () => {
 });
 
 describe("useStartPayment", () => {
-  it("sends the version and a stable key, and seeds both cache entries", async () => {
+  it("sends the version and a stable key, and seeds the checkout lookup", async () => {
     client.POST.mockResolvedValue(ok(ATTEMPT, 202));
 
     const { result } = renderHook(() => useStartPayment(), { wrapper });
@@ -127,7 +127,6 @@ describe("useStartPayment", () => {
     // Seeding `forCheckout` is what lets a return from the provider find the
     // attempt without a round trip — and what stops a second attempt being
     // started because the client could not see the first.
-    expect(queryClient.getQueryData(queryKeys.payment.attempt("attempt-1"))).toEqual(ATTEMPT);
     expect(queryClient.getQueryData(queryKeys.payment.forCheckout("checkout-1"))).toEqual(ATTEMPT);
   });
 
@@ -180,7 +179,7 @@ describe("useReconcilePayment", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(queryClient.getQueryData(queryKeys.payment.attempt("attempt-1"))).toEqual(captured);
+    expect(queryClient.getQueryData(queryKeys.payment.forCheckout("checkout-1"))).toEqual(captured);
     // A resolved payment can move the group to BOOKED, so the group is stale.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.booking.group("group-1") });
   });

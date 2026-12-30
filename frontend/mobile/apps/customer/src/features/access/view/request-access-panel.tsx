@@ -293,7 +293,7 @@ function UnlockAction({
           {phase === "failed" ? (
             <>
               <Text className="font-medium text-text">That payment did not go through</Text>
-              <Body>You have not been charged. The quotes are still here and still yours to unlock.</Body>
+              <Body>If money left your account, we will complete this or return it. The quotes are still here and still yours to unlock.</Body>
             </>
           ) : (
             <Body>
@@ -342,13 +342,13 @@ function UnlockAction({
     case "refunded":
       return (
         <Body>
-          We refunded what you paid to unlock these quotes, in full. That happens when the date you
+          What you paid to unlock these quotes is returned to you in full. That happens when the date you
           needed the work by passed, or when every professional who quoted fell through before you
           chose one.
         </Body>
       );
     default:
-      return <Body>We cannot describe where this request stands right now. Nothing has been charged.</Body>;
+      return <Body>We cannot describe where this request stands right now.</Body>;
   }
 }
 

@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { group, refusal, unit, unitLine } from "@/features/bookings/fixtures";
+import { group, paidSummary, refusal, unit, unitLine } from "@/features/bookings/fixtures";
 
 const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() };
 
@@ -56,6 +56,7 @@ describe("BookingVisitScreen", () => {
             group({
               status: "BOOKED",
               order_id: "order-1",
+              payment_summary: paidSummary(),
               units: [
                 unit({
                   id: "fu-1",
@@ -100,6 +101,7 @@ describe("VisitPanel", () => {
             group({
               status: "BOOKED",
               order_id: "order-1",
+              payment_summary: paidSummary(),
               units: [
                 unit({
                   id: "fu-1",
@@ -131,7 +133,7 @@ describe("VisitPanel", () => {
     expect(screen.queryByText("Real Partner Details Unlocked")).not.toBeInTheDocument();
     expect(screen.getAllByText("Cupboard / Hinge Repair").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Payment summary" })).toBeInTheDocument();
-    expect(screen.getByText("Visit total")).toBeInTheDocument();
+    expect(screen.getByText("Total paid").nextElementSibling).toHaveTextContent("₹258.93");
     expect(screen.getByText("Carpenter Pro")).toBeInTheDocument();
   });
 

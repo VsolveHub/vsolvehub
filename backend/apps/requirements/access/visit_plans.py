@@ -26,6 +26,7 @@ from apps.assignments.models import Reservation
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services import (
     allocate_document_number,
+    can_resume,
     complete_if_nothing_to_pay,
     ensure_same_funding,
     initiate_standalone_payment_attempt,
@@ -60,6 +61,7 @@ from apps.requirements.models import (
 from apps.requirements.services import record_transition
 
 from .base import A5, ACCESS_RECEIPT_KIND
+from .settlement import return_unused_credit
 
 # ---------------------------------------------------------------------------
 # A5 — the visit plan (`M2-BE-215`, `419`..`427`)
@@ -296,7 +298,14 @@ def accept_fixed_visit_offer(*, invitation_id: uuid.UUID) -> VisitSlotConfirmati
     ):
         raise VisitSlotUnavailableError()
 
-    is_unpaid = plan.status in (VisitPlan.Status.CHOSEN, VisitPlan.Status.PENDING)
+    # A plan an earlier payment already covers has no checkout, so accepting is what starts it.
+    if not plan.charge_required:
+        _activate_free_plan(plan)
+    is_unpaid = plan.status in (
+        VisitPlan.Status.CHOSEN,
+        VisitPlan.Status.PENDING,
+        VisitPlan.Status.FAILED,
+    )
     visit = SiteVisit.objects.create(
         requirement=requirement,
         invitation=invitation,
@@ -528,6 +537,7 @@ def _activate_free_plan(plan: VisitPlan) -> None:
     plan.charged_at = timezone.now()
     plan.fill_due_at = pricing.visit_plan_fill_deadline(plan.requirement)
     plan.save(update_fields=("status", "charged_at", "fill_due_at", "updated_at"))
+    return_unused_credit(plan)
 
 
 @transaction.atomic
@@ -556,7 +566,13 @@ def create_visit_plan_checkout(
         raise VisitPlanRequiredError()
     if plan.status in VisitPlan.CHARGED_STATUSES:
         raise VisitPlanNotChargeableError("Your visit plan is already paid for.")
-    if plan.status == VisitPlan.Status.PENDING and plan.payment_attempt is not None:
+    if plan.status == VisitPlan.Status.VOID:
+        raise VisitPlanNotChargeableError("This visit plan has been closed.")
+    if (
+        plan.status == VisitPlan.Status.PENDING
+        and plan.payment_attempt is not None
+        and can_resume(plan.payment_attempt)
+    ):
         ensure_same_funding(plan.payment_attempt, funding)
         return plan, plan.payment_attempt
     if not plan.charge_required:
@@ -586,6 +602,7 @@ def create_visit_plan_checkout(
         customer=requirement.customer,
         reference=(ReferenceKind.VISIT_PLAN, requirement.id),
         funding_request=funding,
+        retry_of=plan.payment_attempt,
         # The attempt expires with the slot it is holding — the hold's own end, not a fresh thirty
         # minutes from the press. A payment that lands after the hold has gone would buy a visit
         # the vendor is no longer free for.
@@ -619,6 +636,9 @@ def complete_visit_plan(*, payment_attempt_id: uuid.UUID) -> VisitPlan | None:
     an already-charged plan returns untouched, and every held visit is promoted in the same
     transaction as the charge — so there is no moment in which the money moved and the slot did
     not become real.
+
+    None means the payment bought no plan — a wrong amount, or a plan whose held visit had gone —
+    and the caller sends the money back.
     """
     plan = (
         VisitPlan.objects.select_for_update(of=("self",))
@@ -631,13 +651,17 @@ def complete_visit_plan(*, payment_attempt_id: uuid.UUID) -> VisitPlan | None:
     if plan.status in VisitPlan.CHARGED_STATUSES:
         return plan
     attempt = plan.payment_attempt
-    if attempt is None or attempt.status != PaymentAttempt.Status.CAPTURED:
-        return plan
+    if (
+        attempt is None
+        or attempt.status != PaymentAttempt.Status.CAPTURED
+        or plan.status != VisitPlan.Status.PENDING
+    ):
+        return None
     if attempt.amount_paise != plan.chargeable_paise:
         plan.status = VisitPlan.Status.FAILED
         plan.failure_code = "amount_mismatch"
         plan.save(update_fields=("status", "failure_code", "updated_at"))
-        return plan
+        return None
 
     requirement = CustomerRequirement.objects.select_for_update().get(pk=plan.requirement_id)
     series, sequence = allocate_document_number(kind=ACCESS_RECEIPT_KIND)
@@ -683,6 +707,7 @@ def complete_visit_plan(*, payment_attempt_id: uuid.UUID) -> VisitPlan | None:
                 "site_visit_id": str(visit.id),
             },
         )
+    return_unused_credit(plan)
     _mark_visits_booked(requirement)
     enqueue_outbox_event(
         aggregate_type="requirement",

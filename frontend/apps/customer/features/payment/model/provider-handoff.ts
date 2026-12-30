@@ -57,8 +57,13 @@ export interface HandoffTarget {
   expiresAt: string | null;
 }
 
+/** The only states in which Razorpay can still take this payment. */
+const OPEN_STATUSES: ReadonlySet<PaymentAttempt["status"]> = new Set(["PROVIDER_PENDING", "CREATED"]);
+
 export function handoffTarget(attempt: PaymentAttempt): HandoffTarget | null {
   if (!isInteractiveProvider(attempt.provider)) return null;
+  // Over, or already covered by a coupon, V Coins or the wallet: nothing to open Razorpay for.
+  if (!OPEN_STATUSES.has(attempt.status) || attempt.razorpay_amount_paise <= 0) return null;
   if (
     !attempt.provider_public_key ||
     !attempt.provider_order_id ||
@@ -71,9 +76,9 @@ export function handoffTarget(attempt: PaymentAttempt): HandoffTarget | null {
     provider: attempt.provider,
     publicKey: attempt.provider_public_key,
     providerOrderId: attempt.provider_order_id,
-    // Passed to the widget for display only. Razorpay charges what its own order
-    // says, so pass the net gateway amount (gross minus wallet & coins).
-    amountPaise: attempt.razorpay_amount_paise ?? attempt.amount.amount_paise,
+    // What the customer pays online: the bill less any coupon, V Coins and wallet share. Razorpay
+    // charges what its own order says, and this is the same number from Django.
+    amountPaise: attempt.razorpay_amount_paise,
     currency: attempt.amount.currency,
     expiresAt: attempt.expires_at,
   };

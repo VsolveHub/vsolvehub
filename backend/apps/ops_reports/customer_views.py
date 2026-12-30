@@ -48,7 +48,19 @@ class CustomerDirectoryPagination(OperationsNewestFirstPagination):
     ordering = ("-date_joined", "-id")
 
 
-class OperationsCustomerBookingSerializer(serializers.Serializer[object]):
+class OperationsBookingMoneySerializer(serializers.Serializer[object]):
+    bill_paise = serializers.IntegerField()
+    coupon_code = serializers.CharField(allow_blank=True)
+    coupon_discount_paise = serializers.IntegerField()
+    customer_paid_paise = serializers.IntegerField()
+    cash_refunded_paise = serializers.IntegerField()
+    refund_pending_paise = serializers.IntegerField()
+    visits = serializers.IntegerField(
+        help_text="Visits this one payment covers: more than one when they were booked together."
+    )
+
+
+class OperationsPartnerBookingSerializer(serializers.Serializer[object]):
     kind = serializers.ChoiceField(
         choices=(
             ("HOME_VISIT", "Home-service visit"),
@@ -62,7 +74,15 @@ class OperationsCustomerBookingSerializer(serializers.Serializer[object]):
     status = serializers.CharField()
     status_label = serializers.CharField()
     when = serializers.DateTimeField(help_text="Visit time, start date, check-in or request date.")
-    total_paise = serializers.IntegerField(allow_null=True)
+    total_paise = serializers.IntegerField(
+        allow_null=True, help_text="Its price before any coupon. Null when it has no one price."
+    )
+
+
+class OperationsCustomerBookingSerializer(OperationsPartnerBookingSerializer):
+    payment = OperationsBookingMoneySerializer(
+        allow_null=True, help_text="What the customer paid. Null when nothing was paid."
+    )
 
 
 class OperationsCustomerCaseSerializer(serializers.Serializer[object]):
@@ -214,7 +234,7 @@ class OperationsPartnerBalanceSerializer(serializers.Serializer[object]):
 
 class OperationsPartnerActivitySerializer(serializers.Serializer[object]):
     balance = OperationsPartnerBalanceSerializer()
-    bookings = OperationsCustomerBookingSerializer(many=True, help_text="The 25 most recent.")
+    bookings = OperationsPartnerBookingSerializer(many=True, help_text="The 25 most recent.")
 
 
 class OperationsPartnerActivityView(APIView):

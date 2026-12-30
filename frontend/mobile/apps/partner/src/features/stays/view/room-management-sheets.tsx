@@ -2,14 +2,22 @@ import { PlanLimitLink } from "./plan-limit-link";
 import {planErrorText} from "./plan-errors";
 import { Button, Input, Select } from "./stays-controls";
 // Ported from frontend/apps/partner/features/stays/view/rooms-inventory.tsx
-import { COLOR_TOKENS, ChoiceChips, Text, useT, Sheet, useScrollToError } from "@vsolve/mobile-ui";
+import {
+  COLOR_TOKENS,
+  ChoiceChips,
+  Text,
+  useT,
+  Sheet,
+  useScrollToError,
+  formatMoney,
+} from "@vsolve/mobile-ui";
 import { Check, Plus } from "lucide-react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { roomError as friendlyErrorMessage , Choices, ErrorNote, FormField, Help, Toggle } from "./room-management-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { formatPaise, unitPrices } from "../model";
+import { unitPrices } from "../model";
 import { addConfigurationRooms, editConfigurationRoom, refreshRooms, roomsKey, roomsPath, setRoomFloors, type StayProperty, type StayRoom, type StayUnit } from "../room-management-queries";
 import { MAX_ROOMS_PER_ENTRY, RoomNumberError, configName, configurationFacilities, defaultRoomFloor, floorChoices, hasMoreFloors, parseRoomNumbers } from "./room-management-model";
 
@@ -110,7 +118,7 @@ export function RoomEditor({ property, rootId, initialUnitId, editing, onClose }
   const [lookId, setLookId] = useState(editing?.room.look ?? "");
   const [error, setError] = useState("");
   const selected = options.find((u) => u.id === id) ?? options[0];
-  const priceText = (unit: StayUnit) => unitPrices(unit, property.price_period).map((price) => `${formatPaise(price.amount_paise)} ${t(`stays.price.per.${price.period}`)}`).join(" · ");
+  const priceText = (unit: StayUnit) => unitPrices(unit, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(`stays.price.per.${price.period}`)}`).join(" · ");
 
   // A new entry may name several rooms ("101-105, 110"); an edit renames exactly one.
   const mutation = useMutation({

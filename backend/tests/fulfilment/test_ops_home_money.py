@@ -37,15 +37,16 @@ def test_home_money_counts_a_captured_visit_payment_once() -> None:
     payments = client.get("/api/v1/ops/home-services/money/payments").json()
 
     assert _total(body, "payments") >= 1
-    assert _total(body, "collected") >= booked.unit.total_paise
+    assert _total(body, "customer_paid") >= booked.unit.total_paise
     row = next(p for p in payments if p["payer_phone"] == booked.customer.phone_number)
     assert row["item"], "the paid row names the services"
-    assert row["refunded_paise"] == 0
+    assert row["customer_paid_paise"] == row["bill_paise"]
+    assert row["cash_refunded_paise"] == 0
 
 
 def test_home_money_never_counts_another_services_payment() -> None:
     client = _operations_client()
-    before = _total(client.get("/api/v1/ops/home-services/money").json(), "collected")
+    before = _total(client.get("/api/v1/ops/home-services/money").json(), "customer_paid")
     PaymentAttempt.objects.create(
         purpose=PaymentAttempt.Purpose.WALLET_TOP_UP,
         provider="fake",
@@ -55,7 +56,7 @@ def test_home_money_never_counts_another_services_payment() -> None:
         captured_at=timezone.now(),
     )
 
-    after = _total(client.get("/api/v1/ops/home-services/money").json(), "collected")
+    after = _total(client.get("/api/v1/ops/home-services/money").json(), "customer_paid")
 
     assert after == before
 

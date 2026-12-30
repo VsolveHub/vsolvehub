@@ -1,5 +1,42 @@
 # API Contract Changelog
 
+## 1.169.0 - One payment summary everywhere (29 December 2026)
+
+Breaking. There are no compatibility fields: update the clients together with the API.
+
+- **Added** `PaymentSummary`: the bill, the coupon, V Coins, wallet and online parts, what the
+  Customer paid, what came back and what is still owed back, each payment and each refund. Django
+  works out every number. It is `payment_summary` on a booking group, an order, a request, a quote
+  unlock, a visit plan, a rate card booking, a project and its stages, a rental, a stay reservation
+  and a stay contact pass. A Partner never receives it.
+- **Added** `BookingGroup.pending_payment`: what a booking still waiting for its payment costs now,
+  with the coupon that applies now.
+- **Added** `lines` to the payment preview: the charges behind the bill, with their tax labels.
+- **Added** `POST /finance/refunds/{refund_id}/retry/`: sends a refund the provider refused again.
+- **Added** `GET /rentals/estimate` and `RentalBooking.price_lines`: the rent, platform fee,
+  transport and deposit of a rental, line by line, before and after booking.
+- **Added** `EngagementAmendment.total_after_paise`: the agreed total with that change in it.
+- **Changed** `active_amendment` on a Customer's visit: extra work that is approved and waiting for
+  its payment stays visible, so a failed payment can be tried again.
+- **Added** to `Refund`: `cash_paise`, `online_paise`, `wallet_paise`, `coin_share_paise`,
+  `coupon_share_paise` and `replaced_by_id`. `amount` is the bill value the refund reverses.
+- **Changed** refund tracking to include Instant bookings.
+- **Changed** the coupon rule of a payment start: leave `coupon_code` out to keep the coupon chosen
+  at checkout, send a blank one to pay without it. A coupon that stopped applying is refused with
+  the new amounts; the higher price is never charged unasked.
+- **Removed** `checkout_coupon_code`, `checkout_coupon_discount_paise` and `checkout_total_paise`
+  from a booking group; use `pending_payment` before paying and `payment_summary` after.
+- **Removed** `Order.payment_split`; use `Order.payment_summary`.
+- **Changed** the Operations money figures. "Collected" and "refunded" are replaced by
+  `bill_value`, `coupon_funded`, `customer_paid`, `coins_used`, `wallet_used`, `online_collected`,
+  `cash_refunded`, `coins_restored`, `outstanding_refund` and `net_customer_payment`. A payment row
+  carries `bill_paise`, `coupon_discount_paise`, `customer_paid_paise`, `cash_refunded_paise`,
+  `refund_pending_paise` and `online_paise`.
+- **Added** `is_duplicate` to a refund detail: the refund of a bill that was paid twice.
+- **Changed** the payments report: a new `counted` column says which rows its totals leave out.
+- **Changed** a financial alert: `payment_online_paise` and `refund_cash_paise` replace
+  `payment_amount_paise` and `refund_amount_paise`.
+
 ## 1.168.0 - Coupon on crew and visit plan receipts (29 December 2026)
 
 - **Added** `Engagement.access_receipt.coupon_paise` and `coupon_code`: what a coupon took off

@@ -1,16 +1,16 @@
 """Money going back: requesting a refund, submitting it, and applying the provider's answer.
 
-The two request commands are the two shapes a refund can have — allocated against
-`PaymentAllocation` rows for a cart payment, or a bare amount for a checkout-free charge that has
-no allocations at all. Below them, `submit_refund` talks to the provider and
-`_apply_refund_provider_result` is the single place a refund's terminal state, the attempt's
-refunded total, the Order status and the credit note are written.
+The two request commands are the two things a refund can be asked for: visits of an Order, or an
+amount of a charge that has no Order. Both go through `refund_requests.request_refund`. Below them,
+`submit_refund` talks to the provider and `_apply_refund_provider_result` is the single place a
+refund's terminal state, the attempt's status, the Order status and the credit note are written.
 
 The boundary: asking the provider what it thinks (the reconciliation sweeps) lives in
 `reconciliation`, which calls into here.
 """
 
 import logging
+from collections import defaultdict
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -22,7 +22,6 @@ from apps.carts.models import FulfilmentUnit
 from apps.commerce.models import (
     FinancialException,
     Order,
-    PaymentAllocation,
     PaymentAttempt,
     Refund,
     RefundAllocation,
@@ -36,24 +35,25 @@ from apps.commerce.providers import (
 from apps.foundation.services import enqueue_outbox_event
 
 from .base import (
-    PAYMENT_FINAL_STATES,
     _cancel_domain_booking_on_refund,
     _issue_document,
     _open_exception,
+)
+from .refund_requests import (
+    REFUND_IN_FLIGHT_STATES,
+    RefundableParts,
+    RefundRequest,
+    group_by_payment,
+    lock_payments,
+    refresh_order_status,
+    refundable_allocations,
+    request_refund,
 )
 
 logger = logging.getLogger(__name__)
 
 #: A refund that is over. No answer from the provider may quietly change one of these.
 REFUND_FINAL_STATES = (Refund.Status.SUCCEEDED, Refund.Status.FAILED)
-
-#: Money promised back that has not arrived yet and may still arrive.
-REFUND_IN_FLIGHT_STATES = (
-    Refund.Status.REQUESTED,
-    Refund.Status.SUBMITTED,
-    Refund.Status.PROCESSING,
-    Refund.Status.UNDER_REVIEW,
-)
 
 #: Our own reference on a refund with no provider part. Never shown to a Customer.
 WALLET_REFUND_PREFIX = "wallet:"
@@ -64,56 +64,82 @@ class OwedRefund:
     """What failed refunds of one payment still owe, by `PaymentAllocation` id."""
 
     payment_attempt_id: UUID
+    refund_ids: frozenset[UUID]
     amounts: dict[UUID, int]
 
 
 def _owed_after_failed_refund(unit_ids: set[UUID]) -> OwedRefund | None:
-    """What to pay when these units have a failed refund nobody has made good yet.
+    """What to pay when these units have failed refunds nobody has made good yet.
 
-    The next refund then replaces the failed one and pays exactly that amount. "Everything still
-    refundable" would also hand back the cancellation fee the Customer was rightly charged. Extra
-    work approved during a visit is a separate payment, so each payment is replaced on its own,
-    the oldest first.
+    The next refund then replaces the failed ones and pays exactly what they owed together.
+    "Everything still refundable" would also hand back the cancellation fee the Customer was
+    rightly charged. Extra work approved during a visit is a separate payment, so each payment is
+    replaced on its own, the oldest first.
     """
-    rows = (
-        RefundAllocation.objects.filter(payment_allocation__fulfilment_unit_id__in=unit_ids)
-        .select_related("refund", "payment_allocation__payment_attempt")
-        .order_by("refund__created_at", "refund_id")
+    failed = list(
+        Refund.objects.filter(
+            status=Refund.Status.FAILED,
+            replaced_by__isnull=True,
+            payment_attempt__isnull=False,
+            allocations__payment_allocation__fulfilment_unit_id__in=unit_ids,
+        )
+        .distinct()
+        .select_related("payment_attempt")
+        .prefetch_related("allocations__payment_allocation")
     )
-    owed: dict[UUID, int] = {}
-    allocations: dict[UUID, PaymentAllocation] = {}
-    replacement_in_flight = False
-    for row in rows:
-        allocation = row.payment_allocation
-        allocations[allocation.id] = allocation
-        before = owed.get(allocation.id, 0)
-        if row.refund.status == Refund.Status.FAILED:
-            # A retry that also failed owes the same money, not twice the money.
-            owed[allocation.id] = max(before, row.amount_paise)
-        elif before > 0:
-            owed[allocation.id] = max(0, before - row.amount_paise)
-            replacement_in_flight |= row.refund.status in REFUND_IN_FLIGHT_STATES
-    owing = [allocations[allocation_id] for allocation_id, amount in owed.items() if amount > 0]
-    if not owing:
-        if replacement_in_flight:
+    if not failed:
+        being_replaced = Refund.objects.filter(
+            replaced_by__status__in=REFUND_IN_FLIGHT_STATES,
+            allocations__payment_allocation__fulfilment_unit_id__in=unit_ids,
+        )
+        if being_replaced.exists():
             raise ValueError("A replacement for the failed refund is already on its way.")
         return None
-    if {allocation.fulfilment_unit_id for allocation in owing} != unit_ids:
+    covered = {
+        row.payment_allocation.fulfilment_unit_id
+        for refund in failed
+        for row in refund.allocations.all()
+    }
+    if covered - unit_ids:
+        raise ValueError(
+            "The failed refund also covered other visits. Send that refund again instead."
+        )
+    if covered != unit_ids:
         raise ValueError(
             "Some of these visits have a failed refund and some do not. Refund them separately."
         )
-    first = min(
-        (allocation.payment_attempt for allocation in owing),
-        key=lambda attempt: (attempt.created_at, str(attempt.id)),
-    )
+    payments = [item.payment_attempt for item in failed if item.payment_attempt is not None]
+    payment_id = min(payments, key=lambda attempt: (attempt.created_at, str(attempt.id))).id
+    of_payment = [refund for refund in failed if refund.payment_attempt_id == payment_id]
+    amounts: dict[UUID, int] = defaultdict(int)
+    for refund in of_payment:
+        for row in refund.allocations.all():
+            amounts[row.payment_allocation_id] += row.amount_paise
     return OwedRefund(
-        payment_attempt_id=first.id,
-        amounts={
-            allocation.id: owed[allocation.id]
-            for allocation in owing
-            if allocation.payment_attempt_id == first.id
-        },
+        payment_attempt_id=payment_id,
+        refund_ids=frozenset(refund.id for refund in of_payment),
+        amounts=dict(amounts),
     )
+
+
+def _payment_to_refund(
+    *, parts: RefundableParts, owed: OwedRefund | None
+) -> tuple[PaymentAttempt, RefundableParts]:
+    """Which payment these visits are refunded from, and how much of each line.
+
+    A failed refund is made good first, on its own payment and for exactly what it owed. After
+    that the booking's own payment, then each payment for extra work, the oldest first.
+    """
+    for attempt, attempt_parts in group_by_payment(parts):
+        if owed is None:
+            return attempt, attempt_parts
+        if attempt.id == owed.payment_attempt_id:
+            capped = [
+                (allocation, min(available, owed.amounts.get(allocation.id, 0)))
+                for allocation, available in attempt_parts
+            ]
+            return attempt, [(allocation, amount) for allocation, amount in capped if amount > 0]
+    raise ValueError("The selected Fulfilment Units have no refundable balance.")
 
 
 @transaction.atomic
@@ -125,24 +151,12 @@ def request_unit_refund(
     idempotency_key: str,
     requested_by_id: UUID,
 ) -> Refund:
-    order = (
-        Order.objects.select_for_update(of=("self",))
-        .select_related("booking_group")
-        .get(id=order_id)
-    )
+    """Operations gives back what these visits still hold. One payment per call."""
+    order = Order.objects.select_related("booking_group").get(id=order_id)
     if order.booking_group_id is None:
         raise ValueError("Legacy singleton Orders cannot use unit refunds.")
-    attempt = (
-        PaymentAttempt.objects.select_for_update()
-        .filter(checkout=order.checkout, status__in=PAYMENT_FINAL_STATES)
-        .order_by("-captured_at")
-        .first()
-    )
-    if attempt is None:
+    if order.payment_attempt_id is None:
         raise ValueError("The Order has no captured payment to refund.")
-    existing = order.refunds.filter(idempotency_key=idempotency_key).first()
-    if existing is not None:
-        return existing
     requested_units = set(unit_ids)
     owned_units = set(
         FulfilmentUnit.objects.filter(
@@ -152,64 +166,40 @@ def request_unit_refund(
     )
     if not requested_units or owned_units != requested_units:
         raise ValueError("Every requested refund unit must belong to the Order's Booking Group.")
-    owed = _owed_after_failed_refund(requested_units)
-    if owed is not None and owed.payment_attempt_id != attempt.id:
-        attempt = PaymentAttempt.objects.select_for_update().get(id=owed.payment_attempt_id)
-    allocations = list(
-        PaymentAllocation.objects.select_for_update()
-        .filter(payment_attempt=attempt, fulfilment_unit_id__in=requested_units)
-        .order_by("fulfilment_unit__position", "position")
+    # Taken before the balances are read, so two requests for the same visits run one by one.
+    # Payments are always locked before their refunds and their Order.
+    lock_payments(requested_units)
+    order = Order.objects.select_for_update(of=("self",)).get(id=order_id)
+    existing = (
+        order.refunds.filter(idempotency_key=idempotency_key)
+        .exclude(status=Refund.Status.FAILED)
+        .first()
     )
-    refund_parts: list[tuple[PaymentAllocation, int]] = []
-    for allocation in allocations:
-        pending = (
-            RefundAllocation.objects.filter(
-                payment_allocation=allocation,
-                refund__status__in=REFUND_IN_FLIGHT_STATES,
-            ).aggregate(total=Sum("amount_paise"))["total"]
-            or 0
-        )
-        available = allocation.amount_paise - allocation.refunded_paise - pending
-        if owed is not None:
-            available = min(available, owed.amounts.get(allocation.id, 0))
-        if available > 0:
-            refund_parts.append((allocation, available))
-    amount_paise = sum(amount for _allocation, amount in refund_parts)
+    if existing is not None:
+        return existing
+    owed = _owed_after_failed_refund(requested_units)
+    attempt, parts = _payment_to_refund(
+        parts=refundable_allocations(unit_ids=requested_units), owed=owed
+    )
+    amount_paise = sum(amount for _allocation, amount in parts)
     if amount_paise <= 0:
         raise ValueError("The selected Fulfilment Units have no refundable balance.")
-    from .loyalty_funding import split_refund_amounts  # noqa: PLC0415
-
-    split = split_refund_amounts(attempt=attempt, refund_paise=amount_paise)
-    refund = Refund.objects.create(
-        order=order,
-        payment_attempt=attempt,
-        amount_paise=amount_paise,
-        **split.refund_fields(),
-        currency=attempt.currency,
-        reason_code=reason_code,
-        idempotency_key=idempotency_key,
-        requested_by_id=requested_by_id,
+    refund = request_refund(
+        attempt_id=attempt.id,
+        request=RefundRequest(
+            amount_paise=amount_paise,
+            reason_code=reason_code,
+            idempotency_key=idempotency_key,
+            requested_by_id=requested_by_id,
+            order=order,
+            parts=parts,
+        ),
     )
-    for allocation, amount in refund_parts:
-        RefundAllocation.objects.create(
-            refund=refund,
-            payment_allocation=allocation,
-            amount_paise=amount,
-        )
-    order.status = Order.Status.REFUNDING
-    order.version += 1
-    order.save(update_fields=("status", "version", "updated_at"))
-    enqueue_outbox_event(
-        aggregate_type="refund",
-        aggregate_id=refund.id,
-        event_type="refund.submission_requested",
-        idempotency_key=f"refund-submit:{refund.id}",
-        payload={"refund_id": str(refund.id)},
-    )
+    if owed is not None:
+        Refund.objects.filter(id__in=owed.refund_ids).update(replaced_by=refund)
     return refund
 
 
-@transaction.atomic
 def request_standalone_refund(
     *,
     payment_attempt_id: UUID,
@@ -217,54 +207,23 @@ def request_standalone_refund(
     reason_code: str,
     idempotency_key: str,
     requested_by_id: UUID | None = None,
+    deposit_only: bool = False,
 ) -> Refund:
     """Refund part or all of a charge that has no Order or Fulfilment Units behind it.
 
-    The counterpart to `request_unit_refund` for the standalone purposes. It cannot reuse that
-    function for a structural reason rather than a stylistic one: unit refunds allocate against
-    `PaymentAllocation` rows, and an M2 access charge has none — an allocation points at a
-    `FulfilmentUnitLine`, which an unlock or a visit share does not have.
-
-    Idempotent on `(payment_attempt, idempotency_key)`, which is the constraint
-    `commerce_unique_payment_refund_key` already enforces, so an overlapping settlement sweep
-    returns the refund it already asked for instead of asking twice. The remaining balance is
-    checked against every refund that is not `FAILED`, so two shares of one plan can each refund
-    their own amount and neither can overdraw the plan.
+    `idempotency_key` names the business event, so an overlapping sweep gets the refund it already
+    asked for. See `refund_requests.request_refund` for every rule.
     """
-    attempt = PaymentAttempt.objects.select_for_update().get(id=payment_attempt_id)
-    existing = attempt.refunds.filter(idempotency_key=idempotency_key).first()
-    if existing is not None:
-        return existing
-    if attempt.status not in PAYMENT_FINAL_STATES:
-        raise ValueError("Only a captured payment can be refunded.")
-    committed = (
-        attempt.refunds.exclude(status=Refund.Status.FAILED).aggregate(total=Sum("amount_paise"))[
-            "total"
-        ]
-        or 0
+    return request_refund(
+        attempt_id=payment_attempt_id,
+        request=RefundRequest(
+            amount_paise=amount_paise,
+            reason_code=reason_code,
+            idempotency_key=idempotency_key,
+            requested_by_id=requested_by_id,
+            deposit_only=deposit_only,
+        ),
     )
-    if amount_paise <= 0 or committed + amount_paise > attempt.amount_paise:
-        raise ValueError("The refund exceeds the remaining refundable balance.")
-    from .loyalty_funding import split_refund_amounts  # noqa: PLC0415
-
-    split = split_refund_amounts(attempt=attempt, refund_paise=amount_paise)
-    refund = Refund.objects.create(
-        payment_attempt=attempt,
-        amount_paise=amount_paise,
-        **split.refund_fields(),
-        currency=attempt.currency,
-        reason_code=reason_code,
-        idempotency_key=idempotency_key,
-        requested_by_id=requested_by_id,
-    )
-    enqueue_outbox_event(
-        aggregate_type="refund",
-        aggregate_id=refund.id,
-        event_type="refund.submission_requested",
-        idempotency_key=f"refund-submit:{refund.id}",
-        payload={"refund_id": str(refund.id)},
-    )
-    return refund
 
 
 def gateway_refund_paise(refund: Refund) -> int:
@@ -352,11 +311,7 @@ def _claim_refund_submission(refund_id: UUID) -> bool:
 def _fail_rejected_refund(refund_id: UUID) -> Refund:
     """The provider refused outright, so no money moved."""
     with transaction.atomic():
-        locked = (
-            Refund.objects.select_for_update(of=("self",))
-            .select_related("payment_attempt")
-            .get(id=refund_id)
-        )
+        locked = _locked_with_payment(refund_id)
         if locked.status in REFUND_FINAL_STATES or locked.provider_refund_id:
             return locked
         locked.status = Refund.Status.FAILED
@@ -372,6 +327,8 @@ def _fail_rejected_refund(refund_id: UUID) -> Refund:
             attempt=locked.payment_attempt,
             refund=locked,
         )
+        if locked.order_id is not None:
+            refresh_order_status(locked.order_id)
         return locked
 
 
@@ -442,11 +399,7 @@ def apply_known_refund_result(provider_refund: ProviderRefund, *, refund_id: UUI
     """
     try:
         with transaction.atomic():
-            locked = (
-                Refund.objects.select_for_update(of=("self",))
-                .select_related("payment_attempt")
-                .get(id=refund_id)
-            )
+            locked = _locked_with_payment(refund_id)
             if (
                 not locked.provider_refund_id
                 and locked.status not in REFUND_FINAL_STATES
@@ -555,48 +508,29 @@ def _settle_succeeded_refund(refund: Refund) -> None:
     refund.completed_at = timezone.now()
     from .loyalty_funding import (  # noqa: PLC0415
         apply_refund_to_loyalty,
+        captured_value_paise,
         return_coupon_if_fully_refunded,
     )
 
     apply_refund_to_loyalty(refund=refund)
-    # A cart payment owns `PaymentAllocation` rows and its refunded total is their sum.
-    # A standalone charge — a scope-amendment revision, an M2 unlock, a visit plan, a
-    # stage — has none, because an allocation points at a `FulfilmentUnitLine` that does
-    # not exist for it. `aggregate` answers `None` (not `0`) when there are no rows, which
-    # is exactly the signal that distinguishes the two, so the fallback sums the succeeded
-    # refunds themselves. Without it a fully refunded unlock would settle as
-    # `PARTIALLY_REFUNDED` and sit in the reconciliation report forever.
-    allocated_refunds = attempt.allocations.aggregate(total=Sum("refunded_paise"))["total"]
-    refunded_total = (
-        allocated_refunds
-        if allocated_refunds is not None
-        else refund.amount_paise
-        + (
-            Refund.objects.filter(
-                payment_attempt=attempt,
-                status=Refund.Status.SUCCEEDED,
-            )
-            .exclude(id=refund.id)
-            .aggregate(total=Sum("amount_paise"))["total"]
-            or 0
-        )
+    # Measured against what the payment really held: a payment that landed after its wallet share
+    # and coins had gone back is fully refunded once its card money is returned.
+    refunded_total = refund.amount_paise + (
+        attempt.refunds.filter(status=Refund.Status.SUCCEEDED)
+        .exclude(id=refund.id)
+        .aggregate(total=Sum("amount_paise"))["total"]
+        or 0
     )
+    fully_refunded = refunded_total >= captured_value_paise(attempt)
     attempt.status = (
         PaymentAttempt.Status.REFUNDED
-        if refunded_total == attempt.amount_paise
+        if fully_refunded
         else PaymentAttempt.Status.PARTIALLY_REFUNDED
     )
     attempt.version += 1
     attempt.save(update_fields=("status", "version", "updated_at"))
     return_coupon_if_fully_refunded(attempt=attempt)
     if refund.order is not None:
-        refund.order.status = (
-            Order.Status.REFUNDED
-            if refunded_total == attempt.amount_paise
-            else Order.Status.CONFIRMED
-        )
-        refund.order.version += 1
-        refund.order.save(update_fields=("status", "version", "updated_at"))
         _issue_document(
             order=refund.order,
             attempt=attempt,
@@ -611,12 +545,12 @@ def _settle_succeeded_refund(refund: Refund) -> None:
     from apps.stay.documents import issue_stay_credit_note  # noqa: PLC0415
 
     issue_stay_credit_note(refund)
-    if refunded_total == attempt.amount_paise:
+    if fully_refunded:
         _cancel_domain_booking_on_refund(attempt=attempt, refund=refund)
     if refund.notifies_on_completion:
-        from .refund_summary import scheduled_group_of  # noqa: PLC0415
+        from .refund_summary import home_booking_of  # noqa: PLC0415
 
-        if scheduled_group_of(refund) is not None:
+        if home_booking_of(refund) is not None:
             enqueue_outbox_event(
                 aggregate_type="refund",
                 aggregate_id=refund.id,
@@ -624,6 +558,15 @@ def _settle_succeeded_refund(refund: Refund) -> None:
                 idempotency_key=f"refund-completed:{refund.id}",
                 payload={"refund_id": str(refund.id)},
             )
+
+
+def _locked_with_payment(refund_id: UUID) -> Refund:
+    """Lock a refund, and its payment first: the order every path that writes a refund uses."""
+    refunds = Refund.objects.select_related("payment_attempt", "order")
+    payment_id = refunds.get(id=refund_id).payment_attempt_id
+    if payment_id is not None:
+        PaymentAttempt.objects.select_for_update().get(id=payment_id)
+    return refunds.select_for_update(of=("self",)).get(id=refund_id)
 
 
 def _answer_to_finished_refund(
@@ -659,11 +602,7 @@ def _apply_refund_provider_result(
     already is. A succeeded refund never moves. A failed one only moves if the provider says it
     paid after all, and Operations is always told.
     """
-    refund = (
-        Refund.objects.select_for_update(of=("self",))
-        .select_related("payment_attempt", "order")
-        .get(id=refund_id or _local_refund_id(provider_refund))
-    )
+    refund = _locked_with_payment(refund_id or _local_refund_id(provider_refund))
     mismatch = _provider_refund_mismatch(refund, provider_refund)
     if mismatch:
         return flag_refund_for_review(
@@ -713,4 +652,6 @@ def _apply_refund_provider_result(
             "completed_at",
         )
     )
+    if refund.order_id is not None:
+        refresh_order_status(refund.order_id)
     return refund

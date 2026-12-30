@@ -11,7 +11,7 @@ const MESSAGES: Record<PlanPurchaseOutcome, { title: string; body: string }> = {
   active: { title: "Plan active", body: "Your plan is active." },
   submitted: {
     title: "Payment submitted",
-    body: "Your plan turns on once Razorpay confirms the payment.",
+    body: "Your plan turns on once your payment is confirmed.",
   },
   preparing: {
     title: "Payment preparing",

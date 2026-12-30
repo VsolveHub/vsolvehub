@@ -43,6 +43,7 @@ from apps.stay.serializers import (
     CreateStayReviewSerializer,
     CreateUnitSerializer,
     CreateVisitSerializer,
+    CustomerStayReservationSerializer,
     DeclineVisitSerializer,
     HostPaymentSerializer,
     HostStaySummarySerializer,
@@ -932,7 +933,7 @@ class OpsStayModerateView(APIView):
 class StayReserveView(APIView):
     permission_classes = (permissions.IsAuthenticated,)
 
-    @extend_schema(request=CreateReservationSerializer, responses=StayReservationSerializer)
+    @extend_schema(request=CreateReservationSerializer, responses=CustomerStayReservationSerializer)
     def post(self, request: Any) -> Response:
         ser = CreateReservationSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
@@ -950,7 +951,7 @@ class StayReserveView(APIView):
             res.refresh_from_db()
         except (StayStateError, PermissionError, Property.DoesNotExist, Unit.DoesNotExist) as exc:
             return _error(exc)
-        return Response(StayReservationSerializer(res).data, status=status.HTTP_201_CREATED)
+        return Response(CustomerStayReservationSerializer(res).data, status=status.HTTP_201_CREATED)
 
 
 class MyStayReservationsView(APIView):
@@ -958,13 +959,13 @@ class MyStayReservationsView(APIView):
 
     @extend_schema(
         parameters=[CURSOR_PARAMETER],
-        responses=page_serializer(StayReservationSerializer, "StayReservationPage"),
+        responses=page_serializer(CustomerStayReservationSerializer, "StayReservationPage"),
     )
     def get(self, request: Any) -> Response:
         rows = StayReservation.objects.filter(customer=request.user).select_related(
             "property", "unit", "customer"
         )
-        return paginated(request, self, rows, StayReservationSerializer)
+        return paginated(request, self, rows, CustomerStayReservationSerializer)
 
 
 class MyStayReservationCancelView(APIView):
@@ -972,7 +973,7 @@ class MyStayReservationCancelView(APIView):
 
     permission_classes = (permissions.IsAuthenticated,)
 
-    @extend_schema(request=None, responses=StayReservationSerializer)
+    @extend_schema(request=None, responses=CustomerStayReservationSerializer)
     def post(self, request: Any, reservation_id: UUID) -> Response:
         res = get_object_or_404(
             StayReservation.objects.select_related(
@@ -989,7 +990,7 @@ class MyStayReservationCancelView(APIView):
         except (StayStateError, PermissionError) as exc:
             return _error(exc)
         res = StayReservation.objects.select_related("property", "unit", "customer").get(id=res.id)
-        return Response(StayReservationSerializer(res).data)
+        return Response(CustomerStayReservationSerializer(res).data)
 
 
 class PartnerReservationCollectionView(APIView):
@@ -1077,7 +1078,7 @@ class OpsStayReservationsView(APIView):
             ),
             CURSOR_PARAMETER,
         ],
-        responses=page_serializer(StayReservationSerializer, "OpsStayReservationPage"),
+        responses=page_serializer(CustomerStayReservationSerializer, "OpsStayReservationPage"),
     )
     def get(self, request: Any) -> Response:
         rows = StayReservation.objects.all().select_related("property", "unit", "customer")
@@ -1100,7 +1101,7 @@ class OpsStayReservationsView(APIView):
             request,
             self,
             rows,
-            StayReservationSerializer,
+            CustomerStayReservationSerializer,
             pagination=OperationsNewestFirstPagination,
         )
 
@@ -1207,7 +1208,9 @@ class OpsStayReservationCancelView(APIView):
 
     permission_classes = (IsOperationsUser,)
 
-    @extend_schema(request=OpsCancelStayReservationSerializer, responses=StayReservationSerializer)
+    @extend_schema(
+        request=OpsCancelStayReservationSerializer, responses=CustomerStayReservationSerializer
+    )
     def post(self, request: Any, reservation_id: UUID) -> Response:
         ser = OpsCancelStayReservationSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
@@ -1219,7 +1222,7 @@ class OpsStayReservationCancelView(APIView):
             )
         except (StayStateError, StayReservation.DoesNotExist) as exc:
             return _error(exc)
-        return Response(StayReservationSerializer(res).data)
+        return Response(CustomerStayReservationSerializer(res).data)
 
 
 # --- numbered rooms and the host's summary --------------------------------------------------

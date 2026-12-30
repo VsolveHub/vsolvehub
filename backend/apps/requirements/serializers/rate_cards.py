@@ -10,6 +10,7 @@ from typing import Any
 
 from rest_framework import serializers
 
+from apps.commerce.summary_serializers import PaymentSummarySerializer
 from apps.requirements.models import BookingFee, RateCard, RateCardBooking, VendorInvitation
 
 from .base import VISIT_NO_SHOW_PARTIES
@@ -288,6 +289,9 @@ class RateCardStateSerializer(serializers.Serializer[dict[str, Any]]):
     preview = RatePreviewSerializer(read_only=True)
     booking = RateCardBookingSerializer(read_only=True, allow_null=True)
     booking_fee = BookingFeeSerializer(read_only=True, allow_null=True)
+    #: How the fee was paid and what came back. The wages are paid to the crew directly and are
+    #: never part of it.
+    payment_summary = PaymentSummarySerializer(read_only=True, allow_null=True)
     #: The live search, while one is running. Null at every other moment — including a held offer,
     #: where the cascade has stopped and the question is no longer "who might take this".
     cascade = CascadeProgressSerializer(read_only=True, allow_null=True)

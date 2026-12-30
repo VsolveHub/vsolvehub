@@ -57,6 +57,7 @@ function parcelRide(state: string, extra: Record<string, unknown> = {}, parcel: 
     route_polyline: "",
     emergency_number: "112",
     my_rating: null,
+    payment_status: "DUE",
     fare_paise: 5100,
     final_fare_paise: null,
     captain: null,
@@ -228,9 +229,28 @@ describe("the way back", () => {
     expect(view.getByText("Returning")).toBeTruthy();
     expect(view.getByText("4821")).toBeTruthy();
     expect(view.getByText("For the person at the pickup, to take the parcel back")).toBeTruthy();
-    expect(view.getByText("Includes the return trip")).toBeTruthy();
+    expect(view.getByText("Delivery fare")).toBeTruthy();
+    expect(view.getByText("₹51")).toBeTruthy();
+    expect(view.getByText("Return trip")).toBeTruthy();
     expect(view.getByText("₹30")).toBeTruthy();
+    expect(view.getByText("Still to pay")).toBeTruthy();
+    expect(view.getByText("₹81")).toBeTruthy();
     expect(view.queryByText("Cancel ride")).toBeNull();
+  });
+
+  it("asks only for the return when the delivery fare is already paid", async () => {
+    mockRide = parcelRide(
+      "RETURNING",
+      { captain: CAPTAIN, otp: "4821", final_fare_paise: 8100, payment_status: "COLLECTED" },
+      { return_fare_paise: 3000, return_payment_status: "DUE" },
+    );
+    const view = await renderRide();
+
+    expect(view.getByText("Delivery fare, paid")).toBeTruthy();
+    expect(view.getByText("Still to pay")).toBeTruthy();
+    expect(view.getAllByText("₹30")).toHaveLength(2);
+    expect(view.getByText("Sender pays the captain at the pickup")).toBeTruthy();
+    expect(view.queryByText("₹81")).toBeNull();
   });
 
   it("ends with Parcel returned", async () => {

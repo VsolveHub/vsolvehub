@@ -1,7 +1,10 @@
 // Ported from frontend/apps/customer/features/crew/view/crew-dispatch-panel.tsx (its phone layout)
 import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { Badge, Button, ConfirmAction, Disclosure, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { Badge, Button, ConfirmAction, Disclosure, Skeleton, Text, buttonStyles, formatMoney } from "@vsolve/mobile-ui";
 import {
+  coinsLabel,
+  feeRefundView,
+  type PaymentSummary,
   bookingFeePhase,
   bookingPhase,
   canCancelBooking,
@@ -325,7 +328,7 @@ export function CrewDispatchPanel({
         <Text className="text-sm text-text-secondary">No crew is coming.</Text>
       ) : null}
 
-      {fee !== null ? <FeeOutcome phase={feePhase} fee={fee} /> : null}
+      {fee !== null ? <FeeOutcome phase={feePhase} fee={fee} summary={state.payment_summary} /> : null}
 
       {phase !== "fell_back" ? <RateTermsLink terms={toRateTermsView(booking)} /> : null}
 
@@ -532,18 +535,28 @@ function CrewConfirmed({
 }
 
 /** What happened to the booking fee, in the server's own figures. */
-function FeeOutcome({ phase, fee }: { phase: BookingFeePhase; fee: FeeMoneyView }) {
+function FeeOutcome({
+  phase,
+  fee,
+  summary,
+}: {
+  phase: BookingFeePhase;
+  fee: FeeMoneyView;
+  summary: PaymentSummary | null;
+}) {
   if (phase === "forfeited") {
     return (
       <View className="rounded-card border border-warning-line bg-warning-surface p-4">
         <View className="flex-row flex-wrap items-start justify-between gap-2">
           <Text className="min-w-0 flex-1 font-semibold text-text">
-            {`Your ${fee.amountLabel} booking fee was not returned`}
+            {summary !== null && summary.customer_paid_paise > 0
+              ? `The ${formatMoney(summary.customer_paid_paise)} you paid was not returned`
+              : "Your booking fee was not returned"}
           </Text>
           <Badge tone="warning">Forfeited</Badge>
         </View>
         <Text className="mt-2 text-sm leading-6 text-text">
-          The crew travelled and could not work, so the fee was split:
+          {`The crew travelled and could not work, so the ${fee.amountLabel} booking fee was split:`}
         </Text>
         <View className="mt-3 overflow-hidden rounded-card border border-warning-line bg-surface">
           {fee.travelCompensationLabel !== null ? (
@@ -570,16 +583,24 @@ function FeeOutcome({ phase, fee }: { phase: BookingFeePhase; fee: FeeMoneyView 
     );
   }
 
-  if (phase === "refunded") {
+  if (phase === "refunded" && summary !== null) {
+    const refund = feeRefundView(summary);
     return (
       <View className="rounded-card border border-info-line bg-info-surface p-4">
         <View className="flex-row flex-wrap items-start justify-between gap-2">
-          <Text className="min-w-0 flex-1 font-semibold text-text">
-            {`Your ${fee.amountLabel} booking fee has been refunded in full`}
-          </Text>
-          <Badge tone="info">Refunded</Badge>
+          <Text className="min-w-0 flex-1 font-semibold text-text">{refund.title}</Text>
+          {refund.badge !== null ? <Badge tone={refund.badge.tone}>{refund.badge.label}</Badge> : null}
         </View>
-        <Text className="mt-2 text-sm leading-6 text-text">It reaches your account the way you paid it.</Text>
+        <Text className="mt-2 text-sm leading-6 text-text">{refund.message}</Text>
+        {refund.rows.map((row) => (
+          <View key={row.key} className="mt-1 flex-row items-baseline justify-between gap-3">
+            <Text className="min-w-0 flex-1 text-sm text-text">{row.label}</Text>
+            <Text className="text-sm font-medium tabular-nums text-text">{formatMoney(row.paise)}</Text>
+          </View>
+        ))}
+        {summary.coins_returned > 0 ? (
+          <Text className="mt-1 text-sm text-text">{`${coinsLabel(summary.coins_returned)} returned`}</Text>
+        ) : null}
         <ReceiptLine fee={fee} />
       </View>
     );
@@ -602,7 +623,7 @@ function FeeOutcome({ phase, fee }: { phase: BookingFeePhase; fee: FeeMoneyView 
       <View className="rounded-card border border-danger-line bg-danger-surface p-4">
         <Text className="font-semibold text-text">That payment did not go through</Text>
         <Text className="mt-1 text-sm leading-6 text-text-secondary">
-          You have not been charged — pay now to keep the crew.
+          If money left your account, we will complete this or return it. Pay again only if no money left your account.
         </Text>
       </View>
     );

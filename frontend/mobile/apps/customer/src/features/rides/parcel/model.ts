@@ -322,6 +322,44 @@ export function parcelCopy(
 }
 
 /** Where the Rider's money goes, in words, for the trip summary (D9). */
+export interface ParcelMoney {
+  /** Who pays what is left. After a return only the sender is there to pay. */
+  note: string;
+  /** What is still to pay, or the whole amount once nothing is. */
+  label: string;
+  paise: number;
+  rows: { label: string; paise: number }[];
+}
+
+/**
+ * The money of a parcel whose return leg has a price. The fare and the return are collected at
+ * different times, so each says whether it was paid. `final_fare_paise` covers both.
+ */
+export function returnedParcelMoney(ride: {
+  payment_status: string;
+  fare_paise: number;
+  final_fare_paise: number | null;
+  parcel: { return_fare_paise: number | null; return_payment_status: string | null } | null;
+}): ParcelMoney | null {
+  const back = ride.parcel?.return_fare_paise ?? null;
+  if (back === null) return null;
+  const total = ride.final_fare_paise ?? ride.fare_paise + back;
+  const fare = total - back;
+  const isFarePaid = ride.payment_status === "COLLECTED";
+  const isReturnPaid = ride.parcel?.return_payment_status === "COLLECTED";
+  const rows = [
+    { label: isFarePaid ? "Delivery fare, paid" : "Delivery fare", paise: fare },
+    { label: isReturnPaid ? "Return trip, paid" : "Return trip", paise: back },
+  ];
+  if (isFarePaid && isReturnPaid) return { note: "Paid to the captain", label: "Total paid", paise: total, rows };
+  return {
+    note: "Sender pays the captain at the pickup",
+    label: "Still to pay",
+    paise: (isFarePaid ? 0 : fare) + (isReturnPaid ? 0 : back),
+    rows,
+  };
+}
+
 export function paymentNote(payer: string): string {
   return payer === "RECEIVER" ? "Receiver pays the captain at the drop" : "Sender pays the captain at the pickup";
 }

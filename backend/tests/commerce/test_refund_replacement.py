@@ -8,6 +8,11 @@ from django.utils import timezone
 
 from apps.commerce.models import PaymentAllocation, Refund
 from apps.commerce.services import request_unit_refund, submit_refund
+from apps.commerce.services.refund_requests import (
+    RefundRequest,
+    request_refund,
+    retry_failed_refund,
+)
 from apps.commerce.services.refunds import _apply_refund_provider_result
 from apps.fulfilment.cancellation import cancel_booking
 from apps.fulfilment.refunds import create_partial_refunds, refundable_unit_allocations
@@ -91,6 +96,47 @@ def test_a_replacement_that_fails_too_owes_the_money_once() -> None:
     second = _replace(booked, key="replace-again")
 
     assert second.amount_paise == failed.amount_paise
+
+
+def test_two_failed_refunds_of_one_visit_are_both_paid_again() -> None:
+    booked = create_booked_group(key_prefix="replace-both")
+    allocation = PaymentAllocation.objects.filter(fulfilment_unit=booked.unit).first()
+    assert allocation is not None
+    failed = [
+        request_refund(
+            attempt_id=allocation.payment_attempt_id,
+            request=RefundRequest(
+                amount_paise=amount,
+                reason_code="test",
+                idempotency_key=f"both-{amount}",
+                order=booked.order,
+                parts=[(allocation, amount)],
+            ),
+        )
+        for amount in (300, 500)
+    ]
+    for refund in failed:
+        _fail(refund)
+
+    replacement = _replace(booked)
+
+    assert replacement.amount_paise == 800
+    for refund in failed:
+        refund.refresh_from_db()
+        assert refund.replaced_by_id == replacement.id
+
+
+def test_a_failed_refund_of_two_visits_is_sent_again_as_one() -> None:
+    booked, first, second = _two_unit_group("replace-shared")
+    failed = _replace(booked, first.id, second.id, key="shared")
+    _fail(failed)
+
+    with pytest.raises(ValueError, match="other visits"):
+        _replace(booked, first.id)
+
+    assert retry_failed_refund(refund_id=failed.id, requested_by_id=None).amount_paise == (
+        failed.amount_paise
+    )
 
 
 def test_visits_with_and_without_a_failed_refund_are_not_mixed() -> None:

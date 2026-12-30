@@ -10,6 +10,7 @@ Neither half writes payment state itself. Both delegate to `payments`, `capture`
 that a webhook and a sweep can never disagree about what capture means.
 """
 
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -34,6 +35,7 @@ from apps.foundation.services import enqueue_outbox_event
 
 from .base import _open_exception
 from .capture import apply_provider_payment
+from .payment_summary import OPEN_PAYMENT_STATES
 from .payments import create_provider_order
 from .refunds import (
     _apply_refund_provider_result,
@@ -137,6 +139,25 @@ def process_payment_webhook(*, webhook_id: UUID) -> PaymentWebhook:
     return webhook
 
 
+def _payments_to_apply(
+    *, attempt: PaymentAttempt, payments: Iterable[ProviderPayment]
+) -> list[ProviderPayment]:
+    """Which of an order's payments change anything.
+
+    Every capture, not only one: the first pays, and any other was paid by mistake and goes back.
+    The payment we already recorded comes first, so it keeps paying. With no capture, the try
+    that got furthest.
+    """
+    found = list(payments)
+    captured = [payment for payment in found if payment.status == "captured"]
+    if captured:
+        return sorted(
+            captured, key=lambda item: item.provider_payment_id != attempt.provider_payment_id
+        )
+    priority = {"failed": 0, "authorized": 1}
+    return sorted(found, key=lambda item: priority.get(item.status, -1))[-1:]
+
+
 def reconcile_payment_attempt(*, attempt_id: UUID) -> PaymentAttempt:
     attempt = PaymentAttempt.objects.get(id=attempt_id)
     if not attempt.provider_order_id:
@@ -216,6 +237,10 @@ def reconcile_payment_attempt(*, attempt_id: UUID) -> PaymentAttempt:
     except PaymentProviderError:
         with transaction.atomic():
             locked = PaymentAttempt.objects.select_for_update().get(id=attempt.id)
+            if locked.status not in OPEN_PAYMENT_STATES:
+                # Already settled: this was only a check for a second payment, and no answer says
+                # nothing is wrong. The next round asks again.
+                return locked
             locked.reconciliation_state = PaymentAttempt.ReconciliationState.NEEDS_ATTENTION
             locked.version += 1
             locked.save(update_fields=("reconciliation_state", "version", "updated_at"))
@@ -225,9 +250,7 @@ def reconcile_payment_attempt(*, attempt_id: UUID) -> PaymentAttempt:
                 attempt=locked,
             )
             return locked
-    priority = {"failed": 0, "authorized": 1, "captured": 2}
-    if payments:
-        payment = max(payments, key=lambda item: priority.get(item.status, -1))
+    for payment in _payments_to_apply(attempt=attempt, payments=payments):
         apply_provider_payment(payment=payment, provider_code=attempt.provider)
     return PaymentAttempt.objects.get(id=attempt.id)
 

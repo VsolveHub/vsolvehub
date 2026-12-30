@@ -28,7 +28,7 @@ function isHandoffReady(attempt: PaymentAttemptDetail): boolean {
       provider: attempt.provider,
       provider_public_key: attempt.provider_public_key,
       provider_order_id: attempt.provider_order_id,
-      amount_paise: attempt.razorpay_amount_paise ?? attempt.amount.amount_paise,
+      amount_paise: attempt.razorpay_amount_paise,
     }) !== null
   );
 }
@@ -75,7 +75,7 @@ export async function completeOrOpenCheckout(
     provider: attempt.provider,
     provider_public_key: attempt.provider_public_key,
     provider_order_id: attempt.provider_order_id,
-    amount_paise: attempt.razorpay_amount_paise ?? attempt.amount.amount_paise,
+    amount_paise: attempt.razorpay_amount_paise,
   });
 
   if (target === null) {

@@ -4,7 +4,16 @@ import {planErrorText} from "./plan-errors";
 // visiting hours expand inside the card.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { COLOR_TOKENS, PhotoViewer, Text, WholePhoto, cn, useSwipe, useT } from "@vsolve/mobile-ui";
+import {
+  COLOR_TOKENS,
+  PhotoViewer,
+  Text,
+  WholePhoto,
+  cn,
+  useSwipe,
+  useT,
+  formatMoney,
+} from "@vsolve/mobile-ui";
 import {
   Archive,
   Expand,
@@ -28,7 +37,6 @@ import {
   type StayProperty,
   type StayPropertyAction,
   type StayTaxonomyVariant,
-  formatPaise,
   startingPrice,
   stayListingStatus,
 } from "../model";
@@ -151,7 +159,7 @@ export function PropertyCard({
         </View>
         <View className="gap-1">
           {property.location_text ? <View className="flex-row items-center gap-1"><MapPin size={14} color={COLOR_TOKENS.textSecondary} /><Text className="min-w-0 shrink text-sm text-text-secondary">{property.location_text}</Text></View> : null}
-          <Text className="text-sm text-text-secondary">{from ? `${t("stays.card.fromPrice", { price: formatPaise(from.amount_paise), period: t(`stays.price.per.${from.period}`) })} · ` : ""}{t("stays.card.roomsAvailable", { available: rooms.reduce((n, unit) => n + (unit.available_count ?? 0), 0), total: rooms.reduce((n, unit) => n + (unit.quantity ?? 0), 0) })}</Text>
+          <Text className="text-sm text-text-secondary">{from ? `${t("stays.card.fromPrice", { price: formatMoney(from.amount_paise), period: t(`stays.price.per.${from.period}`) })} · ` : ""}{t("stays.card.roomsAvailable", { available: rooms.reduce((n, unit) => n + (unit.available_count ?? 0), 0), total: rooms.reduce((n, unit) => n + (unit.quantity ?? 0), 0) })}</Text>
           {note ? <Text className="text-xs text-text-secondary">{note}</Text> : null}
           {(property.unlocks_30d ?? 0) > 0 ? <Text className="text-xs font-semibold text-success-text">{t("stays.plans.unlocks30d", {n:property.unlocks_30d ?? 0})}</Text> : null}
           {approved && !archived && !property.contact_consent_at ? (

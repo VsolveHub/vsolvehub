@@ -2,7 +2,7 @@
 
 import { BookingActionHeading } from "./booking-action-heading";
 
-import { canRecordCrewDay, crewComesLine, describeError, isNotAShiftDay, type ShortfallChoice } from "@vsolve/query";
+import { feeReturnedText, canRecordCrewDay, crewComesLine, describeError, isNotAShiftDay, type ShortfallChoice } from "@vsolve/query";
 import { Button, ConfirmAction, Skeleton, buttonStyles, formatMoney } from "@vsolve/ui";
 import { useState } from "react";
 import { Banknote, Check, Smartphone, CalendarCheck, MapPin, Users, Clock, Wallet } from "lucide-react";
@@ -146,9 +146,7 @@ function TodayCardBody({
   const isUpcoming = shift.dayState === "upcoming";
   const canRecordArrival =
     day.position === 1 && !isUpcoming && (rateQuery.data === undefined ? false : canRecordCrewDay(rateQuery.data));
-  // The server's own fee amount, never a figure this screen invents.
-  const feeAmountLabel =
-    rateQuery.data?.booking_fee != null ? formatMoney(rateQuery.data.booking_fee.amount_paise) : "the booking fee";
+  const feeReturned = feeReturnedText(rateQuery.data?.payment_summary, formatMoney);
 
   if (shift.attendance === "not_started" || shift.attendance === "awaiting_arrival") {
     if (isUpcoming) {
@@ -193,7 +191,7 @@ function TodayCardBody({
           open={confirmingNoShow}
           onOpenChange={setConfirmingNoShow}
           title="Nobody came?"
-          consequence={`${feeAmountLabel} refunded and we find another crew at the same rate.`}
+          consequence={`${feeReturned} and we find another crew at the same rate.`}
           confirmLabel="Nobody came"
           cancelLabel="Go back"
           onConfirm={() => {

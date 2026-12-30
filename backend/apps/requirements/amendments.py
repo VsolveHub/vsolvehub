@@ -52,6 +52,7 @@ from django.utils import timezone
 
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services import (
+    can_resume,
     complete_if_nothing_to_pay,
     ensure_same_funding,
     initiate_standalone_payment_attempt,
@@ -511,8 +512,10 @@ def accept_engagement_amendment(
             raise AmendmentNotActionableError("This change request has no payment to resume.")
         # Resume rather than start a second charge, exactly as the M1 approval and the M2 unlock
         # checkout both do for a Customer who closed the tab mid-payment.
-        ensure_same_funding(link.payment_attempt, funding)
-        return link, link.payment_attempt
+        if can_resume(link.payment_attempt):
+            ensure_same_funding(link.payment_attempt, funding)
+            return link, link.payment_attempt
+        return _start_amendment_payment(link=link, idempotency_key=idempotency_key, funding=funding)
     if amendment.status != ScopeAmendment.Status.PROPOSED:
         raise AmendmentNotActionableError()
     _guard_not_expired(amendment)
@@ -546,13 +549,21 @@ def accept_engagement_amendment(
         _apply(link=link, actor=actor)
         return link, None
 
+    return _start_amendment_payment(link=link, idempotency_key=idempotency_key, funding=funding)
+
+
+def _start_amendment_payment(
+    *, link: EngagementAmendment, idempotency_key: str, funding: FundingRequest
+) -> tuple[EngagementAmendment, PaymentAttempt]:
+    """Charge for an accepted amendment: the first time, or again after a payment that failed."""
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.M2_SCOPE_AMENDMENT,
         amount_paise=link.delta_paise,
         idempotency_key=idempotency_key,
-        customer=engagement.customer,
+        customer=link.engagement.customer,
         reference=(ReferenceKind.ENGAGEMENT_AMENDMENT, link.id),
         funding_request=funding,
+        retry_of=link.payment_attempt,
     )
     link.payment_attempt = attempt
     link.save(update_fields=("payment_attempt", "updated_at"))
@@ -571,6 +582,9 @@ def complete_engagement_amendment_payment(
     sweep all arrive here: the link row is locked, an already-`AUTHORIZED` amendment returns
     untouched, and the stage this creates is keyed on the amendment so a second pass finds it
     rather than creating another one.
+
+    None means the payment bought no scope — a wrong amount, or a project that ended first — and
+    the caller sends the money back.
     """
     link = (
         EngagementAmendment.objects.select_for_update(of=("self",))
@@ -583,12 +597,16 @@ def complete_engagement_amendment_payment(
     if link.amendment.status == ScopeAmendment.Status.AUTHORIZED:
         return link
     attempt = link.payment_attempt
-    if attempt is None or attempt.status != PaymentAttempt.Status.CAPTURED:
-        return link
-    if attempt.amount_paise != link.delta_paise:
+    if (
+        attempt is None
+        or attempt.status != PaymentAttempt.Status.CAPTURED
         # A short payment buys no scope. The amendment stays `PAYMENT_PENDING` and visible in
         # reconciliation rather than quietly authorizing work the money does not cover.
-        return link
+        or attempt.amount_paise != link.delta_paise
+        or link.amendment.status != ScopeAmendment.Status.PAYMENT_PENDING
+        or link.engagement.status in (Engagement.Status.CANCELLED, Engagement.Status.CLOSED)
+    ):
+        return None
 
     amendment = link.amendment
     amendment.status = ScopeAmendment.Status.AUTHORIZED
@@ -776,6 +794,7 @@ def _reduce_stage(*, link: EngagementAmendment) -> None:
         stage_id=stage.id,
         amount_paise=reduction,
         reason_code="m2_scope_reduced_by_amendment",
+        event_key=f"amendment:{link.id}",
     )
     if refund is not None:
         link.refund = refund

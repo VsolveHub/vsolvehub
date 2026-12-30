@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Calendar, CheckCircle2 } from "lucide-react";
-import { Badge, Button, formatDate } from "@vsolve/ui";
+import { Badge, Button, formatDate, formatMoney } from "@vsolve/ui";
 
-import { formatPaise } from "../model";
+import { UserFacingError, friendlyErrorMessage, isPaid } from "@vsolve/query";
+
 import { completeOrOpenCheckout } from "@/features/payment/standalone-handoff";
-import { UserFacingError, friendlyErrorMessage } from "@vsolve/query";
+import { PaymentTotals } from "@/features/payment/view/payment-totals";
 import {
   canCancelStayReservation,
   cancelStayReservation,
@@ -101,7 +102,7 @@ export function StayReservationCard({ reservation }: StayReservationCardProps) {
         <div className="rounded-control border border-line/60 bg-surface-sunken p-3 text-right sm:min-w-40">
           <div className="text-xs text-text-secondary">Stay price</div>
           <div className="text-lg font-extrabold text-action">
-            {formatPaise(reservation.total_paise ?? 0)}
+            {formatMoney(reservation.total_paise ?? 0)}
           </div>
           <div className="mt-0.5 text-[11px] text-text-secondary">
             {reservation.space ? `${reservation.stay_length} ${reservation.price_period?.toLowerCase()}` : `${reservation.nights ?? 1} night${(reservation.nights ?? 1) === 1 ? "" : "s"}`}
@@ -135,12 +136,18 @@ export function StayReservationCard({ reservation }: StayReservationCardProps) {
         </div>
       </div>
 
+      {isPaid(reservation.payment_summary) ? (
+        <section aria-label="Payment" className="mt-4 border-t border-line/70 pt-4">
+          <PaymentTotals summary={reservation.payment_summary} />
+        </section>
+      ) : null}
+
       {cancellable ? (
         <div className="mt-4 flex flex-col gap-2 border-t border-line/70 pt-4">
           {confirming ? (
             <div className="flex flex-wrap items-center gap-2">
               <p className="w-full text-xs text-text-secondary">
-                Cancel before check-in? If payment was captured, a full refund will be requested.
+                Cancel before check-in? If you have paid, everything you paid is returned.
               </p>
               <Button
                 size="sm"

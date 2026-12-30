@@ -106,7 +106,7 @@ export function fetchMyStayEnquiriesPage(cursor?: string) {
   );
 }
 
-export type StayReservation = Schemas["StayReservation"];
+export type StayReservation = Schemas["CustomerStayReservation"];
 
 export function fetchMyStayReservations() {
   return request(() => getApiClient().GET("/api/v1/me/stay-reservations"));

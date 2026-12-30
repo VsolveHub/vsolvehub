@@ -21,6 +21,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.commerce.serializers import PaymentFundingRequestSerializer, funding_from_request
+from apps.commerce.services.payment_summary import payment_summary
 from apps.foundation.services import execute_idempotent
 from apps.identity.models import User
 from apps.partners.exceptions import PartnerDomainError
@@ -179,6 +180,7 @@ def _rate_card_state_payload(
         "preview": _rate_card_preview_payload(requirement, headcount=headcount, days=days),
         "booking": booking,
         "booking_fee": fee,
+        "payment_summary": payment_summary(fee.payment_attempt_id) if fee is not None else None,
         "cascade": None if booking is None else crew_dispatch.cascade_progress(booking),
         "checkout_available": booking_fees.booking_fee_checkout_availability(requirement),
         "confirmed_partner_id": confirmed.partner_id if confirmed is not None else None,

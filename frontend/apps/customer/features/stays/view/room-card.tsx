@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { StayRoomCard, type StayRoomCardChip } from "@vsolve/ui";
+import { StayRoomCard, type StayRoomCardChip, formatMoney } from "@vsolve/ui";
 
 import { stayHref } from "@/lib/routes";
 
 import { otherLooksLabel } from "../looks";
-import { availabilityLabel, formatPaise, roomOccupancyLabel } from "../model";
+import { availabilityLabel, roomOccupancyLabel } from "../model";
 import type { RoomCard as RoomCardData } from "../room-cards";
 
 const TENANT_LABELS: Record<string, string> = {
@@ -61,7 +61,7 @@ export function RoomCard({ card }: { card: RoomCardData }) {
       subtitle={property.title}
       location={property.location_text}
       chips={chips}
-      price={price ? formatPaise(price.amount_paise) : "Price on enquiry"}
+      price={price ? formatMoney(price.amount_paise) : "Price on enquiry"}
       period={price?.period.toLowerCase() ?? ""}
       overlay={
         <Link

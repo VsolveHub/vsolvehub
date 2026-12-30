@@ -20,7 +20,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.carts.models import BookingGroup
+from apps.carts.models import BookingGroup, CheckoutSession
 from apps.commerce.documents import order_invoice_spec, render_pdf, sample_booking_receipt_spec
 from apps.commerce.exceptions import PaymentConflictError, PaymentProviderUnavailableError
 from apps.commerce.models import Order, PaymentAttempt, Refund, TaxDocument
@@ -47,8 +47,9 @@ from apps.commerce.services import (
     reconcile_refund,
     record_verified_webhook,
     request_unit_refund,
+    retry_failed_refund,
 )
-from apps.commerce.services.customer_payments import load_requested_payment
+from apps.commerce.services.customer_payments import ReferenceKind, load_requested_payment
 from apps.commerce.services.payment_preview import build_payment_preview
 from apps.commerce.services.refund_summary import refund_summary
 from apps.foundation.services import execute_idempotent
@@ -131,7 +132,7 @@ class PaymentAttemptCollectionView(APIView):
                     idempotency_key=key,
                     wallet_amount_paise=serializer.validated_data.get("wallet_amount_paise", 0),
                     coin_burn_amount=serializer.validated_data.get("coin_burn_amount", 0),
-                    coupon_code=serializer.validated_data.get("coupon_code", ""),
+                    coupon_code=serializer.validated_data.get("coupon_code"),
                     expected_to_pay_paise=serializer.validated_data.get("expected_to_pay_paise"),
                 )
             except (PaymentAttempt.DoesNotExist, ValueError) as exc:
@@ -178,17 +179,16 @@ class PaymentPreviewView(ThrottledWriteMixin, APIView):
         user = cast(User, request.user)
         try:
             payment, started = load_requested_payment(data, customer=user)
-            coupon_code = cast(str, data["coupon_code"])
-            if data.get("kind") == "CHECKOUT":
-                from apps.carts.models import CheckoutSession  # noqa: PLC0415
-
+            coupon_code = data.get("coupon_code")
+            if coupon_code is None and data["kind"] == ReferenceKind.CHECKOUT:
+                # Nothing chosen yet on the payment screen, so start from the one at checkout.
                 coupon_code = CheckoutSession.objects.get(
                     id=data["reference_id"], customer=user
                 ).coupon_code
             preview = build_payment_preview(
                 customer=user,
                 payment=payment,
-                coupon_code=coupon_code,
+                coupon_code=coupon_code or "",
                 use_coins=bool(data["use_coins"]),
                 use_wallet=bool(data["use_wallet"]),
                 started=started,
@@ -512,6 +512,42 @@ class FinanceRefundReconcileView(APIView):
         return Response(result.body, status=result.status_code)
 
 
+class FinanceRefundRetryView(APIView):
+    """Send again a refund the provider refused. The customer is still owed it."""
+
+    permission_classes = (IsAuthenticated, HasRecentOperationsStepUp)
+
+    @extend_schema(
+        tags=["Finance"],
+        request=None,
+        parameters=[IDEMPOTENCY_KEY_HEADER],
+        responses={202: RefundSerializer, 409: ApiErrorSerializer},
+    )
+    def post(self, request: Request, refund_id: UUID) -> Response:
+        refund = get_object_or_404(Refund, id=refund_id)
+        user = cast(User, request.user)
+        key = _required_idempotency_key(request)
+
+        def command() -> tuple[int, dict[str, object]]:
+            try:
+                sent = retry_failed_refund(refund_id=refund.id, requested_by_id=user.id)
+            except ValueError as exc:
+                raise PaymentConflictError(str(exc)) from exc
+            sent = Refund.objects.prefetch_related(
+                "allocations__payment_allocation__fulfilment_unit"
+            ).get(id=sent.id)
+            return status.HTTP_202_ACCEPTED, cast(dict[str, object], RefundSerializer(sent).data)
+
+        result = execute_idempotent(
+            actor=user,
+            operation="refund.retry",
+            key=key,
+            request_payload={"refund_id": str(refund.id)},
+            command=command,
+        )
+        return Response(result.body, status=result.status_code)
+
+
 class OrderDetailView(APIView):
     permission_classes = (IsAuthenticated,)
 
@@ -519,7 +555,7 @@ class OrderDetailView(APIView):
     def get(self, request: Request, order_id: UUID) -> Response:
         user = cast(User, request.user)
         order = get_object_or_404(
-            Order.objects.select_related("checkout").prefetch_related(
+            Order.objects.prefetch_related(
                 "bookings",
                 Prefetch("tax_documents", queryset=TaxDocument.objects.prefetch_related("lines")),
             ),

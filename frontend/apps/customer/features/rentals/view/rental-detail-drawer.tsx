@@ -4,12 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, ShieldCheck, Wrench, X } from "lucide-react";
-import { Badge, Skeleton } from "@vsolve/ui";
+import { Badge, Skeleton, formatMoney } from "@vsolve/ui";
 
 import { StayImageGallery } from "@/features/stays/view/stay-image-gallery";
 import { rentalHref } from "@/lib/routes";
 
-import { formatPaise, type RentalAsset } from "../model";
+import { type RentalAsset } from "../model";
 import { fetchRentalAsset } from "../queries";
 import { RentalBookPanel, type RentalSubmitState } from "./rental-book-panel";
 
@@ -145,7 +145,7 @@ export function RentalDetailDrawer({
               Daily rate
             </span>
             <span data-numeric className="mt-0.5 block whitespace-nowrap text-xl font-extrabold tabular-nums text-navy-900">
-              {formatPaise(resolvedAsset.daily_rate_paise)}/day
+              {formatMoney(resolvedAsset.daily_rate_paise)}/day
             </span>
           </div>
           {!detailQuery.isLoading && submitState.showSubmit ? (

@@ -14,7 +14,7 @@ vi.mock("../queries", () => ({
 
 const amendment: AmendmentView = {
   amendmentId: "extra-1", kind: "TIME_EXTENSION", isKnownKind: true, status: "PROPOSED", isKnownStatus: true,
-  isDecidable: true, isAwaitingPayment: false, isApplied: false, reason: "Extra floor access", direction: "charge", deltaPaise: 5000, deltaLabel: "₹50",
+  isDecidable: true, isAwaitingPayment: false, isApplied: false, reason: "Extra floor access", direction: "charge", deltaPaise: 5000, totalAfterLabel: "₹2,050", deltaLabel: "₹50",
   lines: [{ position: 1, title: "floor_above_first_per_worker_day: 1 worker-days", quantity: 1, amountLabel: "₹50", removesScope: false, kind: "LABOUR_DAY" }],
   stageId: "day-1", expiresAt: null, expiresAtIso: "2026-12-16T12:00:00Z", respondedAt: null, appliedAt: null, createdAt: null,
 };

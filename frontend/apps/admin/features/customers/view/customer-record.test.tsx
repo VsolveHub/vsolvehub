@@ -28,6 +28,20 @@ const { CustomerRecord } = await import("./customer-record");
 
 const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) });
 
+/** The ₹358.93 bill with coupon SAVE100, part returned. */
+const PAID = {
+  bill_value_paise: 35_893,
+  coupon_code: "SAVE100",
+  coupon_discount_paise: 10_000,
+  customer_paid_paise: 25_893,
+  coin_value_paise: 0,
+  wallet_paise: 0,
+  online_paise: 25_893,
+  cash_refunded_paise: 5_000,
+  refund_pending_paise: 0,
+  visits: 1,
+};
+
 function record(overrides: Partial<Record_> = {}): Record_ {
   return {
     id: "c1",
@@ -41,8 +55,8 @@ function record(overrides: Partial<Record_> = {}): Record_ {
     wallet_balance_paise: 25_000,
     coins_spendable: 120,
     bookings: [
-      { kind: "HOME_VISIT", id: "b1", title: "AC service", status: "COMPLETED", status_label: "Completed", when: "2026-11-01T09:00:00Z", total_paise: 99_900 },
-      { kind: "RENTAL", id: "r1", title: "Cocktail tables", status: "CONFIRMED", status_label: "Confirmed", when: "2026-11-04T00:00:00Z", total_paise: null },
+      { kind: "HOME_VISIT", id: "b1", title: "AC service", status: "COMPLETED", status_label: "Completed", when: "2026-11-01T09:00:00Z", total_paise: 35_893, payment: PAID },
+      { kind: "RENTAL", id: "r1", title: "Cocktail tables", status: "CONFIRMED", status_label: "Confirmed", when: "2026-11-04T00:00:00Z", total_paise: null, payment: null },
     ],
     open_quotes: [
       { id: "q1", title: "Tap repair", total_paise: 49_900, created_at: "2026-11-05T10:00:00Z", expires_at: "2026-11-07T10:00:00Z" },
@@ -74,6 +88,8 @@ describe("customer record", () => {
     expect(screen.getByRole("link", { name: /Call \+919812345601/ })).toHaveAttribute("href", "tel:+919812345601");
     expect(screen.getByText("120")).toBeInTheDocument();
     expect(screen.getByText("AC service")).toBeInTheDocument();
+    expect(screen.getByText(/Paid ₹258\.93/)).toHaveTextContent("Coupon SAVE100 ₹100");
+    expect(screen.getByText(/Refunded ₹50/)).toBeInTheDocument();
     expect(screen.getByText("Cocktail tables")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Open case/ })).toHaveAttribute("href", "/operations/cases?case=case-1");
     // Book for a customer starts here, with the customer and the quote already chosen.

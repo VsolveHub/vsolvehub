@@ -16,7 +16,7 @@ import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { getApiClient } from "@/lib/api/browser";
 
 import { completeOrOpenCheckout } from "../../payment/standalone-handoff";
-import { formatPaise, type RentalBooking } from "../model";
+import { type RentalBooking } from "../model";
 import { TRANSPORT_TRIP_LABELS, transportStepLabel } from "../pickup";
 import { rentalTransportAction } from "../queries";
 
@@ -74,13 +74,11 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
       try {
         const result = await completeOrOpenCheckout(String(attemptId), {
           businessName: BUSINESS_NAME,
-          onAwaitingCapture: () =>
-            toast.notify("Complete payment in Razorpay. Booking stays Pending until capture."),
         });
         if (result.attempt.status === "CAPTURED") toast.notify("Paid. Nothing was left to pay.");
         else if (result.mode === "pending")
-          toast.notify("Payment is still preparing — use Pay Now on this booking in a moment.");
-        else toast.notify("Payment submitted. Waiting for capture.");
+          toast.notify("Your payment is still getting ready. Use Pay Now on this booking in a moment.");
+        else toast.notify("We are confirming your payment. This booking updates once it is confirmed.");
       } catch (err) {
         setError(describeError(err, "mutation").message);
       } finally {
@@ -104,8 +102,6 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
 
   if (!transport) return null;
   const quote = transport.quote_paise ?? 0;
-  // Before accepting, amount_due_paise has no transport in it yet.
-  const totalWithTransport = (booking.amount_due_paise ?? 0) + quote;
   const address = booking.delivery_address as
     | { line?: string; area?: string; city?: string; pincode?: string; contact_phone?: string }
     | undefined;
@@ -145,7 +141,7 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
         <div className="mt-2 flex flex-col gap-1">
           <p className="text-text">
             Transport price:{" "}
-            <strong className="text-base font-extrabold text-action">{formatPaise(quote)}</strong>
+            <strong className="text-base font-extrabold text-action">{formatMoney(quote)}</strong>
             {transport.trip ? ` · ${TRANSPORT_TRIP_LABELS[transport.trip] ?? transport.trip}` : ""}
           </p>
           {transport.quote_note ? (
@@ -196,7 +192,9 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
               >
                 {toPayPaise === 0
                   ? "Accept & confirm"
-                  : `Accept & pay ${toPayPaise === null ? formatPaise(totalWithTransport) : formatMoney(toPayPaise)}`}
+                  : toPayPaise === null
+                    ? "Accept & pay"
+                    : `Accept & pay ${formatMoney(toPayPaise)}`}
               </Button>
               <Button
                 size="sm"
@@ -231,7 +229,9 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
           >
             {toPayPaise === 0
               ? "Switch to self pickup & confirm"
-              : `Switch to self pickup & pay ${formatMoney(toPayPaise ?? booking.amount_due_paise ?? 0)}`}
+              : toPayPaise === null
+                ? "Switch to self pickup & pay"
+                : `Switch to self pickup & pay ${formatMoney(toPayPaise)}`}
           </Button>
         </div>
       ) : null}

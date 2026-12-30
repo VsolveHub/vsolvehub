@@ -224,8 +224,6 @@ function LiveAmendment({
     );
   }
 
-  const projectedTotalPaise = engagement.stagedTotalPaise + amendment.deltaPaise;
-
   const consequenceText =
     amendment.direction === "charge"
       ? engagement.mode === "lead_only"
@@ -278,7 +276,7 @@ function LiveAmendment({
         />
         <Comparison
           label="If you accept, it becomes"
-          value={formatMoney(projectedTotalPaise)}
+          value={amendment.totalAfterLabel}
           strong
         />
       </View>

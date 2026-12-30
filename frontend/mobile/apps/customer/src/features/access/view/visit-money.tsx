@@ -27,7 +27,7 @@ export function SlotMoneyLine({ row }: { row: VisitSlotRow }) {
     case "refunded":
       return (
         <Text className="mt-2 text-sm text-text">
-          {`${row.money.amountLabel} refunded to you. Nobody is paid for a visit that did not deliver an estimate.`}
+          {"This part of your plan is returned to you, the way you paid for it. Nobody is paid for a visit that did not deliver an estimate."}
         </Text>
       );
     case "replaced":
@@ -50,7 +50,7 @@ export function slotMoneySummary(row: VisitSlotRow): string {
     case "earned":
       return `${row.money.vendorPayoutLabel ?? row.money.amountLabel} paid to the professional`;
     case "refunded":
-      return `${row.money.amountLabel} refunded to you`;
+      return "Returned to you";
     case "replaced":
       return "A replacement visit is owed to you, free";
     default:

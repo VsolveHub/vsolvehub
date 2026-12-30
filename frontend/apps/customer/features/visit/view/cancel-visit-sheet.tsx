@@ -1,5 +1,6 @@
 "use client";
 
+import { cancellationNotes, cancellationRows } from "@vsolve/query";
 import { Button, ErrorState, Sheet, formatMoney } from "@vsolve/ui";
 import { useState } from "react";
 
@@ -55,25 +56,23 @@ function FeeSummary({ visit }: { visit: Visit }) {
     // refund here would describe an outcome they cannot have.
     return (
       <p className="text-sm leading-6 text-text-secondary">
-        We could not price this cancellation. Nothing has been charged — try again in a moment.
+        We could not work out what cancelling would cost, so nothing has been cancelled. Try again in a moment.
       </p>
     );
   }
 
   return (
-    <dl className="space-y-2 rounded-control bg-surface-sunken p-4 text-sm">
-      <div className="flex items-baseline justify-between gap-4">
-        <dt className="text-text-secondary">Cancellation fee</dt>
-        <dd data-numeric className="font-semibold text-text">
-          {formatMoney(preview.fee_paise)}
-        </dd>
-      </div>
-      <div className="flex items-baseline justify-between gap-4">
-        <dt className="text-text-secondary">Back to you</dt>
-        <dd data-numeric className="font-semibold text-text">
-          {formatMoney(preview.refund_paise)}
-        </dd>
-      </div>
+    <div className="space-y-2 rounded-control bg-surface-sunken p-4 text-sm">
+      <dl className="space-y-2">
+        {cancellationRows(preview).map((row) => (
+          <div key={row.key} className="flex items-baseline justify-between gap-4">
+            <dt className={row.strong ? "font-semibold text-text" : "text-text-secondary"}>{row.label}</dt>
+            <dd data-numeric className="shrink-0 font-semibold tabular-nums text-text">
+              {formatMoney(row.paise)}
+            </dd>
+          </div>
+        ))}
+      </dl>
       {preview.fee_waiver ? (
         <p className="pt-1 text-sm leading-6 text-text-secondary">
           {preview.fee_waiver === "partner_released"
@@ -81,10 +80,12 @@ function FeeSummary({ visit }: { visit: Visit }) {
             : "No fee — your professional was running late."}
         </p>
       ) : null}
-      <p className="pt-1 text-xs leading-5 text-text-secondary">
-        Refunds go back to the way you paid, usually within 5–7 working days.
-      </p>
-    </dl>
+      {cancellationNotes(preview, formatMoney).map((note) => (
+        <p key={note} className="text-xs leading-5 text-text-secondary">
+          {note}
+        </p>
+      ))}
+    </div>
   );
 }
 

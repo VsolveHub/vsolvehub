@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueries } from "@tanstack/react-query";
-import { describeError, useServerCountdown } from "@vsolve/query";
+import { couponLabel, describeError, isPaid as hasPayment, useServerCountdown } from "@vsolve/query";
 import { Button, Dialog, ErrorState, Skeleton, Textarea, buttonStyles } from "@vsolve/ui";
 import { CalendarClock, ChevronLeft, Clock, UserCheck } from "lucide-react";
 import Link from "next/link";
@@ -14,6 +14,7 @@ import { Money } from "@/features/checkout/view/money";
 import { CustomerPushPromptCard } from "@/features/notifications/view/CustomerPushPromptCard";
 import { useBookingPayment } from "@/features/payment/use-booking-payment";
 import { PayBox } from "@/features/payment/view/pay-box";
+import { PaymentTotals } from "@/features/payment/view/payment-totals";
 import { RefundCard } from "@/features/payment/view/refund-card";
 import {
   canShowVisitFeedback,
@@ -192,11 +193,33 @@ function lineLabel(line: Line): string {
   return line.kind === "SERVICE" ? cleanServiceLabel(line.label, line.quantity) : linePresentationLabel(line);
 }
 
-function groupTotal(group: BookingGroup) {
-  return {
-    amount_paise: group.checkout_total_paise,
-    currency: group.units[0]?.total.currency ?? "INR",
-  };
+/** What the booking costs while nobody can pay yet: the bill, the coupon, and what is left to pay. */
+function PendingTotals({ pending }: { pending: NonNullable<BookingGroup["pending_payment"]> }) {
+  const money = (paise: number) => ({ amount_paise: paise, currency: pending.currency });
+  const discounted = pending.coupon_discount_paise > 0;
+  return (
+    <div className="mt-3 space-y-2 border-t border-line pt-3">
+      {discounted ? (
+        <>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-text-secondary">Bill total</dt>
+            <dd className="shrink-0 tabular-nums text-text"><Money value={money(pending.bill_paise)} /></dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="min-w-0 wrap-anywhere text-text-secondary">{couponLabel(pending.coupon_code)}</dt>
+            <dd className="shrink-0 tabular-nums text-success-text">−<Money value={money(pending.coupon_discount_paise)} /></dd>
+          </div>
+        </>
+      ) : null}
+      <div className="flex items-baseline justify-between gap-3">
+        <dt className="text-base font-bold text-text">To pay</dt>
+        <dd data-numeric className="text-lg font-extrabold tabular-nums text-text">
+          <Money value={money(pending.to_pay_paise)} />
+        </dd>
+      </div>
+      {pending.coupon_error ? <p className="text-xs text-critical">{pending.coupon_error}</p> : null}
+    </div>
+  );
 }
 
 /**
@@ -254,7 +277,7 @@ function PayControls({ group }: { group: BookingGroup }) {
         </p>
       ) : state === "not-charged" ? (
         <p className="mt-3 text-center text-xs text-text-secondary">
-          That payment did not go through and you have not been charged.
+          That payment did not go through. If money left your account, it will be returned to you.
         </p>
       ) : null}
 
@@ -324,8 +347,8 @@ function PaymentCard({
   const note =
     phase.kind === "pay"
       ? askedToPay
-        ? "Not charged yet. Pay to confirm your booking."
-        : "Not charged yet."
+        ? "Pay to confirm your booking."
+        : null
       : phase.kind === "searching"
         ? "Not charged yet — you pay once a professional is found."
         : null;
@@ -354,13 +377,14 @@ function PaymentCard({
           </div>
         ))}
 
-        {!askedToPay ? (
-          <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
-            <dt className="text-base font-bold text-text">Total</dt>
-            <dd data-numeric className="text-lg font-extrabold tabular-nums text-text"><Money value={groupTotal(group)} /></dd>
-          </div>
-        ) : null}
+        {!askedToPay && group.pending_payment !== null ? <PendingTotals pending={group.pending_payment} /> : null}
       </dl>
+      {/* A payment that arrived after the booking had closed is still the Customer's money. */}
+      {hasPayment(group.payment_summary) ? (
+        <div className="mt-3 border-t border-line pt-3">
+          <PaymentTotals summary={group.payment_summary} />
+        </div>
+      ) : null}
 
       {note ? <p className="mt-3 rounded-xl bg-surface-sunken px-3 py-2.5 text-xs leading-relaxed text-text-secondary">{note}</p> : null}
 
@@ -416,7 +440,7 @@ function CancelDialog({
       }}
       dismissable={!isCancelling}
       title="Cancel this booking?"
-      description={`${count === 1 ? "The visit" : `All ${count} visits`} will be cancelled. Nothing has been charged, so there is nothing to refund.`}
+      description={`${count === 1 ? "The visit" : `All ${count} visits`} will be cancelled. If a payment is still being confirmed, it will be returned to you.`}
     >
       <div className="space-y-4">
         <fieldset>
@@ -684,8 +708,7 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
         </>
       )}
 
-      {/* Only where a cancel is possible: its "nothing has been charged" must never sit in the page
-          of a booking that was paid for. Kept while open so a cancel that just landed can close it. */}
+      {/* Only where a cancel is possible. Kept while open so a cancel that just landed can close it. */}
       {canCancel || isCancelOpen ? (
         <CancelDialog
           group={group}

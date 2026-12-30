@@ -5,10 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Calendar, Info, Phone, ShieldCheck, Users } from "lucide-react";
 import { isApiRequestError } from "@vsolve/api-client";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Button, IsoDateField } from "@vsolve/ui";
+import { Button, IsoDateField, formatMoney } from "@vsolve/ui";
 
 import {
-  formatPaise,
   formatRate,
   pricePeriodOf,
   unitPriceText,
@@ -130,7 +129,7 @@ function StayEnquiryPanel({
   });
 
   const rate = quote.data?.nightly_rate_paise ?? selectedPrice?.amount_paise;
-  const estimate = quote.data?.total_quote_paise ?? (rate == null ? null : rate * length * (selectedUnit?.price_basis === "PER_BED" ? totalGuests : 1));
+  const estimate = quote.data?.total_quote_paise ?? null;
   const quoteProblem = quote.error ? refusalMessage(quote.error, minimumLabel) : null;
 
   // The quote is open to everyone; sending an enquiry shares the guest's name and phone, so it
@@ -397,7 +396,7 @@ function StayEnquiryPanel({
               {rate == null ? "Price unavailable" : `${formatRate(rate, period)} × ${length}${selectedUnit?.price_basis === "PER_BED" ? ` × ${totalGuests} guests` : ""}`}
             </span>
             <span className="text-sm font-bold text-text">
-              {estimate == null ? "Ask the owner" : `about ${formatPaise(estimate)}`}
+              {quote.isFetching ? "Checking the price…" : estimate == null ? "Ask the owner" : `about ${formatMoney(estimate)}`}
             </span>
           </div>
           <p className="flex items-start gap-1.5 pt-1 text-[11px] text-text-secondary/80">

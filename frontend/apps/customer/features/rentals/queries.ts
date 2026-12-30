@@ -69,9 +69,14 @@ export function fetchRentalTaxonomy() {
   return request(() => getApiClient().GET("/api/v1/rentals/taxonomy"));
 }
 
-/** The live percent added on top of the rental fee. Zero means no platform fee. */
-export function fetchRentalPlatformFee() {
-  return request(() => getApiClient().GET("/api/v1/rentals/platform-fee"));
+/** What these dates cost before any transport, priced by the server the way booking is. */
+export function fetchRentalEstimate(query: {
+  asset_id: string;
+  start_date: string;
+  end_date: string;
+  quantity: number;
+}) {
+  return request(() => getApiClient().GET("/api/v1/rentals/estimate", { params: { query } }));
 }
 
 export type DeliveryAddress = Schemas["DeliveryAddressRequest"];

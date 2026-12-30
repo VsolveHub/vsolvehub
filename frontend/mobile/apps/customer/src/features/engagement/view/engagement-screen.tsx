@@ -265,7 +265,6 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
               <AgreementHistory
                 engagement={view}
                 amendments={amendments}
-                originalTotalPaise={view.stagedTotalPaise - view.amendmentDeltaPaise}
               />
             )}
           </RecordDisclosure>
@@ -283,7 +282,6 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
             <AgreementHistory
               engagement={view}
               amendments={amendments}
-              originalTotalPaise={view.stagedTotalPaise - view.amendmentDeltaPaise}
             />
           )}
         </View>
@@ -618,7 +616,7 @@ function DoneCard({ view }: { view: EngagementView }) {
         <View className="mt-1 flex-row items-center justify-between">
           <Text className="text-sm text-text">Booking fee (Vsolve)</Text>
           <View className="flex-row items-center gap-2">
-            <Text className="text-sm font-semibold text-text">{view.accessReceipt.amountLabel}</Text>
+            <Text className="text-sm font-semibold text-text">{view.accessReceipt.paidLabel}</Text>
             <Link href={receiptHref(view.engagementId)} asChild>
               <Pressable accessibilityRole="link">
                 <Text className="text-sm text-text-link underline">Payment record</Text>
@@ -756,10 +754,13 @@ function Totals({ view }: { view: EngagementView }) {
         <MoneyRow label="Tax" value={view.taxLabel} />
         {view.mode === "managed" ? (
           <>
-            <MoneyRow label="You have funded" value={view.fundedTotalLabel} />
+            <MoneyRow label="Funded" value={view.fundedTotalLabel} />
+            {view.paidTotalLabel !== null ? <MoneyRow label="You paid" value={view.paidTotalLabel} /> : null}
             <MoneyRow label="Approved" value={view.approvedTotalLabel} />
             <MoneyRow label="Paid to the professional" value={view.releasedTotalLabel} />
-            {view.hasRefund ? <MoneyRow label="Refunded to you" value={view.refundedTotalLabel} /> : null}
+            {view.returned.map((row) => (
+                <MoneyRow key={row.key} label={row.label} value={row.value} />
+              ))}
           </>
         ) : null}
         {view.commissionTreatment !== null ? <MoneyRow label="Commission" value={view.commissionTreatment} /> : null}
@@ -1087,7 +1088,7 @@ function ProjectMoneyFlow({ view }: { view: EngagementView }) {
             Follow every rupee
           </Text>
         </View>
-        {view.hasRefund ? <Badge tone="info">Refund recorded</Badge> : null}
+        {view.returned.length > 0 ? <Badge tone="info">Refund recorded</Badge> : null}
       </View>
       <View className="mt-3 overflow-hidden rounded-card border border-line bg-surface">
         <View accessibilityLabel="Project money flow" className="flex-row bg-canvas px-2 py-5">
@@ -1124,7 +1125,9 @@ function ProjectMoneyFlow({ view }: { view: EngagementView }) {
                 <MoneyRow label={view.amendmentDeltaPaise < 0 ? "Changes took off" : "Changes added"} value={view.amendmentDeltaLabel} />
               ) : null}
               <MoneyRow label="Tax" value={view.taxLabel} />
-              {view.hasRefund ? <MoneyRow label="Refunded to you" value={view.refundedTotalLabel} /> : null}
+              {view.returned.map((row) => (
+                <MoneyRow key={row.key} label={row.label} value={row.value} />
+              ))}
               {view.commissionTreatment !== null ? <MoneyRow label="Commission" value={view.commissionTreatment} /> : null}
             </View>
           ) : null}

@@ -4,6 +4,9 @@
  * The pay box, shared by the Customer website and the Expo app: a coupon, V Coins, the wallet and
  * To pay, for any payment that takes them.
  *
+ * The coupon starts as the one the Customer chose at checkout: until they touch it here, the
+ * request leaves it out and Django answers with that one. Removing it sends a blank code.
+ *
  * Every amount comes from `POST /api/v1/customer/payment-preview/`. Nothing here adds, subtracts
  * or rounds money; this only holds what the Customer has chosen and asks Django what it comes to.
  *
@@ -61,7 +64,7 @@ export function isPaymentPreviewChanged(error: unknown): boolean {
 
 export function usePaymentBox(client: ApiClient, reference: PaymentReference | null) {
   const queryClient = useQueryClient();
-  const [couponCode, setCouponCode] = useState("");
+  const [couponCode, setCouponCode] = useState<string | null>(null);
   const [useCoins, setUseCoins] = useState(false);
   const [useWallet, setUseWallet] = useState(false);
 
@@ -73,7 +76,7 @@ export function usePaymentBox(client: ApiClient, reference: PaymentReference | n
           body: {
             quantity: 1,
             ...reference!,
-            coupon_code: couponCode,
+            ...(couponCode === null ? {} : { coupon_code: couponCode }),
             use_coins: useCoins,
             use_wallet: useWallet,
           },
@@ -107,7 +110,6 @@ export function usePaymentBox(client: ApiClient, reference: PaymentReference | n
     refetch: query.refetch,
     /** Call after a payment start fails with `isPaymentPreviewChanged`, and after one ends. */
     refresh,
-    couponCode,
     applyCoupon,
     removeCoupon,
     useCoins,

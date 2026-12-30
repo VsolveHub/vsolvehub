@@ -66,6 +66,10 @@ def _rupees(paise: int) -> str:
     return f"₹{paise / 100:,.2f}"
 
 
+def _pdf_value(column: Column, value: Any) -> str:
+    return _rupees(int(value)) if column.kind == "money" else str(cell(column, value))
+
+
 def export_pdf(
     report_name: str,
     columns: list[Column],
@@ -75,14 +79,26 @@ def export_pdf(
     totals: list[dict[str, Any]],
     operator_name: str,
 ) -> bytes:
-    """A readable summary: totals first, then up to `PDF_ROW_LIMIT` rows."""
+    """A readable summary: up to `PDF_ROW_LIMIT` rows, then the totals.
+
+    A page has no room for a wide table, so a row leads with its first three columns and its
+    first amount, and every other column follows under it by name. Nothing is left out.
+    """
     money_column = next((c for c in columns if c.kind == "money"), None)
-    text_columns = [c for c in columns if c.kind != "money"][:3]
-    lines = []
-    for row in rows[:PDF_ROW_LIMIT]:
-        label = " | ".join(str(cell(c, row.get(c.key))) for c in text_columns)
-        amount = _rupees(int(row.get(money_column.key) or 0)) if money_column else ""
-        lines.append(DocumentLine(label=label[:60], amount=amount))
+    lead_columns = [c for c in columns if c.kind != "money"][:3]
+    rest = [c for c in columns if c not in lead_columns and c is not money_column]
+    lines = [
+        DocumentLine(
+            label=" | ".join(str(cell(c, row.get(c.key))) for c in lead_columns),
+            amount=_rupees(int(row.get(money_column.key) or 0)) if money_column else "",
+            note=" · ".join(
+                f"{c.label}: {_pdf_value(c, row.get(c.key))}"
+                for c in rest
+                if row.get(c.key) not in (None, "")
+            ),
+        )
+        for row in rows[:PDF_ROW_LIMIT]
+    ]
     if not lines:
         lines.append(DocumentLine(label="No records found", amount=""))
 

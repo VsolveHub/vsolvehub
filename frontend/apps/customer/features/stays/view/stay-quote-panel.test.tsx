@@ -212,7 +212,7 @@ describe("StayQuotePanel", () => {
     expect(screen.queryByText(/Authentication credentials/)).not.toBeInTheDocument();
   });
 
-  it("only offers the room type's periods and estimates per bed for all guests", async () => {
+  it("only offers the room type's periods and shows the server's price for all guests", async () => {
     client.GET.mockImplementation((_path, options) => {
       const query = options.params.query;
       const rate = query.price_period === "WEEK" ? 450_000 : 100_000;
@@ -228,9 +228,9 @@ describe("StayQuotePanel", () => {
     expect(periods.querySelectorAll("option")).toHaveLength(2);
     expect(screen.queryByText(/Razorpay|Test booking/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Increase adults" }));
-    expect(screen.getByText("about ₹2,000")).toBeInTheDocument();
+    expect(await screen.findByText(/₹2,000/)).toBeInTheDocument();
     fireEvent.change(periods, { target: { value: "WEEK" } });
-    expect(screen.getByText("about ₹9,000")).toBeInTheDocument();
+    expect(await screen.findByText(/₹9,000/)).toBeInTheDocument();
     await waitFor(() => expect(client.GET).toHaveBeenLastCalledWith("/api/v1/stays/quote", expect.objectContaining({ params: { query: expect.objectContaining({ price_period: "WEEK", guest_count: 2 }) } })));
   });
 

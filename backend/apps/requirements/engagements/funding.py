@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services import (
+    can_resume,
     complete_if_nothing_to_pay,
     ensure_same_funding,
     initiate_standalone_payment_attempt,
@@ -63,8 +64,10 @@ def create_stage_funding_checkout(
         raise StageNotFundedError("This engagement is paid directly to the vendor.")
     if stage.funding_state == EngagementStage.FundingState.FUNDED:
         raise StageNotFundedError("This stage is already funded.")
-    if stage.funding_state == EngagementStage.FundingState.PENDING and (
-        stage.payment_attempt is not None
+    if (
+        stage.funding_state == EngagementStage.FundingState.PENDING
+        and stage.payment_attempt is not None
+        and can_resume(stage.payment_attempt)
     ):
         ensure_same_funding(stage.payment_attempt, funding)
         return stage, stage.payment_attempt
@@ -91,6 +94,7 @@ def create_stage_funding_checkout(
         customer=engagement.customer,
         reference=(ReferenceKind.STAGE, stage.id),
         funding_request=funding,
+        retry_of=stage.payment_attempt,
     )
     stage.funding_state = EngagementStage.FundingState.PENDING
     stage.payment_attempt = attempt
@@ -111,7 +115,11 @@ def create_stage_funding_checkout(
 
 @transaction.atomic
 def complete_stage_funding(*, payment_attempt_id: uuid.UUID) -> EngagementStage | None:
-    """Verified callback only. Funding the first stage is what starts an A5 project."""
+    """Verified callback only. Funding the first stage is what starts an A5 project.
+
+    None means the payment funded nothing — a wrong amount, or a stage that was cancelled or
+    already funded meanwhile — and the caller sends the money back.
+    """
     stage = (
         EngagementStage.objects.select_for_update(of=("self",))
         .select_related("engagement", "payment_attempt")
@@ -123,17 +131,24 @@ def complete_stage_funding(*, payment_attempt_id: uuid.UUID) -> EngagementStage 
     if stage.funding_state == EngagementStage.FundingState.FUNDED:
         return stage
     attempt = stage.payment_attempt
-    if attempt is None or attempt.status != PaymentAttempt.Status.CAPTURED:
-        return stage
-    if attempt.amount_paise != stage.amount_paise:
+    if (
+        attempt is None
+        or attempt.status != PaymentAttempt.Status.CAPTURED
         # A stage funds at face value or it does not fund. A short payment leaves the stage
         # unfunded and visible in reconciliation rather than quietly starting work.
-        return stage
+        or attempt.amount_paise != stage.amount_paise
+        or stage.funding_state != EngagementStage.FundingState.PENDING
+        or stage.status == EngagementStage.Status.CANCELLED
+        or stage.engagement.status in (Engagement.Status.CANCELLED, Engagement.Status.CLOSED)
+    ):
+        return None
 
     now = timezone.now()
     stage.funding_state = EngagementStage.FundingState.FUNDED
     stage.funded_at = now
-    stage.funded_paise = attempt.amount_paise
+    # Added to, not replaced: a stage a vendor transfer unfunded was funded once before, and what
+    # it returned then is still counted in `refunded_amount_paise`.
+    stage.funded_paise += attempt.amount_paise
     stage.status = EngagementStage.Status.IN_PROGRESS
     stage.started_at = stage.started_at or now
     stage.save(

@@ -405,7 +405,7 @@ export function ParcelTripScreen() {
       </>
     );
   } else if (step === "to_drop") {
-    header = <Header title="Take it to the drop" subtitle={`Deliver to ${receiver}`} fare={ride.fare_paise} />;
+    header = <Header title="Take it to the drop" subtitle={`Deliver to ${receiver}`} fare={ride.final_fare_paise ?? ride.fare_paise} />;
     action = (
       <>
         <ErrorLine error={atDrop.error} />
@@ -430,9 +430,9 @@ export function ParcelTripScreen() {
     // The button opens on the server's time, or at once when the PIN is locked.
     const canLeave = wait !== null && wait.isExpired;
     header = withPin ? (
-      <Header title="Ask for the delivery PIN" subtitle={`${receiver} has a 4-digit PIN in the app.`} fare={ride.fare_paise} />
+      <Header title="Ask for the delivery PIN" subtitle={`${receiver} has a 4-digit PIN in the app.`} fare={ride.final_fare_paise ?? ride.fare_paise} />
     ) : (
-      <Header title="Hand over the parcel" subtitle={`Give it to ${receiver}`} fare={ride.fare_paise} />
+      <Header title="Hand over the parcel" subtitle={`Give it to ${receiver}`} fare={ride.final_fare_paise ?? ride.fare_paise} />
     );
     panel = withPin ? codeInput("Delivery PIN") : null;
     action = (

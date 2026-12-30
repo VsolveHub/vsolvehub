@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 
 from apps.commerce.documents.money import format_money
 from apps.commerce.models import Booking, FinancialException, Order
+from apps.commerce.services.payment_summary import refund_cash_parts
 from apps.identity.models import User
 from apps.identity.services import record_access_event
 from apps.partners.models import PartnerProfile
@@ -50,6 +51,8 @@ ALERT_TITLES = {
     "multiple_provider_orders": "Several payment orders were found",
     "reconciled_order_amount_mismatch": "Reconciliation found a different order amount",
     "capture_after_funding_released": "Payment received after the wallet and coins were released",
+    "duplicate_capture": "Paid twice; the second payment is being returned",
+    "capture_not_applied": "Payment received that could not be used",
     "rental_paid_after_cancellation": "Rental paid after the booking was cancelled",
     "rental_booking_not_cancellable_after_refund": "Refund completed, rental cancellation failed",
     "waived_fee_has_a_capture": "A waived booking fee has a payment on record",
@@ -67,10 +70,14 @@ ALERT_TITLES = {
 class FinancialAlertSerializer(serializers.ModelSerializer[FinancialException]):
     title = serializers.SerializerMethodField()
     payment_purpose = serializers.CharField(source="payment_attempt.purpose", default="")
-    payment_amount_paise = serializers.IntegerField(
-        source="payment_attempt.amount_paise", default=0
+    payment_online_paise = serializers.IntegerField(
+        source="payment_attempt.gateway_amount_paise",
+        default=0,
+        help_text="What the payment took online, without any coupon, V Coins or wallet share.",
     )
-    refund_amount_paise = serializers.IntegerField(source="refund.amount_paise", default=0)
+    refund_cash_paise = serializers.SerializerMethodField(
+        help_text="The money the refund returns, without its coupon and V Coins shares."
+    )
     parties = serializers.SerializerMethodField()
 
     class Meta:
@@ -87,10 +94,13 @@ class FinancialAlertSerializer(serializers.ModelSerializer[FinancialException]):
             "resolved_by",
             "resolution_note",
             "payment_purpose",
-            "payment_amount_paise",
-            "refund_amount_paise",
+            "payment_online_paise",
+            "refund_cash_paise",
             "parties",
         )
+
+    def get_refund_cash_paise(self, obj: FinancialException) -> int:
+        return sum(refund_cash_parts(obj.refund)) if obj.refund is not None else 0
 
     def get_title(self, obj: FinancialException) -> str:
         if obj.code == "refund_after_partner_paid":

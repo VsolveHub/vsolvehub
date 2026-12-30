@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Calendar, ShieldCheck, Truck, Info, AlertCircle, MapPin } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { Calendar, Truck, AlertCircle, MapPin } from "lucide-react";
 import { isApiRequestError, type Schemas } from "@vsolve/api-client";
 import {
   describeError,
@@ -29,10 +29,11 @@ import { AddressStage, isGeocoded } from "@/features/booking/view/address-stage"
 import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { getApiClient } from "@/lib/api/browser";
 import { completeOrOpenCheckout } from "../../payment/standalone-handoff";
-import { calculateRentalDays, formatPaise, type RentalAsset } from "../model";
+import { type RentalAsset } from "../model";
 import { closedDayMessage, type PickupHours } from "../pickup";
-import { bookRental, fetchRentalPlatformFee, type RentalMode } from "../queries";
+import { bookRental, type RentalMode } from "../queries";
 import { PickupLocation } from "./pickup-location";
+import { RentalPriceBox } from "./rental-price-box";
 
 const BUSINESS_NAME = "Vsolve Hub";
 const PINCODE = /^[1-9][0-9]{5}$/;
@@ -135,7 +136,7 @@ export function RentalBookPanel({
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [isHandingOff, setIsHandingOff] = useState(false);
-  // Set once a booking exists but Razorpay hasn't opened yet: the page stays here and offers
+  // Set once a booking exists but the payment window hasn't opened yet: the page stays here and offers
   // to pay, instead of creating a second booking or leaving for My Rentals unpaid.
   const [unpaidAttemptId, setUnpaidAttemptId] = useState<string | null>(null);
   const [mode, setMode] = useState<RentalMode>("PICKUP");
@@ -195,18 +196,6 @@ export function RentalBookPanel({
 
   const maxQty = Math.max(1, asset.quantity_available ?? 1);
   const clampedQty = Math.min(Math.max(1, quantity), maxQty);
-  const days = calculateRentalDays(startDate, endDate);
-  const rentalChargePaise = days * asset.daily_rate_paise * clampedQty;
-  const depositPaise = asset.deposit_paise * clampedQty;
-  const platformFee = useQuery({
-    queryKey: ["rental-platform-fee"],
-    queryFn: fetchRentalPlatformFee,
-    staleTime: 30_000,
-  });
-  const feePercent = platformFee.data?.percent ?? 0;
-  const platformFeePaise = Math.floor((rentalChargePaise * feePercent) / 100);
-  const totalDuePaise = rentalChargePaise + platformFeePaise + depositPaise;
-
   // Self pickup is paid at booking, so the coupon and V Coins are chosen here. A delivery is
   // paid later, when the customer accepts the owner's transport price.
   const reference: PaymentReference | null =
@@ -233,15 +222,15 @@ export function RentalBookPanel({
       const result = await completeOrOpenCheckout(attemptId, {
         businessName: BUSINESS_NAME,
       });
-      // A coupon and V Coins can cover the whole amount: it is paid, with no Razorpay to open.
+      // A coupon and V Coins can cover the whole amount: it is paid, with nothing to open.
       if (result.mode === "pending" && result.attempt.status !== "CAPTURED") {
         setError("Payment is still getting ready. Try Pay now again in a moment.");
         return;
       }
-      // Razorpay closed (paid or dismissed): My Rentals shows the booking's real status.
+      // The payment window closed (paid or dismissed): My Rentals shows the booking's real status.
       router.push(MY_RENTALS);
     } catch (err) {
-      setError(friendlyErrorMessage(err, "Razorpay could not be opened. Try Pay now again."));
+      setError(friendlyErrorMessage(err, "The payment window could not be opened. Try Pay now again."));
     } finally {
       setIsHandingOff(false);
     }
@@ -661,50 +650,14 @@ export function RentalBookPanel({
           />
         </label>
 
-        <div className="rounded-control border border-line bg-surface-sunken p-4 text-xs space-y-2.5">
-          <div className="flex justify-between items-center text-text-secondary">
-            <span>
-              Rental Duration ({days} day{days === 1 ? "" : "s"} × {formatPaise(asset.daily_rate_paise)}
-              {clampedQty > 1 ? ` × ${clampedQty}` : ""})
-            </span>
-            <span className="font-semibold text-text">{formatPaise(rentalChargePaise)}</span>
-          </div>
-
-          {feePercent > 0 ? (
-            <div className="flex justify-between items-center text-text-secondary">
-              <span>Platform fee ({feePercent}%)</span>
-              <span className="font-semibold text-text">{formatPaise(platformFeePaise)}</span>
-            </div>
-          ) : null}
-
-          <div className="flex justify-between items-center text-text-secondary">
-            <span className="flex items-center gap-1">
-              Refundable Security Deposit
-              <ShieldCheck className="size-3.5 text-emerald-600" />
-            </span>
-            <span className="font-semibold text-text">{formatPaise(depositPaise)}</span>
-          </div>
-
-          <div className="flex justify-between items-center text-text-secondary">
-            <span>Transport</span>
-            <span className="font-semibold text-text">
-              {isDelivery ? "Quoted by the owner" : "Free (self pickup)"}
-            </span>
-          </div>
-
-          {/* With the pay box below, the total is its server-priced "To pay". */}
-          {reference === null ? (
-            <div className="border-t border-line pt-2.5 flex justify-between items-center font-bold text-sm text-text">
-              <span>{isDelivery ? "Total before transport" : "Total Value"}</span>
-              <span className="text-action text-base">{formatPaise(totalDuePaise)}</span>
-            </div>
-          ) : null}
-
-          <p className="text-[11px] text-text-secondary/80 flex items-start gap-1.5 pt-1">
-            <Info className="size-3.5 shrink-0 text-text-secondary mt-0.5" />
-            The security deposit is 100% refundable immediately upon equipment return and standard condition inspection.
-          </p>
-        </div>
+        <RentalPriceBox
+          asset={asset}
+          startDate={startDate}
+          endDate={endDate}
+          quantity={clampedQty}
+          isDelivery={isDelivery}
+          isPricedBelow={reference !== null}
+        />
 
         {reference ? (
           <div>

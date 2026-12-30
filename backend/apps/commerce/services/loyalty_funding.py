@@ -124,6 +124,10 @@ class RefundSplit:
     def cash_paise(self) -> int:
         return self.wallet_paise + self.gateway_paise
 
+    @property
+    def total_paise(self) -> int:
+        return self.cash_paise + self.coupon_paise + self.coin_paise
+
     def refund_fields(self) -> dict[str, int]:
         """The `Refund` columns, so no refund path can store some shares and forget others."""
         return {
@@ -134,7 +138,22 @@ class RefundSplit:
         }
 
 
-def _left_to_refund(attempt: PaymentAttempt) -> RefundSplit:
+def captured_value_paise(attempt: PaymentAttempt) -> int:
+    """What a captured payment really held when its money landed.
+
+    The bill, less any wallet share or coins that had gone back before the capture and were never
+    taken again. A payment is fully refunded when refunds add up to this, not to the bill.
+    """
+    wallet_held, coins_held = funding_held(attempt)
+    value = attempt.amount_paise
+    if not wallet_held:
+        value -= attempt.wallet_reserved_paise
+    if not coins_held:
+        value -= attempt.coin_discount_paise
+    return value
+
+
+def left_to_refund(attempt: PaymentAttempt) -> RefundSplit:
     """What each part of the payment still holds, after every refund that has not failed."""
     # Refunds written before the split was stored have no provider share: the whole refund went
     # to the provider.
@@ -165,7 +184,7 @@ def funding_held(attempt: PaymentAttempt) -> tuple[bool, bool]:
     """
     from apps.loyalty.models import CoinTransaction  # noqa: PLC0415
 
-    if attempt._state.adding:
+    if attempt._state.adding or not (attempt.wallet_reserved_paise or attempt.coins_burned):
         return True, True
     wallet_rows = WalletTransaction.objects.filter(
         payment_attempt=attempt, kind=WalletTransaction.Kind.CHECKOUT_DEBIT
@@ -192,17 +211,14 @@ def funding_held(attempt: PaymentAttempt) -> tuple[bool, bool]:
 def retake_released_funding(*, attempt: PaymentAttempt) -> bool:
     """Hold again the wallet share and coins an expired or failed attempt gave back.
 
-    Called when that attempt's payment lands after all and its booking is still payable.
+    Called when that attempt's payment lands after all and what it pays for is still wanted.
     Returns False when the Customer no longer has them; then nothing is held, and the capture
-    must be refunded rather than booked as if paid in full.
+    must be refunded rather than delivered as if paid in full.
     """
     wallet_held, coins_held = funding_held(attempt)
     if wallet_held and coins_held:
         return True
-    checkout = attempt.checkout
-    if checkout is None:
-        return False
-    customer = checkout.customer
+    customer = _funding_customer(attempt)
     try:
         with transaction.atomic():
             if not wallet_held:
@@ -222,6 +238,23 @@ def retake_released_funding(*, attempt: PaymentAttempt) -> bool:
     return True
 
 
+def _funding_customer(attempt: PaymentAttempt) -> User:
+    """Whose wallet and coins this payment used, from the record of taking them."""
+    from apps.loyalty.models import CoinTransaction  # noqa: PLC0415
+
+    coins = (
+        CoinTransaction.objects.select_related("customer").filter(payment_attempt=attempt).first()
+    )
+    if coins is not None:
+        return coins.customer
+    return (
+        WalletTransaction.objects.select_related("wallet__customer")
+        .filter(payment_attempt=attempt)
+        .order_by("created_at")[0]
+        .wallet.customer
+    )
+
+
 def split_refund_amounts(
     *, attempt: PaymentAttempt, refund_paise: int, deposit_only: bool = False
 ) -> RefundSplit:
@@ -238,11 +271,10 @@ def split_refund_amounts(
     total = attempt.amount_paise
     if refund_paise <= 0 or total <= 0:
         raise ValueError("Refund split needs a positive amount.")
-    left = _left_to_refund(attempt)
-    left_total = left.cash_paise + left.coupon_paise + left.coin_paise
-    if refund_paise > left_total:
+    left = left_to_refund(attempt)
+    if refund_paise > left.total_paise:
         raise ValueError("The refund exceeds the payment total.")
-    if refund_paise == left_total:
+    if refund_paise == left.total_paise:
         return left
 
     coupon = coin = 0
@@ -341,13 +373,8 @@ def credit_refunded_wallet(*, refund: Refund) -> None:
     """Restore the wallet share of a succeeded refund. Idempotent."""
     if refund.wallet_credit_paise <= 0 or refund.payment_attempt_id is None:
         return
-    attempt = PaymentAttempt.objects.select_related("checkout__customer").get(
-        id=refund.payment_attempt_id
-    )
-    if attempt.checkout_id is None or attempt.checkout is None:
-        return
-    customer = attempt.checkout.customer
-    wallet = get_or_create_wallet(customer)
+    attempt = PaymentAttempt.objects.get(id=refund.payment_attempt_id)
+    wallet = get_or_create_wallet(_funding_customer(attempt))
     credit_wallet(
         wallet=wallet,
         amount_paise=refund.wallet_credit_paise,

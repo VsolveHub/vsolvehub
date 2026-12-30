@@ -863,7 +863,7 @@ def _void_open_payment_attempts(
     The gateway cannot be told to stop a Customer who already has Checkout open, so this does not
     pretend to. What it guarantees is the local side: the attempt stops being payable, the wallet
     and coins it reserved go back, and a capture that still lands is refunded by
-    `commerce.services.capture._refund_capture_after_terminal` rather than booking the visit.
+    `commerce.services.capture._compensate_capture` rather than booking the visit.
     """
 
     from apps.commerce.services.loyalty_funding import (  # noqa: PLC0415 - import cycle

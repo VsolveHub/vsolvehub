@@ -107,10 +107,10 @@ export function nextSteps({ group, visits, canRate, holdEnded }: NextStepInput):
       ...groupStep,
       code: "PAY",
       href: `${bookingGroupHref(group.id)}/pay`,
-      total: {
-        amount_paise: group.checkout_total_paise,
-        currency: group.units[0]?.total.currency ?? "INR",
-      },
+      total:
+        group.pending_payment === null
+          ? null
+          : { amount_paise: group.pending_payment.to_pay_paise, currency: group.pending_payment.currency },
     });
   }
   if (bookingPhase(group).kind === "replan") steps.push({ ...groupStep, code: "REPLAN", href: "/cart" });

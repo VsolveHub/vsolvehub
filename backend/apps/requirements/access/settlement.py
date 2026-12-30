@@ -19,7 +19,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.assignments.models import Reservation
-from apps.commerce.services import request_standalone_refund
+from apps.commerce.models import PaymentAttempt, Refund
+from apps.commerce.services import PAYMENT_FINAL_STATES, request_standalone_refund
+from apps.commerce.services.loyalty_funding import left_to_refund
 from apps.partners.models import PartnerProfile
 from apps.payouts.models import PartnerLedgerEntry
 from apps.payouts.services import payable_account
@@ -143,19 +145,79 @@ def _release_grid_slot(visit: SiteVisit) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _refundable_attempt_id(plan: VisitPlan) -> uuid.UUID | None:
-    """Which captured payment a share refund actually comes out of.
+def _plan_payment_ids(plan: VisitPlan) -> list[uuid.UUID]:
+    """The captured payments that paid for this plan: its own, then the unlock carried onto it.
 
-    Normally the plan's own charge. For a plan carried over from an A3 unlock the money is sitting
-    on the *unlock's* attempt — `M2-BE-427` says reclassification never charges twice, so it also
-    must not refund from a payment that was never taken.
+    `M2-BE-427` says reclassification never charges twice, so a plan can be paid for by the
+    earlier unlock, by its own payment, or by both.
     """
-    if plan.payment_attempt_id is not None:
-        return plan.payment_attempt_id
-    credit_unlock = plan.credit_unlock
-    if credit_unlock is not None:
-        return credit_unlock.payment_attempt_id
-    return None
+    unlock = plan.credit_unlock
+    ids = [plan.payment_attempt_id, unlock.payment_attempt_id if unlock is not None else None]
+    paid = set(
+        PaymentAttempt.objects.filter(
+            id__in=[attempt_id for attempt_id in ids if attempt_id is not None],
+            status__in=PAYMENT_FINAL_STATES,
+        ).values_list("id", flat=True)
+    )
+    return [attempt_id for attempt_id in ids if attempt_id in paid]
+
+
+def _refund_from_plan(
+    *, plan: VisitPlan, amount_paise: int, reason_code: str, idempotency_key: str
+) -> Refund | None:
+    """Give part of a plan back from the payments that paid for it.
+
+    The plan's own payment first, then the carried-over unlock, and never more from either than it
+    still holds. Returns the first refund; the others carry the same key on their own payment.
+    """
+    remaining = amount_paise
+    refunds: list[Refund] = []
+    for attempt_id in _plan_payment_ids(plan):
+        attempt = PaymentAttempt.objects.select_for_update().get(id=attempt_id)
+        take = min(remaining, left_to_refund(attempt).total_paise)
+        if take <= 0:
+            continue
+        refunds.append(
+            request_standalone_refund(
+                payment_attempt_id=attempt_id,
+                amount_paise=take,
+                reason_code=reason_code,
+                idempotency_key=idempotency_key,
+            )
+        )
+        remaining -= take
+    if remaining > 0 and refunds:
+        raise ValueError("The payments behind this visit plan do not hold enough to refund it.")
+    return refunds[0] if refunds else None
+
+
+def return_unused_credit(plan: VisitPlan) -> None:
+    """Return what an earlier unlock paid beyond this plan, at the moment the plan is paid for.
+
+    The unlock's whole price was carried over. If the visits cost less than that — a smaller tier,
+    or a visit nobody could be found for — the rest bought nothing.
+    """
+    unlock = plan.credit_unlock
+    if unlock is None or unlock.payment_attempt_id is None:
+        return
+    visits_paise = sum(
+        share.amount_paise
+        for share in plan.shares.all()
+        if share.status != VisitPlanShare.Status.REFUNDED
+    )
+    own_paise = (
+        plan.payment_attempt.amount_paise
+        if plan.payment_attempt is not None and plan.payment_attempt.status in PAYMENT_FINAL_STATES
+        else 0
+    )
+    unused = unlock.price_paise + own_paise - visits_paise
+    if unused > 0:
+        request_standalone_refund(
+            payment_attempt_id=unlock.payment_attempt_id,
+            amount_paise=min(unused, unlock.price_paise),
+            reason_code="m2_unused_unlock_credit",
+            idempotency_key=f"m2-unused-credit:{plan.id}",
+        )
 
 
 @transaction.atomic
@@ -208,14 +270,12 @@ def _earn_share(
         )
 
     if refund_platform_share and locked.platform_share_paise > 0:
-        attempt_id = _refundable_attempt_id(locked.plan)
-        if attempt_id is not None:
-            locked.refund = request_standalone_refund(
-                payment_attempt_id=attempt_id,
-                amount_paise=locked.platform_share_paise,
-                reason_code=f"m2_{reason_code}",
-                idempotency_key=f"m2-visit-share-platform-refund:{locked.id}",
-            )
+        locked.refund = _refund_from_plan(
+            plan=locked.plan,
+            amount_paise=locked.platform_share_paise,
+            reason_code=f"m2_{reason_code}",
+            idempotency_key=f"m2-visit-share-platform-refund:{locked.id}",
+        )
 
     locked.status = VisitPlanShare.Status.EARNED
     locked.partner = partner
@@ -248,10 +308,9 @@ def refund_share(*, share_id: uuid.UUID, reason_code: str) -> VisitPlanShare:
     share = VisitPlanShare.objects.select_for_update().select_related("plan").get(pk=share_id)
     if share.status in (VisitPlanShare.Status.EARNED, VisitPlanShare.Status.REFUNDED):
         return share
-    attempt_id = _refundable_attempt_id(share.plan)
-    if attempt_id is not None and share.plan.status in VisitPlan.CHARGED_STATUSES:
-        share.refund = request_standalone_refund(
-            payment_attempt_id=attempt_id,
+    if share.plan.status in VisitPlan.CHARGED_STATUSES:
+        share.refund = _refund_from_plan(
+            plan=share.plan,
             amount_paise=share.amount_paise,
             reason_code=reason_code,
             idempotency_key=f"m2-visit-share-refund:{share.id}",

@@ -1,4 +1,5 @@
 // Ported from frontend/apps/customer/features/engagement/view/problem-sheet.tsx
+import { feeReturnedText } from "@vsolve/query/native";
 import { COLOR_TOKENS, ConfirmAction, Sheet, Text, formatMoney } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
@@ -44,10 +45,7 @@ export function ProblemSheet({
   const [confirmingNoShow, setConfirmingNoShow] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
 
-  const feeAmountLabel =
-    rateQuery.data?.booking_fee != null
-      ? formatMoney(rateQuery.data.booking_fee.amount_paise)
-      : "Your booking fee";
+  const feeReturned = feeReturnedText(rateQuery.data?.payment_summary, formatMoney);
 
   function close(next: boolean) {
     onOpenChange(next);
@@ -73,7 +71,7 @@ export function ProblemSheet({
       ) : tile === "nobody_came" ? (
         <View className="gap-3 pb-2">
           <Text className="text-sm leading-6 text-text-secondary">
-            {`${feeAmountLabel} refunded and we find another crew at the same rate.`}
+            {`${feeReturned} and we find another crew at the same rate.`}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -89,7 +87,7 @@ export function ProblemSheet({
             open={confirmingNoShow}
             onOpenChange={setConfirmingNoShow}
             title="Nobody came?"
-            consequence={`${feeAmountLabel} refunded and we find another crew at the same rate.`}
+            consequence={`${feeReturned} and we find another crew at the same rate.`}
             confirmLabel="Nobody came"
             cancelLabel="Go back"
             onConfirm={() => {

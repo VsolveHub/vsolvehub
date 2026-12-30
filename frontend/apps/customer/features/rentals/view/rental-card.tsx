@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { ArrowRight, MapPin, Wrench } from "lucide-react";
-import { Badge, buttonStyles } from "@vsolve/ui";
+import { Badge, buttonStyles, formatMoney } from "@vsolve/ui";
 
 import { SaveHeart, useSavedItems } from "@/features/part-a";
 import { rentalHref } from "@/lib/routes";
 
-import { formatPaise, type RentalAsset } from "../model";
+import { type RentalAsset } from "../model";
 
 interface RentalCardProps {
   asset: RentalAsset;
@@ -87,13 +87,13 @@ export function RentalCard({ asset }: RentalCardProps) {
           <div>
             <div className="flex items-baseline gap-1">
               <span className="text-xl font-black text-text">
-                {formatPaise(asset.daily_rate_paise)}
+                {formatMoney(asset.daily_rate_paise)}
               </span>
               <span className="text-xs text-text-muted font-medium">/day</span>
             </div>
             {asset.deposit_paise && asset.deposit_paise > 0 ? (
               <p className="text-[11px] text-text-muted">
-                Deposit: {formatPaise(asset.deposit_paise)}
+                Deposit: {formatMoney(asset.deposit_paise)}
               </p>
             ) : null}
           </div>

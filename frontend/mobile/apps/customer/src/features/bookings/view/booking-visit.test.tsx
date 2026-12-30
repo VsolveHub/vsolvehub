@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
+import { noRefundDue, refundSummary } from "@/features/payment/refund-fixtures";
+
+import { paidSummary } from "../fixtures";
 import { BookingVisit } from "./booking-visit";
 
 const mockClient = { GET: jest.fn(), POST: jest.fn(), PATCH: jest.fn(), PUT: jest.fn(), DELETE: jest.fn() };
@@ -31,6 +34,8 @@ const mockGroup = {
   id: "group-1",
   status: "BOOKED" as const,
   order_id: "order-1",
+  payment_summary: paidSummary(),
+  pending_payment: null,
   units: [
     {
       id: "unit-1",
@@ -68,7 +73,11 @@ const mockVisit = {
     band_code: "FREE",
     fee_paise: 0,
     fee_waiver: "",
-    refund_paise: 50000,
+    refund_paise: 25_893,
+    refund_online_paise: 25_893,
+    refund_wallet_paise: 0,
+    coins_returned: 0,
+    coupon_share_paise: 10_000,
     currency: "INR",
   },
   reschedule_preview: {
@@ -110,6 +119,7 @@ describe("BookingVisit screen", () => {
 
   it("renders visit details, actions, and responds to cancel sheet trigger", async () => {
     mockClient.GET.mockImplementation((path: string) => {
+      if (path.endsWith("/refund-summary/")) return Promise.resolve(ok(refundSummary(noRefundDue("unit-1"))));
       if (path.includes("/api/v1/booking-groups/")) return Promise.resolve(ok(mockGroup));
       if (path.includes("/api/v1/bookings/")) return Promise.resolve(ok(mockVisit));
       return Promise.resolve(ok({}));
@@ -124,5 +134,10 @@ describe("BookingVisit screen", () => {
     // Tap Cancel this visit to open sheet
     fireEvent.press(view.getByText("Cancel this visit"));
     expect(await view.findByText("Why are you cancelling?")).toBeTruthy();
+    await fireEvent.press(view.getByText("I no longer need this"));
+    await fireEvent.press(view.getByText("Continue"));
+    // What comes back is what was paid; the coupon's share is named, never promised as money.
+    expect(view.getAllByText("₹258.93").length).toBeGreaterThan(0);
+    expect(view.getByText(/Your coupon covered ₹100 of this bill/)).toBeTruthy();
   });
 });

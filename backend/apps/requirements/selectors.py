@@ -8,7 +8,7 @@ narrow is load-bearing.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -36,6 +36,7 @@ from apps.requirements.models import (
     EngagementAmendment,
     EngagementEvent,
     EngagementStage,
+    ProjectTransfer,
     Proposal,
     ProposalSelection,
     QuoteUnlock,
@@ -830,6 +831,35 @@ def engagement_amendments(engagement: Engagement) -> QuerySet[EngagementAmendmen
         .prefetch_related("amendment__lines")
         .order_by("-created_at", "id")
     )
+
+
+def agreed_totals_after(
+    *, engagement_id: uuid.UUID, links: Iterable[EngagementAmendment]
+) -> dict[uuid.UUID, int]:
+    """The agreed total with each change in it: as it became, or as it would become if accepted.
+
+    Worked back from today's total, so a move to another vendor, which changes the total without
+    an amendment, stays in every version it belongs to.
+    """
+    now_paise = Engagement.objects.values_list("staged_total_paise", flat=True).get(
+        pk=engagement_id
+    )
+    applied = [
+        *EngagementAmendment.objects.filter(
+            engagement_id=engagement_id, applied_at__isnull=False
+        ).values_list("applied_at", "delta_paise"),
+        *ProjectTransfer.objects.filter(
+            engagement_id=engagement_id, applied_at__isnull=False
+        ).values_list("applied_at", "delta_paise"),
+    ]
+    return {
+        link.id: (
+            now_paise + link.delta_paise
+            if link.applied_at is None
+            else now_paise - sum(delta for at, delta in applied if at and at > link.applied_at)
+        )
+        for link in links
+    }
 
 
 def partner_proposals(

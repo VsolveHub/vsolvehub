@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { noRefundDue, refundDetail, refundSummary, tracking } from "@/features/payment/refund-fixtures";
 
-import { group, refusal, unit, unitLine } from "../fixtures";
+import { group, paidSummary, refusal, unit, unitLine } from "../fixtures";
 
 /**
  * The Booking Group screen.
@@ -444,6 +444,10 @@ function customerVisit(status: import("@vsolve/api-client").Schemas["BookingStat
       fee_paise: 0,
       fee_waiver: "",
       refund_paise: 22800,
+      refund_online_paise: 22800,
+      refund_wallet_paise: 0,
+      coins_returned: 0,
+      coupon_share_paise: 0,
       currency: "INR",
     },
     reschedule_preview: {
@@ -648,6 +652,10 @@ describe("paid booking presentation", () => {
         fee_paise: 0,
         fee_waiver: "",
         refund_paise: 22800,
+        refund_online_paise: 22800,
+        refund_wallet_paise: 0,
+        coins_returned: 0,
+        coupon_share_paise: 0,
         currency: "INR",
       },
       reschedule_preview: {
@@ -773,6 +781,7 @@ describe("paid booking presentation", () => {
           status: "BOOKED",
           recovery_action: "NONE",
           order_id: "order-1",
+          payment_summary: paidSummary(),
           units: [
             unit({
               id: "fu-1",
@@ -808,7 +817,7 @@ describe("paid booking presentation", () => {
     expect(screen.getByText("Visit 1 of 2")).toBeInTheDocument();
     expect(screen.getByText("Visit 2 of 2")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Payment summary" })).toBeInTheDocument();
-    expect(screen.getByText("Booking total")).toBeInTheDocument();
+    expect(screen.getByText("Bill total")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /view your receipt/i })).toHaveAttribute(
       "href",
       "/bookings/group-1/receipt",

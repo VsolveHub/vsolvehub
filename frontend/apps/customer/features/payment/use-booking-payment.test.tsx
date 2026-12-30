@@ -119,7 +119,7 @@ describe("useBookingPayment", () => {
     expect(mocks.openCheckout).not.toHaveBeenCalled();
   });
 
-  it("says a failed payment was not charged, and starts a new one on Pay", async () => {
+  it("offers another try after a failed payment, and starts a new one on Pay", async () => {
     mocks.existing = attempt({ status: "FAILED" });
     mocks.start.mockResolvedValue(attempt({ id: "attempt-2" }));
     mocks.waitForHandoff.mockResolvedValue(attempt({ id: "attempt-2" }));

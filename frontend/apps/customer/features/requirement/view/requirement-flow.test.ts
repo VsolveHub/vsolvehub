@@ -10,6 +10,7 @@ import {
   toPlaceAndDateSaveInput,
 } from "./requirement-flow";
 import { existingDraftId, type RequirementSummary } from "../queries";
+import { paymentSummary } from "@/features/bookings/fixtures";
 
 function summary(overrides: Partial<RequirementSummary> = {}): RequirementSummary {
   return {
@@ -17,6 +18,7 @@ function summary(overrides: Partial<RequirementSummary> = {}): RequirementSummar
     status: "DRAFT",
     category_slug: "helpers",
     service_name: "Helpers",
+    payment_summary: paymentSummary(),
     lifecycle_explanation: "You are hiring people for a period of time.",
     service_by: null,
     quote_delivery_deadline_at: "2026-08-21T10:00:00Z",

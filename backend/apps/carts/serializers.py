@@ -1,5 +1,7 @@
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any, cast
+from uuid import UUID
 
 from django.conf import settings
 from django.utils import timezone
@@ -32,6 +34,12 @@ from apps.carts.services import (
 )
 from apps.catalog.serializers import ServiceCardSerializer
 from apps.commerce.models import Booking
+from apps.commerce.services.payment_preview import PendingPayment, pending_payment
+from apps.commerce.services.payment_summary import (
+    PaymentSummary,
+    booking_group_payment_summaries,
+)
+from apps.commerce.summary_serializers import PaymentSummaryField
 from apps.locations.serializers import CustomerServiceAddressSerializer
 from apps.partners.models import PartnerProfile
 from apps.pricing.selectors import current_task_rate
@@ -1075,6 +1083,26 @@ class FulfilmentUnitSerializer(serializers.ModelSerializer[FulfilmentUnit]):
         return min(deadlines).isoformat() if deadlines else None
 
 
+class PendingPaymentSerializer(serializers.Serializer[PendingPayment]):
+    """What a booking that is not paid yet will ask for. Never evidence of a payment."""
+
+    currency = serializers.CharField(read_only=True)
+    bill_paise = serializers.IntegerField(read_only=True)
+    coupon_code = serializers.CharField(read_only=True, allow_blank=True)
+    coupon_discount_paise = serializers.IntegerField(read_only=True)
+    coupon_error = serializers.CharField(
+        read_only=True,
+        allow_blank=True,
+        help_text="Why the chosen coupon no longer applies. `to_pay_paise` is then without it.",
+    )
+    payment_attempt_id = serializers.UUIDField(read_only=True, allow_null=True)
+    to_pay_paise = serializers.IntegerField(read_only=True)
+
+
+def _group_payment_summaries(groups: Sequence[BookingGroup]) -> Mapping[UUID, PaymentSummary]:
+    return booking_group_payment_summaries([group.id for group in groups])
+
+
 class BookingGroupSerializer(serializers.ModelSerializer[BookingGroup]):
     units = FulfilmentUnitSerializer(many=True, read_only=True)
     #: Where the visits are. Only ever served to the Customer who booked.
@@ -1084,9 +1112,8 @@ class BookingGroupSerializer(serializers.ModelSerializer[BookingGroup]):
     next_transition_at = serializers.SerializerMethodField()
     checkout_id = serializers.SerializerMethodField()
     checkout_version = serializers.SerializerMethodField()
-    checkout_coupon_code = serializers.SerializerMethodField()
-    checkout_coupon_discount_paise = serializers.SerializerMethodField()
-    checkout_total_paise = serializers.SerializerMethodField()
+    pending_payment = serializers.SerializerMethodField()
+    payment_summary = PaymentSummaryField(load=_group_payment_summaries)
     order_id = serializers.SerializerMethodField()
 
     class Meta:
@@ -1103,9 +1130,8 @@ class BookingGroupSerializer(serializers.ModelSerializer[BookingGroup]):
             "next_transition_at",
             "checkout_id",
             "checkout_version",
-            "checkout_coupon_code",
-            "checkout_coupon_discount_paise",
-            "checkout_total_paise",
+            "pending_payment",
+            "payment_summary",
             "order_id",
             "service_address",
             "units",
@@ -1167,20 +1193,12 @@ class BookingGroupSerializer(serializers.ModelSerializer[BookingGroup]):
         return None if checkout is None else int(checkout.version)
 
     @staticmethod
-    def get_checkout_coupon_code(group: BookingGroup) -> str | None:
-        checkout = getattr(group, "checkout", None)
-        return None if checkout is None else checkout.coupon_code or None
-
-    @staticmethod
-    def get_checkout_coupon_discount_paise(group: BookingGroup) -> int:
-        checkout = getattr(group, "checkout", None)
-        return 0 if checkout is None else checkout.coupon_discount_paise
-
-    @staticmethod
-    def get_checkout_total_paise(group: BookingGroup) -> int:
-        checkout = getattr(group, "checkout", None)
-        discount = 0 if checkout is None else checkout.coupon_discount_paise
-        return max(0, group.quote.total_paise - discount)
+    @extend_schema_field(PendingPaymentSerializer(allow_null=True))
+    def get_pending_payment(group: BookingGroup) -> dict[str, object] | None:
+        pending = pending_payment(group=group)
+        if pending is None:
+            return None
+        return cast(dict[str, object], PendingPaymentSerializer(pending).data)
 
     @staticmethod
     @extend_schema_field(serializers.UUIDField(allow_null=True))

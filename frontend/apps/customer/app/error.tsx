@@ -18,7 +18,7 @@ export default function RootError({
     <div className="flex min-h-[60vh] items-center justify-center p-8">
       <ErrorState
         title="Something went wrong"
-        message="The page ran into an unexpected error. Nothing was charged or changed."
+        message="The page ran into an unexpected error."
         actionLabel="Try again"
         onAction={reset}
       />

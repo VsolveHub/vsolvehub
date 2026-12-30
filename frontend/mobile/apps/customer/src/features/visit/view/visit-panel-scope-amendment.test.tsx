@@ -68,7 +68,7 @@ beforeEach(() => {
 
 describe("ScopeAmendmentSection", () => {
   it("sends the coupon, coins and total the Customer was shown", async () => {
-    const view = await render(<ScopeAmendmentSection amendment={amendment} bookingId="b-1" />);
+    const view = await render(<ScopeAmendmentSection onSettled={() => undefined} amendment={amendment} bookingId="b-1" />);
 
     expect(mockReference).toHaveBeenCalledWith({
       kind: "SCOPE_AMENDMENT",
@@ -81,6 +81,7 @@ describe("ScopeAmendmentSection", () => {
         amendmentId: "amend-1",
         bookingId: "b-1",
         funding: mockFunding,
+        needsNewPayment: false,
       });
       expect(mockCheckout).toHaveBeenCalledWith("attempt-1");
     });
@@ -88,14 +89,14 @@ describe("ScopeAmendmentSection", () => {
 
   it("asks to confirm when nothing is left to pay", async () => {
     mockBox = { preview: { to_pay_paise: 0 }, funding: { ...mockFunding, expected_to_pay_paise: 0 } };
-    const view = await render(<ScopeAmendmentSection amendment={amendment} bookingId="b-1" />);
+    const view = await render(<ScopeAmendmentSection onSettled={() => undefined} amendment={amendment} bookingId="b-1" />);
 
     expect(view.getByText("Approve and confirm")).toBeTruthy();
   });
 
   it("does not approve before the total has loaded", async () => {
     mockBox = { preview: null, funding: null };
-    const view = await render(<ScopeAmendmentSection amendment={amendment} bookingId="b-1" />);
+    const view = await render(<ScopeAmendmentSection onSettled={() => undefined} amendment={amendment} bookingId="b-1" />);
 
     fireEvent.press(view.getByText("Approve and pay"));
 

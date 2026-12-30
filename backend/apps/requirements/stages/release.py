@@ -417,14 +417,14 @@ def release_retention_hold(*, engagement_id: uuid.UUID) -> Engagement:
 
 @transaction.atomic
 def refund_stage_amount(
-    *, stage_id: uuid.UUID, amount_paise: int, reason_code: str
+    *, stage_id: uuid.UUID, amount_paise: int, reason_code: str, event_key: str
 ) -> Refund | None:
-    """Give back funded money on a stage whose scope was reduced.
+    """Give back funded money on a stage, once for each thing that happened to it.
 
-    Called only by `apps.requirements.amendments` after an amendment is authorized, which is what
-    makes it a *settlement* rather than a unilateral write-down. Bounded twice: the stage cannot
-    refund more than it was funded less what it has already refunded, and the ledger-level bound
-    is the `requirements_stage_settled_within_amount` constraint behind it.
+    `event_key` names what happened: one accepted amendment, one vendor transfer, one suspension.
+    Repeating the same event returns its refund and moves nothing. Two reductions of the same
+    amount are two events, so each one pays. Bounded as well: the stage cannot refund more than
+    it was funded less what it has already refunded or released.
 
     Returns `None` when there is nothing collected to give back — an A3 stage, or an A5 stage the
     Customer had not funded yet. That is not a failure: reducing unfunded scope costs nobody
@@ -432,6 +432,14 @@ def refund_stage_amount(
     """
     stage = _locked_stage(stage_id)
     attempt_id = stage.payment_attempt_id
+    key = f"m2-stage-refund:{stage.id}:{event_key}"
+    done = (
+        Refund.objects.filter(payment_attempt_id=attempt_id, idempotency_key=key).first()
+        if attempt_id is not None
+        else None
+    )
+    if done is not None:
+        return done
     refundable = stage.funded_paise - stage.refunded_amount_paise - stage.released_amount_paise
     if attempt_id is None or amount_paise <= 0 or refundable <= 0:
         return None
@@ -440,7 +448,7 @@ def refund_stage_amount(
         payment_attempt_id=attempt_id,
         amount_paise=amount,
         reason_code=reason_code,
-        idempotency_key=f"m2-stage-refund:{stage.id}:{amount}",
+        idempotency_key=key,
     )
     stage.refund = refund
     stage.refunded_amount_paise += amount

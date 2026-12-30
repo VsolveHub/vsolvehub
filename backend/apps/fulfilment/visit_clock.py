@@ -218,7 +218,7 @@ def settle_partner_no_show(
     )
     notify_visit_no_show(
         booking=booking,
-        refund_paise=sum(refund.cash_paise for refund in refunds),
+        refunds=refunds,
         standing=standing_sentence(consequence),
     )
     return booking, refunds

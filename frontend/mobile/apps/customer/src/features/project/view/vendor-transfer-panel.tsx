@@ -98,10 +98,8 @@ export function VendorTransferPanel({
 
         {transfer.hasRefund ? (
           <Text className="mt-3 text-sm leading-6 text-text">
-            <Text className="font-semibold text-text">{transfer.refundedLabel}</Text> went
-            back to you — everything you had funded on those {stagesNoun} that
-            nobody had earned. It returns the way you paid it, which can take a
-            few working days.
+            Everything you paid for those {stagesNoun} that nobody had earned is
+            returned to you, the way you paid it. That can take a few working days.
           </Text>
         ) : (
           <Text className="mt-3 text-sm leading-6 text-text-secondary">

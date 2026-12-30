@@ -11,19 +11,27 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 from typing import Any, Final
 
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet, Subquery
 from django.utils import timezone
 
 from apps.carts.models import Quote, QuoteLine
 from apps.cases.models import TERMINAL_CASE_STATUSES, OperationsCase
 from apps.commerce.models import Booking
+from apps.commerce.ops_money import annotated
+from apps.commerce.services.payment_summary import (
+    PaymentSummary,
+    booking_group_payment_summaries,
+    payment_summaries,
+)
 from apps.identity.models import AccessAuditEvent, User, UserRole
 from apps.identity.services import ACCOUNT_BLOCKED_ACTION, ACCOUNT_UNBLOCKED_ACTION
 from apps.loyalty.services.coins import get_customer_coin_balances
 from apps.partners.models import PartnerProfile
 from apps.payouts.services import partner_balance_paise
 from apps.rental.models import RentalBooking
+from apps.rental.services import booking_amount_due
 from apps.requirements.models import CustomerRequirement
+from apps.requirements.payments import requirement_payment_ids
 from apps.stay.models import StayReservation
 from apps.wallet.models import WalletAccount
 
@@ -66,6 +74,20 @@ def operations_customer(customer_id: uuid.UUID) -> User | None:
 
 
 @dataclass(frozen=True)
+class BookingMoney:
+    """What the customer paid for one booking. Operations only; a partner never sees it."""
+
+    bill_paise: int
+    coupon_code: str
+    coupon_discount_paise: int
+    customer_paid_paise: int
+    cash_refunded_paise: int
+    refund_pending_paise: int
+    #: Visits this one payment covers. More than one when they were booked together.
+    visits: int = 1
+
+
+@dataclass(frozen=True)
 class CustomerBooking:
     kind: str
     id: uuid.UUID
@@ -73,7 +95,23 @@ class CustomerBooking:
     status: str
     status_label: str
     when: datetime
+    #: The price of this visit, rental or stay, before any coupon. Null when it has no one price.
     total_paise: int | None
+    payment: BookingMoney | None = None
+
+
+def _money(summary: PaymentSummary, *, visits: int = 1) -> BookingMoney | None:
+    if not summary.bill_paise:
+        return None
+    return BookingMoney(
+        bill_paise=summary.bill_paise,
+        coupon_code=summary.coupon_code,
+        coupon_discount_paise=summary.coupon_discount_paise,
+        customer_paid_paise=summary.customer_paid_paise,
+        cash_refunded_paise=summary.cash_refunded_paise,
+        refund_pending_paise=summary.refund_pending_paise,
+        visits=visits,
+    )
 
 
 def _at(value: date) -> datetime:
@@ -81,14 +119,28 @@ def _at(value: date) -> datetime:
 
 
 def _home_visits(customer: User) -> list[CustomerBooking]:
-    rows = (
+    rows = list(
         Booking.objects.filter(customer=customer)
-        .select_related("fulfilment_unit")
+        .select_related("fulfilment_unit", "order")
+        .annotate(
+            visits_together=Subquery(
+                Booking.objects.filter(order=OuterRef("order"))
+                .order_by()
+                .values("order")
+                .annotate(n=Count("id"))
+                .values("n")
+            )
+        )
         .prefetch_related("fulfilment_unit__lines")
         .order_by("-scheduled_start")[:RECENT_BOOKINGS]
     )
+    money = booking_group_payment_summaries(
+        {row.order.booking_group_id for row in rows if row.order.booking_group_id}
+    )
     visits = []
     for booking in rows:
+        group_id = booking.order.booking_group_id
+        summary = money[group_id] if group_id is not None else PaymentSummary()
         unit = booking.fulfilment_unit
         labels = (
             [line.label for line in unit.lines.all() if line.kind == QuoteLine.Kind.SERVICE]
@@ -104,17 +156,19 @@ def _home_visits(customer: User) -> list[CustomerBooking]:
                 status_label=booking.get_status_display(),
                 when=booking.scheduled_start,
                 total_paise=unit.total_paise if unit is not None else None,
+                payment=_money(summary, visits=annotated(booking, "visits_together")),
             )
         )
     return visits
 
 
 def _rentals(customer: User) -> list[CustomerBooking]:
-    rows = (
+    rows = list(
         RentalBooking.objects.filter(customer=customer)
-        .select_related("asset")
+        .select_related("asset", "deposit")
         .order_by("-start_date")[:RECENT_BOOKINGS]
     )
+    money = payment_summaries({row.id: [row.deposit.payment_attempt_id] for row in rows})
     return [
         CustomerBooking(
             kind="RENTAL",
@@ -123,18 +177,20 @@ def _rentals(customer: User) -> list[CustomerBooking]:
             status=booking.status,
             status_label=booking.get_status_display(),
             when=_at(booking.start_date),
-            total_paise=None,
+            total_paise=booking_amount_due(booking),
+            payment=_money(money[booking.id]),
         )
         for booking in rows
     ]
 
 
 def _stays(customer: User) -> list[CustomerBooking]:
-    rows = (
+    rows = list(
         StayReservation.objects.filter(customer=customer)
         .select_related("property")
         .order_by("-check_in")[:RECENT_BOOKINGS]
     )
+    money = payment_summaries({row.id: [row.payment_attempt_id] for row in rows})
     return [
         CustomerBooking(
             kind="STAY",
@@ -144,18 +200,20 @@ def _stays(customer: User) -> list[CustomerBooking]:
             status_label=reservation.get_status_display(),
             when=_at(reservation.check_in),
             total_paise=reservation.total_paise,
+            payment=_money(money[reservation.id]),
         )
         for reservation in rows
     ]
 
 
 def _requests(customer: User) -> list[CustomerBooking]:
-    rows = (
+    rows = list(
         CustomerRequirement.objects.filter(customer=customer)
         .exclude(status=CustomerRequirement.Status.DRAFT)
         .select_related("variant__service")
         .order_by("-created_at")[:RECENT_BOOKINGS]
     )
+    money = payment_summaries(requirement_payment_ids([row.id for row in rows]))
     return [
         CustomerBooking(
             kind="REQUEST",
@@ -165,6 +223,7 @@ def _requests(customer: User) -> list[CustomerBooking]:
             status_label=requirement.get_status_display(),
             when=requirement.created_at,
             total_paise=None,
+            payment=_money(money[requirement.id]),
         )
         for requirement in rows
     ]

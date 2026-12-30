@@ -152,7 +152,7 @@ def test_a_refund_from_before_the_notice_existed_stays_silent() -> None:
     assert _notices() == []
 
 
-def test_an_instant_booking_gets_no_notice() -> None:
+def test_an_instant_booking_is_told_too() -> None:
     booked, refund = _cancelled("refund-notice-instant")
     BookingGroup.objects.filter(id=booked.group.id).update(
         booking_mode=BookingGroup.BookingMode.INSTANT
@@ -160,4 +160,5 @@ def test_an_instant_booking_gets_no_notice() -> None:
 
     submit_refund(refund_id=refund.id)
 
-    assert _notices() == []
+    [notice] = _notices()
+    assert notice.idempotency_key == f"refund-processed:{refund.id}"

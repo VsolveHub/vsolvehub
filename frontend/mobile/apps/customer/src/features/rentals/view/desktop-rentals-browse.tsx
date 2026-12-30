@@ -1,6 +1,6 @@
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useQuery } from "@tanstack/react-query";
-import { Text, useMaxFontScale } from "@vsolve/mobile-ui";
+import { Text, useMaxFontScale, formatMoney } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, ArrowRight, FileCheck2, Heart, IndianRupee, Layers, MapPin, Search, Wrench } from "lucide-react-native";
@@ -18,7 +18,7 @@ import {
   type PlaceFilterValue,
 } from "@/features/browse/nearby";
 
-import { formatPaise, type RentalAsset } from "../model";
+import { type RentalAsset } from "../model";
 import { fetchRentals, fetchRentalTaxonomy } from "../queries";
 import { useSavedItems } from "../use-saved-items";
 
@@ -559,8 +559,8 @@ function DesktopRentalCard({ asset }: { asset: RentalAsset }) {
   const saved = useSavedItems("rental");
   const isHearted = saved.isSaved(asset.id);
 
-  const dailyPrice = formatPaise(asset.daily_rate_paise);
-  const deposit = formatPaise(asset.deposit_paise);
+  const dailyPrice = formatMoney(asset.daily_rate_paise);
+  const deposit = formatMoney(asset.deposit_paise);
   // The listing's own photo and partner, or nothing, as on the web: never a stand-in.
   const imageUrl = resolveImageUrl(asset.media?.[0]?.url || asset.thumbnail_url);
 

@@ -42,6 +42,7 @@ function detail(status: RefundState, overrides: Partial<RefundDetail> = {}): Ref
   return {
     fulfilment_unit_id: "fu-1",
     status,
+    is_duplicate: false,
     billed: money(32800),
     refund: money(22900),
     processed: money(0),
@@ -71,11 +72,11 @@ function tracking(read: RefundSummary | undefined): RefundTracking {
 const labels = (view: ReturnType<typeof refundView>) => view.rows.map((row) => row.label);
 
 describe("which bookings are asked about", () => {
-  it("asks about paid and ended scheduled bookings only", () => {
+  it("asks about every paid or ended booking, scheduled or Instant", () => {
     expect(tracksRefunds(group())).toBe(true);
     expect(tracksRefunds(group({ order_id: null, status: "CANCELLED" }))).toBe(true);
     expect(tracksRefunds(group({ order_id: null, status: "MATCHING" }))).toBe(false);
-    expect(tracksRefunds(group({ booking_mode: "INSTANT", status: "CANCELLED" }))).toBe(false);
+    expect(tracksRefunds(group({ booking_mode: "INSTANT", status: "CANCELLED" }))).toBe(true);
     expect(tracksRefunds(undefined)).toBe(false);
   });
 });
@@ -109,10 +110,13 @@ describe("the payment badge", () => {
     expect(visitPaymentBadge(booking.units[1]!, booking, read)?.label).toBe("Paid");
   });
 
-  it("stays Paid on an Instant booking", () => {
+  it("does not call a cancelled Instant booking Paid", () => {
     const cancelled = unit("fu-1", "CANCELLED");
     const instant = group({ booking_mode: "INSTANT", units: [cancelled] });
-    expect(visitPaymentBadge(cancelled, instant, tracking(undefined))?.label).toBe("Paid");
+    expect(visitPaymentBadge(cancelled, instant, tracking(undefined))).toBeNull();
+    expect(visitPaymentBadge(cancelled, instant, tracking(summary(detail("IN_PROGRESS"))))?.label).toBe(
+      "Refund in progress",
+    );
   });
 });
 
@@ -218,10 +222,10 @@ describe("the read", () => {
     vi.useRealTimers();
   });
 
-  it("never asks about an Instant booking", () => {
+  it("asks about an Instant booking too", async () => {
     const { GET, api: apiClient } = api(summary());
     renderHook(() => useRefundTracking(apiClient, group({ booking_mode: "INSTANT" })), { wrapper });
-    expect(GET).not.toHaveBeenCalled();
+    await waitFor(() => expect(GET).toHaveBeenCalledTimes(1));
   });
 
   it("asks again at once when a visit is cancelled", async () => {

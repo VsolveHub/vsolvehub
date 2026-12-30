@@ -120,7 +120,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "m2_crew_vendor_no_show": (
         "Your crew did not arrive",
-        "We have refunded your booking fee in full and started looking for another crew at no "
+        "We are refunding your booking fee in full and have started looking for another crew at no "
         "extra cost.",
     ),
     "m2_rate_card_fell_back": (
@@ -199,7 +199,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "m2_requirement_closed": (
         "Your request is closed",
-        "This request has ended. Anything you paid that was not used has been refunded.",
+        "This request has ended. Anything you paid that was not used is being returned to you.",
     ),
     # ---- Capture and matching, the half the Customer used to hear nothing about --------------
     #
@@ -288,7 +288,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "m2_project_terminated_customer": (
         "This project was ended",
-        "The project is closed. Anything you funded that nobody had earned has been refunded.",
+        "The project is closed. Anything you paid that nobody had earned is being returned to you.",
     ),
     "m2_project_terminated_partner": (
         "This project was ended",
@@ -297,7 +297,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     # ---- Endings and trouble -----------------------------------------------------------------
     "m2_cancellation_executed": (
         "The cancellation went through",
-        "This job is cancelled. Any refund it earned has been issued.",
+        "This job is cancelled. Any refund due is being returned to you.",
     ),
     "m2_cancellation_executed_partner": (
         "Customer cancelled",
@@ -495,9 +495,9 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "The owner of {asset_title} is not available for your requested dates.",
     ),
     "rental_return_confirmed": (
-        "Return confirmed — deposit refunded",
+        "Return confirmed — deposit on its way",
         "The owner confirmed the return of {asset_title}. Your deposit of ₹{deposit_amount} "
-        "has been refunded.",
+        "is being refunded.",
     ),
     "rental_claim_raised": (
         "The owner reported damage",
@@ -506,7 +506,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "rental_claim_decided_customer": (
         "Damage claim resolved",
-        "₹{refund_amount} of your deposit on {asset_title} has been refunded. "
+        "₹{refund_amount} of your deposit on {asset_title} is being refunded. "
         "₹{deducted_amount} was approved for damage.",
     ),
     "rental_overdue_return_customer": (
@@ -591,7 +591,8 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     "rental_delivery_expired": (
         "Delivery request expired",
         "The delivery for {asset_title} wasn't settled in time, so the dates were released. "
-        "You can switch to self pickup or cancel. Nothing has been charged.",
+        "You can switch to self pickup or cancel. Any payment that still arrives is returned to "
+        "you.",
     ),
     # ---- Partner application decisions -------------------------------------------------
     #: One notice per Operations decision on a Partner's application. The decline and
@@ -672,7 +673,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "customer_booking_confirmed": (
         "Booking confirmed: {service}",
-        "Payment received. {partner_name} will visit on {when}. Open the booking for details.",
+        "You are all set. {partner_name} will visit on {when}. Open the booking for details.",
     ),
     "partner_visit_time_to_leave": (
         "Time to leave for {service}",
@@ -786,7 +787,12 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     "customer_booking_cancelled": (
         "Booking cancelled: {service}",
         "A refund of ₹{refund_amount} has been started. It usually reaches you in 5-7 working "
-        "days.",
+        "days.{coins_note}",
+    ),
+    # In-app and push only: no money comes back, only the V Coins that paid for the visit.
+    "customer_booking_cancelled_coins": (
+        "Booking cancelled: {service}",
+        "Any V Coins due back will return to your balance.",
     ),
     # In-app and push only. Sent once per refund outcome, after every part of it is processed.
     "customer_refund_processed": (
@@ -796,7 +802,13 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     "customer_visit_no_show": (
         "Your professional did not come",
         "We are sorry. Your {service} visit is cancelled and a full refund of ₹{refund_amount} "
-        "has been started.",
+        "has been started.{coins_note}",
+    ),
+    # In-app and push only: a visit covered by a coupon or V Coins has no money to send back.
+    "customer_visit_no_show_no_cash": (
+        "Your professional did not come",
+        "We are sorry. Your {service} visit is cancelled and you will not be charged for it."
+        "{coins_note}",
     ),
     "partner_visit_late": (
         "You are late for {service}",

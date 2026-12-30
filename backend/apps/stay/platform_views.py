@@ -14,6 +14,7 @@ from apps.partners.permissions import IsPartnerUser
 from apps.stay import platform
 from apps.stay.models import Property, StayReservation, StaySpace
 from apps.stay.serializers import (
+    CustomerStayReservationSerializer,
     PartnerPropertySerializer,
     PropertySummarySerializer,
     StayReservationSerializer,
@@ -248,7 +249,7 @@ class StayBookingQuoteView(APIView):
 class StayBookingCreateView(APIView):
     permission_classes = (permissions.IsAuthenticated,)
 
-    @extend_schema(request=StayBookingCreateSerializer, responses=StayReservationSerializer)
+    @extend_schema(request=StayBookingCreateSerializer, responses=CustomerStayReservationSerializer)
     def post(self, request: Any) -> Response:
         serializer = StayBookingCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -259,7 +260,7 @@ class StayBookingCreateView(APIView):
             reservation = platform.reserve(customer=request.user, prop=prop, space=space, data=data)
         except (StayStateError, PermissionError) as exc:
             return _error(exc)
-        return Response(StayReservationSerializer(reservation).data, status=201)
+        return Response(CustomerStayReservationSerializer(reservation).data, status=201)
 
 
 class PartnerStayApprovalView(APIView):
@@ -283,11 +284,13 @@ class PartnerStayApprovalView(APIView):
 class StayBookingDetailView(APIView):
     permission_classes = (permissions.IsAuthenticated,)
 
-    @extend_schema(operation_id="me_stay_booking_detail", responses=StayReservationSerializer)
+    @extend_schema(
+        operation_id="me_stay_booking_detail", responses=CustomerStayReservationSerializer
+    )
     def get(self, request: Any, reservation_id: UUID) -> Response:
         reservation = get_object_or_404(
             StayReservation.objects.select_related("property", "unit", "customer", "space__room"),
             id=reservation_id,
             customer=request.user,
         )
-        return Response(StayReservationSerializer(reservation).data)
+        return Response(CustomerStayReservationSerializer(reservation).data)

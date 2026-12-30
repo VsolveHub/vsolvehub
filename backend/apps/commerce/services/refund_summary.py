@@ -31,7 +31,9 @@ from apps.commerce.models import (
 )
 
 from .base import PAYMENT_FINAL_STATES
-from .refunds import REFUND_IN_FLIGHT_STATES, WALLET_REFUND_PREFIX
+from .payment_summary import customer_refund_reference, refund_cash_parts
+from .refund_requests import REFUND_IN_FLIGHT_STATES
+from .refunds import WALLET_REFUND_PREFIX
 
 #: The payments of a home-service booking: the booking itself, and extra work during the visit.
 HOME_BOOKING_PURPOSES = (
@@ -117,6 +119,8 @@ class RefundDetail:
     initiated_at: datetime | None = None
     processed_at: datetime | None = None
     references: tuple[RefundReference, ...] = ()
+    #: The money was a second payment for a booking that had already been paid.
+    is_duplicate: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,12 +140,10 @@ class _GroupRefunds:
 
 def _parts(refund: Refund) -> list[int]:
     """Original payment, wallet, coupon and coin shares. Old refunds have no stored split."""
-    gateway = refund.gateway_refund_paise
-    if gateway is None:
-        gateway = refund.amount_paise - refund.wallet_credit_paise
+    wallet, online = refund_cash_parts(refund)
     return [
-        gateway,
-        refund.wallet_credit_paise,
+        online,
+        wallet,
         refund.coupon_share_paise,
         refund.coin_share_paise,
     ]
@@ -177,6 +179,7 @@ def _load(group: BookingGroup) -> _GroupRefunds:
     for unit_id, amount in PaymentAllocation.objects.filter(
         fulfilment_unit__booking_group=group,
         payment_attempt__status__in=PAYMENT_FINAL_STATES,
+        payment_attempt__duplicate_of__isnull=True,
     ).values_list("fulfilment_unit_id", "amount_paise"):
         found.billed[unit_id] = found.billed.get(unit_id, 0) + amount
 
@@ -196,7 +199,7 @@ def _load(group: BookingGroup) -> _GroupRefunds:
         Q(payment_attempt__booking_group=group) | Q(order__booking_group=group),
         payment_attempt__purpose__in=HOME_BOOKING_PURPOSES,
         allocations__isnull=True,
-    )
+    ).select_related("payment_attempt")
     for refund in unallocated:
         refunds[refund.id] = refund
         amounts[refund.id] = {None: refund.amount_paise}
@@ -213,19 +216,10 @@ def _age(refund: Refund) -> tuple[datetime, str]:
 
 def _counted(shares: Iterable[RefundShare]) -> list[RefundShare]:
     """The refunds that say where the money is now: a failed one that was replaced says nothing."""
-    counted: list[RefundShare] = []
-    failed: dict[UUID | None, RefundShare] = {}
-    for share in sorted(shares, key=lambda item: _age(item.refund)):
-        attempt_id = share.refund.payment_attempt_id
-        if share.refund.status == Refund.Status.FAILED:
-            # A retry that failed too stands for the same money.
-            failed[attempt_id] = share
-            continue
-        previous = failed.get(attempt_id)
-        if previous is not None and share.amount_paise >= previous.amount_paise:
-            del failed[attempt_id]
-        counted.append(share)
-    return sorted([*counted, *failed.values()], key=lambda item: _age(item.refund))
+    return sorted(
+        (share for share in shares if share.refund.replaced_by_id is None),
+        key=lambda item: _age(item.refund),
+    )
 
 
 def _due_by(started: datetime) -> date:
@@ -252,11 +246,6 @@ def _state(counted: Sequence[RefundShare], today: date) -> RefundState:
     if any(share.refund.status in REFUND_IN_FLIGHT_STATES for share in counted):
         return RefundState.IN_PROGRESS
     return RefundState.PROCESSED
-
-
-def customer_refund_reference(refund_id: UUID) -> str:
-    """What a Customer reads out to support. Its end is the end of the ID Operations sees."""
-    return f"VSH-RF-{refund_id.hex[-8:].upper()}"
 
 
 def _reference(share: RefundShare) -> RefundReference | None:
@@ -306,6 +295,12 @@ def _refund_detail(
         initiated_at=min(share.refund.created_at for share in counted),
         processed_at=(max(finished) if state == RefundState.PROCESSED and finished else None),
         references=tuple(item for item in references if item is not None),
+        is_duplicate=unit_id is None
+        and all(
+            share.refund.payment_attempt is not None
+            and share.refund.payment_attempt.duplicate_of_id is not None
+            for share in counted
+        ),
     )
 
 
@@ -380,9 +375,7 @@ def _visit_detail(
 
 
 def refund_summary(*, group: BookingGroup, now: datetime | None = None) -> RefundSummary:
-    """The refund of each visit of a scheduled booking. Instant bookings report nothing."""
-    if group.booking_mode != BookingGroup.BookingMode.SCHEDULED:
-        return RefundSummary(booking_group_id=group.id, status=RefundState.NONE)
+    """The refund of each visit of a home booking, Scheduled or Instant."""
     today = timezone.localdate(now or timezone.now())
     loaded = _load(group)
     units = list(group.units.order_by("position", "id"))
@@ -429,8 +422,8 @@ class RefundOutcome:
     coins_returned: int
 
 
-def scheduled_group_of(refund: Refund) -> BookingGroup | None:
-    """The scheduled home booking a refund belongs to, or None for every other product."""
+def home_booking_of(refund: Refund) -> BookingGroup | None:
+    """The home booking a refund belongs to, or None for every other product."""
     attempt = refund.payment_attempt
     if attempt is None or attempt.purpose not in HOME_BOOKING_PURPOSES:
         return None
@@ -438,18 +431,18 @@ def scheduled_group_of(refund: Refund) -> BookingGroup | None:
     if group is None and refund.order_id is not None:
         order = Order.objects.select_related("booking_group").get(id=refund.order_id)
         group = order.booking_group
-    if group is None or group.booking_mode != BookingGroup.BookingMode.SCHEDULED:
-        return None
     return group
 
 
 def _is_settled(shares: Sequence[RefundShare], at: datetime) -> bool:
     """Whether everything these refunds owed had been paid by then."""
-    return all(
+    counted = _counted(shares)
+    # Nothing left to count means every one of them was replaced, so what they owed is still owed.
+    return bool(counted) and all(
         share.refund.status == Refund.Status.SUCCEEDED
         and share.refund.completed_at is not None
         and share.refund.completed_at <= at
-        for share in _counted(shares)
+        for share in counted
     )
 
 

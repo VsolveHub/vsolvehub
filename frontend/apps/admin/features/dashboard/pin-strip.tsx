@@ -7,7 +7,7 @@ import { hrefForMetric, humanize } from "./kind-dashboard";
 import { useDashboardPreference, useDashboardAggregates, useUpdateDashboardPreference } from "./queries";
 import { Button, ErrorState, formatMoney } from "@vsolve/ui";
 
-const DEFAULT_PINS = ["open_cases", "collected_gmv_paise", "wallet_liability_paise", "active_partners"];
+const DEFAULT_PINS = ["open_cases", "customer_paid_paise", "wallet_liability_paise", "active_partners"];
 
 export function DashboardPinStrip() {
   const { data: pref, isLoading: prefLoading } = useDashboardPreference();

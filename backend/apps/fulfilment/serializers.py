@@ -245,7 +245,13 @@ class CancellationPreviewSerializer(serializers.Serializer[Any]):
     band_code = serializers.CharField()
     fee_paise = serializers.IntegerField()
     fee_waiver = serializers.CharField(allow_blank=True)
-    refund_paise = serializers.IntegerField()
+    refund_paise = serializers.IntegerField(help_text="Money returned: online and wallet.")
+    refund_online_paise = serializers.IntegerField()
+    refund_wallet_paise = serializers.IntegerField()
+    coins_returned = serializers.IntegerField()
+    coupon_share_paise = serializers.IntegerField(
+        help_text="The part of the bill a coupon paid. It is not returned as money."
+    )
     currency = serializers.CharField()
 
 
@@ -426,7 +432,14 @@ class CustomerBookingSerializer(serializers.ModelSerializer[Booking]):
     @extend_schema_field(ScopeAmendmentSerializer(allow_null=True))
     def get_active_amendment(self, instance: Booking) -> Any:
         amendment = (
-            ScopeAmendment.objects.filter(booking=instance, status=ScopeAmendment.Status.PROPOSED)
+            ScopeAmendment.objects.filter(
+                booking=instance,
+                # Approved but unpaid stays here, so the Customer can finish or retry its payment.
+                status__in=(
+                    ScopeAmendment.Status.PROPOSED,
+                    ScopeAmendment.Status.PAYMENT_PENDING,
+                ),
+            )
             .prefetch_related("lines")
             .order_by("-created_at")
             .first()

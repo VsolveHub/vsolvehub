@@ -1,11 +1,11 @@
 // Ported from frontend/apps/partner/features/stays/view/configuration-start-dialog.tsx
-import { Dialog, Text, useT } from "@vsolve/mobile-ui";
+import { Dialog, Text, useT, formatMoney } from "@vsolve/mobile-ui";
 import { ArrowLeft, ChevronRight, Copy, Plus } from "lucide-react-native";
 import { Image } from "expo-image";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
-import { formatPaise, unitPrices } from "../model";
+import { unitPrices } from "../model";
 import type { StayProperty, StayUnit } from "../room-management-queries";
 import { configName, configurationFacilities } from "./room-management-model";
 import { ink } from "./room-management-ui";
@@ -37,7 +37,7 @@ export function ConfigurationStartDialog({ open, property, rootName, options, on
           {cover ? <Image source={{ uri: cover }} style={{ width: 56, height: 56, borderRadius: 8 }} contentFit="cover" /> : <Tile><Copy size={20} color={ink} /></Tile>}
           <View className="min-w-0 flex-1 gap-1">
             <Text className="text-sm font-semibold text-navy-900">{configName(unit)}</Text>
-            <Text className="text-sm text-text-secondary">{unitPrices(unit, property.price_period).map((p) => `${formatPaise(p.amount_paise)} ${t(`stays.price.per.${p.period}`)}`).join(" · ")}</Text>
+            <Text className="text-sm text-text-secondary">{unitPrices(unit, property.price_period).map((p) => `${formatMoney(p.amount_paise)} ${t(`stays.price.per.${p.period}`)}`).join(" · ")}</Text>
             {facilities ? <Text className="text-xs leading-relaxed text-text-muted">{facilities}</Text> : null}
           </View>
           <ChevronRight size={16} color={ink} />

@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { group, money, unit } from "../fixtures";
+import { group, money, paidSummary, unit } from "../fixtures";
 import { markPayStarted, readPaidCelebrated, readPayStarted } from "../model/celebrations";
 
 const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() };
@@ -19,8 +19,8 @@ function ok<T>(data: T) {
 
 const ROHITH = { display_name: "Rohith", headline: "", experience_band: "", experience_years: 1 };
 
-function paidGroup(units = [unit({ status: "BOOKED", booking_status: "CONFIRMED", booking_id: "b-1", professional: ROHITH })]) {
-  return group({ id: "g-1", status: "BOOKED", order_id: "order-1", units });
+function paidGroup(units = [unit({ status: "BOOKED", booking_status: "CONFIRMED", booking_id: "b-1", professional: ROHITH })], summary = paidSummary()) {
+  return group({ id: "g-1", status: "BOOKED", order_id: "order-1", units, pending_payment: null, payment_summary: summary });
 }
 
 let queryClient: QueryClient;
@@ -53,13 +53,15 @@ afterEach(() => {
 });
 
 describe("PaidCelebration", () => {
-  it("says the booking is confirmed with the total, the visit and the professional, once", async () => {
+  it("says the booking is confirmed with what was paid, the visit and the professional, once", async () => {
     markPayStarted("g-1");
     render(<PaidCelebration group={paidGroup()} />, { wrapper });
 
     expect(await screen.findByRole("heading", { name: "Booking confirmed" })).toBeInTheDocument();
-    expect(screen.getByText(/^Total/)).toHaveTextContent("Total ₹317.42");
-    expect(screen.queryByText(/paid ₹/i)).not.toBeInTheDocument();
+    // A ₹358.93 bill with a ₹100 coupon: what was paid, never the bill.
+    expect(screen.getByText("Paid ₹258.93")).toBeInTheDocument();
+    expect(screen.getByText("Coupon applied · You saved ₹100")).toBeInTheDocument();
+    expect(screen.queryByText(/358\.93/)).not.toBeInTheDocument();
     expect(screen.getByText("Fan installation")).toBeInTheDocument();
     expect(screen.getByText(/4 Aug · .* – /)).toBeInTheDocument();
     expect(screen.getByText("With Rohith")).toBeInTheDocument();
@@ -79,10 +81,21 @@ describe("PaidCelebration", () => {
     render(<PaidCelebration group={paidGroup(units)} />, { wrapper });
 
     expect(await screen.findByText("2 visits booked")).toBeInTheDocument();
-    expect(screen.getByText(/^Total/)).toHaveTextContent("Total ₹150");
+    // The server's figure for the whole booking, not a sum of the visits on this screen (₹150).
+    expect(screen.getByText("Paid ₹258.93")).toBeInTheDocument();
     expect(screen.getByText(/First visit .*4 Aug/)).toBeInTheDocument();
     expect(screen.queryByText(/Rohith/)).not.toBeInTheDocument();
     expect(screen.getByText("Your start code shows here when your professional arrives.")).toBeInTheDocument();
+  });
+
+  it("says no payment was required when the coupon covered the bill", async () => {
+    markPayStarted("g-1");
+    const covered = paidSummary({ coupon_discount_paise: 35_893, online_paise: 0, customer_paid_paise: 0 });
+    render(<PaidCelebration group={paidGroup(undefined, covered)} />, { wrapper });
+
+    expect(await screen.findByText("No payment required")).toBeInTheDocument();
+    expect(screen.getByText("Coupon applied · You saved ₹358.93")).toBeInTheDocument();
+    expect(screen.queryByText(/^Paid/)).not.toBeInTheDocument();
   });
 
   it("shows a still tick when reduce motion is on", async () => {

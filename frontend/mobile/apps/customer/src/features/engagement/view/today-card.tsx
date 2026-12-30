@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/engagement/view/today-card.tsx
-import { canRecordCrewDay, crewComesLine, describeError, isNotAShiftDay, type ShortfallChoice } from "@vsolve/query/native";
+import { feeReturnedText, canRecordCrewDay, crewComesLine, describeError, isNotAShiftDay, type ShortfallChoice } from "@vsolve/query/native";
 import { Button, Dialog, Skeleton, Text, formatMoney } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
@@ -123,8 +123,7 @@ function TodayCardBody({
   const isUpcoming = shift.dayState === "upcoming";
   const canRecordArrival =
     day.position === 1 && !isUpcoming && (rateQuery.data === undefined ? false : canRecordCrewDay(rateQuery.data));
-  const feeAmountLabel =
-    rateQuery.data?.booking_fee != null ? formatMoney(rateQuery.data.booking_fee.amount_paise) : "the booking fee";
+  const feeReturned = feeReturnedText(rateQuery.data?.payment_summary, formatMoney);
 
   if (shift.attendance === "not_started" || shift.attendance === "awaiting_arrival") {
     if (isUpcoming) {
@@ -171,7 +170,7 @@ function TodayCardBody({
             if (!open && !noShow.isPending) setConfirmingNoShow(false);
           }}
           title="Nobody came?"
-          description={`${feeAmountLabel} refunded and we find another crew at the same rate.`}
+          description={`${feeReturned} and we find another crew at the same rate.`}
         >
           <View className="flex-row justify-end gap-2 pt-2">
             <Button

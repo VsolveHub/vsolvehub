@@ -56,7 +56,7 @@ export function TrendChart({
   variant,
 }: TrendChartProps) {
   const format = (value: number) =>
-    money ? formatMoney(value, { showPaise: false }) : value.toLocaleString("en-IN");
+    money ? formatMoney(value) : value.toLocaleString("en-IN");
   const totals = series.map((entry) => ({
     ...entry,
     total: data.reduce((sum, point) => sum + Number(point[entry.key] ?? 0), 0),

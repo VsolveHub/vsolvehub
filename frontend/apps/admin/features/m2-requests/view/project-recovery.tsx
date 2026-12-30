@@ -64,7 +64,7 @@ export function ProjectRecovery({ engagementId }: { engagementId: string }) {
         <Badge tone={finished ? "neutral" : "info"}>{plan.status.replaceAll("_", " ").toLowerCase()}</Badge>
       </div>
       <p className="mt-1 text-sm text-text-secondary">
-        {formatMoney(plan.total_paise)} agreed · {formatMoney(plan.funded_total_paise)} paid in ·{" "}
+        {formatMoney(plan.total_paise)} agreed · {formatMoney(plan.funded_total_paise)} funded, before coupons ·{" "}
         {formatMoney(plan.released_total_paise)} paid to the vendor
       </p>
       <ul className="mt-3 divide-y divide-line">

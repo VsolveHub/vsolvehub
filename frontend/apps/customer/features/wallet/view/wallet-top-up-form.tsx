@@ -60,15 +60,13 @@ export function WalletTopUpForm({ wallet }: WalletTopUpFormProps) {
     try {
       const result = await completeOrOpenCheckout(attempt.payment_attempt_id, {
         businessName: "Vsolve Hub",
-        onAwaitingCapture: () =>
-          toast.notify("Complete payment in Razorpay. Wallet updates when capture is confirmed."),
       });
 
       setCreatedAttempt(attempt);
       if (result.mode === "pending") {
         toast.notify("Top-up started. Payment is still preparing — try again in a moment.");
       } else {
-        toast.notify("Payment submitted. Waiting for Razorpay capture to credit your wallet.");
+        toast.notify("We are confirming your payment. Your wallet updates once it is confirmed.");
         refreshWallet();
       }
     } catch (err) {
@@ -137,10 +135,10 @@ export function WalletTopUpForm({ wallet }: WalletTopUpFormProps) {
             <CheckCircle2 className="size-5 text-emerald-600 shrink-0 mt-0.5" />
             <div className="flex-1">
               <h3 className="text-sm font-bold text-emerald-900">
-                Razorpay checkout: {formatMoney(createdAttempt.amount_paise)}
+                Adding {formatMoney(createdAttempt.amount_paise)}
               </h3>
               <p className="mt-1 text-xs text-emerald-800">
-                Finish this top-up in Razorpay. The balance updates when the payment is captured.
+                Your balance updates once the payment is confirmed. If you did not finish paying, open the payment again.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button
@@ -151,7 +149,7 @@ export function WalletTopUpForm({ wallet }: WalletTopUpFormProps) {
                   loadingLabel="Opening…"
                   onClick={() => void finishLocalOrCheckout(createdAttempt)}
                 >
-                  Open Razorpay again
+                  Open payment again
                 </Button>
                 <Button
                   variant="outline"

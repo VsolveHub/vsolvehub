@@ -32,9 +32,9 @@ export const GROUP_STATUS_MEANING: Record<GroupStatus, string> = {
   COMPLETED: "Every visit in this booking is finished.",
   REPLAN_REQUIRED:
     "We could not fill every visit, so nothing was booked and any holds have been released. Choosing a new arrangement starts a fresh search.",
-  CANCELLED: "This booking was cancelled. Nothing has been charged.",
-  EXPIRED: "This booking was not confirmed in time. Nothing has been charged.",
-  FAILED: "We could not complete this booking. Nothing has been charged.",
+  CANCELLED: "This booking was cancelled. If any payment was taken, it will be returned.",
+  EXPIRED: "This booking was not confirmed in time. If any payment was taken, it will be returned.",
+  FAILED: "We could not complete this booking. If any payment was taken, it will be returned.",
 };
 
 const GROUP_TONES: Record<GroupStatus, "neutral" | "success" | "warning" | "danger"> = {

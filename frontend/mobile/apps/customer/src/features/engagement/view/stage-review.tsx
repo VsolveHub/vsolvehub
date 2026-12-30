@@ -393,10 +393,13 @@ function MoneyPanel({
         <Row label="Agreed for this" value={stage.amountLabel} strong />
         {mode === "managed" ? (
           <>
-            <Row label="You have funded" value={stage.fundedLabel} />
+            <Row label="Funded" value={stage.fundedLabel} />
+            {stage.paidLabel !== null ? <Row label="You paid" value={stage.paidLabel} /> : null}
             <Row label="Approved" value={stage.approvedLabel} />
             <Row label="Paid to the professional" value={stage.releasedLabel} />
-            {stage.hasRefund ? <Row label="Refunded to you" value={stage.refundedLabel} /> : null}
+            {stage.returned.map((row) => (
+              <Row key={row.key} label={row.label} value={row.value} />
+            ))}
           </>
         ) : null}
       </View>

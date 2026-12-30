@@ -292,7 +292,7 @@ function UnlockAction({
         <div>
           <p className="font-medium text-text">That payment did not go through</p>
           <p className="mt-1 max-w-prose text-sm leading-6 text-text-secondary">
-            You have not been charged. The quotes are still here and still yours
+            If money left your account, we will complete this or return it. The quotes are still here and still yours
             to unlock.
           </p>
           {payBox}
@@ -316,7 +316,7 @@ function UnlockAction({
     case "refunded":
       return (
         <p className="max-w-prose text-sm leading-6 text-text-secondary">
-          We refunded what you paid to unlock these quotes, in full. That happens
+          What you paid to unlock these quotes is returned to you in full. That happens
           when the date you needed the work by passed, or when every professional
           who quoted fell through before you chose one.
         </p>
@@ -326,8 +326,7 @@ function UnlockAction({
       // A phase this build does not know. Says so rather than offering a charge.
       return (
         <p className="max-w-prose text-sm leading-6 text-text-secondary">
-          We cannot describe where this request stands right now. Nothing has
-          been charged.
+          We cannot describe where this request stands right now.
         </p>
       );
   }

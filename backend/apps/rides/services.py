@@ -575,8 +575,10 @@ def buy_pass(
 
 
 @transaction.atomic
-def complete_pass_payment(*, payment_attempt_id: Any) -> None:
+def complete_pass_payment(*, payment_attempt_id: Any) -> bool:
     """Commerce calls this when a pass payment is captured. Running it twice changes nothing.
+
+    False when the payment bought no pass, and Commerce sends the money back.
 
     A paid pass never shortens one that is running: if the captain already has an active pass
     (a free one taken while this payment was slow), the new one is QUEUED and starts the moment
@@ -589,7 +591,7 @@ def complete_pass_payment(*, payment_attempt_id: Any) -> None:
         .first()
     )
     if captain_pass is None or captain_pass.status != CaptainPass.Status.PENDING_ACTIVATION:
-        return
+        return False
     PartnerProfile.objects.select_for_update().filter(pk=captain_pass.partner_id).first()
     now = timezone.now()
     _expire_lapsed_passes(partner_id=captain_pass.partner_id, now=now)
@@ -600,17 +602,18 @@ def complete_pass_payment(*, payment_attempt_id: Any) -> None:
         status__in=(CaptainPass.Status.ACTIVE, CaptainPass.Status.QUEUED),
     ).values_list("status", flat=True)
     if CaptainPass.Status.QUEUED in holding:
-        # Two late payments for one captain: only one pass can wait in line. The money is
-        # captured, so Operations must settle it by hand; never drop it silently.
-        logger.error("ride_pass_payment_needs_review", extra=log)
-        return
+        # Two late payments for one captain: only one pass can wait in line, so this one is
+        # refunded and Operations is told.
+        logger.error("ride_pass_payment_returned", extra=log)
+        return False
     if CaptainPass.Status.ACTIVE in holding:
         captain_pass.status = CaptainPass.Status.QUEUED
         captain_pass.save(update_fields=("status", "updated_at"))
         logger.info("ride_pass_queued", extra=log)
-        return
+        return True
     _activate(captain_pass, starts_at=now)
     logger.info("ride_pass_activated", extra={**log, "paid": True})
+    return True
 
 
 @transaction.atomic

@@ -264,7 +264,6 @@ export const queryKeys = {
     all: ["payment"] as const,
 
     /** One payment attempt, observed until the provider outcome settles. */
-    attempt: (attemptId: string) => [...queryKeys.payment.all, "attempt", attemptId] as const,
 
     /**
      * The latest attempt for a checkout, as Django orders them.
@@ -289,7 +288,7 @@ export const queryKeys = {
     /** What one payment comes to with the coupon and switches the Customer has chosen. */
     preview: (
       reference: object | null,
-      choices: { couponCode: string; useCoins: boolean; useWallet: boolean },
+      choices: { couponCode: string | null; useCoins: boolean; useWallet: boolean },
     ) => [...queryKeys.payment.previews(), reference, choices] as const,
 
     /** The listed coupons that can be used on one payment. */

@@ -5,8 +5,11 @@ do no money maths of their own. The split comes from `quote_payment_funding`, th
 payment start uses, so the preview and the charge cannot disagree.
 """
 
+from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
+from apps.carts.models import BookingGroup
 from apps.commerce.models import PaymentAttempt
 from apps.identity.models import User
 from apps.loyalty import exceptions as loyalty_exceptions
@@ -15,7 +18,12 @@ from apps.loyalty.services.coins import calculate_coin_burn, get_customer_coin_b
 from apps.loyalty.services.coupons import quote_coupon
 from apps.wallet.services import get_or_create_wallet
 
-from .customer_payments import CustomerPayment, coins_allowed
+from .customer_payments import (
+    CustomerPayment,
+    ReferenceKind,
+    coins_allowed,
+    load_customer_payment,
+)
 from .loyalty_funding import PaymentFunding, quote_payment_funding
 
 
@@ -110,16 +118,85 @@ def build_payment_preview(
     }
 
 
-def _price_lines(payment: CustomerPayment) -> dict[str, int]:
-    is_fixed_price_booking = payment.purpose == PaymentAttempt.Purpose.BOOKING_GROUP
-    price_paise = (
-        payment.discount_base_paise(None) if is_fixed_price_booking else payment.amount_paise
+_PAYMENT_IN_PROGRESS = (
+    PaymentAttempt.Status.PROVIDER_PENDING,
+    PaymentAttempt.Status.CREATED,
+    PaymentAttempt.Status.AUTHORIZED,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class PendingPayment:
+    """What a booking that is not paid yet will ask the customer for."""
+
+    bill_paise: int
+    coupon_code: str
+    coupon_discount_paise: int
+    #: Why the coupon chosen at checkout no longer applies. Then `to_pay_paise` is without it.
+    coupon_error: str
+    #: Set once a payment has started: the amounts are what that payment holds.
+    payment_attempt_id: UUID | None
+    to_pay_paise: int
+    currency: str
+
+
+def pending_payment(*, group: BookingGroup) -> PendingPayment | None:
+    """The amount to show before a booking is paid. None once there is nothing left to pay.
+
+    A payment in progress is the truth, because its coupon and coins are held for it. Until then
+    the coupon chosen at checkout is checked again: it may have run out since.
+    """
+    checkout = getattr(group, "checkout", None)
+    if checkout is None or group.status not in BookingGroup.AWAITING_PAYMENT_STATUSES:
+        return None
+    # Read through `all()`, so a page of bookings can load every attempt in one query.
+    attempt = next(
+        (
+            attempt
+            for attempt in checkout.payment_attempts.all()
+            if group.status == BookingGroup.Status.PAYMENT_PENDING
+            and attempt.status in _PAYMENT_IN_PROGRESS
+        ),
+        None,
     )
+    bill_paise = group.quote.total_paise
+    code = checkout.coupon_code.strip().upper()
+    discount = 0
+    error = ""
+    if attempt is not None:
+        use = getattr(attempt, "coupon_use", None)
+        code = str(use.rule_snapshot.get("code", "")) if use is not None else ""
+        discount = attempt.coupon_discount_paise
+    elif code:
+        payment = load_customer_payment(
+            kind=ReferenceKind.CHECKOUT, reference_id=checkout.id, customer=group.customer
+        )
+        try:
+            discount = quote_coupon(
+                code=code, customer=group.customer, payment=payment
+            ).discount_paise
+        except loyalty_exceptions.CouponError as exc:
+            error = exc.safe_message
+    return PendingPayment(
+        bill_paise=bill_paise,
+        coupon_code=code,
+        coupon_discount_paise=discount,
+        coupon_error=error,
+        payment_attempt_id=attempt.id if attempt is not None else None,
+        to_pay_paise=attempt.gateway_amount_paise if attempt else bill_paise - discount,
+        currency=group.quote.currency,
+    )
+
+
+def _price_lines(payment: CustomerPayment) -> dict[str, Any]:
+    """The bill in parts: `price + taxes_and_fee + deposit = amount`."""
+    price_paise = payment.discount_base_paise(None) or payment.coin_base_paise
     return {
         "amount_paise": payment.amount_paise,
         "price_paise": price_paise,
-        "taxes_and_fee_paise": payment.amount_paise - price_paise,
+        "taxes_and_fee_paise": payment.coin_base_paise - price_paise,
         "deposit_paise": payment.deposit_paise,
+        "lines": payment.lines,
     }
 
 

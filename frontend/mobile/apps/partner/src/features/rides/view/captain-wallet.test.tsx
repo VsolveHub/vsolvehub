@@ -77,7 +77,7 @@ test("a paid pass opens Razorpay and waits for its confirmation", async () => {
   await fireEvent.press(view.getByText("Day pass · 1 day · ₹49"));
 
   await waitFor(() =>
-    expect(view.getByText("Payment sent. Your pass turns on as soon as Razorpay confirms it.")).toBeTruthy(),
+    expect(view.getByText("Payment sent. Your pass turns on as soon as it is confirmed.")).toBeTruthy(),
   );
   expect(mockCheckout).toHaveBeenCalledWith("pa-1");
 });

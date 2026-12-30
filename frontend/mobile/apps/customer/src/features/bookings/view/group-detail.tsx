@@ -2,8 +2,10 @@
 // phone (owner decision 2026-11-29): one screen for every state of a booking.
 import { useQueries } from "@tanstack/react-query";
 import {
+  couponLabel,
   describeError,
   groupPaymentBadge,
+  isPaid as hasPayment,
   tracksRefunds,
   useServerCountdown,
   visitPaymentBadge,
@@ -36,6 +38,7 @@ import { formatServiceDuration } from "@/features/checkout/view/duration";
 import { useBookingPayment, type BookingPayment } from "@/features/payment/use-booking-payment";
 import { useBookingRefunds } from "@/features/payment/refund-queries";
 import { PayBox } from "@/features/payment/view/pay-box";
+import { PaymentTotals } from "@/features/payment/view/payment-totals";
 import { RefundCard } from "@/features/payment/view/refund-card";
 import { Money } from "@/features/payment/view/money";
 import { CompletedVisitsFeedback } from "@/features/ratings/view/visit-feedback-form";
@@ -240,6 +243,34 @@ function CancellationFeesLink() {
   );
 }
 
+/** What the booking costs while nobody can pay yet: the bill, the coupon, and what is left to pay. */
+function PendingTotals({ pending }: { pending: NonNullable<BookingGroup["pending_payment"]> }) {
+  const money = (paise: number) => ({ amount_paise: paise, currency: pending.currency });
+  return (
+    <View className="mt-3 gap-2 border-t border-line pt-3">
+      {pending.coupon_discount_paise > 0 ? (
+        <>
+          <View className="flex-row items-baseline justify-between gap-3">
+            <Text className="min-w-0 flex-1 text-sm text-text-secondary">Bill total</Text>
+            <Money value={money(pending.bill_paise)} className="shrink-0 text-sm tabular-nums text-text" />
+          </View>
+          <View className="flex-row items-baseline justify-between gap-3">
+            <Text className="min-w-0 flex-1 text-sm text-text-secondary">{couponLabel(pending.coupon_code)}</Text>
+            <Text className="shrink-0 text-sm tabular-nums text-success-text">
+              −<Money value={money(pending.coupon_discount_paise)} className="text-sm tabular-nums text-success-text" />
+            </Text>
+          </View>
+        </>
+      ) : null}
+      <View className="flex-row items-baseline justify-between">
+        <Text className="text-base font-bold text-text">To pay</Text>
+        <Money value={money(pending.to_pay_paise)} className="text-lg font-extrabold tabular-nums text-text" />
+      </View>
+      {pending.coupon_error ? <Text className="text-xs text-critical">{pending.coupon_error}</Text> : null}
+    </View>
+  );
+}
+
 function PaymentCard({
   group,
   phase,
@@ -255,15 +286,13 @@ function PaymentCard({
   const refunds = useBookingRefunds(group);
   // Null when the visits differ (each then shows its own) or a refund is still being read.
   const badge = isPaid ? groupPaymentBadge(group, refunds) : null;
-  const currency = group.units[0]?.total.currency ?? "INR";
-  const totalPaise = group.checkout_total_paise;
 
   const note = isPaid
     ? null
     : phase.kind === "pay"
       ? canPay(group)
-        ? "Not charged yet. Pay to confirm your booking."
-        : "Not charged yet."
+        ? "Pay to confirm your booking."
+        : null
       : phase.kind === "searching"
         ? "Not charged yet — you pay once a professional is found."
         : null;
@@ -298,11 +327,13 @@ function PaymentCard({
         );
       })}
 
-      {phase.kind !== "pay" || !canPay(group) ? (
-        <View className="mt-3 flex-row items-baseline justify-between border-t border-line pt-3">
-          <Text className="text-base font-bold text-text">Total</Text>
-          <Money value={{ amount_paise: totalPaise, currency }} className="text-lg font-extrabold tabular-nums text-text" />
+      {hasPayment(group.payment_summary) ? (
+        <View className="mt-3 border-t border-line pt-3">
+          {/* The refund card above says what came back; without one, this does. */}
+          <PaymentTotals summary={group.payment_summary} showsReturned={!isPaid} />
         </View>
+      ) : group.pending_payment !== null && (phase.kind !== "pay" || !canPay(group)) ? (
+        <PendingTotals pending={group.pending_payment} />
       ) : null}
 
       {note ? (
@@ -333,7 +364,7 @@ function PaymentCard({
 }
 
 /**
- * Pay, pinned to the bottom. "Pay now" opens Razorpay straight away (no separate payment page);
+ * Pay, pinned to the bottom. "Pay now" opens the payment straight away (no separate payment page);
  * after it closes the bar says what happened, and never offers Pay while a payment is being
  * confirmed, so nobody pays twice.
  */
@@ -375,7 +406,7 @@ function PayBar({ group, payment }: { group: BookingGroup; payment: BookingPayme
           </Text>
         ) : payment.state === "not-charged" ? (
           <Text className="text-xs text-text-secondary">
-            That payment did not go through and you have not been charged.
+            That payment did not go through. If money left your account, it will be returned to you.
           </Text>
         ) : null
       }
@@ -460,7 +491,7 @@ function CancelDialog({
       }}
       dismissable={!isCancelling}
       title="Cancel this booking?"
-      description={`${count === 1 ? "The visit" : `All ${count} visits`} will be cancelled. Nothing has been charged, so there is nothing to refund.`}
+      description={`${count === 1 ? "The visit" : `All ${count} visits`} will be cancelled. If a payment is still being confirmed, it will be returned to you.`}
     >
       <View className="gap-4">
         <View accessibilityRole="radiogroup" accessibilityLabel="Why are you cancelling?" className="gap-1.5">

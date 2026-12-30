@@ -85,7 +85,7 @@ export const REQUEST_STATE_COPY: Record<RequestState, RequestStateCopy> = {
   },
   CLOSED_ABANDONED: {
     label: "Cancelled by you",
-    explanation: "You cancelled this request. Nothing was charged.",
+    explanation: "You cancelled this request.",
     nextStep: null,
     tone: "neutral",
   },

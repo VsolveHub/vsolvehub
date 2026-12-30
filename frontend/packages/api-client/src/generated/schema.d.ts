@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.168.0)
- * Checksum: 3c6c42503f8825cf
+ * Source:   contracts/openapi/v1.yaml (version 1.169.0)
+ * Checksum: 6c96c199914cb083
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -2118,6 +2118,23 @@ export interface paths {
         put?: never;
         /** @description Ask the provider what became of a refund. See the note on the collection view. */
         post: operations["finance_refunds_reconcile_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finance/refunds/{refund_id}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send again a refund the provider refused. The customer is still owed it. */
+        post: operations["finance_refunds_retry_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10558,6 +10575,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rentals/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The price of an item for some dates, for anyone browsing, signed in or not. */
+        get: operations["rentals_estimate_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rentals/platform-fee": {
         parameters: {
             query?: never;
@@ -10565,7 +10599,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The live platform-fee percent. Customers use it to show the charge before they book. */
+        /** @description The live rental fee percents. Owners use it to see their share of a transport price. */
         get: operations["rentals_platform_fee_retrieve"];
         put?: never;
         post?: never;
@@ -12105,8 +12139,7 @@ export interface components {
             readonly series: string;
             readonly sequence: number;
             readonly amount_paise: number;
-            readonly coupon_paise: number;
-            readonly coupon_code: string;
+            readonly payment_summary: components["schemas"]["PaymentSummary"] | null;
             /** Format: date-time */
             readonly paid_at: string | null;
         };
@@ -12629,9 +12662,8 @@ export interface components {
             /** Format: uuid */
             readonly checkout_id: string | null;
             readonly checkout_version: number | null;
-            readonly checkout_coupon_code: string | null;
-            readonly checkout_coupon_discount_paise: number;
-            readonly checkout_total_paise: number;
+            readonly pending_payment: components["schemas"]["PendingPayment"] | null;
+            readonly payment_summary: components["schemas"]["PaymentSummary"];
             /** Format: uuid */
             readonly order_id: string | null;
             readonly service_address: components["schemas"]["CustomerServiceAddress"];
@@ -12815,7 +12847,13 @@ export interface components {
             band_code: string;
             fee_paise: number;
             fee_waiver: string;
+            /** @description Money returned: online and wallet. */
             refund_paise: number;
+            refund_online_paise: number;
+            refund_wallet_paise: number;
+            coins_returned: number;
+            /** @description The part of the bill a coupon paid. It is not returned as money. */
+            coupon_share_paise: number;
             currency: string;
         };
         /** @description Ask what calling this job off would mean, and start it. */
@@ -14772,6 +14810,62 @@ export interface components {
             readonly state: string;
             readonly postal_code: string;
         };
+        /** @description The reservation as its guest and Operations read it. A host never sees how it was paid. */
+        CustomerStayReservation: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            property: string;
+            readonly property_title: string;
+            /** Format: uuid */
+            unit: string;
+            /** @default Standard room */
+            readonly unit_name: string;
+            /** Format: uuid */
+            customer: string;
+            readonly customer_name: string;
+            readonly customer_phone: string;
+            /** Format: uuid */
+            payment_attempt?: string | null;
+            /** Format: uuid */
+            space?: string | null;
+            /** @default  */
+            readonly space_label: string;
+            /** @default  */
+            readonly room_number: string;
+            /** @default  */
+            readonly floor: string;
+            /** Format: date-time */
+            starts_at?: string | null;
+            /** Format: date-time */
+            ends_at?: string | null;
+            price_period?: string;
+            stay_length?: number;
+            guest_name?: string;
+            guest_phone?: string;
+            deposit_paise?: number;
+            deposit_deduction_paise?: number;
+            deposit_deduction_reason?: string;
+            due_now_paise?: number;
+            status?: components["schemas"]["Status08cEnum"];
+            /** Format: date */
+            check_in: string;
+            /** Format: date */
+            check_out: string;
+            guest_count?: number;
+            nights?: number;
+            total_paise?: number;
+            /** Format: date-time */
+            checked_in_at?: string | null;
+            /** Format: date-time */
+            checked_out_at?: string | null;
+            /** Format: date-time */
+            cancelled_at?: string | null;
+            cancellation_reason?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            readonly payment_summary: components["schemas"]["PaymentSummary"];
+        };
         /** @description `accept` and `switch-to-pickup` start the payment, so they take a coupon and V Coins. */
         CustomerTransportActionRequest: {
             /** @default  */
@@ -15267,6 +15361,7 @@ export interface components {
             /** Format: date-time */
             readonly server_now: string;
             readonly stages: components["schemas"]["EngagementStage"][];
+            readonly payment_summary: components["schemas"]["PaymentSummary"] | null;
             /** Format: date-time */
             readonly created_at: string;
         };
@@ -15288,6 +15383,7 @@ export interface components {
             readonly status: string;
             readonly reason: string;
             readonly delta_paise: number;
+            readonly total_after_paise: number;
             readonly lines: components["schemas"]["AmendmentLine"][];
             /** Format: date-time */
             readonly expires_at: string;
@@ -15434,6 +15530,7 @@ export interface components {
             readonly released_at: string | null;
             /** Format: date-time */
             readonly disputed_at: string | null;
+            readonly payment_summary: components["schemas"]["PaymentSummary"] | null;
         };
         /**
          * @description * `NOT_REQUIRED` - Not required
@@ -15744,10 +15841,13 @@ export interface components {
             resolution_note?: string;
             /** @default  */
             payment_purpose: string;
-            /** @default 0 */
-            payment_amount_paise: number;
-            /** @default 0 */
-            refund_amount_paise: number;
+            /**
+             * @description What the payment took online, without any coupon, V Coins or wallet share.
+             * @default 0
+             */
+            payment_online_paise: number;
+            /** @description The money the refund returns, without its coupon and V Coins shares. */
+            readonly refund_cash_paise: number;
             readonly parties: {
                 [key: string]: unknown;
             };
@@ -16447,6 +16547,14 @@ export interface components {
          */
         KillSwitchScopeEnum: "NOTIFICATIONS" | "SMS" | "WHATSAPP" | "VOICE" | "PUSH" | "PAYMENTS" | "PAYOUTS" | "DISPATCH" | "SERVICE_AREA" | "SERVICE" | "M2_PURCHASES";
         /**
+         * @description * `HOME_VISIT` - Home-service visit
+         *     * `RENTAL` - Rental
+         *     * `STAY` - Stay
+         *     * `REQUEST` - Crew or project request
+         * @enum {string}
+         */
+        Kind2cfEnum: "HOME_VISIT" | "RENTAL" | "STAY" | "REQUEST";
+        /**
          * @description * `TOP_UP` - Top up
          *     * `CHECKOUT_DEBIT` - Checkout debit
          *     * `CHECKOUT_RELEASE` - Checkout release
@@ -16974,8 +17082,12 @@ export interface components {
             payer_name: string;
             payer_phone: string;
             item: string;
-            amount_paise: number;
-            refunded_paise: number;
+            bill_paise: number;
+            coupon_discount_paise: number;
+            customer_paid_paise: number;
+            cash_refunded_paise: number;
+            refund_pending_paise: number;
+            online_paise: number;
             platform_paise: number;
             status: string;
         };
@@ -17400,6 +17512,16 @@ export interface components {
             readonly operations_cancellation: components["schemas"]["OperationsCancellationPreview"] | null;
             /** Format: date-time */
             readonly server_now: string;
+        };
+        OperationsBookingMoney: {
+            bill_paise: number;
+            coupon_code: string;
+            coupon_discount_paise: number;
+            customer_paid_paise: number;
+            cash_refunded_paise: number;
+            refund_pending_paise: number;
+            /** @description Visits this one payment covers: more than one when they were booked together. */
+            visits: number;
         };
         OperationsBookingPage: {
             /** Format: uri */
@@ -17876,7 +17998,7 @@ export interface components {
             reason: string;
         };
         OperationsCustomerBooking: {
-            kind: components["schemas"]["OperationsCustomerBookingKindEnum"];
+            kind: components["schemas"]["Kind2cfEnum"];
             /** Format: uuid */
             id: string;
             title: string;
@@ -17887,16 +18009,11 @@ export interface components {
              * @description Visit time, start date, check-in or request date.
              */
             when: string;
+            /** @description Its price before any coupon. Null when it has no one price. */
             total_paise: number | null;
+            /** @description What the customer paid. Null when nothing was paid. */
+            payment: components["schemas"]["OperationsBookingMoney"] | null;
         };
-        /**
-         * @description * `HOME_VISIT` - Home-service visit
-         *     * `RENTAL` - Rental
-         *     * `STAY` - Stay
-         *     * `REQUEST` - Crew or project request
-         * @enum {string}
-         */
-        OperationsCustomerBookingKindEnum: "HOME_VISIT" | "RENTAL" | "STAY" | "REQUEST";
         OperationsCustomerCase: {
             /** Format: uuid */
             id: string;
@@ -17993,7 +18110,7 @@ export interface components {
         OperationsPartnerActivity: {
             balance: components["schemas"]["OperationsPartnerBalance"];
             /** @description The 25 most recent. */
-            bookings: components["schemas"]["OperationsCustomerBooking"][];
+            bookings: components["schemas"]["OperationsPartnerBooking"][];
         };
         OperationsPartnerAddAreaRequest: {
             /** Format: uuid */
@@ -18075,6 +18192,21 @@ export interface components {
             /** @description In a payout not yet settled. */
             reserved_paise: number;
             paid_paise: number;
+        };
+        OperationsPartnerBooking: {
+            kind: components["schemas"]["Kind2cfEnum"];
+            /** Format: uuid */
+            id: string;
+            title: string;
+            status: string;
+            status_label: string;
+            /**
+             * Format: date-time
+             * @description Visit time, start date, check-in or request date.
+             */
+            when: string;
+            /** @description Its price before any coupon. Null when it has no one price. */
+            total_paise: number | null;
         };
         /** @description One Partner, for the management screen. */
         OperationsPartnerDetail: {
@@ -19048,6 +19180,7 @@ export interface components {
             readonly customer_name: string;
             readonly customer_phone: string | null;
             readonly delivery_directions_url: string;
+            readonly payment_summary: components["schemas"]["PaymentSummary"];
             /** Format: uuid */
             readonly partner_id: string;
             readonly partner_name: string;
@@ -19383,7 +19516,7 @@ export interface components {
             next: string | null;
             /** Format: uri */
             previous: string | null;
-            results: components["schemas"]["StayReservation"][];
+            results: components["schemas"]["CustomerStayReservation"][];
         };
         /** @description Every review, hidden ones too, for moderation. Ops sees the full name. */
         OpsStayReview: {
@@ -19523,27 +19656,13 @@ export interface components {
             readonly status: components["schemas"]["OrderStatusEnum"];
             readonly version: number;
             readonly total: components["schemas"]["Money"];
-            readonly payment_split: components["schemas"]["OrderPaymentSplit"] | null;
+            readonly payment_summary: components["schemas"]["PaymentSummary"];
             readonly bookings: components["schemas"]["Booking"][];
             readonly tax_documents: components["schemas"]["TaxDocument"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
-        };
-        /**
-         * @description How the Order was paid (contract 1.142.0).
-         *
-         *     `paid` is wallet plus online. The legacy `coin_discount` field is V Coins funding.
-         *     Together they fund the full Order total, with tax unchanged.
-         */
-        OrderPaymentSplit: {
-            readonly coins_used: number;
-            readonly coin_discount: components["schemas"]["Money"];
-            readonly wallet: components["schemas"]["Money"];
-            readonly online: components["schemas"]["Money"];
-            readonly paid: components["schemas"]["Money"];
-            readonly coupon: components["schemas"]["Money"];
         };
         /**
          * @description * `CONFIRMED` - Confirmed
@@ -21834,6 +21953,7 @@ export interface components {
             wallet_amount_paise: number;
             /** @default 0 */
             coin_burn_amount: number;
+            /** @description Leave out to use the coupon chosen at checkout. Blank means no coupon. */
             coupon_code?: string;
             expected_to_pay_paise?: number;
         };
@@ -21893,6 +22013,8 @@ export interface components {
             price_paise: number;
             taxes_and_fee_paise: number;
             deposit_paise: number;
+            /** @description The bill line by line, when it is more than one thing. */
+            lines: components["schemas"]["PriceLine"][];
             /**
              * Format: uuid
              * @description Set when this payment was already started. The box then shows what that payment holds, and the coupon and V Coins can't be changed until it ends.
@@ -21953,8 +22075,8 @@ export interface components {
             end_date?: string;
             /** @default 1 */
             quantity: number;
-            /** @default  */
-            coupon_code: string;
+            /** @description Leave out to start from the coupon chosen at checkout. Blank means no coupon. */
+            coupon_code?: string;
             /** @default false */
             use_coins: boolean;
             /** @default false */
@@ -21972,6 +22094,51 @@ export interface components {
          * @enum {string}
          */
         PaymentStatusEnum: "DUE" | "COLLECTED" | "UNPAID";
+        /**
+         * @description What was billed, paid and returned. Captured money only, in whole paise.
+         *
+         *     `bill = coupon + coin value + wallet + online`, and `customer_paid = bill - coupon`.
+         */
+        PaymentSummary: {
+            readonly currency: string;
+            readonly status: components["schemas"]["PaymentSummaryStatusEnum"];
+            readonly bill_paise: number;
+            /** @description Blank when no coupon was used, or when the payments used different ones. */
+            readonly coupon_code: string;
+            readonly coupon_discount_paise: number;
+            readonly coins_used: number;
+            readonly coin_value_paise: number;
+            readonly wallet_paise: number;
+            readonly online_paise: number;
+            readonly customer_paid_paise: number;
+            /** @description What an open payment still has to collect online. */
+            readonly due_paise: number;
+            /** @description Money already returned: wallet and online together. */
+            readonly cash_refunded_paise: number;
+            readonly wallet_refunded_paise: number;
+            readonly online_refunded_paise: number;
+            readonly coins_returned: number;
+            readonly coins_expired: number;
+            readonly coupon_refund_share_paise: number;
+            /** @description The bill reversed by completed refunds. Not money returned. */
+            readonly gross_refunded_paise: number;
+            /** @description Money still to be returned. */
+            readonly refund_pending_paise: number;
+            readonly payments: components["schemas"]["SummaryPayment"][];
+            readonly refunds: components["schemas"]["SummaryRefund"][];
+        };
+        /**
+         * @description * `NOT_PAID` - Nothing paid
+         *     * `PENDING` - Waiting for the payment
+         *     * `FAILED` - The payment did not go through
+         *     * `PAID` - Paid
+         *     * `REFUND_PENDING` - A refund is on its way
+         *     * `REFUND_DELAYED` - A refund needs our attention
+         *     * `PARTIALLY_REFUNDED` - Partly refunded
+         *     * `REFUNDED` - Refunded
+         * @enum {string}
+         */
+        PaymentSummaryStatusEnum: "NOT_PAID" | "PENDING" | "FAILED" | "PAID" | "REFUND_PENDING" | "REFUND_DELAYED" | "PARTIALLY_REFUNDED" | "REFUNDED";
         /**
          * @description * `PENDING` - Pending verification
          *     * `VERIFIED` - Verified
@@ -22180,6 +22347,18 @@ export interface components {
         PayoutWebhookAccepted: {
             accepted: boolean;
             applied: boolean;
+        };
+        /** @description What a booking that is not paid yet will ask for. Never evidence of a payment. */
+        PendingPayment: {
+            readonly currency: string;
+            readonly bill_paise: number;
+            readonly coupon_code: string;
+            readonly coupon_discount_paise: number;
+            /** @description Why the chosen coupon no longer applies. `to_pay_paise` is then without it. */
+            readonly coupon_error: string;
+            /** Format: uuid */
+            readonly payment_attempt_id: string | null;
+            readonly to_pay_paise: number;
         };
         /**
          * @description * `MONTHLY` - MONTHLY
@@ -22440,6 +22619,11 @@ export interface components {
         };
         PriceBookList: {
             items: components["schemas"]["PriceBookEntry"][];
+        };
+        PriceLine: {
+            code: string;
+            label: string;
+            amount_paise: number;
         };
         /**
          * @description * `HOUR` - HOUR
@@ -23925,6 +24109,7 @@ export interface components {
             readonly preview: components["schemas"]["RatePreview"];
             readonly booking: components["schemas"]["RateCardBooking"] | null;
             readonly booking_fee: components["schemas"]["BookingFee"] | null;
+            readonly payment_summary: components["schemas"]["PaymentSummary"] | null;
             readonly cascade: components["schemas"]["CascadeProgress"] | null;
             readonly checkout_available: boolean;
             /** Format: uuid */
@@ -24159,6 +24344,14 @@ export interface components {
             readonly order_id: string | null;
             /** Format: uuid */
             readonly payment_attempt_id: string | null;
+            /** @description The money that goes back: `online_paise` and `wallet_paise` together. */
+            readonly cash_paise: number;
+            readonly online_paise: number;
+            readonly wallet_paise: number;
+            readonly coin_share_paise: number;
+            readonly coupon_share_paise: number;
+            /** Format: uuid */
+            readonly replaced_by_id: string | null;
             readonly status: components["schemas"]["RefundStatusEnum"];
             readonly reason_code: string;
             readonly reconciliation_state: components["schemas"]["ReconciliationStateEnum"];
@@ -24247,6 +24440,8 @@ export interface components {
             /** Format: date-time */
             readonly processed_at: string | null;
             readonly references: components["schemas"]["RefundReference"][];
+            /** @description True when this returns a second payment for a booking already paid for. */
+            readonly is_duplicate: boolean;
         };
         /**
          * @description Cursor page envelope for Operations refund list.
@@ -24289,12 +24484,12 @@ export interface components {
          * @enum {string}
          */
         RefundStatusEnum: "REQUESTED" | "SUBMITTED" | "PROCESSING" | "SUCCEEDED" | "FAILED" | "UNDER_REVIEW";
-        /** @description Where the money of a scheduled home booking is (contract 1.164.0). */
+        /** @description Where the money of a home booking is, Scheduled or Instant. */
         RefundSummary: {
             /** Format: uuid */
             readonly booking_group_id: string;
             /**
-             * @description The most urgent status of any visit. NONE for an Instant booking.
+             * @description The most urgent status of any visit.
              *
              *     * `NONE` - Nothing to refund
              *     * `IN_PROGRESS` - Refund in progress
@@ -24438,6 +24633,7 @@ export interface components {
             /** @description Only the packages offered, shortest first. */
             packages: components["schemas"]["RentalPackage"][];
         };
+        /** @description The renter's view of the booking. */
         RentalBooking: {
             /** Format: uuid */
             readonly id: string;
@@ -24465,6 +24661,8 @@ export interface components {
             readonly handover_pin: string | null;
             /** Format: date-time */
             readonly created_at: string;
+            readonly price_lines: components["schemas"]["PriceLine"][];
+            readonly payment_summary: components["schemas"]["PaymentSummary"];
         };
         /**
          * @description * `PICKUP` - Self pickup
@@ -24513,6 +24711,11 @@ export interface components {
          * @enum {string}
          */
         RentalDepositStatusEnum: "REQUESTED" | "AUTHORIZED" | "HELD" | "RELEASED" | "PARTIALLY_CONSUMED" | "FULLY_CONSUMED";
+        /** @description What these dates cost, before any transport. Booking them charges the same amounts. */
+        RentalEstimate: {
+            lines: components["schemas"]["PriceLine"][];
+            total_paise: number;
+        };
         /**
          * @description * `2` - 2 h
          *     * `4` - 4 h
@@ -24749,6 +24952,7 @@ export interface components {
             readonly attachments: components["schemas"]["RequirementAttachment"][];
             /** Format: uuid */
             readonly engagement_id: string | null;
+            readonly payment_summary: components["schemas"]["PaymentSummary"];
             readonly server_now: string;
         };
         /**
@@ -24842,6 +25046,7 @@ export interface components {
             readonly last_activity_at: string;
             /** Format: uuid */
             readonly engagement_id: string | null;
+            readonly payment_summary: components["schemas"]["PaymentSummary"];
         };
         /**
          * @description The page envelope `My requests` has always been sent, now also declared.
@@ -26193,6 +26398,18 @@ export interface components {
          */
         StateEnum: "BOOKED" | "SEARCHING" | "CAPTAIN_ASSIGNED" | "CAPTAIN_ARRIVED" | "IN_TRIP" | "COMPLETED" | "NO_CAPTAIN_FOUND" | "CANCELLED" | "RETURNING" | "RETURNED";
         /**
+         * @description * `AWAITING_APPROVAL` - Awaiting owner approval
+         *     * `HELD` - Held (awaiting payment)
+         *     * `PAYMENT_PENDING` - Payment pending
+         *     * `CONFIRMED` - Confirmed
+         *     * `CHECKED_IN` - Checked in
+         *     * `CHECKED_OUT` - Checked out
+         *     * `CANCELLED` - Cancelled
+         *     * `NO_SHOW` - No show
+         * @enum {string}
+         */
+        Status08cEnum: "AWAITING_APPROVAL" | "HELD" | "PAYMENT_PENDING" | "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
+        /**
          * @description * `DRAFT` - Draft
          *     * `ACTIVE` - Active
          *     * `RETIRED` - Retired
@@ -26406,6 +26623,7 @@ export interface components {
             starts_at?: string | null;
             /** Format: date-time */
             ends_at?: string | null;
+            readonly payment_summary: components["schemas"]["PaymentSummary"];
         };
         StayContactPlan: {
             /** Format: uuid */
@@ -26688,7 +26906,7 @@ export interface components {
             deposit_deduction_paise?: number;
             deposit_deduction_reason?: string;
             due_now_paise?: number;
-            status?: components["schemas"]["StayReservationStatusEnum"];
+            status?: components["schemas"]["Status08cEnum"];
             /** Format: date */
             check_in: string;
             /** Format: date */
@@ -26711,20 +26929,8 @@ export interface components {
             next: string | null;
             /** Format: uri */
             previous: string | null;
-            results: components["schemas"]["StayReservation"][];
+            results: components["schemas"]["CustomerStayReservation"][];
         };
-        /**
-         * @description * `AWAITING_APPROVAL` - Awaiting owner approval
-         *     * `HELD` - Held (awaiting payment)
-         *     * `PAYMENT_PENDING` - Payment pending
-         *     * `CONFIRMED` - Confirmed
-         *     * `CHECKED_IN` - Checked in
-         *     * `CHECKED_OUT` - Checked out
-         *     * `CANCELLED` - Cancelled
-         *     * `NO_SHOW` - No show
-         * @enum {string}
-         */
-        StayReservationStatusEnum: "AWAITING_APPROVAL" | "HELD" | "PAYMENT_PENDING" | "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
         StayReview: {
             /** Format: uuid */
             readonly id: string;
@@ -27036,6 +27242,65 @@ export interface components {
             safety_damage_declared: boolean;
             outcomes: components["schemas"]["OutcomeInputRequest"][];
         };
+        /** @description One payment. While `PENDING` it shows what would be taken; none of it is paid yet. */
+        SummaryPayment: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly label: string;
+            readonly purpose: components["schemas"]["PurposeEnum"];
+            readonly status: components["schemas"]["SummaryPaymentStatusEnum"];
+            readonly bill_paise: number;
+            readonly coupon_code: string;
+            readonly coupon_discount_paise: number;
+            readonly coins_used: number;
+            readonly coin_value_paise: number;
+            readonly wallet_paise: number;
+            readonly online_paise: number;
+            readonly customer_paid_paise: number;
+            /** Format: date-time */
+            readonly paid_at: string | null;
+            /** @description Taken for something already paid for, and returned. Not in any total. */
+            readonly is_duplicate: boolean;
+        };
+        /**
+         * @description * `PENDING` - Waiting for the payment
+         *     * `PAID` - Paid
+         * @enum {string}
+         */
+        SummaryPaymentStatusEnum: "PENDING" | "PAID";
+        SummaryRefund: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly payment_id: string;
+            /** @description What to quote to support, such as VSH-RF-3F9A2C71. */
+            readonly reference: string;
+            readonly status: components["schemas"]["SummaryRefundStatusEnum"];
+            /** @description The bill this reverses. Not the money returned. */
+            readonly gross_paise: number;
+            /** @description Wallet and online together. */
+            readonly cash_paise: number;
+            readonly wallet_paise: number;
+            readonly online_paise: number;
+            readonly coupon_share_paise: number;
+            readonly coin_value_paise: number;
+            readonly coins_returned: number;
+            readonly coins_expired: number;
+            /** Format: date-time */
+            readonly requested_at: string;
+            /** Format: date-time */
+            readonly completed_at: string | null;
+            readonly is_duplicate: boolean;
+        };
+        /**
+         * @description * `REQUESTED` - Requested
+         *     * `PROCESSING` - On its way
+         *     * `SUCCEEDED` - Refunded
+         *     * `UNDER_REVIEW` - Being checked
+         *     * `FAILED` - Did not go through yet
+         * @enum {string}
+         */
+        SummaryRefundStatusEnum: "REQUESTED" | "PROCESSING" | "SUCCEEDED" | "UNDER_REVIEW" | "FAILED";
         /**
          * @description * `UNDER_REVIEW` - UNDER_REVIEW
          *     * `CHANGES_REQUIRED` - CHANGES_REQUIRED
@@ -27287,6 +27552,7 @@ export interface components {
         };
         /** @description The A3 paywall as one read: what it costs, whether it can be bought, and whether it was. */
         UnlockState: {
+            readonly payment_summary: components["schemas"]["PaymentSummary"] | null;
             readonly unlock: components["schemas"]["QuoteUnlock"] | null;
             readonly is_available: boolean;
             readonly price_paise: number | null;
@@ -27604,6 +27870,7 @@ export interface components {
          */
         VisitPlanState: {
             readonly plan: components["schemas"]["VisitPlan"] | null;
+            readonly payment_summary: components["schemas"]["PaymentSummary"] | null;
             readonly available_tiers: components["schemas"]["VisitPlanTier"][];
             readonly visits: components["schemas"]["SiteVisit"][];
             readonly checkout_available: boolean;
@@ -32976,6 +33243,38 @@ export interface operations {
             };
         };
     };
+    finance_refunds_retry_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                refund_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refund"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     fulfilment_plan_sets_create: {
         parameters: {
             query?: never;
@@ -34054,7 +34353,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StayReservation"];
+                    "application/json": components["schemas"]["CustomerStayReservation"];
                 };
             };
         };
@@ -34075,7 +34374,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StayReservation"];
+                    "application/json": components["schemas"]["CustomerStayReservation"];
                 };
             };
         };
@@ -43116,7 +43415,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StayReservation"];
+                    "application/json": components["schemas"]["CustomerStayReservation"];
                 };
             };
         };
@@ -51186,6 +51485,38 @@ export interface operations {
             };
         };
     };
+    rentals_estimate_retrieve: {
+        parameters: {
+            query: {
+                asset_id: string;
+                end_date: string;
+                quantity?: number;
+                start_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RentalEstimate"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     rentals_platform_fee_retrieve: {
         parameters: {
             query?: never;
@@ -54049,7 +54380,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StayReservation"];
+                    "application/json": components["schemas"]["CustomerStayReservation"];
                 };
             };
         };
@@ -54199,7 +54530,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StayReservation"];
+                    "application/json": components["schemas"]["CustomerStayReservation"];
                 };
             };
         };

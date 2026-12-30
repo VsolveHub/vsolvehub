@@ -9,15 +9,26 @@ the banner below states the rule they all obey.
 what an engagement becomes once work starts.
 """
 
+import uuid
+from collections.abc import Sequence
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, cast
 
 from django.conf import settings
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.commerce.payment_split import payment_coupon
+from apps.commerce.services.payment_summary import (
+    PaymentSummary,
+    payment_summaries,
+    payment_summary,
+)
+from apps.commerce.summary_serializers import (
+    PaymentSummaryField,
+    PaymentSummarySerializer,
+    summaries_of,
+)
 from apps.locations.pins import directions_url
 from apps.requirements import proposals, vendor_trust
 from apps.requirements.models import (
@@ -35,6 +46,7 @@ from apps.requirements.models import (
     VisitPlan,
     VisitPlanShare,
 )
+from apps.requirements.payments import requirement_payment_ids
 from apps.requirements.selectors import access_receipt_for, receipt_payment_shown_to
 from apps.requirements.workforce.base import shift_day_state
 
@@ -108,6 +120,9 @@ class QuoteUnlockSerializer(serializers.ModelSerializer[QuoteUnlock]):
 
 class UnlockStateSerializer(serializers.Serializer[dict[str, Any]]):
     """The A3 paywall as one read: what it costs, whether it can be bought, and whether it was."""
+
+    #: How the unlock was paid and what came back. Null until there is one.
+    payment_summary = PaymentSummarySerializer(read_only=True, allow_null=True)
 
     #: Null while nothing has been started. A `null` unlock with `is_available: true` is the state
     #: the buy button exists for.
@@ -198,6 +213,9 @@ class VisitPlanStateSerializer(serializers.Serializer[dict[str, Any]]):
     """
 
     plan = VisitPlanSerializer(read_only=True, allow_null=True)
+    #: What was really paid for the plan, including a quote unlock credited to it. Null until a
+    #: plan exists.
+    payment_summary = PaymentSummarySerializer(read_only=True, allow_null=True)
     available_tiers = VisitPlanTierSerializer(many=True, read_only=True)
     #: The confirmed visits, in slot order. This is what `M2-FE-421`'s tracker renders: when each
     #: professional is coming. Vendor identity is disclosed here **only** for a confirmed visit —
@@ -591,6 +609,45 @@ class ShiftDaySummarySerializer(serializers.Serializer[dict[str, Any]]):
     )
 
 
+@extend_schema_field(PaymentSummarySerializer(allow_null=True))
+class PrivatePaymentSummaryField(PaymentSummaryField):
+    """A payment summary on a record both parties read: null unless the reader may see it.
+
+    A view names its reader in `payment_viewer`. Forgetting to hides the summary, so no new
+    response can show a Partner the Customer's coupon, V Coins or wallet by accident.
+    """
+
+    def _engagement(self, record: Any) -> Engagement:
+        return cast(Engagement, record)
+
+    def to_representation(self, record: Any) -> Any:
+        viewer = self.context.get("payment_viewer")
+        if viewer is None or not (
+            viewer.id == self._engagement(record).customer_id
+            or self.context.get("viewer_is_operations")
+        ):
+            return None
+        return super().to_representation(record)
+
+
+class StagePaymentSummaryField(PrivatePaymentSummaryField):
+    def __init__(self) -> None:
+        super().__init__(load=summaries_of("payment_attempt_id"))
+
+    def _engagement(self, record: Any) -> Engagement:
+        return cast(Engagement, record.engagement)
+
+    def _records(self, record: Any) -> Sequence[Any]:
+        """Every stage in the response, so a list of agreements reads their payments once."""
+        shown = self.root.instance
+        rows = shown if isinstance(shown, list | tuple) else [shown]
+        return [
+            stage
+            for row in rows
+            for stage in (row.stages.all() if isinstance(row, Engagement) else [record])
+        ]
+
+
 class EngagementStageSerializer(serializers.ModelSerializer[EngagementStage]):
     """One shift-day or one milestone, with its money and its clocks.
 
@@ -609,6 +666,9 @@ class EngagementStageSerializer(serializers.ModelSerializer[EngagementStage]):
     duration_days = serializers.SerializerMethodField()
     funding_breakdown = serializers.SerializerMethodField()
     shift_summary = serializers.SerializerMethodField()
+    #: How this stage was paid and what came back. Only the Customer and Operations see it; the
+    #: Partner's amounts are the fields above, which no coupon changes.
+    payment_summary = StagePaymentSummaryField()
 
     class Meta:
         model = EngagementStage
@@ -643,6 +703,7 @@ class EngagementStageSerializer(serializers.ModelSerializer[EngagementStage]):
             "approved_at",
             "released_at",
             "disputed_at",
+            "payment_summary",
         )
         read_only_fields = fields
 
@@ -721,10 +782,9 @@ class AccessReceiptSerializer(serializers.Serializer[dict[str, Any]]):
     series = serializers.CharField(read_only=True)
     sequence = serializers.IntegerField(read_only=True)
     amount_paise = serializers.IntegerField(read_only=True)
-    #: What a coupon took off `amount_paise`, which is the price before it. Only the Customer sees
-    #: it, on the single booking read; zero and blank everywhere else, the Partner included.
-    coupon_paise = serializers.IntegerField(read_only=True)
-    coupon_code = serializers.CharField(read_only=True, allow_blank=True)
+    #: How `amount_paise`, the price before any coupon, was paid and what came back. Only the
+    #: Customer sees it, on the single booking read; null everywhere else, the Partner included.
+    payment_summary = PaymentSummarySerializer(read_only=True, allow_null=True)
     #: When the money was **verified**, not when the Customer pressed pay — the two differ by
     #: however long the provider callback took, and a receipt dated before the payment cleared is
     #: a receipt for something that had not happened yet. Null on a row that predates the stamp.
@@ -780,6 +840,11 @@ class EngagementSiteAddressSerializer(serializers.Serializer[dict[str, Any]]):
     )
 
 
+def _by_engagement(rows: Sequence[Engagement]) -> dict[uuid.UUID, PaymentSummary]:
+    paid = payment_summaries(requirement_payment_ids([row.requirement_id for row in rows]))
+    return {row.id: paid[row.requirement_id] for row in rows}
+
+
 class EngagementSerializer(serializers.ModelSerializer[Engagement]):
     """The agreement, frozen at reconfirmation.
 
@@ -816,6 +881,9 @@ class EngagementSerializer(serializers.ModelSerializer[Engagement]):
     #: How many digits the project completion code has (`JOB_CODE_LENGTH`), so the vendor's
     #: entry draws exactly that many boxes and never guesses.
     completion_code_length = serializers.SerializerMethodField()
+    #: Everything the Customer paid for this request: the access fee, stages and additional work.
+    #: Null for the Partner.
+    payment_summary = PrivatePaymentSummaryField(load=_by_engagement)
 
     class Meta:
         model = Engagement
@@ -852,6 +920,7 @@ class EngagementSerializer(serializers.ModelSerializer[Engagement]):
             "completion_code_length",
             "server_now",
             "stages",
+            "payment_summary",
             "created_at",
         )
         read_only_fields = fields
@@ -865,12 +934,18 @@ class EngagementSerializer(serializers.ModelSerializer[Engagement]):
         if receipt is None:
             return None
         # Hidden unless the view names who is reading, so no new caller can show it by accident.
-        viewer = self.context.get("receipt_viewer")
+        viewer = self.context.get("payment_viewer")
         attempt_id = (
             receipt_payment_shown_to(viewer, obj.requirement_id, receipt) if viewer else None
         )
-        coupon_paise, coupon_code = payment_coupon(attempt_id)
-        return {**receipt, "coupon_paise": coupon_paise, "coupon_code": coupon_code}
+        return {
+            **receipt,
+            "payment_summary": (
+                PaymentSummarySerializer(payment_summary(attempt_id)).data
+                if attempt_id is not None
+                else None
+            ),
+        }
 
     @extend_schema_field(CrewTermsSerializer(allow_null=True))
     def get_crew_terms(self, obj: Engagement) -> dict[str, Any] | None:
@@ -1014,6 +1089,8 @@ class EngagementAmendmentSerializer(serializers.Serializer[dict[str, Any]]):
     reason = serializers.CharField(read_only=True)
     #: Signed. Positive is extra work the Customer pays for; negative is scope taken out.
     delta_paise = serializers.IntegerField(read_only=True)
+    #: The agreed total with this change in it: as it became, or as it would become if accepted.
+    total_after_paise = serializers.IntegerField(read_only=True)
     lines = AmendmentLineSerializer(many=True, read_only=True)
     expires_at = serializers.DateTimeField(read_only=True)
     responded_at = serializers.DateTimeField(read_only=True, allow_null=True)

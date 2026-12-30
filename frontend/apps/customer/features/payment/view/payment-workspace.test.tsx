@@ -4,7 +4,7 @@ import type { Schemas } from "@vsolve/api-client";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { group, money, unit, unitLine } from "@/features/bookings/fixtures";
+import { group, money, unit } from "@/features/bookings/fixtures";
 
 const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() };
 const router = vi.hoisted(() => ({
@@ -85,6 +85,7 @@ function preview(): Schemas["PaymentPreview"] {
     price_paise: 250000,
     taxes_and_fee_paise: 0,
     deposit_paise: 0,
+    lines: [],
     payment_attempt_id: null,
     coupon: null,
     coupon_error: null,
@@ -187,165 +188,102 @@ describe("PaymentWorkspace payment", () => {
     );
   });
 
-  it("names amount lines from the booking, not visit positions", async () => {
-    const payableGroup = group({
-      status: "PAYMENT_PENDING",
-      recovery_action: "PAYMENT_REQUIRED",
-      checkout_id: "checkout-1",
-      checkout_version: 7,
-      units: [
-        unit({
-          status: "PAYMENT_PENDING",
-          lines: [
-            unitLine({
-              id: "line-service",
-              position: 1,
-              kind: "SERVICE",
-              label: "Decorative Light Installation",
-              amount: money(49900),
-            }),
-            unitLine({
-              id: "line-minimum",
-              position: 2,
-              kind: "MINIMUM_VISIT_ADJUSTMENT",
-              code: "minimum_visit_topup",
-              label: "Minimum visit charge top-up",
-              amount: money(0),
-            }),
-            unitLine({
-              id: "line-fee",
-              position: 3,
-              kind: "PLATFORM_FEE_ALLOCATION",
-              code: "platform_fee_allocation",
-              label: "Allocated platform fee",
-              amount: money(2900),
-            }),
-          ],
-          total: money(52800),
-        }),
-      ],
-    });
-    const created = paymentAttempt({
-      status: "CREATED",
-      amount: money(52800),
-      allocations: [
-        {
-          id: "alloc-service",
-          fulfilment_unit_id: "fu-1",
-          fulfilment_line_id: "line-service",
-          position: 1,
-          amount: money(49900),
-          refunded: money(0),
-        },
-        {
-          id: "alloc-minimum",
-          fulfilment_unit_id: "fu-1",
-          fulfilment_line_id: "line-minimum",
-          position: 2,
-          amount: money(0),
-          refunded: money(0),
-        },
-        {
-          id: "alloc-fee",
-          fulfilment_unit_id: "fu-1",
-          fulfilment_line_id: "line-fee",
-          position: 3,
-          amount: money(2900),
-          refunded: money(0),
-        },
-      ],
-    });
+  const payable = group({
+    status: "PAYMENT_PENDING",
+    recovery_action: "PAYMENT_REQUIRED",
+    checkout_id: "checkout-1",
+    checkout_version: 7,
+    units: [unit({ status: "PAYMENT_PENDING" })],
+  });
 
+  function serve(
+    attempt: Schemas["PaymentAttempt"] | null,
+    price: Schemas["PaymentPreview"] = preview(),
+    booking: Schemas["BookingGroup"] = payable,
+  ) {
     client.GET.mockImplementation((path: string) => {
-      if (path === "/api/v1/booking-groups/{group_id}/") return Promise.resolve(ok(payableGroup));
-      if (path === "/api/v1/checkouts/{checkout_id}/payment/") return Promise.resolve(ok(created));
+      if (path === "/api/v1/booking-groups/{group_id}/") return Promise.resolve(ok(booking));
+      if (attempt !== null && path === "/api/v1/checkouts/{checkout_id}/payment/") return Promise.resolve(ok(attempt));
+      if (attempt !== null && path === "/api/v1/payment-attempts/{attempt_id}/") return Promise.resolve(ok(attempt));
       return Promise.resolve(notFound());
+    });
+    client.POST.mockImplementation((path: string) =>
+      Promise.resolve(path === "/api/v1/customer/payment-preview/" ? ok(price) : notFound()),
+    );
+  }
+
+  it("lists the server's bill lines and asks for the amount after the coupon", async () => {
+    serve(null, {
+      ...preview(),
+      amount_paise: 35_893,
+      lines: [
+        { code: "service", label: "Service", amount_paise: 29_900 },
+        { code: "platform_fee", label: "Platform fee", amount_paise: 2_900 },
+        { code: "tax_service", label: "GST on the service", amount_paise: 1_495 },
+        { code: "tax_platform", label: "GST on platform services", amount_paise: 1_598 },
+      ],
+      coupon: { code: "SAVE100", discount_paise: 10_000 },
+      to_pay_paise: 25_893,
     });
 
     render(<PaymentWorkspace groupId="group-1" />, { wrapper });
 
-    expect(await screen.findByText("Pay for your booking")).toBeInTheDocument();
-    expect(screen.getByText("Service")).toBeInTheDocument();
-    // A minimum-visit top-up, not tax (it was mislabelled "Tax").
-    expect(screen.getByText("Minimum visit charge")).toBeInTheDocument();
+    expect((await screen.findByText("To pay")).nextElementSibling).toHaveTextContent("₹258.93");
+    expect(screen.getByText("Service").nextElementSibling).toHaveTextContent("₹299");
+    expect(screen.getByText("GST on the service").nextElementSibling).toHaveTextContent("₹14.95");
+    expect(screen.getByText("GST on platform services").nextElementSibling).toHaveTextContent("₹15.98");
     expect(screen.queryByText("Tax")).not.toBeInTheDocument();
-    expect(screen.getByText("Platform fee")).toBeInTheDocument();
-    expect(screen.queryByText("Visit 2")).not.toBeInTheDocument();
-    expect(screen.queryByText("Visit 3")).not.toBeInTheDocument();
-    expect(screen.queryByText("Visit 4")).not.toBeInTheDocument();
-    expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it("says what the wallet covers and what is left to pay online", async () => {
-    const payableGroup = group({
-      status: "PAYMENT_PENDING",
-      recovery_action: "PAYMENT_REQUIRED",
-      checkout_id: "checkout-1",
-      checkout_version: 7,
-      units: [unit({ status: "PAYMENT_PENDING" })],
+  it("takes the coins and wallet off, and pays only the rest online", async () => {
+    serve(null, {
+      ...preview(),
+      amount_paise: 35_893,
+      coupon: { code: "SAVE100", discount_paise: 10_000 },
+      coins: { ...preview().coins, usable_coins: 100, saving_paise: 1_000, applied_coins: 100, discount_paise: 1_000 },
+      wallet: { allowed: true, balance_paise: 5_000, applied_paise: 5_000 },
+      to_pay_paise: 19_893,
     });
-    const split = paymentAttempt({ wallet_reserved_paise: 10000, razorpay_amount_paise: 240000 });
-    client.GET.mockImplementation((path: string) => {
-      if (path === "/api/v1/booking-groups/{group_id}/") return Promise.resolve(ok(payableGroup));
-      if (path === "/api/v1/checkouts/{checkout_id}/payment/") return Promise.resolve(ok(split));
-      if (path === "/api/v1/payment-attempts/{attempt_id}/") return Promise.resolve(ok(split));
-      return Promise.resolve(notFound());
-    });
+    const { container } = render(<PaymentWorkspace groupId="group-1" />, { wrapper });
 
+    expect((await screen.findByText("To pay")).nextElementSibling).toHaveTextContent("₹198.93");
+    expect(container).toHaveTextContent("−₹100");
+    expect(container).toHaveTextContent("−₹10");
+    expect(container).toHaveTextContent("−₹50");
+  });
+
+  it("confirms without a payment page when a coupon covers the bill", async () => {
+    serve(null, { ...preview(), to_pay_paise: 0 });
     render(<PaymentWorkspace groupId="group-1" />, { wrapper });
 
-    expect((await screen.findByText("From your wallet")).nextElementSibling).toHaveTextContent("−₹100");
-    expect(screen.getByText("Left to pay online").nextElementSibling).toHaveTextContent("₹2,400");
-    expect(screen.queryByText("V Coins discount")).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Confirm" })).toBeInTheDocument();
   });
 
-  it("shows V Coins as a way to pay, never as a discount", async () => {
-    const payableGroup = group({
-      status: "PAYMENT_PENDING",
-      recovery_action: "PAYMENT_REQUIRED",
-      checkout_id: "checkout-1",
-      checkout_version: 7,
-      units: [unit({ status: "PAYMENT_PENDING" })],
-    });
-    const split = paymentAttempt({ coin_discount_paise: 1000, razorpay_amount_paise: 31800 });
-    client.GET.mockImplementation((path: string) => {
-      if (path === "/api/v1/booking-groups/{group_id}/") return Promise.resolve(ok(payableGroup));
-      if (path === "/api/v1/checkouts/{checkout_id}/payment/") return Promise.resolve(ok(split));
-      if (path === "/api/v1/payment-attempts/{attempt_id}/") return Promise.resolve(ok(split));
-      return Promise.resolve(notFound());
-    });
-
+  it("offers another try after a failed payment, without claiming no money moved", async () => {
+    serve(paymentAttempt({ status: "FAILED" }));
     render(<PaymentWorkspace groupId="group-1" />, { wrapper });
 
-    expect((await screen.findByText("Paid with V Coins")).nextElementSibling).toHaveTextContent("₹10");
-    expect(screen.getByText("Left to pay online").nextElementSibling).toHaveTextContent("₹318");
-    expect(screen.queryByText(/V Coins discount/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Coin discount/i)).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Try payment again" })).toBeInTheDocument();
+    expect(
+      screen.getByText("That payment did not go through. If money left your account, it will be returned to you."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/not been charged/i)).not.toBeInTheDocument();
   });
 
-  it("returns to the booking page once payment is captured", async () => {
-    const payableGroup = group({
-      status: "PAYMENT_PENDING",
-      recovery_action: "PAYMENT_REQUIRED",
-      checkout_id: "checkout-1",
-      checkout_version: 7,
-      units: [unit({ status: "PAYMENT_PENDING" })],
-    });
-    const captured = paymentAttempt({
-      status: "CAPTURED",
-      reconciliation_state: "IN_SYNC",
-    });
+  it("offers no Pay button while a payment is being confirmed", async () => {
+    serve(paymentAttempt({ status: "CAPTURED", reconciliation_state: "IN_SYNC" }));
+    render(<PaymentWorkspace groupId="group-1" />, { wrapper });
 
-    client.GET.mockImplementation((path: string) => {
-      if (path === "/api/v1/booking-groups/{group_id}/") return Promise.resolve(ok(payableGroup));
-      if (path === "/api/v1/checkouts/{checkout_id}/payment/") return Promise.resolve(ok(captured));
-      return Promise.resolve(notFound());
-    });
+    expect(await screen.findByText("Confirming your payment…")).toBeInTheDocument();
+    expect(screen.getByText(/Do not pay again/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /payment/ })).not.toBeInTheDocument();
+  });
 
+  it("returns to the booking page once the booking is paid", async () => {
+    serve(null, preview(), { ...payable, status: "BOOKED", recovery_action: "NONE", order_id: "order-1" });
     render(<PaymentWorkspace groupId="group-1" />, { wrapper });
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/bookings/group-1"));
-    expect(screen.queryByText("Your booking is paid for")).not.toBeInTheDocument();
     expect(screen.queryByText("Pay for your booking")).not.toBeInTheDocument();
   });
 });

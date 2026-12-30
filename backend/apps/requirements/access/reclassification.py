@@ -72,6 +72,7 @@ def carry_money_across_reclassification(
         credited.credit_paise = min(unlock.price_paise, tier.amount_paise)
         credited.credit_unlock = unlock
         credited.status = VisitPlan.Status.CHOSEN
+        credited.payment_attempt = None
         credited.save()
         credited.shares.all().delete()
         _create_shares(credited)
@@ -84,10 +85,22 @@ def carry_money_across_reclassification(
         existing = VisitPlan.objects.select_for_update().filter(requirement=requirement).first()
         if existing is None:
             return
-        if existing.status == VisitPlan.Status.CHOSEN:
+        if existing.status in (
+            VisitPlan.Status.CHOSEN,
+            VisitPlan.Status.PENDING,
+            VisitPlan.Status.FAILED,
+        ):
+            # Nothing was charged for this plan. A payment still open for it finds a closed plan
+            # and goes back; an unlock carried onto it is the Customer's again.
             existing.status = VisitPlan.Status.VOID
             existing.voided_at = timezone.now()
             existing.save(update_fields=("status", "voided_at", "updated_at"))
+            if existing.credit_unlock_id is not None:
+                QuoteUnlock.objects.filter(
+                    pk=existing.credit_unlock_id, status=QuoteUnlock.Status.CONSUMED
+                ).update(
+                    status=QuoteUnlock.Status.ACTIVE, consumed_at=None, updated_at=timezone.now()
+                )
             return
         for share in existing.shares.filter(status__in=VisitPlanShare.OPEN_STATUSES):
             refund_share(share_id=share.id, reason_code="m2_requirement_reclassified")

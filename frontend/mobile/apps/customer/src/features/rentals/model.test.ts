@@ -1,23 +1,19 @@
 import {
   calculateRentalDays,
   canCancelRentalBooking,
-  formatPaise,
   getDepositStatusBadge,
   getRentalStatusBadge,
   rentalMineBucket,
 } from "./model";
 
-describe("Rentals Model & Financial Helpers", () => {
-  describe("formatPaise", () => {
-    it("formats paise to Indian Rupee strings with en-IN separators", () => {
-      expect(formatPaise(0)).toBe("₹0");
-      expect(formatPaise(100)).toBe("₹1");
-      expect(formatPaise(10000)).toBe("₹100");
-      expect(formatPaise(150000)).toBe("₹1,500");
-      expect(formatPaise(10000000)).toBe("₹1,00,000");
-    });
-  });
+function withDeposit(status: string, summary: { status?: string; refund_pending_paise?: number }) {
+  return {
+    deposit: { status, amount_paise: 300000 },
+    payment_summary: { status: "PAID", customer_paid_paise: 359000, refund_pending_paise: 0, ...summary },
+  } as unknown as Parameters<typeof getDepositStatusBadge>[0];
+}
 
+describe("Rentals Model & Financial Helpers", () => {
   describe("calculateRentalDays", () => {
     it("calculates exact calendar days between start and end date", () => {
       expect(calculateRentalDays("2026-10-12", "2026-10-13")).toBe(1);
@@ -62,9 +58,21 @@ describe("Rentals Model & Financial Helpers", () => {
       expect(getRentalStatusBadge("HANDOVER").tone).toBe("success");
       expect(getRentalStatusBadge("CANCELLED").tone).toBe("danger");
 
-      expect(getDepositStatusBadge("RELEASED").tone).toBe("success");
-      expect(getDepositStatusBadge("HELD").tone).toBe("warning");
-      expect(getDepositStatusBadge("DEDUCTED").tone).toBe("danger");
+    });
+
+    it.each([
+      ["HELD", 0, "Deposit held safely"],
+      ["RELEASED", 300000, "Deposit being returned"],
+      ["RELEASED", 0, "Deposit refunded"],
+      ["PARTIALLY_CONSUMED", 0, "Part of the deposit kept"],
+      ["FULLY_CONSUMED", 0, "Deposit kept"],
+      ["REQUESTED", 0, "Deposit pending"],
+    ])("a %s deposit with %i paise still to return says %s", (status, pending, label) => {
+      expect(getDepositStatusBadge(withDeposit(status, { refund_pending_paise: pending })).label).toBe(label);
+    });
+
+    it("says no deposit was taken when nothing was paid", () => {
+      expect(getDepositStatusBadge(withDeposit("RELEASED", { status: "NOT_PAID" })).label).toBe("No deposit taken");
     });
   });
 });

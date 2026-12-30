@@ -18,6 +18,7 @@ from django.utils import timezone
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services import (
     allocate_document_number,
+    can_resume,
     complete_if_nothing_to_pay,
     ensure_same_funding,
     initiate_standalone_payment_attempt,
@@ -106,13 +107,14 @@ def create_unlock_checkout(
         .first()
     )
     if existing is not None:
-        if existing.status == QuoteUnlock.Status.PENDING and existing.payment_attempt is not None:
+        if existing.status != QuoteUnlock.Status.PENDING:
+            raise UnlockNotAvailableError("You have already unlocked the quotes for this request.")
+        if existing.payment_attempt is not None and can_resume(existing.payment_attempt):
             # Resume rather than start a second charge. A Customer who closed the tab mid-payment
             # comes back to the attempt they already have, which is the same shape
             # `fulfilment.amendments.approve_scope_amendment` uses for the same situation.
             ensure_same_funding(existing.payment_attempt, funding)
             return existing, existing.payment_attempt
-        raise UnlockNotAvailableError("You have already unlocked the quotes for this request.")
 
     if not usable_proposals(requirement):
         raise UnlockNotAvailableError()
@@ -131,14 +133,15 @@ def create_unlock_checkout(
         customer=requirement.customer,
         reference=(ReferenceKind.QUOTE_UNLOCK, requirement.id),
         funding_request=funding,
+        retry_of=existing.payment_attempt if existing else None,
     )
-    unlock = QuoteUnlock.objects.create(
-        requirement=requirement,
-        price=price.row,
-        price_paise=price.amount_paise,
-        payment_attempt=attempt,
-        status=QuoteUnlock.Status.PENDING,
-    )
+    # The same row after a payment that failed, at today's price: one live unlock per request.
+    unlock = existing or QuoteUnlock(requirement=requirement)
+    unlock.price = price.row
+    unlock.price_paise = price.amount_paise
+    unlock.payment_attempt = attempt
+    unlock.status = QuoteUnlock.Status.PENDING
+    unlock.save()
     # Who started this charge, and when. The requirement does not move state here — it moves on the
     # verified callback — but a payment dispute asks "who authorised this", and the answer has to
     # exist before the money does rather than being reconstructed from a provider log afterwards.
@@ -163,6 +166,9 @@ def complete_unlock(*, payment_attempt_id: uuid.UUID) -> QuoteUnlock | None:
     all arrive here: the row lock serialises them, an already-`ACTIVE` unlock returns untouched,
     and `requirements_one_live_unlock_per_requirement` makes a second row impossible even if this
     function were somehow entered twice for one requirement.
+
+    None means the payment unlocked nothing — a wrong amount, or a request that closed first —
+    and the caller sends the money back.
     """
     unlock = (
         QuoteUnlock.objects.select_for_update(of=("self",))
@@ -175,8 +181,12 @@ def complete_unlock(*, payment_attempt_id: uuid.UUID) -> QuoteUnlock | None:
     if unlock.status in (QuoteUnlock.Status.ACTIVE, QuoteUnlock.Status.CONSUMED):
         return unlock
     attempt = unlock.payment_attempt
-    if attempt is None or attempt.status != PaymentAttempt.Status.CAPTURED:
-        return unlock
+    if (
+        attempt is None
+        or attempt.status != PaymentAttempt.Status.CAPTURED
+        or unlock.status != QuoteUnlock.Status.PENDING
+    ):
+        return None
     if attempt.amount_paise != unlock.price_paise:
         # Amount tampering, or a price that moved between checkout and capture. Neither is an
         # unlock: the purchase snapshot is the authority and a mismatch is a financial exception,
@@ -184,9 +194,14 @@ def complete_unlock(*, payment_attempt_id: uuid.UUID) -> QuoteUnlock | None:
         unlock.status = QuoteUnlock.Status.FAILED
         unlock.failure_code = "amount_mismatch"
         unlock.save(update_fields=("status", "failure_code", "updated_at"))
-        return unlock
+        return None
 
     requirement = CustomerRequirement.objects.select_for_update().get(pk=unlock.requirement_id)
+    if requirement.status in CustomerRequirement.CLOSED_STATUSES:
+        unlock.status = QuoteUnlock.Status.FAILED
+        unlock.failure_code = "request_closed"
+        unlock.save(update_fields=("status", "failure_code", "updated_at"))
+        return None
     series, sequence = allocate_document_number(kind=ACCESS_RECEIPT_KIND)
     unlock.status = QuoteUnlock.Status.ACTIVE
     unlock.activated_at = timezone.now()

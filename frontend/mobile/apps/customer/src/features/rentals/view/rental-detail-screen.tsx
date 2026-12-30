@@ -6,6 +6,7 @@ import {
   Text,
   ErrorScrollScope,
   useScrollToError,
+  formatMoney,
 } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
@@ -20,7 +21,6 @@ import { useEffect, useState, useRef, type ComponentRef } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { formatPaise } from "../model";
 import { fetchRentalAsset } from "../queries";
 import { RentalBookPanel } from "./rental-book-panel";
 import { RentalPhotos } from "./rental-photos";
@@ -230,7 +230,7 @@ function MobileRentalDetailContent({
                 </Text>
                 <View className="flex-row items-baseline gap-1 mt-1">
                   <Text className="text-xl font-extrabold text-navy-900 tabular-nums">
-                    {formatPaise(asset.daily_rate_paise)}
+                    {formatMoney(asset.daily_rate_paise)}
                   </Text>
                   <Text className="text-xs font-medium text-text-secondary">/ day</Text>
                 </View>
@@ -241,7 +241,7 @@ function MobileRentalDetailContent({
                   Security Deposit
                 </Text>
                 <Text className="text-xl font-extrabold text-navy-900 tabular-nums mt-1">
-                  {formatPaise(asset.deposit_paise)}
+                  {formatMoney(asset.deposit_paise)}
                 </Text>
                 <Text className="text-xs font-semibold text-success mt-0.5">
                   100% Refundable

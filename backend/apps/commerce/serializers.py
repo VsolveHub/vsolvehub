@@ -20,14 +20,15 @@ from apps.commerce.models import (
     TaxDocument,
     TaxDocumentLine,
 )
-from apps.commerce.payment_split import order_payment_split
 from apps.commerce.services.customer_payments import (
     SELF_PICKUP_RENTAL,
     FundingRequest,
     ReferenceKind,
 )
+from apps.commerce.services.payment_summary import refund_cash_parts
 from apps.commerce.services.refund_summary import KeptReason, RefundDetail, RefundState
 from apps.commerce.services.refunds import WALLET_REFUND_PREFIX
+from apps.commerce.summary_serializers import PaymentSummaryField, summaries_of
 from common.serializers import MoneySerializer
 
 
@@ -36,8 +37,12 @@ class PaymentAttemptCreateSerializer(serializers.Serializer[dict[str, object]]):
     expected_checkout_version = serializers.IntegerField(min_value=1)
     wallet_amount_paise = serializers.IntegerField(min_value=0, default=0, required=False)
     coin_burn_amount = serializers.IntegerField(min_value=0, default=0, required=False)
-    # No default, so a request without a coupon hashes as it did before coupons existed.
-    coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    coupon_code = serializers.CharField(
+        max_length=20,
+        required=False,
+        allow_blank=True,
+        help_text="Leave out to use the coupon chosen at checkout. Blank means no coupon.",
+    )
     expected_to_pay_paise = serializers.IntegerField(min_value=0, required=False)
 
 
@@ -90,7 +95,12 @@ class PaymentReferenceSerializer(serializers.Serializer[dict[str, object]]):
 
 
 class PaymentPreviewRequestSerializer(PaymentReferenceSerializer):
-    coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    coupon_code = serializers.CharField(
+        max_length=20,
+        required=False,
+        allow_blank=True,
+        help_text="Leave out to start from the coupon chosen at checkout. Blank means no coupon.",
+    )
     use_coins = serializers.BooleanField(required=False, default=False)
     use_wallet = serializers.BooleanField(required=False, default=False)
 
@@ -123,11 +133,20 @@ class PaymentPreviewWalletSerializer(serializers.Serializer[dict[str, object]]):
     applied_paise = serializers.IntegerField()
 
 
+class PriceLineSerializer(serializers.Serializer[object]):
+    code = serializers.CharField()
+    label = serializers.CharField()  # type: ignore[assignment]
+    amount_paise = serializers.IntegerField()
+
+
 class PaymentPreviewSerializer(serializers.Serializer[dict[str, object]]):
     amount_paise = serializers.IntegerField()
     price_paise = serializers.IntegerField()
     taxes_and_fee_paise = serializers.IntegerField()
     deposit_paise = serializers.IntegerField()
+    lines = PriceLineSerializer(
+        many=True, help_text="The bill line by line, when it is more than one thing."
+    )
     payment_attempt_id = serializers.UUIDField(
         allow_null=True,
         help_text=(
@@ -298,6 +317,13 @@ class RefundSerializer(serializers.ModelSerializer[Refund]):
     allocations = RefundAllocationSerializer(many=True, read_only=True)
     started_by = serializers.SerializerMethodField()
     paid_for = serializers.SerializerMethodField()
+    cash_paise = serializers.SerializerMethodField(
+        help_text="The money that goes back: `online_paise` and `wallet_paise` together."
+    )
+    online_paise = serializers.SerializerMethodField()
+    wallet_paise = serializers.IntegerField(source="wallet_credit_paise", read_only=True)
+    #: The replacement of a refund the provider refused.
+    replaced_by_id = serializers.UUIDField(read_only=True, allow_null=True)
 
     class Meta:
         model = Refund
@@ -305,6 +331,12 @@ class RefundSerializer(serializers.ModelSerializer[Refund]):
             "id",
             "order_id",
             "payment_attempt_id",
+            "cash_paise",
+            "online_paise",
+            "wallet_paise",
+            "coin_share_paise",
+            "coupon_share_paise",
+            "replaced_by_id",
             "status",
             "reason_code",
             "reconciliation_state",
@@ -319,6 +351,14 @@ class RefundSerializer(serializers.ModelSerializer[Refund]):
             "completed_at",
         )
         read_only_fields = fields
+
+    @staticmethod
+    def get_cash_paise(refund: Refund) -> int:
+        return sum(refund_cash_parts(refund))
+
+    @staticmethod
+    def get_online_paise(refund: Refund) -> int:
+        return refund_cash_parts(refund)[1]
 
     @staticmethod
     @extend_schema_field(MoneySerializer)
@@ -412,6 +452,10 @@ class RefundDetailSerializer(serializers.Serializer[RefundDetail]):
     initiated_at = serializers.DateTimeField(read_only=True, allow_null=True)
     processed_at = serializers.DateTimeField(read_only=True, allow_null=True)
     references = serializers.SerializerMethodField()
+    is_duplicate = serializers.BooleanField(
+        read_only=True,
+        help_text="True when this returns a second payment for a booking already paid for.",
+    )
 
     @staticmethod
     def _money(detail: RefundDetail, paise: int) -> dict[str, object]:
@@ -460,13 +504,13 @@ class RefundDetailSerializer(serializers.Serializer[RefundDetail]):
 
 
 class RefundSummarySerializer(serializers.Serializer[object]):
-    """Where the money of a scheduled home booking is (contract 1.164.0)."""
+    """Where the money of a home booking is, Scheduled or Instant."""
 
     booking_group_id = serializers.UUIDField(read_only=True)
     status = serializers.ChoiceField(
         choices=RefundState.choices,
         read_only=True,
-        help_text="The most urgent status of any visit. NONE for an Instant booking.",
+        help_text="The most urgent status of any visit.",
     )
     visits = RefundDetailSerializer(many=True, read_only=True)
     unassigned = RefundDetailSerializer(
@@ -573,28 +617,13 @@ class TaxDocumentSerializer(serializers.ModelSerializer[TaxDocument]):
         }
 
 
-class OrderPaymentSplitSerializer(serializers.Serializer[dict[str, object]]):
-    """How the Order was paid (contract 1.142.0).
-
-    `paid` is wallet plus online. The legacy `coin_discount` field is V Coins funding.
-    Together they fund the full Order total, with tax unchanged.
-    """
-
-    coins_used = serializers.IntegerField(read_only=True)
-    coin_discount = MoneySerializer(read_only=True)
-    wallet = MoneySerializer(read_only=True)
-    online = MoneySerializer(read_only=True)
-    paid = MoneySerializer(read_only=True)
-    #: The part of the Order total a coupon paid for (contract 1.164.0).
-    coupon = MoneySerializer(read_only=True)
-
-
 class OrderSerializer(serializers.ModelSerializer[Order]):
     checkout_id = serializers.UUIDField(read_only=True)
     booking_group_id = serializers.UUIDField(read_only=True, allow_null=True)
     quote_id = serializers.UUIDField(read_only=True)
     total = serializers.SerializerMethodField()
-    payment_split = serializers.SerializerMethodField()
+    #: The payment this Order was made from, and its refunds (contract 1.169.0).
+    payment_summary = PaymentSummaryField(load=summaries_of("payment_attempt_id"))
     bookings = BookingSerializer(many=True, read_only=True)
     tax_documents = TaxDocumentSerializer(many=True, read_only=True)
 
@@ -608,7 +637,7 @@ class OrderSerializer(serializers.ModelSerializer[Order]):
             "status",
             "version",
             "total",
-            "payment_split",
+            "payment_summary",
             "bookings",
             "tax_documents",
             "created_at",
@@ -620,25 +649,6 @@ class OrderSerializer(serializers.ModelSerializer[Order]):
     @extend_schema_field(MoneySerializer)
     def get_total(order: Order) -> dict[str, object]:
         return {"amount_paise": order.total_paise, "currency": order.currency}
-
-    @staticmethod
-    @extend_schema_field(OrderPaymentSplitSerializer(allow_null=True))
-    def get_payment_split(order: Order) -> dict[str, object] | None:
-        split = order_payment_split(order)
-        if split is None:
-            return None
-
-        def money(paise: int) -> dict[str, object]:
-            return {"amount_paise": paise, "currency": order.currency}
-
-        return {
-            "coins_used": split.coins_used,
-            "coin_discount": money(split.coin_discount_paise),
-            "wallet": money(split.wallet_paise),
-            "online": money(split.online_paise),
-            "paid": money(split.paid_paise),
-            "coupon": money(split.coupon_paise),
-        }
 
 
 class WebhookAcceptedSerializer(serializers.Serializer[dict[str, object]]):

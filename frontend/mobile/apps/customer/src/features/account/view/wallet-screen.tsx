@@ -193,7 +193,7 @@ function WalletTopUpForm({ wallet, onToppedUp }: { wallet: WalletAccount; onTopp
       if (result.mode === "pending") {
         toast.notify("Top-up started. Payment is still preparing — try again in a moment.");
       } else {
-        toast.notify("Payment submitted. Waiting for Razorpay capture to credit your wallet.");
+        toast.notify("We are confirming your payment. Your wallet updates once it is confirmed.");
         onToppedUp();
       }
     } catch (err) {
@@ -255,10 +255,10 @@ function WalletTopUpForm({ wallet, onToppedUp }: { wallet: WalletAccount; onTopp
             </View>
             <View className="min-w-0 flex-1">
               <Text className="text-sm font-bold text-emerald-900">
-                Razorpay checkout: {formatMoney(createdAttempt.amountPaise)}
+                Adding {formatMoney(createdAttempt.amountPaise)}
               </Text>
               <Text className="mt-1 text-xs text-emerald-800">
-                Finish this top-up in Razorpay. The balance updates when the payment is captured.
+                Your balance updates once the payment is confirmed. If you did not finish paying, open the payment again.
               </Text>
               {errorMessage ? <Text className="mt-2 text-xs font-medium text-rose-600">{errorMessage}</Text> : null}
               <View className="mt-4 flex-row flex-wrap gap-2">
@@ -271,7 +271,7 @@ function WalletTopUpForm({ wallet, onToppedUp }: { wallet: WalletAccount; onTopp
                   loadingLabel="Opening…"
                   onPress={() => void finishCheckout(createdAttempt)}
                 >
-                  Open Razorpay again
+                  Open payment again
                 </Button>
                 <Button variant="outline" size="sm" className="h-9" onPress={() => setCreatedAttempt(null)}>
                   Close

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fixtures } from "@vsolve/testing";
 
-import { group, unit, unitLine } from "../fixtures";
+import { group, paidSummary, unit, unitLine } from "../fixtures";
 
 const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() };
 
@@ -97,6 +97,8 @@ describe("BookingGroupRow", () => {
         group={group({
           status: "REPLAN_REQUIRED",
           recovery_action: "REPLAN",
+          // The server asks for nothing while the booking needs a new time.
+          pending_payment: null,
           units: [
             unit({
               lines: [
@@ -155,6 +157,15 @@ describe("BookingGroupRow", () => {
 
     expect(screen.getByText("Rohith is at your door. Share code")).toBeInTheDocument();
     expect(screen.queryByText(/Check .*work/)).not.toBeInTheDocument();
+  });
+
+  it("shows what was paid after the coupon, and what came back", () => {
+    const summary = paidSummary({}, { status: "PARTIALLY_REFUNDED", cash_refunded_paise: 10_000, online_refunded_paise: 10_000, coins_returned: 20 });
+    const { container } = render(<BookingGroupRow group={group({ status: "BOOKED", pending_payment: null, payment_summary: summary })} />, { wrapper });
+
+    expect(container).toHaveTextContent("₹258.93");
+    expect(container).not.toHaveTextContent("₹358.93");
+    expect(container).toHaveTextContent("₹100");
   });
 
   it("keeps expired bookings recognisable by the same service image", async () => {

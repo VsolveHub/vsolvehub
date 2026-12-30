@@ -205,13 +205,9 @@ export function PayBox({ box, reference }: { box: PaymentBox; reference: Payment
 
   return (
     <View className="mt-4 gap-3 rounded-xl border border-line bg-surface-sunken p-4">
-      <AmountRow label="Price" paise={preview.price_paise} />
-      {preview.taxes_and_fee_paise > 0 ? (
-        <AmountRow label="Taxes and fee" paise={preview.taxes_and_fee_paise} />
-      ) : null}
-      {preview.deposit_paise > 0 ? (
-        <AmountRow label="Refundable deposit" paise={preview.deposit_paise} />
-      ) : null}
+      {preview.lines.map((line) => (
+        <AmountRow key={line.code} label={line.label} paise={line.amount_paise} />
+      ))}
 
       {coupon ? (
         <View className="flex-row items-center justify-between gap-3">

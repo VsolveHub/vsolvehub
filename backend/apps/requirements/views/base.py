@@ -26,8 +26,8 @@ from apps.requirements.exceptions import (
     RequirementDomainError,
     RequirementNotFoundError,
 )
-from apps.requirements.models import CustomerRequirement, Proposal
-from apps.requirements.serializers import RequirementDraftSerializer
+from apps.requirements.models import CustomerRequirement, Engagement, Proposal
+from apps.requirements.serializers import EngagementSerializer, RequirementDraftSerializer
 from common.pagination import StrictCursorPagination
 
 DomainError = RequirementDomainError | PartnerDomainError
@@ -76,6 +76,14 @@ def _draft_response(
         context={"server_now": timezone.now()},
     ).data
     return Response(payload, status=http_status)
+
+
+def _engagement_payload(
+    engagement: Engagement, *, viewer: User, operations: bool = False
+) -> dict[str, object]:
+    """An agreement as ``viewer`` may see it: only its Customer and Operations see its payments."""
+    context = {"payment_viewer": viewer, "viewer_is_operations": operations}
+    return cast(dict[str, object], EngagementSerializer(engagement, context=context).data)
 
 
 def _partner_profile(request: Request) -> Any:

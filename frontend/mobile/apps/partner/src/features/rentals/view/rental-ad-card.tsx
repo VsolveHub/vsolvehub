@@ -1,13 +1,8 @@
-import { Badge, Card, COLOR_TOKENS, Text, cn, useT } from "@vsolve/mobile-ui";
+import { Badge, Card, COLOR_TOKENS, Text, cn, useT, formatMoney } from "@vsolve/mobile-ui";
 import { Image, Pressable, View } from "react-native";
 import { Edit3, MapPin, Pause, Play, Send, Trash2 } from "lucide-react-native";
 
-import {
-  canSubmitAsset,
-  formatPaise,
-  getRentalStatusBadge,
-  type PartnerRentalAsset,
-} from "../model";
+import { canSubmitAsset, getRentalStatusBadge, type PartnerRentalAsset } from "../model";
 
 export function RentalAdCard({
   asset,
@@ -66,11 +61,11 @@ export function RentalAdCard({
 
           <View className="mt-2 flex-row flex-wrap items-baseline gap-2">
             <Text className="text-base font-extrabold text-brand tabular-nums">
-              {formatPaise(asset.daily_rate_paise)}
+              {formatMoney(asset.daily_rate_paise)}
               <Text className="text-xs font-normal text-text-muted"> / day</Text>
             </Text>
             <Text className="text-xs text-text-muted tabular-nums">
-              {t("screens.deposit", { formatPaise: formatPaise(asset.deposit_paise) })}</Text>
+              {t("screens.deposit", { formatMoney: formatMoney(asset.deposit_paise) })}</Text>
           </View>
         </View>
       </View>

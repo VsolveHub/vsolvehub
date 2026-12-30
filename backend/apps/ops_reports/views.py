@@ -198,7 +198,7 @@ class OpsReportExportView(APIView):
                 },
                 code="export_too_large",
             )
-        rows = [report.row(obj) for obj in qs]
+        rows = report.rows(qs)
         columns = report.visible_columns()
         logger.info(
             "Operator %s exported report %s as %s", request.user.id, report.id, self.export_format

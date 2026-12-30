@@ -7,8 +7,6 @@
  * Every amount and every status comes from
  * `GET /api/v1/booking-groups/{group_id}/refund-summary/`. Nothing here adds, compares or rounds
  * money; it only picks which of the server's fields to show and what to call them.
- *
- * Scheduled bookings only. An Instant booking never asks, and its screens stay as they were.
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -32,7 +30,7 @@ const CLOSED: readonly Group["status"][] = ["CANCELLED", "EXPIRED", "FAILED"];
 
 /** A paid booking, or one that ended: a payment can arrive after a booking has closed. */
 export function tracksRefunds(group: Group | null | undefined): boolean {
-  if (group == null || group.booking_mode !== "SCHEDULED") return false;
+  if (group == null) return false;
   return group.order_id !== null || CLOSED.includes(group.status);
 }
 
@@ -108,7 +106,7 @@ const REFUND_BADGES: Record<RefundState, RefundBadge> = {
 export function visitPaymentBadge(unit: Unit, group: Group | null, tracking: RefundTracking): RefundBadge | null {
   if (!tracksRefunds(group)) return PAID;
   const detail = tracking.summary?.visits.find((visit) => visit.fulfilment_unit_id === unit.id);
-  if (detail !== undefined) return REFUND_BADGES[detail.status];
+  if (detail !== undefined) return detailBadge(detail);
   return unit.booking_status === "CANCELLED" ? null : PAID;
 }
 
@@ -144,7 +142,33 @@ export interface RefundView {
 
 const isPositive = (money: Money) => money.amount_paise > 0;
 
+const REFUND_STARTED: readonly RefundState[] = ["IN_PROGRESS", "PROCESSED", "DELAYED"];
+
+/** The visit was cancelled, and a coupon had paid for all of it: no money and no V Coins go back. */
+function isCouponOnly(detail: RefundDetail): boolean {
+  return (
+    REFUND_STARTED.includes(detail.status) &&
+    isPositive(detail.coupon_not_refunded) &&
+    !isPositive(detail.refund) &&
+    !isPositive(detail.coins_value)
+  );
+}
+
+function detailBadge(detail: RefundDetail): RefundBadge {
+  return isCouponOnly(detail) ? { label: "Nothing to return", tone: "neutral" } : REFUND_BADGES[detail.status];
+}
+
 function refundMessage(detail: RefundDetail): string {
+  if (isCouponOnly(detail)) return "Your coupon covered this visit, so there is no money to return.";
+  const message = refundProgress(detail);
+  if (detail.fulfilment_unit_id !== null || detail.status === "UNAVAILABLE") return message;
+  // Money that paid for no visit: a second payment, or one that arrived too late.
+  return detail.is_duplicate
+    ? `You were charged twice for this booking, so the second payment is returned to you in full. ${message}`
+    : `Your payment arrived after this booking had closed, so it is returned to you. ${message}`;
+}
+
+function refundProgress(detail: RefundDetail): string {
   switch (detail.status) {
     case "IN_PROGRESS":
       return isPositive(detail.to_original_payment)
@@ -219,7 +243,7 @@ export function refundView(detail: RefundDetail): RefundView {
   if (detail.processed_at !== null) {
     rows.push({ key: "processed-on", label: "Processed on", kind: "date", value: detail.processed_at });
   }
-  const badge = REFUND_BADGES[detail.status];
+  const badge = detailBadge(detail);
   return {
     title: detail.status === "UNAVAILABLE" ? "Refund details not available" : badge.label,
     tone: badge.tone,

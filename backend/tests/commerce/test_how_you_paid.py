@@ -17,6 +17,7 @@ from apps.commerce.documents.sources import (
     refund_destination_lines,
 )
 from apps.commerce.models import PaymentAttempt, Refund, TaxDocument
+from apps.commerce.services.payment_summary import payment_summary
 from apps.identity.models import User
 from apps.loyalty.models import Coupon, CouponUse
 from apps.requirements import selectors
@@ -32,6 +33,8 @@ def _attempt(**funding: int) -> PaymentAttempt:
         provider="fake",
         amount_paise=57_613,
         currency="INR",
+        status=PaymentAttempt.Status.CAPTURED,
+        captured_at=timezone.now(),
         **funding,
     )
 
@@ -73,13 +76,16 @@ def _a2() -> PaymentAttempt:
     return attempt
 
 
+def _lines(attempt: PaymentAttempt) -> Any:
+    return how_you_paid_lines(payment_summary(attempt.id))
+
+
 def test_a2_the_example_from_the_brief() -> None:
-    lines = how_you_paid_lines(_a2().id)
+    lines = _lines(_a2())
 
     assert [(line.label, line.amount) for line in lines] == [
         ("Coupon FLAT50", "\u20b950.00"),
         ("V Coins (1,000)", "\u20b9100.00"),
-        ("Wallet", "\u20b90.00"),
         ("Paid online", "\u20b9426.13"),
     ]
 
@@ -88,18 +94,25 @@ def test_the_code_is_the_one_the_customer_used() -> None:
     attempt = _a2()
     Coupon.objects.update(code="RENAMED")
 
-    assert how_you_paid_lines(attempt.id)[0].label == "Coupon FLAT50"
+    assert _lines(attempt)[0].label == "Coupon FLAT50"
 
 
 def test_a_wallet_payment_shows_the_wallet() -> None:
-    lines = how_you_paid_lines(_attempt(wallet_reserved_paise=7_613).id)
+    lines = _lines(_attempt(wallet_reserved_paise=7_613))
 
     assert [line.label for line in lines] == ["Wallet", "Paid online"]
 
 
 def test_a_payment_that_was_all_online_has_no_section() -> None:
-    assert how_you_paid_lines(_attempt().id) == ()
-    assert how_you_paid_lines(None) == ()
+    assert _lines(_attempt()) == ()
+    assert how_you_paid_lines(payment_summary(None)) == ()
+
+
+def test_money_that_was_never_taken_is_not_how_you_paid() -> None:
+    attempt = _attempt(wallet_reserved_paise=7_613)
+    PaymentAttempt.objects.update(status=PaymentAttempt.Status.EXPIRED, captured_at=None)
+
+    assert _lines(attempt) == ()
 
 
 def test_a_refund_shows_every_place_it_went() -> None:
@@ -119,8 +132,10 @@ def test_a_refund_shows_every_place_it_went() -> None:
         "Refunded to wallet",
         "V Coins returned",
         "Coupon",
+        "Money refunded",
     ]
     assert lines[2].amount == "1,000 coins"
+    assert lines[-1].amount == "\u20b9426.13"
 
 
 def test_an_ordinary_refund_has_no_section() -> None:

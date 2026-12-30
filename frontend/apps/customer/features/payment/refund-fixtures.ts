@@ -8,6 +8,7 @@ export function refundDetail(overrides: Partial<RefundDetail> = {}): RefundDetai
   return {
     fulfilment_unit_id: "fu-1",
     status: "IN_PROGRESS",
+    is_duplicate: false,
     billed: money(32800),
     refund: money(22900),
     processed: money(0),

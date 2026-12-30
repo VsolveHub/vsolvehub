@@ -1,11 +1,11 @@
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, formatMoney } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { Heart, MapPin, Wrench } from "lucide-react-native";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
-import { formatPaise, type RentalAsset } from "../model";
+import { type RentalAsset } from "../model";
 import { useSavedItems } from "../use-saved-items";
 
 export interface RentalRowCardProps {
@@ -24,8 +24,8 @@ export function RentalRowCard({
   const saved = useSavedItems("rental");
   const isHearted = saved.isSaved(asset.id);
 
-  const dailyPrice = formatPaise(asset.daily_rate_paise);
-  const deposit = formatPaise(asset.deposit_paise);
+  const dailyPrice = formatMoney(asset.daily_rate_paise);
+  const deposit = formatMoney(asset.deposit_paise);
   const imageUrl = resolveImageUrl(asset.media?.[0]?.url || asset.thumbnail_url);
 
   const partnerDisplay =

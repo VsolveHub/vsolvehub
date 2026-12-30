@@ -136,6 +136,7 @@ class BookingGroupCollectionView(APIView):
             # queries per row.
             .select_related("quote", "checkout", "order", "address")
             .prefetch_related(
+                "checkout__payment_attempts__coupon_use",
                 "units__lines",
                 "units__offers",
                 "units__reservations",

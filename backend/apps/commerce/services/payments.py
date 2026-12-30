@@ -92,7 +92,7 @@ def _locked_payment_context(
 
 
 @transaction.atomic
-def initiate_payment_attempt(  # noqa: PLR0912
+def initiate_payment_attempt(
     *,
     checkout_id: UUID,
     customer_id: UUID,
@@ -100,7 +100,7 @@ def initiate_payment_attempt(  # noqa: PLR0912
     idempotency_key: str,
     wallet_amount_paise: int = 0,
     coin_burn_amount: int = 0,
-    coupon_code: str = "",
+    coupon_code: str | None = None,
     expected_to_pay_paise: int | None = None,
 ) -> PaymentAttempt:
     checkout, group, units, reservations = _locked_payment_context(
@@ -124,12 +124,10 @@ def initiate_payment_attempt(  # noqa: PLR0912
     from .payment_preview import quote_expected_funding  # noqa: PLC0415 - import cycle
 
     order_total = checkout.quote.total_paise
-    saved_coupon_code = checkout.coupon_code.strip().upper()
-    requested_coupon_code = coupon_code.strip().upper()
-    if requested_coupon_code and requested_coupon_code != saved_coupon_code:
-        raise ValueError("The checkout offer changed. Refresh checkout and confirm again.")
-    effective_coupon_code = requested_coupon_code or saved_coupon_code
-    if effective_coupon_code or expected_to_pay_paise is not None:
+    # What the Customer asked for now, a blank code included, replaces what they chose at
+    # checkout. A request that does not mention a coupon keeps the one chosen there.
+    chosen_code = (checkout.coupon_code if coupon_code is None else coupon_code).strip().upper()
+    if chosen_code or expected_to_pay_paise is not None:
         payment = load_customer_payment(
             kind=ReferenceKind.CHECKOUT, reference_id=checkout.id, customer=checkout.customer
         )
@@ -142,39 +140,19 @@ def initiate_payment_attempt(  # noqa: PLR0912
             discount_parts=(),
             partner_phones=frozenset(),
         )
-    try:
-        funding = quote_expected_funding(
-            customer=checkout.customer,
-            payment=payment,
-            coupon_code=effective_coupon_code,
-            wallet_amount_paise=wallet_amount_paise,
-            coin_burn_amount=coin_burn_amount,
-            expected_to_pay_paise=expected_to_pay_paise,
-        )
-    except loyalty_exceptions.CouponError as exc:
-        # If assignment outlived the coupon, the Customer may freshly confirm the full-price
-        # payment preview. The no-coupon expected amount is checked by the same helper.
-        details = exc.api_details or {}
-        preview = details.get("preview", {})
-        coupon_refusal = isinstance(preview, dict) and preview.get("coupon_error") is not None
-        if (
-            not coupon_refusal
-            or not saved_coupon_code
-            or requested_coupon_code
-            or expected_to_pay_paise is None
-        ):
-            raise
-        effective_coupon_code = ""
-        funding = quote_expected_funding(
-            customer=checkout.customer,
-            payment=payment,
-            coupon_code="",
-            wallet_amount_paise=wallet_amount_paise,
-            coin_burn_amount=coin_burn_amount,
-            expected_to_pay_paise=expected_to_pay_paise,
-        )
+    # A coupon that no longer applies, or is worth something else, is refused here together with
+    # the fresh amounts. The full price is charged only when the Customer asks for it.
+    funding = quote_expected_funding(
+        customer=checkout.customer,
+        payment=payment,
+        coupon_code=chosen_code,
+        wallet_amount_paise=wallet_amount_paise,
+        coin_burn_amount=coin_burn_amount,
+        expected_to_pay_paise=expected_to_pay_paise,
+    )
     if (
-        effective_coupon_code
+        chosen_code
+        and chosen_code == checkout.coupon_code
         and expected_to_pay_paise is None
         and funding.coupon_discount_paise != checkout.coupon_discount_paise
     ):
@@ -222,7 +200,10 @@ def initiate_payment_attempt(  # noqa: PLR0912
         raise ValueError("Payment allocations do not reconcile to the payment total.")
     checkout.status = CheckoutSession.Status.PAYMENT_PENDING
     checkout.version += 1
-    checkout.save(update_fields=("status", "version"))
+    # So a retry starts from the latest choice, not from the first one.
+    checkout.coupon_code = chosen_code
+    checkout.coupon_discount_paise = funding.coupon_discount_paise
+    checkout.save(update_fields=("status", "version", "coupon_code", "coupon_discount_paise"))
     if attempt.gateway_amount_paise == 0:
         from .capture import complete_if_nothing_to_pay  # noqa: PLC0415
 
@@ -236,6 +217,20 @@ def initiate_payment_attempt(  # noqa: PLR0912
         payload={"payment_attempt_id": str(attempt.id)},
     )
     return attempt
+
+
+def can_resume(attempt: PaymentAttempt | None) -> bool:
+    """Whether the Customer can carry on with this payment, or needs a new one.
+
+    A payment that failed or expired can never be opened again, and one that was taken and sent
+    back is over too. Handing either back would leave the Customer on a payment screen that cannot
+    take their money.
+    """
+    return attempt is not None and attempt.status in (
+        PaymentAttempt.Status.PROVIDER_PENDING,
+        PaymentAttempt.Status.CREATED,
+        PaymentAttempt.Status.AUTHORIZED,
+    )
 
 
 def ensure_same_funding(attempt: PaymentAttempt, funding: FundingRequest) -> None:
@@ -270,6 +265,7 @@ def initiate_standalone_payment_attempt(
     customer: User | None = None,
     reference: tuple[ReferenceKind, UUID] | None = None,
     funding_request: FundingRequest = NO_FUNDING,
+    retry_of: PaymentAttempt | None = None,
 ) -> PaymentAttempt:
     """Start a charge that has no `CheckoutSession` behind it.
 
@@ -286,6 +282,9 @@ def initiate_standalone_payment_attempt(
     A coupon and V Coins can leave nothing to pay. No provider order is requested then, and a
     caller that takes a `funding_request` must call `capture.complete_if_nothing_to_pay` once it
     has linked the attempt to what it pays for.
+
+    `retry_of` is the earlier payment for the same thing. If that one is taken after all, its money
+    goes back and the Customer sees it next to this payment.
     """
     if purpose not in PaymentAttempt.CHECKOUT_FREE_PURPOSES:
         raise ValueError("This purpose requires a Checkout.")
@@ -321,6 +320,7 @@ def initiate_standalone_payment_attempt(
     # provider order creation.
     attempt = PaymentAttempt.objects.create(
         checkout=None,
+        retry_of=retry_of,
         purpose=purpose,
         idempotency_key=idempotency_key,
         provider=settings.PAYMENT_PROVIDER,

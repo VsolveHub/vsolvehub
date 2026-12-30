@@ -16,6 +16,7 @@ from django.utils import timezone
 from apps.carts.exceptions import BookingGroupConflictApiError
 from apps.carts.models import BookingGroup, FulfilmentUnit
 from apps.commerce.models import Booking, PaymentAllocation, Refund, RefundAllocation
+from apps.commerce.services.refund_requests import split_across
 from apps.fulfilment.cancellation import (
     MAX_GROUP_IDEMPOTENCY_KEY_CHARS,
     UnitCancellationOutcome,
@@ -26,7 +27,7 @@ from apps.fulfilment.cancellation import (
 from apps.fulfilment.exceptions import BookingCommandInvalidApiError
 from apps.fulfilment.models import BookingStatusHistory
 from apps.fulfilment.otp import operations_assisted_start
-from apps.fulfilment.refunds import _split_across, create_partial_refunds
+from apps.fulfilment.refunds import create_partial_refunds
 from apps.fulfilment.services import mark_arrived, mark_en_route, sync_group_completion
 from apps.identity.models import User
 from tests.fulfilment.conftest import BookedGroup, create_booked_group
@@ -407,11 +408,11 @@ def test_one_call_raises_two_refunds_when_a_unit_spans_two_payment_attempts() ->
 def test_split_across_hands_out_every_paise_and_never_exceeds_an_allocation(
     available: tuple[int, ...], amount: int
 ) -> None:
-    """`_split_across`' remainder loop had no direct test. Proportional shares truncate, so the
+    """`split_across`' remainder loop had no direct test. Proportional shares truncate, so the
     remainder is always handed back out — and never past what an allocation can absorb."""
 
     parts = [(None, value) for value in available]  # type: ignore[list-item]
-    shares = _split_across(parts, amount)  # type: ignore[arg-type]
+    shares = split_across(parts, amount)  # type: ignore[arg-type]
 
     assert sum(shares) == amount
     for share, capacity in zip(shares, available, strict=True):

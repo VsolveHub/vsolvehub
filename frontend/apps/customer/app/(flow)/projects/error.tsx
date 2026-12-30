@@ -28,7 +28,7 @@ export default function ProjectsError({
     <main className="mx-auto flex min-h-[60vh] max-w-2xl flex-col items-start justify-center gap-4 px-4 py-16 sm:px-6">
       <ErrorState
         title="We could not show your projects"
-        message="Your projects and everything you have funded are unaffected — this page failed to draw, nothing else. Nothing has been charged and nothing has been approved. Try again, or come back in a moment."
+        message="Your projects and everything you have funded are unaffected — this page failed to draw, nothing else. Try again, or come back in a moment."
         actionLabel="Try again"
         onAction={reset}
         reference={error.digest}

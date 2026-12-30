@@ -1,8 +1,8 @@
 // Ported from frontend/apps/customer/features/engagement/view/receipt.tsx
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import { COLOR_TOKENS, Button, Logo, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
-import { useAuthGuard } from "@vsolve/query/native";
+import { COLOR_TOKENS, Button, Logo, Skeleton, Text, buttonStyles, formatMoney } from "@vsolve/mobile-ui";
+import { couponLabel, paidWith, useAuthGuard } from "@vsolve/query/native";
 import { Link } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
@@ -10,6 +10,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
 import { WageLine } from "@/features/crew/view/wage-line";
+import { PaymentTotals } from "@/features/payment/view/payment-totals";
 import { sharePdf } from "@/lib/pdf-document";
 import { engagementHref, receiptHref } from "@/lib/routes";
 import { SUPPORT } from "@/lib/support";
@@ -99,7 +100,7 @@ export function Receipt({ engagementId, variant }: ReceiptProps) {
             amount={receipt.paidLabel}
             detail={`Receipt ${receipt.number}${receipt.paidOn === null ? "" : ` · ${receipt.paidOn}`}`}
           />
-          {receipt.coupon ? (
+          {receipt.payment !== null && receipt.payment.coupon_discount_paise > 0 ? (
             <View className="px-3 pb-3">
               <CouponNote receipt={receipt} />
             </View>
@@ -139,10 +140,11 @@ export function Receipt({ engagementId, variant }: ReceiptProps) {
 
 /** The price and the coupon behind the amount paid. Nothing when no coupon was used. */
 function CouponNote({ receipt }: { receipt: NonNullable<EngagementView["accessReceipt"]> }) {
-  if (!receipt.coupon) return null;
+  const payment = receipt.payment;
+  if (payment === null || payment.coupon_discount_paise === 0) return null;
   return (
     <Text className="mt-1 text-xs tabular-nums text-text-secondary">
-      {`${receipt.amountLabel} less ${receipt.coupon.label} (−${receipt.coupon.amountLabel})`}
+      {`${formatMoney(payment.bill_paise)} less ${couponLabel(payment.coupon_code)} (−${formatMoney(payment.coupon_discount_paise)})`}
     </Text>
   );
 }
@@ -240,9 +242,17 @@ function DocumentReceipt({
           <Text className="mt-0.5 text-3xl font-extrabold leading-none tracking-tight tabular-nums text-text">
             {receipt.paidLabel}
           </Text>
-          <CouponNote receipt={receipt} />
+          {receipt.payment !== null ? (
+            <Text className="mt-2 text-xs text-text-secondary">{paidWith(receipt.payment)}</Text>
+          ) : null}
         </View>
       </View>
+
+      {receipt.payment !== null ? (
+        <View className="border-t border-line p-5">
+          <PaymentTotals summary={receipt.payment} />
+        </View>
+      ) : null}
 
       {crewPayment !== null ? (
         <View className="border-t border-line p-5">

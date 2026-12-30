@@ -246,11 +246,6 @@ export type StaySectionId = (typeof STAY_SECTIONS)[number]["id"];
 
 export type StayPropertyAction = "publish" | "pause" | "resume" | "archive" | "restore" | "share-contact";
 
-export function formatPaise(paise?: number | null): string {
-  if (paise == null) return "₹0";
-  return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
-}
-
 export function stayLengthLabel(length: number, period: string = "MONTH"): string {
   const unit = period === "NIGHT" ? "night" : "month";
   return `${length} ${unit}${length === 1 ? "" : "s"}`;

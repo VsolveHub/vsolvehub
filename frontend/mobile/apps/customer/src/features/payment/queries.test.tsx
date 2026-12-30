@@ -139,7 +139,6 @@ describe("useStartPayment", () => {
       }),
     );
 
-    expect(queryClient.getQueryData(queryKeys.payment.attempt("attempt-1"))).toEqual(ATTEMPT);
     expect(queryClient.getQueryData(queryKeys.payment.forCheckout("checkout-1"))).toEqual(ATTEMPT);
   });
 });

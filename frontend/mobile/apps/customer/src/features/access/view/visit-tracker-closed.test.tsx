@@ -3,6 +3,7 @@ import type { Schemas } from "@vsolve/api-client";
 
 import { toVisitTrackerView } from "../adapters";
 import { VisitTracker } from "./visit-tracker";
+import { paymentSummary } from "@/features/bookings/fixtures";
 
 /**
  * A cancelled request whose visit nobody ever took must not look as if matching were still going.
@@ -30,6 +31,7 @@ const CLOSED_NOTE = "This request is closed, so no visits will be arranged.";
 
 function searchingPlan(): Schemas["VisitPlanState"] {
   return {
+    payment_summary: paymentSummary(),
     plan: {
       id: "plan-1",
       status: "CHOSEN",

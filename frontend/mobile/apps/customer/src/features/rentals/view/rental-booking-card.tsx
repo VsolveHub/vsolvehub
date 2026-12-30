@@ -1,4 +1,12 @@
-import { Badge, Button, COLOR_TOKENS, MONO_FONT_FAMILY, Text, useToast } from "@vsolve/mobile-ui";
+import {
+  Badge,
+  Button,
+  COLOR_TOKENS,
+  MONO_FONT_FAMILY,
+  Text,
+  useToast,
+  formatMoney,
+} from "@vsolve/mobile-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Calendar, Clock, MapPin, Navigation, ShieldCheck, Truck } from "lucide-react-native";
 import { useState } from "react";
@@ -6,7 +14,6 @@ import { Linking, Pressable, View } from "react-native";
 
 import {
   canCancelRentalBooking,
-  formatPaise,
   getDepositStatusBadge,
   getRentalStatusBadge,
   type RentalBooking,
@@ -15,6 +22,7 @@ import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
 import { formatReadableDate } from "../pickup-time";
 import { cancelRentalBooking } from "../queries";
 import { DeliveryRequest } from "./delivery-request";
+import { RentalMoney } from "./rental-money";
 
 export function RentalBookingCard({
   booking,
@@ -33,7 +41,7 @@ export function RentalBookingCard({
 
   const statusBadge = getRentalStatusBadge(booking.status);
   const deposit = booking.deposit;
-  const depositBadge = getDepositStatusBadge(deposit?.status ?? "PENDING");
+  const depositBadge = getDepositStatusBadge(booking);
   const canCancel = canCancelRentalBooking(booking.status);
   const pendingPayment = (booking.status ?? "").toUpperCase() === "PENDING_PAYMENT";
 
@@ -67,10 +75,10 @@ export function RentalBookingCard({
     setIsPaying(true);
     try {
       const result = await completeOrOpenCheckout(paymentAttemptId);
-      if (result.mode === "pending") {
-        toast.notify("Payment is still preparing — try Pay Now again in a moment.", "info");
+      if (result.mode === "pending" && result.attempt.status !== "CAPTURED") {
+        toast.notify("Your payment is still getting ready. Try Pay Now again in a moment.", "info");
       } else {
-        toast.notify("Waiting for payment capture.", "info");
+        toast.notify("We are confirming your payment. This booking updates once it is confirmed.", "info");
       }
       void queryClient.invalidateQueries({ queryKey: ["my-rentals"] });
     } catch (err: unknown) {
@@ -126,21 +134,9 @@ export function RentalBookingCard({
           ) : null}
         </View>
 
-        <View className="items-end rounded-xl bg-canvas p-2.5">
-          <Text className="text-[10px] text-text-muted">Total Rental Fee</Text>
-          <Text className="text-base font-black text-brand tabular-nums">
-            {formatPaise((booking.price_paise ?? 0) + (booking.platform_fee_paise ?? 0))}
-          </Text>
-          {(booking.platform_fee_paise ?? 0) > 0 ? (
-            <Text className="mt-0.5 text-[10px] text-text-secondary tabular-nums">
-              Fee ({booking.platform_fee_percent ?? 0}%): {formatPaise(booking.platform_fee_paise ?? 0)}
-            </Text>
-          ) : null}
-          <Text className="mt-0.5 text-[10px] text-text-secondary tabular-nums">
-            Deposit: {formatPaise(deposit?.amount_paise ?? booking.deposit_paise ?? 0)}
-          </Text>
-        </View>
       </View>
+
+      <RentalMoney booking={booking} />
 
       <View className="my-3 gap-2 rounded-xl bg-canvas p-3">
         <View className="flex-row items-center gap-2">
@@ -294,7 +290,7 @@ export function RentalBookingCard({
           {confirmingCancel ? (
             <View className="gap-2">
               <Text className="text-xs text-text-secondary">
-                Cancel before handover? Any captured payment will be refunded.
+                Cancel before handover? If you have paid, everything you paid is returned.
               </Text>
               <View className="flex-row gap-2">
                 <Button

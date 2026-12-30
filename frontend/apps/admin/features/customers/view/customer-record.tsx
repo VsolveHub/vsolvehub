@@ -27,6 +27,28 @@ const WHEN_TIME = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
 });
 
+type BookingMoney = NonNullable<Record_["bookings"][number]["payment"]>;
+
+/** What this customer really paid for a booking, the coupon we funded and what went back. */
+function BookingPayment({ payment }: { payment: BookingMoney }) {
+  const parts = [`Paid ${formatMoney(payment.customer_paid_paise)}`];
+  if (payment.coupon_discount_paise > 0) {
+    parts.push(
+      `Coupon${payment.coupon_code ? ` ${payment.coupon_code}` : ""} ${formatMoney(payment.coupon_discount_paise)}`,
+    );
+  }
+  if (payment.cash_refunded_paise > 0) parts.push(`Refunded ${formatMoney(payment.cash_refunded_paise)}`);
+  if (payment.refund_pending_paise > 0) {
+    parts.push(`Refund still owed ${formatMoney(payment.refund_pending_paise)}`);
+  }
+  return (
+    <p className="text-sm text-text-secondary">
+      {parts.join(" · ")}
+      {payment.visits > 1 ? ` (one payment for ${payment.visits} visits)` : ""}
+    </p>
+  );
+}
+
 const ACCOUNT_CHOICES: { value: AccountScope; label: string }[] = [
   { value: "CUSTOMER", label: "Customer account" },
   { value: "PARTNER", label: "Partner account" },
@@ -345,8 +367,9 @@ export function CustomerRecord({ customerId }: { customerId: string }) {
                   <p className="truncate font-semibold text-navy-900">{booking.title}</p>
                   <p className="text-sm text-text-secondary">
                     {BOOKING_KIND_LABEL[booking.kind]} · {WHEN.format(new Date(booking.when))}
-                    {typeof booking.total_paise === "number" ? ` · ${formatMoney(booking.total_paise)}` : ""}
+                    {typeof booking.total_paise === "number" ? ` · Price ${formatMoney(booking.total_paise)}` : ""}
                   </p>
+                  {booking.payment !== null ? <BookingPayment payment={booking.payment} /> : null}
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge tone="neutral">{booking.status_label}</Badge>

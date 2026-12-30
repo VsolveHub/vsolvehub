@@ -285,7 +285,7 @@ export function VisitCheckoutScreen({
               screen they are about to be handed to. */}
           <p className="flex items-center justify-center gap-1.5 text-xs leading-5 text-text-muted">
             <Lock aria-hidden className="h-3.5 w-3.5" />
-            Payments are handled by Razorpay
+            You pay on a secure payment page
           </p>
           <Button block onClick={onPay} className="h-[50px] rounded-[11px] text-[15px]">
             {`Pay ${plan.amountDueLabel}`}

@@ -112,7 +112,7 @@ export function SelectionStatus({
       return (
         <Panel tone="neutral" badge={<Badge tone="neutral">Unknown</Badge>} title="We cannot describe this yet">
           <Text className="text-sm leading-6 text-text-secondary">
-            Something about your choice has changed and this version of the app cannot explain it. Nothing has been charged.
+            Something about your choice has changed and this version of the app cannot explain it.
           </Text>
           {supportAction !== undefined ? <View className="mt-3">{supportAction}</View> : null}
         </Panel>

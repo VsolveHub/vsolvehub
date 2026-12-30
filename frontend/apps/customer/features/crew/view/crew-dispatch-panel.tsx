@@ -1,6 +1,9 @@
 "use client";
 
 import {
+  coinsLabel,
+  feeRefundView,
+  type PaymentSummary,
   bookingFeePhase,
   bookingPhase,
   canCancelBooking,
@@ -18,6 +21,7 @@ import {
   RailLayout,
   Skeleton,
   buttonStyles,
+  formatMoney,
   useIsWideScreen,
 } from "@vsolve/ui";
 import Link from "next/link";
@@ -417,7 +421,7 @@ export function CrewDispatchPanel({
         <p className="text-sm text-text-secondary">No crew is coming.</p>
       ) : null}
 
-      {fee !== null ? <FeeOutcome phase={feePhase} fee={fee} /> : null}
+      {fee !== null ? <FeeOutcome phase={feePhase} fee={fee} summary={state.payment_summary} /> : null}
 
       {/* The frozen terms are one link away at every status after booking — a
           Customer settling a day needs the published rate they agreed to, not
@@ -726,18 +730,28 @@ function CrewConfirmed({
  * never quoted as a percentage here — `amount = travel compensation + platform
  * share` is the reconciliation, and the two numbers arrive already split.
  */
-function FeeOutcome({ phase, fee }: { phase: BookingFeePhase; fee: FeeMoneyView }) {
+function FeeOutcome({
+  phase,
+  fee,
+  summary,
+}: {
+  phase: BookingFeePhase;
+  fee: FeeMoneyView;
+  summary: PaymentSummary | null;
+}) {
   if (phase === "forfeited") {
     return (
       <div className="rounded-card border border-warning-line bg-warning-surface p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <p className="font-semibold text-text">
-            Your {fee.amountLabel} booking fee was not returned
+            {summary !== null && summary.customer_paid_paise > 0
+              ? `The ${formatMoney(summary.customer_paid_paise)} you paid was not returned`
+              : "Your booking fee was not returned"}
           </p>
           <Badge tone="warning">Forfeited</Badge>
         </div>
         <p className="mt-2 text-sm leading-6 text-text">
-          The crew travelled and could not work, so the fee was split:
+          The crew travelled and could not work, so the {fee.amountLabel} booking fee was split:
         </p>
         <dl className="mt-3 divide-y divide-warning-line rounded-card border border-warning-line bg-surface">
           {fee.travelCompensationLabel !== null ? (
@@ -764,18 +778,26 @@ function FeeOutcome({ phase, fee }: { phase: BookingFeePhase; fee: FeeMoneyView 
     );
   }
 
-  if (phase === "refunded") {
+  if (phase === "refunded" && summary !== null) {
+    const refund = feeRefundView(summary);
     return (
       <div className="rounded-card border border-info-line bg-info-surface p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <p className="font-semibold text-text">
-            Your {fee.amountLabel} booking fee has been refunded in full
-          </p>
-          <Badge tone="info">Refunded</Badge>
+          <p className="font-semibold text-text">{refund.title}</p>
+          {refund.badge !== null ? <Badge tone={refund.badge.tone}>{refund.badge.label}</Badge> : null}
         </div>
-        <p className="mt-2 text-sm leading-6 text-text">
-          It reaches your account the way you paid it.
-        </p>
+        <p className="mt-2 text-sm leading-6 text-text">{refund.message}</p>
+        {refund.rows.map((row) => (
+          <p key={row.key} className="mt-1 flex items-baseline justify-between gap-3 text-sm text-text">
+            <span>{row.label}</span>
+            <span data-numeric className="font-medium">
+              {formatMoney(row.paise)}
+            </span>
+          </p>
+        ))}
+        {summary.coins_returned > 0 ? (
+          <p className="mt-1 text-sm text-text">{coinsLabel(summary.coins_returned)} returned</p>
+        ) : null}
         <ReceiptLine fee={fee} />
       </div>
     );
@@ -798,7 +820,7 @@ function FeeOutcome({ phase, fee }: { phase: BookingFeePhase; fee: FeeMoneyView 
       <div className="rounded-card border border-danger-line bg-danger-surface p-4">
         <p className="font-semibold text-text">That payment did not go through</p>
         <p className="mt-1 text-sm leading-6 text-text-secondary">
-          You have not been charged — pay now to keep the crew.
+          If money left your account, we will complete this or return it. Pay again only if no money left your account.
         </p>
       </div>
     );

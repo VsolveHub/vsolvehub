@@ -37,6 +37,11 @@ export const STATUS_LABEL: Record<RefundStatus, string> = {
   UNDER_REVIEW: "Needs a person",
 };
 
+/** Money is only "returned" once the provider confirmed it. */
+export function amountLabel(status: RefundStatus): string {
+  return status === "SUCCEEDED" ? "Money returned" : "Money to return";
+}
+
 export const STATUS_MEANING: Record<RefundStatus, string> = {
   REQUESTED:
     "Recorded on our side. Nothing has been sent to the provider yet, so no money has moved.",

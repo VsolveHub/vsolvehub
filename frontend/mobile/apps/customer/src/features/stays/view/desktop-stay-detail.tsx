@@ -1,6 +1,6 @@
 import { usePagedList } from "@vsolve/query/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, formatMoney } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Clock, FileText, MapPin, MessageSquare, ShieldCheck, Star } from "lucide-react-native";
@@ -9,7 +9,6 @@ import { Pressable, ScrollView, View } from "react-native";
 
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import {
-  formatPaise,
   pricePeriodOf,
   reviewPhotoUrls,
   roomOccupancyLabel,
@@ -304,7 +303,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                         </View>
                         <View className="items-end">
                           <Text className="text-base font-extrabold text-[#EA580C]">
-                            {formatPaise(unit.nightly_rate_paise)}
+                            {formatMoney(unit.nightly_rate_paise)}
                           </Text>
                           <Text className="text-[10px] text-slate-500">
                             {period === "NIGHT" ? "per night" : "per month"}

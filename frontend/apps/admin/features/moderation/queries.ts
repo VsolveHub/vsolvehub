@@ -125,7 +125,7 @@ export async function moderateOpsStay(
   );
 }
 
-export type OpsStayReservation = Schemas["StayReservation"];
+export type OpsStayReservation = Schemas["CustomerStayReservation"];
 export type OpsStayEnquiry = Schemas["StayEnquiry"];
 
 export function fetchOpsStayReservations(): Promise<OpsStayReservation[]> {

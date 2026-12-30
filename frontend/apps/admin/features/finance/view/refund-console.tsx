@@ -19,6 +19,7 @@ import {
   STATUS_LABEL,
   STATUS_MEANING,
   STATUS_TONE,
+  amountLabel,
   isOutcomeUnknown,
   parseUnitIds,
   validateRefund,
@@ -31,6 +32,7 @@ import {
   isRefundRefused,
   isStepUpRequired,
   useReconcileRefund,
+  useRetryRefund,
   useRequestRefund,
   useOperationsRefunds,
 } from "../queries";
@@ -55,6 +57,25 @@ import {
  */
 
 const EMPTY: RefundDraft = { orderId: "", unitIds: "", reasonCode: "" };
+
+/**
+ * Where a refund goes. The bill it reverses can be more than the money returned: a coupon's share
+ * was never the customer's money, and V Coins come back as coins.
+ */
+function RefundShares({ refund }: { refund: Schemas["Refund"] }) {
+  const parts = [
+    refund.online_paise ? `${formatMoney(refund.online_paise)} online` : null,
+    refund.wallet_paise ? `${formatMoney(refund.wallet_paise)} to wallet` : null,
+    refund.coin_share_paise ? `${formatMoney(refund.coin_share_paise)} as V Coins` : null,
+    refund.coupon_share_paise ? `${formatMoney(refund.coupon_share_paise)} coupon, not returned` : null,
+  ].filter((part) => part !== null);
+  if (refund.cash_paise === refund.amount.amount_paise && refund.wallet_paise === 0) return null;
+  return (
+    <span className="mt-1 block text-xs font-normal text-text-secondary">
+      {parts.join(" · ")} · bill reversed {formatMoney(refund.amount.amount_paise)}
+    </span>
+  );
+}
 
 function RefundCard({
   refund,
@@ -90,7 +111,8 @@ function RefundCard({
       </p>
 
       <div className="mt-4">
-        <Readout label="Amount" value={formatMoney(refund.amount.amount_paise)} size="sm" />
+        <Readout label={amountLabel(refund.status)} value={formatMoney(refund.cash_paise)} size="sm" />
+        <RefundShares refund={refund} />
       </div>
 
       <p className="mt-4 max-w-prose text-sm leading-6 text-text-secondary">
@@ -105,7 +127,7 @@ function RefundCard({
 
       {refund.allocations.length > 0 ? (
         <>
-          <h4 className="mt-4 text-sm font-bold text-text">Per visit</h4>
+          <h4 className="mt-4 text-sm font-bold text-text">Bill reversed, per visit</h4>
           <ul className="mt-1 flex list-none flex-col gap-1 p-0 text-sm text-text-secondary">
             {refund.allocations.map((allocation) => (
               <li key={allocation.id}>
@@ -167,6 +189,7 @@ export function RefundConsole({ onStepUpRequired }: { onStepUpRequired: (reason:
 
   const create = useRequestRefund();
   const reconcile = useReconcileRefund();
+  const retry = useRetryRefund();
   const refundsQuery = useOperationsRefunds();
 
   const allRefunds = refundsQuery.data?.pages.flatMap((page) => page.results) ?? [];
@@ -204,7 +227,7 @@ export function RefundConsole({ onStepUpRequired }: { onStepUpRequired: (reason:
             <h2 className="text-[15px] font-semibold tracking-tight text-text">All refunds</h2>
             <p className="mt-0.5 max-w-prose text-xs leading-5 text-text-secondary sm:text-sm">
               Every refund, including the ones the system started on its own after a
-              cancellation. Reconcile asks Razorpay where a refund has got to.
+              cancellation. Reconcile asks the payment provider where a refund has got to. A failed refund can be sent again.
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -391,6 +414,16 @@ export function RefundConsole({ onStepUpRequired }: { onStepUpRequired: (reason:
           </div>
         ) : null}
 
+        {retry.isError && !isStepUpRequired(retry.error) ? (
+          <div className="border-t border-line p-4 sm:p-5">
+            <ErrorState
+              inline
+              title="The refund was not sent again"
+              message={retry.error instanceof Error ? retry.error.message : "Nothing was changed. Try again."}
+            />
+          </div>
+        ) : null}
+
         {refundsQuery.isLoading ? (
           <div className="flex items-center justify-center gap-2.5 border-t border-line px-4 py-12 text-sm text-text-secondary">
             <Spinner size="sm" />
@@ -459,7 +492,7 @@ export function RefundConsole({ onStepUpRequired }: { onStepUpRequired: (reason:
                       <th className="py-2.5 pl-5 pr-3">When</th>
                       <th className="px-3 py-2.5">For and why</th>
                       <th className="px-3 py-2.5">Started by</th>
-                      <th className="px-3 py-2.5 text-right">Amount</th>
+                      <th className="px-3 py-2.5 text-right">Refund amount</th>
                       <th className="px-3 py-2.5">Where it is</th>
                       <th className="py-2.5 pl-3 pr-5 text-right">Action</th>
                     </tr>
@@ -504,10 +537,11 @@ export function RefundConsole({ onStepUpRequired }: { onStepUpRequired: (reason:
                           className="order-2 col-span-1 flex flex-col justify-center lg:order-none lg:table-cell lg:px-3 lg:py-3.5 lg:text-right"
                           data-numeric
                         >
-                          <span className="text-xs font-medium text-text-muted lg:hidden">Amount</span>
+                          <span className="text-xs font-medium text-text-muted lg:hidden">{amountLabel(r.status)}</span>
                           <span className="text-base font-bold text-text tabular-nums lg:text-sm lg:font-semibold">
-                            {formatMoney(r.amount.amount_paise)}
+                            {formatMoney(r.cash_paise)}
                           </span>
+                          <RefundShares refund={r} />
                         </td>
                         <td className="order-3 col-span-1 flex flex-col items-end justify-center lg:order-none lg:table-cell lg:px-3 lg:py-3.5 lg:text-left">
                           <span className="mb-1 text-xs font-medium text-text-muted lg:hidden">Status</span>
@@ -523,6 +557,20 @@ export function RefundConsole({ onStepUpRequired }: { onStepUpRequired: (reason:
                           </div>
                         </td>
                         <td className="order-6 col-span-2 flex justify-end border-t border-line pt-2.5 lg:order-none lg:table-cell lg:border-t-0 lg:py-3.5 lg:pl-3 lg:pr-5 lg:text-right">
+                          {r.status === "FAILED" && r.replaced_by_id === null ? (
+                            <Button
+                              size="sm"
+                              className="mr-2 w-full lg:w-auto"
+                              loading={retry.isPending && retry.variables === r.id}
+                              onClick={() => {
+                                retry.mutate(r.id, {
+                                  onError: (error) => raiseStepUp(error, "the refund was sent again"),
+                                });
+                              }}
+                            >
+                              Send again
+                            </Button>
+                          ) : null}
                           <Button
                             variant="outline"
                             size="sm"

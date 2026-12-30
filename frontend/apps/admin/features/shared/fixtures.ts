@@ -152,6 +152,12 @@ export function refund(overrides: Partial<Schemas["Refund"]> = {}): Schemas["Ref
     failure_code: "",
     provider_refund_id: "",
     amount: money(150000),
+    cash_paise: 150000,
+    online_paise: 150000,
+    wallet_paise: 0,
+    coin_share_paise: 0,
+    coupon_share_paise: 0,
+    replaced_by_id: null,
     allocations: [
       {
         id: "25252525-2525-4525-8525-252525252525",

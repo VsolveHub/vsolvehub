@@ -4,6 +4,7 @@ import type { Visit } from "@/features/visit/queries";
 
 import { group, money, unit } from "../fixtures";
 import { nextStepText, nextSteps, type NextStepInput } from "./next-step";
+import { pendingPayment } from "../fixtures";
 
 const ROHITH = { display_name: "Rohith", headline: "", experience_band: "", experience_years: 1 };
 
@@ -77,7 +78,7 @@ describe("nextSteps", () => {
     const g = group({
       status: "PAYMENT_PENDING",
       recovery_action: "PAYMENT_REQUIRED",
-      checkout_total_paise: 32800,
+      pending_payment: pendingPayment({ to_pay_paise: 32_800 }),
       units: [unit({ total: money(29900) }), unit({ id: "fu-2", position: 1, total: money(2900) })],
     });
     const [step] = nextSteps(input({ group: g }));

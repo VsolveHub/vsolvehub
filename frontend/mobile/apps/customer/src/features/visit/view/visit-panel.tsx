@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/visit/view/visit-panel.tsx
 import { getApiClient, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { isPaymentPreviewChanged, usePaymentBox, type PaymentReference } from "@vsolve/query/native";
+import { describeError, isPaymentPreviewChanged, usePaymentBox, type PaymentReference } from "@vsolve/query/native";
 import { Badge, Button, Card, ErrorState, Spinner, Text, buttonStyles, formatMoney } from "@vsolve/mobile-ui";
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, View } from "react-native";
@@ -17,7 +17,6 @@ import { MockProfessionalCard } from "@/features/bookings/view/mock-professional
 import { PaidVisitPaymentCard } from "@/features/bookings/view/paid-visit-cards";
 import { ProfessionalCard } from "@/features/bookings/view/professional-card";
 import { VisitStartCode } from "@/features/bookings/view/visit-start-code";
-import { Money } from "@/features/payment/view/money";
 import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { RefundCard } from "@/features/payment/view/refund-card";
 import { CompletionRating } from "@/features/ratings/view/completion-rating";
@@ -44,16 +43,14 @@ import { ThanksForConfirming } from "./thanks-for-confirming";
 import { VisitActions } from "./visit-actions";
 import { VisitHero } from "./visit-hero";
 
+/** The work and its prices, while the booking behind this visit cannot be read. */
 function VisitTasksPaymentCard({ visit }: { visit: Visit }) {
   if (visit.work_tasks.length === 0) return null;
-
-  const currency = visit.work_tasks[0]?.currency ?? "INR";
-  const totalPaise = visit.work_tasks.reduce((sum, task) => sum + task.amount_paise, 0);
 
   return (
     <Card className="p-5 shadow-xs">
       <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-        Payment summary
+        Work and prices
       </Text>
       <View className="mt-4 gap-2">
         {visit.work_tasks.map((task) => (
@@ -74,13 +71,6 @@ function VisitTasksPaymentCard({ visit }: { visit: Visit }) {
             </Text>
           </View>
         ))}
-      </View>
-      <View className="mt-4 flex-row justify-between border-t border-line pt-3">
-        <Text className="text-sm font-semibold text-text">Visit total</Text>
-        <Money
-          value={{ amount_paise: totalPaise, currency }}
-          className="text-sm font-semibold tabular-nums text-text"
-        />
       </View>
     </Card>
   );
@@ -152,52 +142,58 @@ function Fold({ summary, children }: { summary: string; children: ReactNode }) {
 export function ScopeAmendmentSection({
   amendment,
   bookingId,
+  onSettled,
 }: {
   amendment: ScopeAmendment;
   bookingId: string;
+  /** Read the visit again: the payment may have landed. */
+  onSettled: () => void;
 }) {
   const approve = useApproveAmendment();
   const decline = useDeclineAmendment();
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
   const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState<unknown>(null);
   const busy = approve.isPending || decline.isPending || paying;
-  // A change that is already PAYMENT_PENDING has its coupon and coins fixed on its payment.
-  const reference: PaymentReference | null =
-    amendment.status === "PROPOSED"
-      ? { kind: "SCOPE_AMENDMENT", reference_id: amendment.id }
-      : null;
+  const unpaid = amendment.status === "PROPOSED" || amendment.status === "PAYMENT_PENDING";
+  // Also for a change that was approved but not paid: the box then shows what its open payment
+  // holds, or prices a new one when the last attempt failed.
+  const reference: PaymentReference | null = unpaid
+    ? { kind: "SCOPE_AMENDMENT", reference_id: amendment.id }
+    : null;
   const box = usePaymentBox(getApiClient(), reference);
   const toPay = box.preview?.to_pay_paise ?? null;
 
-  if (amendment.status !== "PROPOSED" && amendment.status !== "PAYMENT_PENDING") {
-    return null;
-  }
+  if (!unpaid) return null;
 
   async function handleApprove() {
-    if (reference !== null && box.funding === null) return;
+    if (box.funding === null) return;
+    setPayError(null);
     try {
       const result = await approve.mutateAsync({
         amendmentId: amendment.id,
         bookingId,
-        funding: box.funding ?? undefined,
+        funding: box.funding,
+        needsNewPayment: amendment.status === "PAYMENT_PENDING" && !box.locked,
       });
-      if (result?.payment_attempt_id) {
-        setPaying(true);
-        await completeOrOpenCheckout(String(result.payment_attempt_id));
-        setPaying(false);
-      }
+      setPaying(true);
+      await completeOrOpenCheckout(String(result.payment_attempt_id));
     } catch (error) {
+      if (!isPaymentPreviewChanged(error)) setPayError(error);
+    } finally {
       setPaying(false);
-      if (isPaymentPreviewChanged(error)) void box.refresh();
+      // Paid, dismissed or refused: the server says where this change stands now.
+      void box.refresh();
+      onSettled();
     }
   }
 
   return (
     <View className="mt-6 rounded-control border border-action/40 bg-action-surface/40 p-4 gap-3">
       <View className="flex-row items-center justify-between">
-        <Text className="text-sm font-semibold text-text">Scope change requested</Text>
+        <Text className="text-sm font-semibold text-text">Extra work requested</Text>
         <Badge tone="warning">
-          {amendment.status === "PAYMENT_PENDING" ? "Payment pending" : "Requested"}
+          {amendment.status === "PAYMENT_PENDING" ? "Payment pending" : "Your approval needed"}
         </Badge>
       </View>
 
@@ -209,7 +205,10 @@ export function ScopeAmendmentSection({
         <View className="divide-y divide-line/60 rounded-control border border-line bg-surface p-3 gap-2">
           {amendment.lines.map((line) => (
             <View key={line.id} className="flex-row justify-between items-center py-1">
-              <Text className="text-xs text-text">{line.label}</Text>
+              <Text className="text-xs text-text">
+                {line.label}
+                {line.quantity > 1 ? ` × ${line.quantity}` : ""}
+              </Text>
               <Text className="text-xs font-semibold text-text">
                 {formatMoney(line.amount_paise)}
               </Text>
@@ -229,11 +228,11 @@ export function ScopeAmendmentSection({
 
       {isPaymentPreviewChanged(approve.error) ? (
         <AmountChangedNotice />
-      ) : approve.isError || decline.isError ? (
+      ) : payError !== null || decline.isError ? (
         <ErrorState
           inline
-          title="Could not update scope change"
-          message="Check your connection and try again."
+          title="We could not finish this"
+          message={describeError(payError ?? decline.error, payError !== null ? "financial" : "mutation").message}
         />
       ) : null}
 
@@ -241,11 +240,13 @@ export function ScopeAmendmentSection({
         <Button
           loading={approve.isPending || paying}
           loadingLabel={paying ? "Opening checkout" : "Approving"}
-          disabled={busy || (reference !== null && box.funding === null)}
+          disabled={busy || box.funding === null}
           onPress={() => void handleApprove()}
         >
           {amendment.status === "PAYMENT_PENDING"
-            ? "Pay for change"
+            ? toPay === null || toPay === 0
+              ? "Finish payment"
+              : `Pay ${formatMoney(toPay)}`
             : toPay === null
               ? "Approve and pay"
               : toPay === 0
@@ -461,7 +462,11 @@ export function VisitPanel({
         ) : null}
 
         {data.active_amendment ? (
-          <ScopeAmendmentSection amendment={data.active_amendment} bookingId={data.id} />
+          <ScopeAmendmentSection
+            amendment={data.active_amendment}
+            bookingId={data.id}
+            onSettled={() => void visit.refetch()}
+          />
         ) : null}
 
         {canRequestStartOtp(data) ? <StartCodePrompt visit={data} /> : null}

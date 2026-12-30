@@ -191,11 +191,14 @@ describe("Pay now goes straight to Razorpay", () => {
     expect(view.queryByText("Pay now")).toBeNull();
   });
 
-  test("a failed payment says nothing was charged and offers to try again", async () => {
+  test("a failed payment offers to try again, without claiming no money moved", async () => {
     mockPaymentState = "not-charged";
     const view = await showing(payable());
 
-    expect(view.getByText("That payment did not go through and you have not been charged.")).toBeTruthy();
+    expect(
+      view.getByText("That payment did not go through. If money left your account, it will be returned to you."),
+    ).toBeTruthy();
+    expect(view.queryByText(/not been charged/)).toBeNull();
     expect(view.getByText("Try again")).toBeTruthy();
   });
 });

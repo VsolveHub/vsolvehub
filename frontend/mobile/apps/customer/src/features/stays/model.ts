@@ -1,4 +1,5 @@
 // Ported from frontend/apps/customer/features/stays/model.ts
+import { formatMoney } from "@vsolve/mobile-ui";
 import type { Schemas } from "@vsolve/api-client";
 
 export type StayProperty = Schemas["Property"];
@@ -65,10 +66,6 @@ export function reviewPhotoUrls(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((url): url is string => typeof url === "string") : [];
 }
 
-export function formatPaise(paise: number): string {
-  return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-}
-
 /** What a stay's rate is quoted per. Stays are never paid online; this is for display. */
 export type PricePeriod = "HOUR" | "DAY" | "NIGHT" | "WEEK" | "MONTH";
 
@@ -78,7 +75,7 @@ export function pricePeriodOf(value: string | undefined | null): PricePeriod {
 
 /** "₹9,000 / month" or "₹2,500 / night". */
 export function formatRate(paise: number, period: PricePeriod): string {
-  return `${formatPaise(paise)}/${period.toLowerCase()}`;
+  return `${formatMoney(paise)}/${period.toLowerCase()}`;
 }
 
 /** Every host-entered period, in its original order. */
@@ -219,7 +216,7 @@ export function formatPhone(value: string | undefined | null): string {
 // in queries.ts and looks.ts, and the values inside the components that use them.
 // ---------------------------------------------------------------------------------------------
 
-export type StayReservation = Schemas["StayReservation"];
+export type StayReservation = Schemas["CustomerStayReservation"];
 export type StayVisit = Schemas["StayVisit"];
 export type StayVisitSlot = Schemas["StayVisitSlot"];
 export type StayReview = Schemas["StayReview"];
@@ -390,5 +387,5 @@ export function extraFilterCount(extras: StayExtraFilters): number {
 
 /** "₹99 + GST": a plan's price as guests read it. The Pay button shows the exact total. */
 export function gstLine(price: { base_paise: number; gst_paise: number }): string {
-  return `${formatPaise(price.base_paise)}${price.gst_paise > 0 ? " + GST" : ""}`;
+  return `${formatMoney(price.base_paise)}${price.gst_paise > 0 ? " + GST" : ""}`;
 }

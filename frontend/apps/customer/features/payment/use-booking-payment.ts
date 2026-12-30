@@ -16,7 +16,13 @@ import type { BookingGroup } from "@/features/bookings/queries";
 import { getApiClient } from "@/lib/api/browser";
 import { paymentPhase } from "./model/outcome";
 import { handoffTarget, openProviderCheckout } from "./model/provider-handoff";
-import { serverNow, useCheckoutPayment, useStartPayment, type PaymentAttempt } from "./queries";
+import {
+  isNoAttemptStarted,
+  serverNow,
+  useCheckoutPayment,
+  useStartPayment,
+  type PaymentAttempt,
+} from "./queries";
 import { waitForPaymentHandoff } from "./standalone-handoff";
 
 const BUSINESS_NAME = "Vsolve Hub";
@@ -38,7 +44,8 @@ export type BookingPaymentState = "ready" | "confirming" | "check" | "not-charge
 
 /**
  * Pay for a booking in one click from the booking page: reuse the open payment or start one, wait
- * until Razorpay can open, open it, then re-read the booking until the server confirms it.
+ * until the provider can open, open it, then re-read the booking until the server confirms it.
+ * The booking page and the payment page both pay through this.
  */
 export function useBookingPayment(group: BookingGroup) {
   const qc = useQueryClient();
@@ -179,5 +186,12 @@ export function useBookingPayment(group: BookingGroup) {
     profileDialog: profileGate.dialog,
     box,
     reference,
+    attempt,
+    /** Whether a payment was already started is not known yet. */
+    isChecking: attemptQuery.isPending && attempt === null,
+    checkError: attemptQuery.isError && !isNoAttemptStarted(attemptQuery.error) ? attemptQuery.error : null,
+    refresh: refreshBooking,
   };
 }
+
+export type BookingPayment = ReturnType<typeof useBookingPayment>;

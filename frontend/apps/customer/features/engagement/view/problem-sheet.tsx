@@ -1,5 +1,6 @@
 "use client";
 
+import { feeReturnedText } from "@vsolve/query";
 import { ConfirmAction, Sheet, formatMoney } from "@vsolve/ui";
 import { useState } from "react";
 
@@ -47,9 +48,7 @@ export function ProblemSheet({
   const [confirmingNoShow, setConfirmingNoShow] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
 
-  // The server's own fee amount, never a figure this sheet invents.
-  const feeAmountLabel =
-    rateQuery.data?.booking_fee != null ? formatMoney(rateQuery.data.booking_fee.amount_paise) : "Your booking fee";
+  const feeReturned = feeReturnedText(rateQuery.data?.payment_summary, formatMoney);
 
   function close(next: boolean) {
     onOpenChange(next);
@@ -76,7 +75,7 @@ export function ProblemSheet({
       ) : tile === "nobody_came" ? (
         <div className="flex flex-col gap-3 pb-2">
           <p className="text-sm leading-6 text-text-secondary">
-            {feeAmountLabel} refunded and we find another crew at the same rate.
+            {feeReturned} and we find another crew at the same rate.
           </p>
           <button
             type="button"
@@ -90,7 +89,7 @@ export function ProblemSheet({
             open={confirmingNoShow}
             onOpenChange={setConfirmingNoShow}
             title="Nobody came?"
-            consequence={`${feeAmountLabel} refunded and we find another crew at the same rate.`}
+            consequence={`${feeReturned} and we find another crew at the same rate.`}
             confirmLabel="Nobody came"
             cancelLabel="Go back"
             onConfirm={() => {

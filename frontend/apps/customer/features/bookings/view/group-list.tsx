@@ -1,6 +1,6 @@
 "use client";
 
-import { describeError, queryKeys } from "@vsolve/query";
+import { describeError, listAmount, queryKeys, returnedRows } from "@vsolve/query";
 import { Button, EmptyState, ErrorState, Skeleton, buttonStyles } from "@vsolve/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -41,13 +41,6 @@ function primaryServiceLine(group: BookingGroup) {
   return first.lines.find((line) => line.kind === "SERVICE") ?? first.lines[0] ?? null;
 }
 
-const HIDE_PRICE_STATUSES = new Set<BookingGroup["status"]>([
-  "REPLAN_REQUIRED",
-  "CANCELLED",
-  "EXPIRED",
-  "FAILED",
-]);
-
 function professionalName(unit: BookingGroup["units"][number]): string | null {
   const name = unit.professional?.display_name?.trim();
   return name ? name : null;
@@ -82,14 +75,13 @@ function groupListLine(group: BookingGroup): { text: ReactNode; action: boolean 
 }
 
 export function BookingGroupRow({ group }: { group: BookingGroup }) {
-  const first = group.units[0];
   const serviceLine = primaryServiceLine(group);
   const serviceName = serviceLine?.label ?? "Booking";
   const line = groupListLine(group);
-  const showPrice =
-    first !== undefined &&
-    first.total.amount_paise > 0 &&
-    !HIDE_PRICE_STATUSES.has(group.status);
+  // The whole booking: every visit and any additional work. Never one visit's price.
+  const amount = listAmount(group.payment_summary, group.pending_payment);
+  const returned = returnedRows(group.payment_summary);
+  const currency = group.payment_summary.currency;
 
   return (
     <li>
@@ -109,11 +101,19 @@ export function BookingGroupRow({ group }: { group: BookingGroup }) {
             detail={line?.text}
             detailAction={line?.action === true}
             price={
-              showPrice ? (
-                <Money
-                  value={first.total}
-                  className="shrink-0 font-semibold tabular-nums text-navy-900"
-                />
+              amount !== null ? (
+                <span className="shrink-0 text-right">
+                  <span className="block text-xs text-text-secondary">{amount.label}</span>
+                  <Money
+                    value={{ amount_paise: amount.paise, currency }}
+                    className="block font-semibold tabular-nums text-navy-900"
+                  />
+                  {returned.map((row) => (
+                    <span key={row.key} className="block text-xs text-text-secondary">
+                      {row.label} <Money value={{ amount_paise: row.paise, currency }} className="tabular-nums" />
+                    </span>
+                  ))}
+                </span>
               ) : undefined
             }
           />

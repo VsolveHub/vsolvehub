@@ -23,6 +23,7 @@ from apps.identity.models import User
 from apps.requirements import amendments
 from apps.requirements.exceptions import RequirementDomainError, RequirementNotFoundError
 from apps.requirements.selectors import (
+    agreed_totals_after,
     amendment_for_participant,
     engagement_amendments,
     engagement_for_participant,
@@ -38,13 +39,19 @@ from common.errors.serializers import ApiErrorSerializer
 from common.schema import IDEMPOTENCY_KEY_HEADER
 
 
-def _amendment_payload(link: Any) -> dict[str, Any]:
+def _amendment_payload(link: Any, *, total_after_paise: int | None = None) -> dict[str, Any]:
     """Flatten one amendment across its two rows.
 
     The split between `EngagementAmendment` and the M1 `ScopeAmendment` is a storage fact — one
     engine, two aggregates — and pushing it onto the wire would ask every client to know which
     half holds the status.
+
+    A list works out every `total_after_paise` at once and passes it in.
     """
+    if total_after_paise is None:
+        total_after_paise = agreed_totals_after(engagement_id=link.engagement_id, links=[link])[
+            link.id
+        ]
     amendment = link.amendment
     signed = {
         line.position: int(line.snapshot.get("signed_amount_paise", line.amount_paise))
@@ -58,6 +65,7 @@ def _amendment_payload(link: Any) -> dict[str, Any]:
         "status": amendment.status,
         "reason": amendment.reason,
         "delta_paise": link.delta_paise,
+        "total_after_paise": total_after_paise,
         "lines": [
             {
                 "position": line.position,
@@ -93,11 +101,14 @@ class EngagementAmendmentCollectionView(APIView):
             )
         except RequirementDomainError as exc:
             _raise_api_error(exc)
+        links = list(engagement_amendments(engagement))
+        totals = agreed_totals_after(engagement_id=engagement.id, links=links)
         return Response(
             EngagementAmendmentListSerializer(
                 {
                     "amendments": [
-                        _amendment_payload(link) for link in engagement_amendments(engagement)
+                        _amendment_payload(link, total_after_paise=totals[link.id])
+                        for link in links
                     ],
                     "server_now": timezone.now(),
                 }

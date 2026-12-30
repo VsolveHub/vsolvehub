@@ -1,7 +1,7 @@
 "use client";
 
-import { ApiRequestError, getStableIdempotencyKey, request, type Schemas } from "@vsolve/api-client";
-import { EXPIRING_STATE, VOLATILE_STATE, boundedPoll, queryKeys } from "@vsolve/query";
+import { clearIdempotencyKey, ApiRequestError, getStableIdempotencyKey, request, type Schemas } from "@vsolve/api-client";
+import { EXPIRING_STATE, VOLATILE_STATE, boundedPoll, queryKeys, type PaymentFunding } from "@vsolve/query";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { toWindowsView, type WindowsView } from "@/features/booking/adapters";
@@ -419,21 +419,30 @@ export function useApproveAmendment() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: { amendmentId: string; bookingId: string }) =>
-      request(() =>
+    mutationFn: (input: {
+      amendmentId: string;
+      bookingId: string;
+      funding: PaymentFunding;
+      /** The last payment failed or expired. Its key would only replay that dead payment. */
+      needsNewPayment: boolean;
+    }) => {
+      const { coupon_code, coin_burn_amount, expected_to_pay_paise } = input.funding;
+      // A different coupon, coins or total is a different command, so it gets its own key.
+      const scope = `amendment-approve:${input.amendmentId}:${coupon_code}:${coin_burn_amount}:${expected_to_pay_paise}`;
+      if (input.needsNewPayment) clearIdempotencyKey(scope);
+      return request(() =>
         getApiClient().POST("/api/v1/scope-amendments/{amendment_id}/approve/", {
           params: {
             path: { amendment_id: input.amendmentId },
-            header: {
-              "Idempotency-Key": getStableIdempotencyKey(
-                `amendment-approve:${input.amendmentId}`,
-              ),
-            },
+            header: { "Idempotency-Key": getStableIdempotencyKey(scope) },
           },
+          body: input.funding,
         }),
-      ),
-    onSuccess: (_result, input) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.booking.visit(input.bookingId) });
+      );
+    },
+    onSuccess: () => {
+      // The visit, and the booking whose bill and payments this adds to.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.booking.groups() });
     },
     retry: false,
   });

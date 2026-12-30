@@ -18,10 +18,8 @@ from apps.commerce.services.customer_payments import FundingRequest
 from apps.foundation.models import OutboxEvent
 from apps.fulfilment.amendments import (
     approve_scope_amendment,
-    confirm_scope_amendment_payment,
     propose_scope_amendment,
 )
-from apps.fulfilment.exceptions import BookingCommandInvalidApiError
 from apps.fulfilment.models import PriceRevision, ScopeAmendment
 from apps.loyalty.exceptions import CouponError
 from apps.loyalty.models import (
@@ -32,6 +30,7 @@ from apps.loyalty.models import (
     CouponTarget,
     CouponUse,
 )
+from tests.fulfilment.amendment_support import capture_extra_work
 from tests.fulfilment.test_amendments import _in_progress_booking
 
 pytestmark = [
@@ -118,9 +117,9 @@ def test_capturing_the_discounted_amount_uses_the_coupon_and_burns_the_coins() -
     booked, amendment = _proposed("coupon-capture")
     attempt = create_provider_order(attempt_id=_approve(booked, amendment, BOTH).id)
 
-    outcome = confirm_scope_amendment_payment(
-        payment_attempt_id=attempt.id,
-        payment=ProviderPayment(
+    outcome = capture_extra_work(
+        attempt,
+        ProviderPayment(
             provider_payment_id="fake_coupon_payment",
             provider_order_id=attempt.provider_order_id,
             amount_paise=attempt.gateway_amount_paise,
@@ -129,7 +128,6 @@ def test_capturing_the_discounted_amount_uses_the_coupon_and_burns_the_coins() -
         ),
     )
 
-    assert outcome is not None
     assert outcome.amendment.status == ScopeAmendment.Status.AUTHORIZED
     assert CouponUse.objects.get(payment_attempt=attempt).status == CouponUse.Status.USED
     assert CoinTransaction.objects.filter(
@@ -140,17 +138,22 @@ def test_capturing_the_discounted_amount_uses_the_coupon_and_burns_the_coins() -
 def test_a_capture_of_the_full_price_does_not_match_a_discounted_payment() -> None:
     booked, amendment = _proposed("coupon-mismatch")
     attempt = create_provider_order(attempt_id=_approve(booked, amendment, BOTH).id)
-    with pytest.raises(BookingCommandInvalidApiError):
-        confirm_scope_amendment_payment(
-            payment_attempt_id=attempt.id,
-            payment=ProviderPayment(
-                provider_payment_id="fake_full_price",
-                provider_order_id=attempt.provider_order_id,
-                amount_paise=attempt.amount_paise,
-                currency=attempt.currency,
-                status="captured",
-            ),
-        )
+    paid = capture_extra_work(
+        attempt,
+        ProviderPayment(
+            provider_payment_id="fake_full_price",
+            provider_order_id=attempt.provider_order_id,
+            amount_paise=attempt.amount_paise,
+            currency=attempt.currency,
+            status="captured",
+        ),
+    )
+
+    assert paid.amendment.status == ScopeAmendment.Status.PAYMENT_PENDING
+    assert paid.work_tasks == []
+    attempt.refresh_from_db()
+    assert attempt.captured_at is None
+    assert attempt.reconciliation_state == PaymentAttempt.ReconciliationState.NEEDS_ATTENTION
 
 
 def test_a_refused_coupon_leaves_nothing_behind() -> None:

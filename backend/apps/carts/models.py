@@ -509,6 +509,15 @@ class BookingGroup(models.Model):
         EXPIRED = "EXPIRED", "Expired"
         FAILED = "FAILED", "Failed"
 
+    #: Booked but not paid yet: there is still an amount to show the Customer.
+    AWAITING_PAYMENT_STATUSES = (
+        Status.CONFIRMED,
+        Status.MATCHING,
+        Status.PARTIALLY_HELD,
+        Status.ALL_UNITS_HELD,
+        Status.PAYMENT_PENDING,
+    )
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     customer = models.ForeignKey(
         settings.AUTH_USER_MODEL,

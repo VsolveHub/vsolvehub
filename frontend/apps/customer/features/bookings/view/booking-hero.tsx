@@ -153,12 +153,11 @@ function PayHero({ group }: { group: BookingGroup }) {
       {askedToPay && countdown?.isExpired ? (
         // Until the server moves the booking on, which the page re-reads for.
         <p className="mt-1 text-sm leading-relaxed text-text-secondary">
-          The hold on your professional ended before payment. Nothing has been charged. Updating
-          this booking…
+          The hold on your professional ended before payment. If any payment was taken, it will be returned. Updating this booking…
         </p>
       ) : askedToPay ? (
         <p data-testid="recovery-action" className="mt-1 text-sm leading-relaxed text-text-secondary">
-          {RECOVERY_LABELS.PAYMENT_REQUIRED} Nothing has been charged yet.
+          {RECOVERY_LABELS.PAYMENT_REQUIRED}
         </p>
       ) : (
         <Body>{GROUP_STATUS_MEANING[group.status]}</Body>

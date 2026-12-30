@@ -1,10 +1,16 @@
+from collections.abc import Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from uuid import UUID
 
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.commerce.serializers import PriceLineSerializer
+from apps.commerce.services.customer_payments import rental_price_lines
+from apps.commerce.services.payment_summary import PaymentSummary, payment_summaries
+from apps.commerce.summary_serializers import PaymentSummaryField
 from apps.locations.nearby import DISTANCE_KM, distance_of
 from apps.locations.pins import combine_pin, directions_url, latitude_field, longitude_field
 from apps.rental.models import (
@@ -418,7 +424,13 @@ class RentalDepositSerializer(serializers.ModelSerializer[RentalDeposit]):
         )
 
 
-class RentalBookingSerializer(serializers.ModelSerializer[RentalBooking]):
+def _rental_payments(rows: Sequence[RentalBooking]) -> dict[UUID, PaymentSummary]:
+    return payment_summaries({row.id: [row.deposit.payment_attempt_id] for row in rows})
+
+
+class RentalBookingBaseSerializer(serializers.ModelSerializer[RentalBooking]):
+    """What both sides read. How the renter paid is not here: it is private to them."""
+
     asset = RentalAssetSerializer(read_only=True)
     deposit = RentalDepositSerializer(read_only=True)
     handover_pin = serializers.SerializerMethodField()
@@ -492,7 +504,29 @@ class RentalBookingSerializer(serializers.ModelSerializer[RentalBooking]):
         return booking.handover_pin_hash or None
 
 
-class PartnerRentalBookingSerializer(RentalBookingSerializer):
+class RentalBookingSerializer(RentalBookingBaseSerializer):
+    """The renter's view of the booking."""
+
+    #: What was really paid and what came back, the deposit included.
+    payment_summary = PaymentSummaryField(load=_rental_payments)
+    price_lines = serializers.SerializerMethodField()
+
+    class Meta(RentalBookingBaseSerializer.Meta):
+        fields = (*RentalBookingBaseSerializer.Meta.fields, "price_lines", "payment_summary")
+
+    @extend_schema_field(PriceLineSerializer(many=True))
+    def get_price_lines(self, booking: RentalBooking) -> list[dict[str, Any]]:
+        """The bill line by line. The lines add up to `amount_due_paise`."""
+        lines = rental_price_lines(
+            rent_paise=int(booking.price_paise),
+            fee_paise=int(booking.platform_fee_paise),
+            transport_paise=int(booking.transport_paise),
+            deposit_paise=int(booking.deposit.amount_paise) if booking.deposit_id else 0,
+        )
+        return [dict(PriceLineSerializer(line).data) for line in lines]
+
+
+class PartnerRentalBookingSerializer(RentalBookingBaseSerializer):
     """The owner's view of the booking: includes renter's name and phone to coordinate."""
 
     customer_name = serializers.SerializerMethodField()
@@ -501,9 +535,9 @@ class PartnerRentalBookingSerializer(RentalBookingSerializer):
     #: for a delivery address that has no pin.
     delivery_directions_url = serializers.SerializerMethodField()
 
-    class Meta(RentalBookingSerializer.Meta):
+    class Meta(RentalBookingBaseSerializer.Meta):
         fields = (
-            *RentalBookingSerializer.Meta.fields,
+            *RentalBookingBaseSerializer.Meta.fields,
             "customer_name",
             "customer_phone",
             "delivery_directions_url",
@@ -536,13 +570,34 @@ class OpsRentalBookingSerializer(PartnerRentalBookingSerializer):
 
     partner_name = serializers.CharField(source="asset.partner.display_name", read_only=True)
     partner_id = serializers.UUIDField(source="asset.partner_id", read_only=True)
+    payment_summary = PaymentSummaryField(load=_rental_payments)
 
     class Meta(PartnerRentalBookingSerializer.Meta):
         fields = (
             *PartnerRentalBookingSerializer.Meta.fields,
+            "payment_summary",
             "partner_id",
             "partner_name",
         )
+
+
+class RentalEstimateRequestSerializer(serializers.Serializer[dict[str, Any]]):
+    asset_id = serializers.UUIDField()
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    quantity = serializers.IntegerField(min_value=1, required=False, default=1)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs["end_date"] <= attrs["start_date"]:
+            raise serializers.ValidationError({"end_date": "End date must be after start date."})
+        return attrs
+
+
+class RentalEstimateSerializer(serializers.Serializer[Any]):
+    """What these dates cost, before any transport. Booking them charges the same amounts."""
+
+    lines = PriceLineSerializer(many=True)
+    total_paise = serializers.IntegerField()
 
 
 class RentalPlatformFeeSerializer(serializers.Serializer[dict[str, Any]]):

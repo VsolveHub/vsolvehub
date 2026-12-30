@@ -700,7 +700,8 @@ def start_subscription_purchase(
 
 
 @transaction.atomic
-def complete_subscription_payment(*, payment_attempt_id: UUID | str) -> None:
+def complete_subscription_payment(*, payment_attempt_id: UUID | str) -> bool:
+    """Activate a paid plan. False when this payment has no plan waiting for it."""
     subscription = (
         VendorSubscription.objects.select_for_update()
         .select_related("plan")
@@ -708,7 +709,7 @@ def complete_subscription_payment(*, payment_attempt_id: UUID | str) -> None:
         .first()
     )
     if subscription is None or subscription.status != VendorSubscription.Status.PENDING_ACTIVATION:
-        return
+        return False
     now = timezone.now()
     VendorSubscription.objects.filter(
         poster_id=subscription.poster_id,
@@ -726,6 +727,7 @@ def complete_subscription_payment(*, payment_attempt_id: UUID | str) -> None:
             poster_id=subscription.poster_id,
             status=Listing.Status.PUBLISHED,
         ).update(is_premium=True, updated_at=now)
+    return True
 
 
 @transaction.atomic
@@ -761,17 +763,18 @@ def start_premium_purchase(*, listing: Listing, actor: Any, idempotency_key: str
 
 
 @transaction.atomic
-def activate_premium_feature(*, payment_attempt_id: UUID | str) -> None:
-    """Set is_premium once. Replay after activation is a no-op."""
+def activate_premium_feature(*, payment_attempt_id: UUID | str) -> bool:
+    """Set is_premium once. False when the payment bought nothing: already premium, or no ad."""
     listing = (
         Listing.objects.select_for_update()
         .filter(payment_attempt_id=_as_uuid(payment_attempt_id))
         .first()
     )
     if listing is None or listing.is_premium:
-        return
+        return False
     listing.is_premium = True
     listing.save(update_fields=("is_premium", "updated_at"))
+    return True
 
 
 def partner_summary(poster: PartnerProfile) -> dict[str, Any]:

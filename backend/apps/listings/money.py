@@ -10,11 +10,13 @@ from apps.commerce.ops_money import (
     annotated,
     counts,
     money_views,
+    payment_figures,
     plan_rows,
     refunded_paise,
     summary,
     total,
 )
+from apps.commerce.services.payment_summary import payment_summaries
 from apps.listings.models import Listing, VendorSubscription, VendorSubscriptionPlan
 
 MODEL = (
@@ -121,7 +123,6 @@ def listing_money_payments(period: Period, *, limit: int, offset: int) -> list[d
     reach = offset + limit
     subscriptions = (
         VendorSubscription.objects.filter(period.filter("payment_attempt__captured_at"))
-        .annotate(refunded=refunded_paise("payment_attempt"))
         .select_related("poster__user", "plan", "payment_attempt")
         .order_by("-payment_attempt__captured_at", "-id")[:reach]
     )
@@ -135,39 +136,30 @@ def listing_money_payments(period: Period, *, limit: int, offset: int) -> list[d
         attempt = sub.payment_attempt
         if attempt is None:
             continue
-        rows.append(
-            _row(sub.id, attempt, sub.poster, sub.plan.name, annotated(sub, "refunded"), sub.status)
-        )
+        rows.append(_row(sub.id, attempt, sub.poster, sub.plan.name, sub.status))
     for job in premiums:
         attempt = job.payment_attempt
         if attempt is None:
             continue
-        rows.append(
-            _row(
-                job.id,
-                attempt,
-                job.poster,
-                f"Premium upgrade: {job.title}",
-                annotated(job, "refunded"),
-                "PAID",
-            )
-        )
+        rows.append(_row(job.id, attempt, job.poster, f"Premium upgrade: {job.title}", "PAID"))
     rows.sort(key=lambda row: (row["paid_at"], str(row["id"])), reverse=True)
-    return rows[offset:reach]
+    page = rows[offset:reach]
+    money = payment_summaries({row["payment_id"]: [row["payment_id"]] for row in page})
+    for row in page:
+        figures = money[row["payment_id"]]
+        row.update(payment_figures(figures))
+        row["platform_paise"] = figures.customer_paid_paise - figures.cash_refunded_paise
+    return page
 
 
-def _row(  # noqa: PLR0917 - one flat row of six values
-    row_id: Any, attempt: Any, partner: Any, item: str, refunded: int, status: str
-) -> dict[str, Any]:
+def _row(row_id: Any, attempt: Any, partner: Any, item: str, status: str) -> dict[str, Any]:
     return {
         "id": row_id,
+        "payment_id": attempt.id,
         "paid_at": attempt.captured_at,
         "payer_name": partner.display_name,
         "payer_phone": partner.user.phone_number,
         "item": item,
-        "amount_paise": attempt.amount_paise,
-        "refunded_paise": refunded,
-        "platform_paise": attempt.amount_paise - refunded,
         "status": status,
     }
 

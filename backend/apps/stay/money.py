@@ -9,23 +9,26 @@ from typing import Any
 from django.db import models
 from django.utils import timezone
 
+from apps.commerce.models import PaymentAttempt
+from apps.commerce.money_metrics import money_metrics
 from apps.commerce.ops_money import (
     Period,
     annotated,
     counts,
     money_views,
+    payment_figures,
     plan_rows,
     refunded_paise,
     summary,
     total,
 )
+from apps.commerce.services.payment_summary import payment_summaries
 from apps.pricing.tax import gst_kept_after_refund_paise
 from apps.stay.models import (
     Property,
     StayContactPass,
     StayDocument,
     StayFeaturedSlot,
-    StayReservation,
     StaySubscription,
     StaySubscriptionPlan,
 )
@@ -57,9 +60,7 @@ ACTIVE = (StaySubscription.Status.ACTIVE, StaySubscription.Status.GRACE)
 
 
 def _paid_subscriptions(period: Period) -> models.QuerySet[StaySubscription]:
-    return StaySubscription.objects.filter(period.filter("payment_attempt__captured_at")).annotate(
-        refunded=refunded_paise("payment_attempt")
-    )
+    return StaySubscription.objects.filter(period.filter("payment_attempt__captured_at"))
 
 
 def stay_money_summary(period: Period) -> dict[str, Any]:
@@ -87,8 +88,10 @@ def stay_money_summary(period: Period) -> dict[str, Any]:
         .distinct()
         .count()
     )
-    guest = StayReservation.objects.filter(period.filter("payment_attempt__captured_at")).aggregate(
-        n=models.Count("id"), paise=models.Sum("total_paise")
+    guest = money_metrics(
+        PaymentAttempt.objects.filter(
+            period.filter("captured_at"), purpose=PaymentAttempt.Purpose.A9_STAY_RESERVATION
+        )
     )
 
     props = Property.objects.all()
@@ -147,8 +150,9 @@ def stay_money_summary(period: Period) -> dict[str, Any]:
                 "guest_payments",
                 "Guest reservation payments",
                 "money",
-                guest["paise"] or 0,
-                f"{guest['n']} paid reservations. The host's money, not platform revenue.",
+                guest.customer_paid,
+                f"{guest.payments} payments, before refunds. The host's money, not platform "
+                "revenue.",
             ),
         ],
         plans=plans,
@@ -158,11 +162,12 @@ def stay_money_summary(period: Period) -> dict[str, Any]:
 
 def stay_money_payments(period: Period, *, limit: int, offset: int) -> list[dict[str, Any]]:
     """Who paid for a host plan in the period, newest first."""
-    rows = (
+    rows = list(
         _paid_subscriptions(period)
         .select_related("host__user", "plan", "payment_attempt")
         .order_by("-payment_attempt__captured_at", "-id")[offset : offset + limit]
     )
+    money = payment_summaries({sub.id: [sub.payment_attempt_id] for sub in rows})
     return [
         {
             "id": sub.id,
@@ -170,9 +175,10 @@ def stay_money_payments(period: Period, *, limit: int, offset: int) -> list[dict
             "payer_name": sub.host.display_name,
             "payer_phone": sub.host.user.phone_number,
             "item": sub.plan.name,
-            "amount_paise": sub.payment_attempt.amount_paise,
-            "refunded_paise": annotated(sub, "refunded"),
-            "platform_paise": sub.payment_attempt.amount_paise - annotated(sub, "refunded"),
+            **payment_figures(money[sub.id]),
+            "platform_paise": (
+                money[sub.id].customer_paid_paise - money[sub.id].cash_refunded_paise
+            ),
             "status": sub.status,
         }
         for sub in rows

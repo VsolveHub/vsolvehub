@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.commerce.serializers import funding_from_validated
+from apps.commerce.services.customer_payments import load_self_pickup_rental_payment
 from apps.foundation.slugs import lookup_by_slug_or_id
 from apps.locations.nearby import NEARBY_PARAMETERS, point_from
 from apps.partners.models import PartnerProfile
@@ -49,6 +50,8 @@ from apps.rental.serializers import (
     RentalAssetDetailSerializer,
     RentalAssetSerializer,
     RentalBookingSerializer,
+    RentalEstimateRequestSerializer,
+    RentalEstimateSerializer,
     RentalModerationSerializer,
     RentalPhotoUploadSerializer,
     RentalPlatformFeeScheduleSerializer,
@@ -122,8 +125,31 @@ class RentalTaxonomyView(APIView):
         return Response(get_rental_taxonomy())
 
 
+class RentalEstimateView(APIView):
+    """The price of an item for some dates, for anyone browsing, signed in or not."""
+
+    permission_classes = (permissions.AllowAny,)
+
+    @extend_schema(
+        parameters=[RentalEstimateRequestSerializer],
+        responses={200: RentalEstimateSerializer, 404: ApiErrorSerializer},
+    )
+    def get(self, request: Any) -> Response:
+        query = RentalEstimateRequestSerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        try:
+            payment = load_self_pickup_rental_payment(**query.validated_data)
+        except RentalAsset.DoesNotExist as exc:
+            _raise_domain_error(exc)
+        return Response(
+            RentalEstimateSerializer(
+                {"lines": payment.lines, "total_paise": payment.amount_paise}
+            ).data
+        )
+
+
 class RentalPlatformFeeView(APIView):
-    """The live platform-fee percent. Customers use it to show the charge before they book."""
+    """The live rental fee percents. Owners use it to see their share of a transport price."""
 
     permission_classes = (permissions.AllowAny,)
 

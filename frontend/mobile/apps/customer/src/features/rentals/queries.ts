@@ -111,9 +111,14 @@ export function fetchRentalTaxonomy(): Promise<RentalTaxonomySubcategory[]> {
   return callRentalApi<RentalTaxonomySubcategory[]>("GET", "/api/v1/rentals/taxonomy");
 }
 
-/** The live percent added on top of the rental fee. Zero means no platform fee. */
-export function fetchRentalPlatformFee(): Promise<{ percent: number }> {
-  return callRentalApi<{ percent: number }>("GET", "/api/v1/rentals/platform-fee");
+/** What these dates cost before any transport, priced by the server the way booking is. */
+export function fetchRentalEstimate(query: {
+  asset_id: string;
+  start_date: string;
+  end_date: string;
+  quantity: number;
+}) {
+  return request(() => getApiClient().GET("/api/v1/rentals/estimate", { params: { query } }));
 }
 
 export function bookRental(payload: CreateBookingRequest): Promise<RentalBooking> {

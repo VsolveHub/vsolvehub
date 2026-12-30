@@ -361,15 +361,14 @@ def test_receipt_shows_wallet_coins_and_online_amounts(monkeypatch: pytest.Monke
 
     assert response.status_code == HTTPStatus.OK
     assert response.json()["total"]["amount_paise"] == total
-    split = response.json()["payment_split"]
-    assert split["coins_used"] == 50
-    assert {key: split[key]["amount_paise"] for key in split if key != "coins_used"} == {
-        "coin_discount": 500,
-        "coupon": 0,
-        "wallet": 1500,
-        "online": online,
-        "paid": online + 1500,
-    }
+    paid = response.json()["payment_summary"]
+    assert paid["coins_used"] == 50
+    assert paid["coin_value_paise"] == 500
+    assert paid["coupon_discount_paise"] == 0
+    assert paid["wallet_paise"] == 1500
+    assert paid["online_paise"] == online
+    # V Coins are the customer's own, so they are part of what was paid.
+    assert paid["customer_paid_paise"] == paid["bill_paise"] == total
 
     invoice = TaxDocument.objects.get(order=group.order, kind=TaxDocument.Kind.INVOICE)
     spec = order_invoice_spec(invoice)
@@ -405,13 +404,21 @@ def test_expired_saved_group_coupon_can_be_cleared_by_confirming_fresh_full_pric
     _attach_booking_coupon(customer=customer, checkout=checkout)
     Coupon.objects.filter(code="GROUPSAVE").update(status=Coupon.Status.ENDED)
 
-    attempt = initiate_payment_attempt(
-        checkout_id=checkout.id,
-        customer_id=customer.id,
-        expected_checkout_version=checkout.version,
-        idempotency_key="group-coupon-expired-confirmed",
-        expected_to_pay_paise=checkout.quote.total_paise,
-    )
+    def pay(**coupon: str) -> PaymentAttempt:
+        return initiate_payment_attempt(
+            checkout_id=checkout.id,
+            customer_id=customer.id,
+            expected_checkout_version=checkout.version,
+            idempotency_key="group-coupon-expired-confirmed",
+            expected_to_pay_paise=checkout.quote.total_paise,
+            **coupon,
+        )
+
+    # The offer chosen at checkout has ended: say so with the new amounts, never charge more.
+    with pytest.raises(CouponError):
+        pay()
+    # A blank code is the customer's own "without the coupon, then".
+    attempt = pay(coupon_code="")
 
     assert attempt.coupon_discount_paise == 0
     assert attempt.gateway_amount_paise == checkout.quote.total_paise

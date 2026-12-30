@@ -142,6 +142,7 @@ function engagement(overrides: Partial<Engagement> = {}): Engagement {
     disputed_at: null,
     completed_at: null,
     access_receipt: null,
+    payment_summary: null,
     completion_code_length: 4,
     server_now: NOW,
     stages: [],
@@ -163,6 +164,7 @@ function shiftDay(
     label: "Day 1",
     amount_paise: 300_000,
     funding_breakdown: null,
+    payment_summary: null,
     shift_summary: {
       crew_named: 5,
       expected_count: 5,

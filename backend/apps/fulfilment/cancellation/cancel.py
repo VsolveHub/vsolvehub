@@ -35,6 +35,7 @@ from apps.fulfilment.models import (
 from apps.fulfilment.refunds import (
     cash_back_paise,
     create_partial_refunds,
+    preview_refund,
     refundable_unit_allocations,
 )
 from apps.fulfilment.services import (
@@ -230,6 +231,10 @@ class CancellationPreview:
     fee_waiver: str
     #: The money that comes back. A coupon or V Coins share is not money.
     refund_paise: int
+    refund_online_paise: int
+    refund_wallet_paise: int
+    coins_returned: int
+    coupon_share_paise: int
     currency: str
 
 
@@ -246,11 +251,16 @@ def preview_cancellation(*, unit: FulfilmentUnit, booking: Booking) -> Cancellat
     band, fee_paise, waiver = _cancellation_fee(unit=unit, booking=booking)
     parts = refundable_unit_allocations(unit=unit, for_update=False)
     refundable = sum(amount for _allocation, amount in parts)
+    refund = preview_refund(parts, max(0, refundable - fee_paise))
     return CancellationPreview(
         band_code=band["code"],
         fee_paise=fee_paise,
         fee_waiver=waiver,
-        refund_paise=cash_back_paise(parts, max(0, refundable - fee_paise)),
+        refund_paise=refund.cash_paise,
+        refund_online_paise=refund.online_paise,
+        refund_wallet_paise=refund.wallet_paise,
+        coins_returned=refund.coins,
+        coupon_share_paise=refund.coupon_share_paise,
         currency=unit.currency,
     )
 
@@ -281,9 +291,7 @@ def _release_booking_reservation(booking: Booking) -> None:
 def _tell_customer_of_refund(*, booking: Booking, refunds: list[Refund]) -> None:
     """The Customer hears the visit is cancelled and how much is coming back, on every channel."""
 
-    notify_customer_booking_cancelled(
-        booking=booking, refund_paise=sum(refund.cash_paise for refund in refunds)
-    )
+    notify_customer_booking_cancelled(booking=booking, refunds=refunds)
 
 
 def _cancel_locked_unit(

@@ -1,14 +1,19 @@
-import { Badge, Button, COLOR_TOKENS, Dialog, Text, Timeline, TimelineEvent, useT } from "@vsolve/mobile-ui";
+import {
+  Badge,
+  Button,
+  COLOR_TOKENS,
+  Dialog,
+  Text,
+  Timeline,
+  TimelineEvent,
+  useT,
+  formatMoney,
+} from "@vsolve/mobile-ui";
 import { Alert, Linking, ScrollView, View } from "react-native";
 import { Calendar, Clock, Phone, User } from "lucide-react-native";
 import { DeliverySection } from "./delivery-section";
 
-import {
-  canCancelBooking,
-  formatPaise,
-  getRentalBookingStatusBadge,
-  type PartnerRentalBooking,
-} from "../model";
+import { canCancelBooking, getRentalBookingStatusBadge, type PartnerRentalBooking } from "../model";
 
 export function RentalBookingDetailSheet({
   booking,
@@ -217,23 +222,34 @@ export function RentalBookingDetailSheet({
           <View className="flex-row justify-between">
             <Text className="text-xs text-text-secondary">{t("screens.rentalCharges")}</Text>
             <Text className="text-xs font-bold text-navy-900 tabular-nums">
-              {formatPaise((booking.price_paise ?? 0) + (booking.platform_fee_paise ?? 0))}
+              {formatMoney(booking.price_paise ?? 0)}
             </Text>
           </View>
-          {(booking.platform_fee_paise ?? 0) > 0 ? (
-            <View className="flex-row justify-between">
-              <Text className="text-xs text-text-secondary">
-                {t("screens.platformFee")}{booking.platform_fee_percent ?? 0}%)
+          {(booking.transport_paise ?? 0) > 0 ? (
+            <View className="flex-row justify-between gap-3">
+              <Text className="flex-1 text-xs text-text-secondary">
+                {t("rentals.sheet.transport", { percent: booking.transport_fee_percent ?? 0 })}
               </Text>
               <Text className="text-xs font-bold text-navy-900 tabular-nums">
-                {formatPaise(booking.platform_fee_paise ?? 0)}
+                {formatMoney(booking.transport_paise ?? 0)}
               </Text>
             </View>
           ) : null}
+          <View className="flex-row justify-between gap-3">
+            <Text className="flex-1 text-xs font-bold text-text">{t("rentals.sheet.youReceive")}</Text>
+            {/* The platform fee is the customer's. Only the platform's share of transport comes off. */}
+            <Text className="text-xs font-bold text-navy-900 tabular-nums">
+              {formatMoney(
+                (booking.price_paise ?? 0) +
+                  (booking.transport_paise ?? 0) -
+                  (booking.transport_fee_paise ?? 0),
+              )}
+            </Text>
+          </View>
           <View className="flex-row justify-between">
             <Text className="text-xs text-text-secondary">{t("screens.securityDeposit")}</Text>
             <Text className="text-xs font-bold text-success-text tabular-nums">
-              {formatPaise(booking.deposit?.amount_paise ?? booking.deposit_paise ?? 0)}
+              {formatMoney(booking.deposit?.amount_paise ?? booking.deposit_paise ?? 0)}
             </Text>
           </View>
           <View className="flex-row justify-between">

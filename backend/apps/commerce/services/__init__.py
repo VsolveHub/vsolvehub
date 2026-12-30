@@ -42,6 +42,7 @@ from .capture import (
 )
 from .payments import (
     _locked_payment_context,
+    can_resume,
     create_provider_order,
     ensure_same_funding,
     initiate_payment_attempt,
@@ -53,6 +54,14 @@ from .reconciliation import (
     reconcile_payment_attempt,
     reconcile_refund,
     record_verified_webhook,
+)
+from .refund_requests import (
+    REFUND_IN_FLIGHT_STATES,
+    RefundableParts,
+    RefundRequest,
+    refundable_allocations,
+    request_refund,
+    retry_failed_refund,
 )
 from .refunds import (
     _apply_refund_provider_result,
@@ -73,6 +82,9 @@ __all__ = [
     "M2_CAPTURE_PURPOSES",
     "PAYMENT_FINAL_STATES",
     "PAYMENT_START_SAFETY_SECONDS",
+    "REFUND_IN_FLIGHT_STATES",
+    "RefundRequest",
+    "RefundableParts",
     "_allocate_exact",
     "_apply_a10_capture",
     "_apply_m2_capture",
@@ -91,6 +103,7 @@ __all__ = [
     "allocate_document_number",
     "apply_provider_payment",
     "attempt_belongs_to",
+    "can_resume",
     "capture_authorized_payment",
     "complete_if_nothing_to_pay",
     "create_provider_order",
@@ -102,8 +115,11 @@ __all__ = [
     "reconcile_payment_attempt",
     "reconcile_refund",
     "record_verified_webhook",
+    "refundable_allocations",
+    "request_refund",
     "request_standalone_refund",
     "request_unit_refund",
+    "retry_failed_refund",
     "simulate_capture",
     "submit_refund",
 ]

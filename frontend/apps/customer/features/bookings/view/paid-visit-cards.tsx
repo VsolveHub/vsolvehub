@@ -1,6 +1,6 @@
 "use client";
 
-import { groupPaymentBadge, tracksRefunds, visitPaymentBadge, type RefundBadge } from "@vsolve/query";
+import { groupPaymentBadge, isPaid, paidWith, visitPaymentBadge, type RefundBadge } from "@vsolve/query";
 import { Badge, buttonStyles } from "@vsolve/ui";
 import { CalendarClock, ChevronRight, Clock } from "lucide-react";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { Money } from "@/features/checkout/view/money";
 import { useVisit, type Visit, type VisitStatus } from "@/features/visit/queries";
 import { CoinsRewardRow } from "@/features/coins/view/coins-reward-row";
 import { useBookingRefunds } from "@/features/payment/refund-queries";
+import { PaymentTotals } from "@/features/payment/view/payment-totals";
 import { VisitActions } from "@/features/visit/view/visit-actions";
 import { bookingVisitHref } from "@/lib/routes";
 
@@ -209,12 +210,8 @@ function PaymentBadge({ badge }: { badge: RefundBadge | null }) {
   );
 }
 
-/** A cancelled visit can carry a fee, so a scheduled booking does not promise all of it back. */
-function refundPromise(group: BookingGroup | null): string {
-  return tracksRefunds(group)
-    ? "If you cancel, your refund follows the cancellation policy"
-    : "100% money back guarantee on cancellation";
-}
+/** A cancelled visit can carry a fee, so nothing here promises all of it back. */
+const REFUND_PROMISE = "Refunds follow the cancellation policy.";
 
 function PaymentLineRow({ line }: { line: FulfilmentUnit["lines"][number] }) {
   const baseLabel = linePresentationLabel(line);
@@ -249,7 +246,10 @@ function ReceiptLink({ groupId, orderId }: { groupId: string; orderId: string | 
   );
 }
 
-/** Right-column payment summary for one paid visit. */
+/**
+ * Right-column payment summary for one paid visit. The payment covers the whole booking, so a visit
+ * that was booked with others shows its own price and where the payment is.
+ */
 export function PaidVisitPaymentCard({
   unit,
   group,
@@ -265,6 +265,8 @@ export function PaidVisitPaymentCard({
   const displayLines = unit.lines.filter(
     (line) => (line.amount?.amount_paise ?? 0) > 0 || line.kind === "SERVICE",
   );
+  const summary = group?.payment_summary;
+  const ownPayment = group?.units.length === 1 && isPaid(summary) ? summary : null;
   return (
     <aside className="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-sm space-y-5 max-h-[calc(100vh-7rem)] overflow-y-auto">
       <div className="flex items-center justify-between border-b border-line pb-3">
@@ -272,7 +274,7 @@ export function PaidVisitPaymentCard({
           <h2 className="text-base font-bold text-navy-900">
             Payment summary
           </h2>
-          {badge?.label === "Paid" ? <p className="text-xs text-text-secondary mt-0.5">Paid in full</p> : null}
+          {ownPayment !== null ? <p className="text-xs text-text-secondary mt-0.5">{paidWith(ownPayment)}</p> : null}
         </div>
         <PaymentBadge badge={badge} />
       </div>
@@ -281,31 +283,40 @@ export function PaidVisitPaymentCard({
           <PaymentLineRow key={line.id} line={line} />
         ))}
       </ul>
-      <div className="rounded-xl bg-orange-50/70 border border-orange-200/60 p-4 flex items-baseline justify-between">
-        <span className="text-xs font-bold text-orange-950 uppercase tracking-wide">Visit total</span>
-        <span className="text-2xl font-black text-navy-950 tabular-nums">
-          <Money value={unit.total} />
-        </span>
-      </div>
+      {ownPayment !== null ? (
+        <div className="border-t border-line pt-3">
+          <PaymentTotals summary={ownPayment} showsReturned={false} />
+        </div>
+      ) : (
+        <div className="border-t border-line pt-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-base font-bold text-text">Visit price</span>
+            <span className="text-lg font-extrabold tabular-nums text-text">
+              <Money value={unit.total} />
+            </span>
+          </div>
+          {group !== null ? (
+            <p className="mt-1 text-xs text-text-secondary">
+              Paid together with your other visits.{" "}
+              <Link href={`/bookings/${groupId}`} className="font-semibold text-text-link hover:underline">
+                See the whole payment
+              </Link>
+            </p>
+          ) : null}
+        </div>
+      )}
       <ReceiptLink groupId={groupId} orderId={orderId} />
-      <div className="pt-3 border-t border-line/60 space-y-2 text-[11px] text-text-secondary">
-        <div className="flex items-center gap-2">
-          <span className="text-emerald-600 font-bold">🔒</span>
-          <span>Paid securely via Razorpay</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-emerald-600 font-bold">🛡️</span>
-          <span>{refundPromise(group)}</span>
-        </div>
-      </div>
+      <p className="flex items-center gap-2 border-t border-line/60 pt-3 text-xs text-text-secondary">
+        <span aria-hidden>🛡️</span>
+        <span>{REFUND_PROMISE}</span>
+      </p>
     </aside>
   );
 }
 
 /** Right-column payment summary for a paid multi-visit booking. */
 export function PaidGroupPaymentCard({ group }: { group: BookingGroup }) {
-  const currency = group.units[0]?.total.currency ?? "INR";
-  const totalPaise = group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0);
+  const summary = isPaid(group.payment_summary) ? group.payment_summary : null;
   const refunds = useBookingRefunds(group);
   const badge = groupPaymentBadge(group, refunds);
 
@@ -318,7 +329,7 @@ export function PaidGroupPaymentCard({ group }: { group: BookingGroup }) {
           </h2>
           <p className="text-xs text-text-secondary mt-0.5">
             {group.units.length} {group.units.length === 1 ? "visit" : "visits"}
-            {badge?.label === "Paid" ? " · Paid in full" : null}
+            {summary !== null ? ` · ${paidWith(summary)}` : null}
           </p>
         </div>
         <PaymentBadge badge={badge} />
@@ -351,7 +362,7 @@ export function PaidGroupPaymentCard({ group }: { group: BookingGroup }) {
                 ))}
               </ul>
               <div className="flex justify-between items-baseline pt-1.5 border-t border-line/40 font-semibold text-text">
-                <span className="text-text-secondary">Visit {index + 1} total</span>
+                <span className="text-text-secondary">Visit {index + 1} price</span>
                 <span className="tabular-nums font-bold">
                   <Money value={unit.total} />
                 </span>
@@ -361,30 +372,15 @@ export function PaidGroupPaymentCard({ group }: { group: BookingGroup }) {
         })}
       </div>
 
-      {/* Grand Total */}
-      <div className="rounded-xl bg-orange-50/70 border border-orange-200/60 p-4 flex items-baseline justify-between">
-        <div>
-          <span className="text-xs font-bold text-orange-950 uppercase tracking-wide">Booking total</span>
-          <p className="text-[11px] text-orange-800">Taxes & fees included</p>
-        </div>
-        <span className="text-2xl font-black text-navy-950 tabular-nums">
-          <Money
-            value={{ amount_paise: totalPaise, currency }}
-          />
-        </span>
-      </div>
+      {summary !== null ? <PaymentTotals summary={summary} showsReturned={false} /> : null}
 
       <ReceiptLink groupId={group.id} orderId={group.order_id} />
 
       {/* Trust & Guarantee */}
-      <div className="pt-3 border-t border-line/60 space-y-2 text-[11px] text-text-secondary">
-        <div className="flex items-center gap-2">
-          <span className="text-emerald-600 font-bold">🔒</span>
-          <span>Paid securely via Razorpay</span>
-        </div>
+      <div className="pt-3 border-t border-line/60 space-y-2 text-xs text-text-secondary">
         <div className="flex items-center gap-2">
           <span className="text-emerald-600 font-bold">🛡️</span>
-          <span>{refundPromise(group)}</span>
+          <span>{REFUND_PROMISE}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-emerald-600 font-bold">💬</span>

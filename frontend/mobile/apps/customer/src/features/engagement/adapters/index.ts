@@ -43,6 +43,10 @@ import {
   type StageEvidence,
   type StageEvidenceKind,
   type StageKind,
+  type PaymentSummary,
+  coinsLabel,
+  isPaid,
+  returnedRows,
 } from "@vsolve/query/native";
 import { formatMoney } from "@vsolve/mobile-ui";
 
@@ -63,6 +67,26 @@ import { formatMoney } from "@vsolve/mobile-ui";
  * constraint, so "agreed, then changed by, now owed" is three published numbers
  * rather than a subtraction this client could get wrong in a dispute.
  */
+
+/** One line of money that came back, or is coming back, to the Customer. */
+export interface ReturnedMoney {
+  key: string;
+  label: string;
+  value: string;
+}
+
+/** What the Customer paid towards this. Less than what was funded when a coupon covered a part. */
+function paidLabel(summary: PaymentSummary | null): string | null {
+  return isPaid(summary) ? formatMoney(summary.customer_paid_paise) : null;
+}
+
+function returnedMoney(summary: PaymentSummary | null): readonly ReturnedMoney[] {
+  if (summary === null) return [];
+  const rows = returnedRows(summary).map((row) => ({ key: row.key, label: row.label, value: formatMoney(row.paise) }));
+  return summary.coins_returned > 0
+    ? [...rows, { key: "coins", label: "Returned to your V Coins", value: coinsLabel(summary.coins_returned) }]
+    : rows;
+}
 
 export type EngagementMode = "lead_only" | "managed" | "unknown";
 
@@ -167,10 +191,11 @@ export interface StageView {
 
   /** The four published money numbers, formatted. Never summed here. */
   fundedLabel: string;
+  paidLabel: string | null;
   approvedLabel: string;
   releasedLabel: string;
-  refundedLabel: string;
-  hasRefund: boolean;
+  /** What came back to the Customer and what is on its way. Never the bill value reversed. */
+  returned: readonly ReturnedMoney[];
 
   /**
    * What the review deadline means, as a decided state rather than a nullable
@@ -318,8 +343,8 @@ function toStageView(stage: EngagementStage, nextFundableStageId: string | null)
     fundedLabel: formatMoney(stage.funded_paise),
     approvedLabel: formatMoney(stage.approved_amount_paise),
     releasedLabel: formatMoney(stage.released_amount_paise),
-    refundedLabel: formatMoney(stage.refunded_amount_paise),
-    hasRefund: stage.refunded_amount_paise > 0,
+    paidLabel: paidLabel(stage.payment_summary),
+    returned: returnedMoney(stage.payment_summary),
 
     clock: reviewClock(stage),
     autoApprovalDeadline: autoApprovalDeadline(stage),
@@ -379,11 +404,9 @@ export interface AccessReceiptView {
   number: string;
   /** What was paid for: the booking fee, the A3 unlock, or the A5 visit plan. */
   purpose: string;
-  /** The price, before a coupon. */
-  amountLabel: string;
-  /** What a coupon took off the price, or null when none was used. */
-  coupon: { label: string; amountLabel: string } | null;
-  /** What the Customer paid: the price less the coupon. */
+  /** The bill, the coupon, what was paid and how, and what came back. Null for a Partner. */
+  payment: PaymentSummary | null;
+  /** What the Customer paid, after any coupon. */
   paidLabel: string;
   /**
    * When the payment was verified, already formatted. Null on a row that
@@ -411,7 +434,6 @@ const ACCESS_RECEIPT_PURPOSE: Record<string, string> = {
 function toAccessReceiptView(engagement: Engagement): AccessReceiptView | null {
   const receipt = engagement.access_receipt;
   if (receipt === null) return null;
-  const hasCoupon = receipt.coupon_paise > 0;
   return {
     number: receipt.number,
     // De-slugged rather than blank for a kind added later. `kind` is a plain
@@ -419,14 +441,8 @@ function toAccessReceiptView(engagement: Engagement): AccessReceiptView | null {
     // possibility and an empty purpose line on a receipt is worse than the
     // server's own word for it.
     purpose: ACCESS_RECEIPT_PURPOSE[receipt.kind] ?? deSlug(receipt.kind),
-    amountLabel: formatMoney(receipt.amount_paise),
-    coupon: hasCoupon
-      ? {
-          label: `Coupon ${receipt.coupon_code}`.trim(),
-          amountLabel: formatMoney(receipt.coupon_paise),
-        }
-      : null,
-    paidLabel: formatMoney(receipt.amount_paise - (hasCoupon ? receipt.coupon_paise : 0)),
+    payment: receipt.payment_summary,
+    paidLabel: formatMoney(receipt.payment_summary?.customer_paid_paise ?? receipt.amount_paise),
     paidOn: formatInstant(receipt.paid_at ?? null),
   };
 }
@@ -581,10 +597,11 @@ export interface EngagementView {
 
   /** The four published running totals. */
   fundedTotalLabel: string;
+  paidTotalLabel: string | null;
   approvedTotalLabel: string;
   releasedTotalLabel: string;
-  refundedTotalLabel: string;
-  hasRefund: boolean;
+  /** What came back to the Customer and what is on its way. Never the bill value reversed. */
+  returned: readonly ReturnedMoney[];
 
   stages: readonly StageView[];
   /** Counted in stages, not in money — see `stageProgress`. */
@@ -689,8 +706,8 @@ export function toEngagementView(engagement: Engagement): EngagementView {
     fundedTotalLabel: formatMoney(engagement.funded_total_paise),
     approvedTotalLabel: formatMoney(engagement.approved_total_paise),
     releasedTotalLabel: formatMoney(engagement.released_total_paise),
-    refundedTotalLabel: formatMoney(engagement.refunded_total_paise),
-    hasRefund: engagement.refunded_total_paise > 0,
+    paidTotalLabel: paidLabel(engagement.payment_summary),
+    returned: returnedMoney(engagement.payment_summary),
 
     stages,
     progress: stageProgress(engagement),
@@ -851,6 +868,8 @@ export interface AmendmentView {
   reason: string;
   direction: AmendmentDirection;
   deltaPaise: number;
+  /** The agreed total with this change in it, worked out by the server. */
+  totalAfterLabel: string;
   /** Absolute value. The direction carries the sign. */
   deltaLabel: string;
   lines: readonly AmendmentLineView[];
@@ -877,6 +896,7 @@ function toAmendmentView(amendment: EngagementAmendment): AmendmentView {
     reason: amendment.reason,
     direction: amendmentDirection(amendment),
     deltaPaise: amendment.delta_paise,
+    totalAfterLabel: formatMoney(amendment.total_after_paise),
     deltaLabel: formatMoney(Math.abs(amendment.delta_paise)),
     lines: [...amendment.lines]
       .sort((left, right) => left.position - right.position)
@@ -929,9 +949,8 @@ export function toAmendmentsView(list: EngagementAmendmentList): AmendmentsView 
  * What the agreement has been, version by version — `M2-FE-613`.
  *
  * Version 0 is what both parties originally agreed. Every applied amendment
- * after it is a version, in the order the server applied them, and the running
- * total is carried forward so a reader can follow the money without doing the
- * arithmetic themselves.
+ * after it is a version, in the order the server applied them, each with the
+ * agreed total the server says it led to.
  *
  * **A proposed amendment is never a version.** It is a request, and putting it
  * in this list is exactly the failure `M2-FE-610` exists to prevent — which is
@@ -954,13 +973,12 @@ export interface AgreementVersionView {
 export function toAgreementHistory(
   engagement: EngagementView,
   amendments: AmendmentsView,
-  originalTotalPaise: number,
 ): readonly AgreementVersionView[] {
   const versions: AgreementVersionView[] = [
     {
       version: 0,
       title: "What you agreed",
-      totalLabel: formatMoney(originalTotalPaise),
+      totalLabel: engagement.totalLabel,
       changeLabel: null,
       removesScope: false,
       reason: null,
@@ -969,16 +987,14 @@ export function toAgreementHistory(
     },
   ];
 
-  // Oldest applied first, so the running total moves forward the way it did.
-  let runningPaise = originalTotalPaise;
+  // Oldest applied first, the way the agreement moved.
   const oldestFirst = [...amendments.applied].reverse();
 
   oldestFirst.forEach((amendment, index) => {
-    runningPaise += amendment.deltaPaise;
     versions.push({
       version: index + 1,
       title: amendment.kind === "TIME_EXTENSION" ? "Extra time agreed" : "Scope changed",
-      totalLabel: formatMoney(runningPaise),
+      totalLabel: amendment.totalAfterLabel,
       changeLabel: amendment.deltaLabel,
       removesScope: amendment.deltaPaise < 0,
       reason: amendment.reason.trim() === "" ? null : amendment.reason,

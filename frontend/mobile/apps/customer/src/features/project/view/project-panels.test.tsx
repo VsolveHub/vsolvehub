@@ -92,7 +92,6 @@ const mockProjectView: ProjectView = {
     previousRemainingLabel: "₹4,000",
     replacementRemainingLabel: "₹4,000",
     deltaLabel: "₹0",
-    refundedLabel: "₹0",
     hasRefund: false,
     materialOutstandingLabel: "₹0",
     hasMaterialOutstanding: false,

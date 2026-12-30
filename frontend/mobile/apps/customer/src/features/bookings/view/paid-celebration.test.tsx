@@ -4,7 +4,7 @@ import { sessionRemove } from "@vsolve/mobile-core/storage";
 import { act, render } from "@testing-library/react-native";
 import { AccessibilityInfo } from "react-native";
 
-import { group, money, unit } from "../fixtures";
+import { group, money, paidSummary, unit } from "../fixtures";
 import { markPayStarted, readPaidCelebrated, readPayStarted } from "../model/celebrations";
 import { PaidCelebration } from "./paid-celebration";
 
@@ -20,8 +20,8 @@ jest.mock("@vsolve/mobile-core", () => ({
 
 const ROHITH = { display_name: "Rohith", headline: "", experience_band: "", experience_years: 1 };
 
-function paidGroup(units = [unit({ status: "BOOKED", booking_status: "CONFIRMED", booking_id: "b-1", professional: ROHITH })]) {
-  return group({ id: "g-1", status: "BOOKED", order_id: "order-1", units });
+function paidGroup(units = [unit({ status: "BOOKED", booking_status: "CONFIRMED", booking_id: "b-1", professional: ROHITH })], summary = paidSummary()) {
+  return group({ id: "g-1", status: "BOOKED", order_id: "order-1", units, pending_payment: null, payment_summary: summary });
 }
 
 let reduceMotion = false;
@@ -40,14 +40,16 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-test("says the booking is confirmed with the total, the visit and the professional, once", async () => {
+test("says the booking is confirmed with what was paid, the visit and the professional, once", async () => {
   markPayStarted("g-1");
   const screen = await render(<PaidCelebration group={paidGroup()} />);
 
   expect(await screen.findByText("Booking confirmed")).toBeTruthy();
   expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith("Booking confirmed");
-  expect(screen.getByText("₹317.42")).toBeTruthy();
-  expect(screen.queryByText(/paid ₹/i)).toBeNull();
+  // A ₹358.93 bill with a ₹100 coupon: what was paid, never the bill.
+  expect(screen.getByText("Paid ₹258.93")).toBeTruthy();
+  expect(screen.getByText("Coupon applied · You saved ₹100")).toBeTruthy();
+  expect(screen.queryByText(/358\.93/)).toBeNull();
   expect(screen.getByText("Fan installation")).toBeTruthy();
   expect(screen.getByText(/4 Aug · .* – /)).toBeTruthy();
   expect(screen.getByText("With Rohith")).toBeTruthy();
@@ -67,10 +69,21 @@ test("names the visit count and first date for several visits, and no single nam
   const screen = await render(<PaidCelebration group={paidGroup(units)} />);
 
   expect(await screen.findByText("2 visits booked")).toBeTruthy();
-  expect(screen.getByText("₹150")).toBeTruthy();
+  // The server's figure for the whole booking, not a sum of the visits on this screen (₹150).
+  expect(screen.getByText("Paid ₹258.93")).toBeTruthy();
   expect(screen.getByText(/First visit .*4 Aug/)).toBeTruthy();
   expect(screen.queryByText(/Rohith/)).toBeNull();
   expect(screen.getByText("Your start code shows here when your professional arrives.")).toBeTruthy();
+});
+
+test("says no payment was required when the coupon covered the bill", async () => {
+  markPayStarted("g-1");
+  const covered = paidSummary({ coupon_discount_paise: 35_893, online_paise: 0, customer_paid_paise: 0 });
+  const screen = await render(<PaidCelebration group={paidGroup(undefined, covered)} />);
+
+  expect(await screen.findByText("No payment required")).toBeTruthy();
+  expect(screen.getByText("Coupon applied · You saved ₹358.93")).toBeTruthy();
+  expect(screen.queryByText(/^Paid/)).toBeNull();
 });
 
 test("shows a still tick when reduce motion is on", async () => {

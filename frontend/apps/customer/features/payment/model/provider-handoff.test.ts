@@ -23,6 +23,7 @@ function attempt(overrides: Partial<PaymentAttempt> = {}): PaymentAttempt {
     failure_code: "",
     version: 1,
     amount: { amount_paise: 250000, currency: "INR" },
+    razorpay_amount_paise: 250000,
     expires_at: null,
     allocations: [],
     created_at: "2026-08-04T11:55:00.000Z",
@@ -68,7 +69,7 @@ describe("handoffTarget", () => {
     expect(target?.expiresAt).toBe("2026-08-04T12:00:00.000Z");
   });
 
-  it("prefers razorpay_amount_paise (gateway net) over gross amount", () => {
+  it("opens Razorpay for what is paid online, never the bill", () => {
     const target = handoffTarget(
       attempt({
         amount: { amount_paise: 250000, currency: "INR" },
@@ -76,6 +77,10 @@ describe("handoffTarget", () => {
       }),
     );
     expect(target?.amountPaise).toBe(200000);
+  });
+
+  it("never opens Razorpay when nothing is left to pay online", () => {
+    expect(handoffTarget(attempt({ razorpay_amount_paise: 0 }))).toBeNull();
   });
 
   it("refuses an attempt missing what the widget needs", () => {

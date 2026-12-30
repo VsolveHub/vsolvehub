@@ -58,7 +58,7 @@ from .reclassification import carry_money_across_reclassification
 from .settlement import (
     _earn_share,
     _mark_share_replaced,
-    _refundable_attempt_id,
+    _refund_from_plan,
     _release_grid_slot,
     _settle_plan_if_complete,
     complete_plan_visit,
@@ -113,7 +113,7 @@ __all__ = [
     "_mark_share_replaced",
     "_mark_visits_booked",
     "_next_open_share",
-    "_refundable_attempt_id",
+    "_refund_from_plan",
     "_release_grid_slot",
     "_settle_plan_if_complete",
     "accept_fixed_visit_offer",

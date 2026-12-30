@@ -1,13 +1,11 @@
 // Ported from frontend/apps/customer/features/bookings/view/paid-celebration.tsx
 import { useSetWhatsAppUpdates, useWhatsAppUpdates } from "@vsolve/mobile-core";
-import { describeError } from "@vsolve/query/native";
-import { Button, COLOR_TOKENS, Dialog, Text, WhatsAppUpdatesSwitch } from "@vsolve/mobile-ui";
+import { couponSaving, describeError, paidHeadline } from "@vsolve/query/native";
+import { Button, COLOR_TOKENS, Dialog, Text, WhatsAppUpdatesSwitch, formatMoney } from "@vsolve/mobile-ui";
 import LottieView from "lottie-react-native";
 import { CheckCircle2 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, View } from "react-native";
-
-import { Money } from "@/features/payment/view/money";
 
 import { bookingTitle } from "../model/booking-phase";
 import {
@@ -76,10 +74,8 @@ export function PaidCelebration({
 
   const first = group.units[0];
   const visits = group.units.length;
-  const total = {
-    amount_paise: group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0),
-    currency: first?.total.currency ?? "INR",
-  };
+  const paid = group.payment_summary;
+  const saving = couponSaving(paid, formatMoney);
   const name = visits === 1 ? first?.professional?.display_name?.trim() || null : null;
 
   return (
@@ -95,10 +91,12 @@ export function PaidCelebration({
           )}
         </View>
 
-        {/* Not "paid ₹X": coins or wallet may have covered part of it. */}
-        <Text className="text-base font-semibold text-text">
-          Total <Money value={total} className="text-base font-semibold text-text" />
-        </Text>
+        <View className="items-center gap-1">
+          <Text className="text-base font-semibold text-text">{paidHeadline(paid, formatMoney)}</Text>
+          {saving !== null ? (
+            <Text className="text-center text-sm font-semibold text-success-text">{saving}</Text>
+          ) : null}
+        </View>
 
         {first !== undefined ? (
           <View className="w-full rounded-control bg-surface-sunken p-4">

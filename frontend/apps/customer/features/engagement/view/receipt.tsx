@@ -1,12 +1,14 @@
 "use client";
 
-import { Button, Logo, Skeleton, buttonStyles } from "@vsolve/ui";
+import { couponLabel, paidWith } from "@vsolve/query";
+import { Button, Logo, Skeleton, buttonStyles, formatMoney } from "@vsolve/ui";
 import Link from "next/link";
 import { ChevronDown, ReceiptText, Wallet } from "lucide-react";
 import { useState } from "react";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
 import { WageLine } from "@/features/crew/view/wage-line";
+import { PaymentTotals } from "@/features/payment/view/payment-totals";
 import { useCustomerSession } from "@/features/session/queries";
 import { PUBLIC_API_BASE_URL } from "@/lib/api/config";
 import { engagementHref, receiptHref } from "@/lib/routes";
@@ -138,10 +140,11 @@ export function Receipt({ engagementId, variant, pendingAmendment = null }: Rece
 
 /** The price and the coupon behind the amount paid. Nothing when no coupon was used. */
 function CouponNote({ receipt }: { receipt: NonNullable<EngagementView["accessReceipt"]> }) {
-  if (!receipt.coupon) return null;
+  const payment = receipt.payment;
+  if (payment === null || payment.coupon_discount_paise === 0) return null;
   return (
-    <span data-numeric className="mt-1 block text-xs text-text-secondary">
-      {`${receipt.amountLabel} less ${receipt.coupon.label} (\u2212${receipt.coupon.amountLabel})`}
+    <span data-numeric className="mt-1 block wrap-anywhere text-xs text-text-secondary">
+      {`${formatMoney(payment.bill_paise)} less ${couponLabel(payment.coupon_code)} (\u2212${formatMoney(payment.coupon_discount_paise)})`}
     </span>
   );
 }
@@ -246,9 +249,17 @@ function DocumentReceipt({
             <p data-numeric className="mt-0.5 text-3xl font-extrabold leading-none tracking-tight text-text">
               {receipt.paidLabel}
             </p>
-            <CouponNote receipt={receipt} />
+            {receipt.payment !== null ? (
+              <p className="mt-2 text-xs text-text-secondary">{paidWith(receipt.payment)}</p>
+            ) : null}
           </div>
         </div>
+
+        {receipt.payment !== null ? (
+          <div className="border-t border-line p-5">
+            <PaymentTotals summary={receipt.payment} />
+          </div>
+        ) : null}
 
         {crewPayment !== null ? (
           <div className="border-t border-line p-5">

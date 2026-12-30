@@ -49,7 +49,7 @@ export function FinancialAlerts() {
             <td className="p-2"><button className="underline" onClick={() => {
               setSelected(alert); setNote(""); resolve.reset();
             }}>{alert.title}</button></td>
-            <td className="p-2">{formatMoney(alert.refund_amount_paise || alert.payment_amount_paise)}</td>
+            <td className="p-2">{formatMoney(alert.refund_cash_paise || alert.payment_online_paise)}</td>
             <td className="p-2"><AlertParties parties={alert.parties} /></td>
             <td className="p-2">{alert.status}</td>
           </tr>
@@ -61,7 +61,10 @@ export function FinancialAlerts() {
       <Drawer trigger={null} size="xl" open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}
         title={selected?.title ?? "Finance alert"}>
         {selected ? <div className="space-y-4">
-          <p>{selected.payment_purpose} · {formatMoney(selected.payment_amount_paise)}</p>
+          <p>
+            {selected.payment_purpose} · {formatMoney(selected.payment_online_paise)} online
+            {selected.refund_cash_paise ? ` · ${formatMoney(selected.refund_cash_paise)} to return` : ""}
+          </p>
           <AlertParties parties={selected.parties} />
           <AlertRecords parties={selected.parties} />
           <pre className="overflow-auto whitespace-pre-wrap text-xs">{JSON.stringify(selected.context, null, 2)}</pre>

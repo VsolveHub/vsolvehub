@@ -7,13 +7,11 @@ import { toAgreementHistory, type AmendmentsView, type EngagementView } from "@/
 export function AgreementHistory({
   engagement,
   amendments,
-  originalTotalPaise,
 }: {
   engagement: EngagementView;
   amendments: AmendmentsView;
-  originalTotalPaise: number;
 }) {
-  const versions = toAgreementHistory(engagement, amendments, originalTotalPaise);
+  const versions = toAgreementHistory(engagement, amendments);
   if (versions.length === 1) {
     return (
       <Text className="mt-2 text-sm leading-6 text-text-secondary">What you agreed has not changed since it was signed.</Text>

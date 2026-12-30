@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { group, money, unit, unitLine } from "@/features/bookings/fixtures";
+import { group, money, paidSummary, unit, unitLine } from "@/features/bookings/fixtures";
 
 import { noRefundDue, processedRefund, refundDetail, refundSummary } from "../refund-fixtures";
 
@@ -35,6 +35,18 @@ function taxDocument(overrides: Partial<Schemas["TaxDocument"]> = {}): Schemas["
   };
 }
 
+/** What the Customer paid for the ₹328 booking below, all online unless a test says otherwise. */
+function paid(overrides: Partial<Schemas["SummaryPayment"]> = {}): Schemas["PaymentSummary"] {
+  return paidSummary({
+    bill_paise: 32_800,
+    coupon_code: "",
+    coupon_discount_paise: 0,
+    online_paise: 32_800,
+    customer_paid_paise: 32_800,
+    ...overrides,
+  });
+}
+
 function order(overrides: Partial<Schemas["Order"]> = {}): Schemas["Order"] {
   return {
     id: "order-456",
@@ -44,7 +56,7 @@ function order(overrides: Partial<Schemas["Order"]> = {}): Schemas["Order"] {
     status: "CONFIRMED",
     version: 1,
     total: money(32800),
-    payment_split: null,
+    payment_summary: paid(),
     bookings: [],
     tax_documents: [taxDocument()],
     created_at: "2026-11-29T15:24:00Z",
@@ -142,65 +154,47 @@ describe("Receipt", () => {
     serve(
       paidGroup,
       order({
-        payment_split: {
-          coins_used: 0,
-          coin_discount: money(0),
-          wallet: money(10000),
-          coupon: money(0),
-          online: money(22800),
-          paid: money(32800),
-        },
+        payment_summary: paid({ wallet_paise: 10000, online_paise: 22800 }),
       }),
     );
     renderReceipt();
 
     expect(await screen.findByRole("heading", { name: "How you paid" })).toBeInTheDocument();
-    expect(screen.getByText("From your wallet").nextElementSibling).toHaveTextContent("₹100");
-    expect(screen.getByText("Paid online").nextElementSibling).toHaveTextContent("₹228");
+    expect(screen.getByText("Wallet").nextElementSibling).toHaveTextContent("₹100");
+    expect(screen.getByText("Online payment").nextElementSibling).toHaveTextContent("₹228");
     expect(screen.getByText("Total paid").nextElementSibling).toHaveTextContent("₹328");
     expect(screen.queryByText(/V Coins/)).not.toBeInTheDocument();
   });
 
-  it("counts V Coins as a discount, never as money paid", async () => {
+  it("counts V Coins as part of what the Customer paid", async () => {
     serve(
       paidGroup,
       order({
-        payment_split: {
-          coins_used: 100,
-          coin_discount: money(1000),
-          wallet: money(31800),
-          coupon: money(0),
-          online: money(0),
-          paid: money(31800),
-        },
+        payment_summary: paid({ coins_used: 100, coin_value_paise: 1000, wallet_paise: 31800, online_paise: 0 }),
       }),
     );
     renderReceipt();
 
     expect((await screen.findByText("Total paid")).nextElementSibling).toHaveTextContent("₹328");
-    expect(screen.getByText("V Coins (100 coins)").nextElementSibling).toHaveTextContent("₹10");
-    expect(screen.queryByText("Bill total")).not.toBeInTheDocument();
-    expect(screen.queryByText("Paid online")).not.toBeInTheDocument();
+    expect(screen.getByText("100 V Coins").nextElementSibling).toHaveTextContent("₹10");
+    expect(screen.queryByText("Online payment")).not.toBeInTheDocument();
+    expect(screen.queryByText(/discount/i)).not.toBeInTheDocument();
   });
 
-  it("adds no split to a plain online payment", async () => {
+  it("names only the ways that were used", async () => {
     serve(
       paidGroup,
       order({
-        payment_split: {
-          coins_used: 0,
-          coin_discount: money(0),
-          wallet: money(0),
-          coupon: money(0),
-          online: money(32800),
-          paid: money(32800),
-        },
+        payment_summary: paid(),
       }),
     );
     renderReceipt();
 
     expect(await screen.findByText("Total paid")).toBeInTheDocument();
-    expect(screen.queryByText("How you paid")).not.toBeInTheDocument();
+    expect(screen.getByText("Online payment").nextElementSibling).toHaveTextContent("₹328");
+    expect(screen.queryByText("Wallet")).not.toBeInTheDocument();
+    expect(screen.queryByText(/V Coins/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Coupon/)).not.toBeInTheDocument();
   });
 
   it("claims nothing the issuer cannot: no legal entity, address, GST or tax invoice", async () => {
@@ -271,27 +265,20 @@ describe("Receipt", () => {
 
   it.each(["INSTANT", "SCHEDULED"] as const)("takes the coupon off the total paid on an %s booking", async (mode) => {
     serve(
-      { ...paidGroup, booking_mode: mode, checkout_coupon_code: "NEW100" },
+      { ...paidGroup, booking_mode: mode },
       order({
-        total: money(25033),
-        payment_split: {
-          coins_used: 0,
-          coin_discount: money(0),
-          wallet: money(0),
-          coupon: money(10000),
-          online: money(15033),
-          paid: money(15033),
-        },
+        total: money(35893),
+        payment_summary: paidSummary(),
       }),
     );
     renderReceipt();
 
-    expect((await screen.findByText("Total paid")).nextElementSibling).toHaveTextContent("₹150.33");
-    expect(screen.getByText("Bill total").nextElementSibling).toHaveTextContent("₹250.33");
-    expect(screen.getByText("Coupon NEW100").nextElementSibling).toHaveTextContent("−₹100");
-    // The large amount at the top and the total are what was paid; the bill appears once.
-    expect(screen.getAllByText("₹150.33")).toHaveLength(2);
-    expect(screen.getAllByText("₹250.33")).toHaveLength(1);
+    expect((await screen.findByText("Total paid")).nextElementSibling).toHaveTextContent("₹258.93");
+    expect(screen.getByText("Bill total").nextElementSibling).toHaveTextContent("₹358.93");
+    expect(screen.getByText("Coupon · SAVE100").nextElementSibling).toHaveTextContent("−₹100");
+    // The amount at the top, the total and the online payment are what was paid; the bill appears once.
+    expect(screen.getAllByText("₹258.93")).toHaveLength(3);
+    expect(screen.getAllByText("₹358.93")).toHaveLength(1);
   });
 
   it("shows the refund of a payment that arrived after the booking closed", async () => {

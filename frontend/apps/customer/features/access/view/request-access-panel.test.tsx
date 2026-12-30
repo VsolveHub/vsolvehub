@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { Schemas } from "@vsolve/api-client";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { paymentSummary } from "@/features/bookings/fixtures";
 
 const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() };
 
@@ -93,6 +94,7 @@ function visitPlanState(
   return {
     plan: plan(),
     available_tiers: [],
+    payment_summary: paymentSummary(),
     visits: [heldVisit("visit-1")],
     checkout_available: true,
     hold_expires_at: "2099-01-01T00:00:00.000Z",
@@ -109,6 +111,7 @@ const preview: Schemas["PaymentPreview"] = {
   price_paise: 9900,
   taxes_and_fee_paise: 0,
   deposit_paise: 0,
+  lines: [],
   payment_attempt_id: null,
   coupon: null,
   coupon_error: null,

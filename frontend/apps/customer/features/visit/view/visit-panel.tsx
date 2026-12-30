@@ -15,7 +15,6 @@ import { ProfessionalCard } from "@/features/bookings/view/professional-card";
 import { VisitChip } from "@/features/bookings/view/group-status";
 import { MockProfessionalCard } from "@/features/bookings/view/mock-professional-card";
 import { VisitStartCode } from "@/features/bookings/view/visit-start-code";
-import { Money } from "@/features/checkout/view/money";
 import { CoinsCelebration } from "@/features/coins/view/coins-earned";
 import { CoinsRewardRow } from "@/features/coins/view/coins-reward-row";
 import {
@@ -34,6 +33,7 @@ import {
   type Visit,
 } from "../queries";
 import { CompletionDecision } from "./completion-decision";
+import { ExtraWork } from "./extra-work";
 import { ThanksForConfirming } from "./thanks-for-confirming";
 import { VisitActions } from "./visit-actions";
 import { LATE_VISIT_DESCRIPTION, VISIT_STATUS_DESCRIPTIONS, VisitStatusBadge, isVisitLate } from "./visit-status";
@@ -50,16 +50,14 @@ import { LATE_VISIT_DESCRIPTION, VISIT_STATUS_DESCRIPTIONS, VisitStatusBadge, is
  * honest error, never an optimistic transition.
  */
 
+/** The work and its prices, while the booking behind this visit cannot be read. */
 function VisitTasksPaymentCard({ visit }: { visit: Visit }) {
   if (visit.work_tasks.length === 0) return null;
-
-  const currency = visit.work_tasks[0]?.currency ?? "INR";
-  const totalPaise = visit.work_tasks.reduce((sum, task) => sum + task.amount_paise, 0);
 
   return (
     <aside className="rounded-card border border-line bg-surface p-5 shadow-xs lg:sticky lg:top-24">
       <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-        Payment summary
+        Work and prices
       </h2>
       <ul className="mt-4 flex flex-col gap-2 text-sm">
         {visit.work_tasks.map((task) => (
@@ -79,13 +77,6 @@ function VisitTasksPaymentCard({ visit }: { visit: Visit }) {
           </li>
         ))}
       </ul>
-      <p className="mt-4 flex justify-between border-t border-line pt-3 text-sm font-semibold text-text">
-        <span>Visit total</span>
-        <Money
-          value={{ amount_paise: totalPaise, currency }}
-          className="tabular-nums"
-        />
-      </p>
     </aside>
   );
 }
@@ -333,6 +324,15 @@ export function VisitPanel({
       ) : null}
 
       {canRequestStartOtp(data) ? <StartCodePrompt visit={data} /> : null}
+
+      {data.active_amendment ? (
+        <ExtraWork
+          key={data.active_amendment.id}
+          amendment={data.active_amendment}
+          bookingId={data.id}
+          onSettled={() => void visit.refetch()}
+        />
+      ) : null}
 
       <VisitActions visit={data} />
     </article>

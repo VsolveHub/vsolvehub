@@ -1,7 +1,7 @@
 import type { Schemas } from "@vsolve/api-client";
 import { describe, expect, it } from "vitest";
 
-import { money, unit, unitLine } from "@/features/bookings/fixtures";
+import { money, paidSummary, unit, unitLine } from "@/features/bookings/fixtures";
 
 import {
   documentTitle,
@@ -39,7 +39,7 @@ function order(documents: Schemas["TaxDocument"][]): Schemas["Order"] {
     status: "CONFIRMED",
     version: 1,
     total: money(32800),
-    payment_split: null,
+    payment_summary: paidSummary(),
     bookings: [],
     tax_documents: documents,
     created_at: "2026-11-29T15:24:00Z",

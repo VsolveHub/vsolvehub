@@ -1,4 +1,5 @@
 import type { Schemas } from "@vsolve/api-client";
+import { isPaid } from "@vsolve/query";
 
 export type RentalAsset = Schemas["RentalAsset"];
 export type RentalBooking = Schemas["RentalBooking"];
@@ -38,10 +39,6 @@ export function rentalMineBucket(status?: string): Exclude<RentalMineTab, "ALL">
   return "UPCOMING";
 }
 
-export function formatPaise(paise: number): string {
-  return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
-}
-
 export function calculateRentalDays(start: string, end: string): number {
   if (!start || !end) return 1;
   const s = new Date(start);
@@ -79,19 +76,25 @@ export function getRentalStatusBadge(status?: string): {
   }
 }
 
-export function getDepositStatusBadge(status?: string): {
+/** Where the deposit is. A released deposit is only "refunded" once its money has arrived. */
+export function getDepositStatusBadge(booking: Pick<RentalBooking, "deposit" | "payment_summary">): {
   label: string;
   tone: "success" | "warning" | "neutral" | "danger";
 } {
-  switch ((status ?? "").toUpperCase()) {
+  const summary = booking.payment_summary;
+  switch (booking.deposit?.status) {
     case "HELD":
-      return { label: "Deposit Held (Protected)", tone: "warning" };
+      return { label: "Deposit held safely", tone: "warning" };
     case "RELEASED":
-      return { label: "Deposit Refunded", tone: "success" };
-    case "DEDUCTED":
-    case "FORFEITED":
-      return { label: "Deposit Deducted", tone: "danger" };
+      if (!isPaid(summary)) return { label: "No deposit taken", tone: "neutral" };
+      return summary.refund_pending_paise > 0
+        ? { label: "Deposit being returned", tone: "warning" }
+        : { label: "Deposit refunded", tone: "success" };
+    case "PARTIALLY_CONSUMED":
+      return { label: "Part of the deposit kept", tone: "danger" };
+    case "FULLY_CONSUMED":
+      return { label: "Deposit kept", tone: "danger" };
     default:
-      return { label: status ? `Deposit ${status}` : "Deposit Pending", tone: "neutral" };
+      return { label: "Deposit pending", tone: "neutral" };
   }
 }

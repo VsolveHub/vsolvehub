@@ -5,7 +5,7 @@ import * as Clipboard from "expo-clipboard";
 import { processedRefund, refundDetail, refundSummary, tracking } from "@/features/payment/refund-fixtures";
 import { sharePdf } from "@/lib/pdf-document";
 
-import { group, money, unit, unitLine } from "../fixtures";
+import { group, money, paidSummary, unit, unitLine } from "../fixtures";
 import { GroupReceipt } from "./group-receipt";
 
 /**
@@ -66,6 +66,18 @@ function taxDocument(overrides: Partial<Schemas["TaxDocument"]> = {}): Schemas["
   };
 }
 
+/** What the Customer paid for the ₹328 booking below, all online unless a test says otherwise. */
+function paid(overrides: Partial<Schemas["SummaryPayment"]> = {}): Schemas["PaymentSummary"] {
+  return paidSummary({
+    bill_paise: 32_800,
+    coupon_code: "",
+    coupon_discount_paise: 0,
+    online_paise: 32_800,
+    customer_paid_paise: 32_800,
+    ...overrides,
+  });
+}
+
 function order(overrides: Partial<Schemas["Order"]> = {}): Schemas["Order"] {
   return {
     id: "146b08df-6402-423d-8fab-ab15152576ca",
@@ -75,7 +87,7 @@ function order(overrides: Partial<Schemas["Order"]> = {}): Schemas["Order"] {
     status: "CONFIRMED",
     version: 1,
     total: money(32800),
-    payment_split: null,
+    payment_summary: paid(),
     bookings: [],
     tax_documents: [taxDocument()],
     created_at: "2026-11-29T15:24:00Z",
@@ -270,21 +282,14 @@ test("shows the wallet money and the online payment behind the total", async () 
   const view = await showing(
     paidGroup,
     order({
-      payment_split: {
-        coins_used: 0,
-        coin_discount: money(0),
-        wallet: money(10000),
-        coupon: money(0),
-        online: money(22800),
-        paid: money(32800),
-      },
+      payment_summary: paid({ wallet_paise: 10000, online_paise: 22800 }),
     }),
   );
 
   expect(view.getByText("How you paid")).toBeTruthy();
-  expect(view.getByText("From your wallet")).toBeTruthy();
+  expect(view.getByText("Wallet")).toBeTruthy();
   expect(view.getByText("₹100")).toBeTruthy();
-  expect(view.getByText("Paid online")).toBeTruthy();
+  expect(view.getByText("Online payment")).toBeTruthy();
   expect(view.getByText("₹228")).toBeTruthy();
   expect(view.queryByText(/V Coins/)).toBeNull();
 });
@@ -293,42 +298,28 @@ test("lists V Coins as a way of paying, not as a discount", async () => {
   const view = await showing(
     paidGroup,
     order({
-      payment_split: {
-        coins_used: 100,
-        coin_discount: money(1000),
-        wallet: money(0),
-        coupon: money(0),
-        online: money(31800),
-        paid: money(31800),
-      },
+      payment_summary: paid({ coins_used: 100, coin_value_paise: 1000, online_paise: 31800 }),
     }),
   );
 
   expect(view.getByText("How you paid")).toBeTruthy();
-  expect(view.getByText("V Coins (100 coins)")).toBeTruthy();
-  expect(view.getByText("Paid online")).toBeTruthy();
+  expect(view.getByText("100 V Coins")).toBeTruthy();
+  expect(view.getByText("Online payment")).toBeTruthy();
   expect(view.queryByText(/discount/i)).toBeNull();
 });
 
 test.each(["INSTANT", "SCHEDULED"] as const)("takes the coupon off the total paid on an %s booking", async (mode) => {
   const view = await showing(
-    { ...paidGroup, booking_mode: mode, checkout_coupon_code: "NEW100" },
+    { ...paidGroup, booking_mode: mode },
     order({
-      total: money(25033),
-      payment_split: {
-        coins_used: 0,
-        coin_discount: money(0),
-        wallet: money(0),
-        coupon: money(10000),
-        online: money(15033),
-        paid: money(15033),
-      },
+      total: money(35893),
+      payment_summary: paidSummary(),
     }),
   );
 
   expect(view.getByText("Bill total")).toBeTruthy();
-  expect(view.getByText("Coupon NEW100")).toBeTruthy();
-  // The large amount at the top and the total are what was paid; the bill appears once.
-  expect(view.getAllByText("₹150.33")).toHaveLength(2);
-  expect(view.getAllByText("₹250.33")).toHaveLength(1);
+  expect(view.getByText("Coupon · SAVE100")).toBeTruthy();
+  // The amount at the top, the total and the online payment are what was paid; the bill appears once.
+  expect(view.getAllByText("₹258.93")).toHaveLength(3);
+  expect(view.getAllByText("₹358.93")).toHaveLength(1);
 });

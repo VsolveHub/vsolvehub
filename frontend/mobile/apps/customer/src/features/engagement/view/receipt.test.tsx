@@ -1,5 +1,7 @@
 import { render } from "@testing-library/react-native";
 
+import { paidSummary } from "@/features/bookings/fixtures";
+
 import { Receipt } from "./receipt";
 
 /**
@@ -34,8 +36,13 @@ jest.mock("../adapters", () => ({
 const RECEIPT = {
   number: "RCPT-0042",
   purpose: "Booking fee for Event staff",
-  amountLabel: "₹50",
-  coupon: null,
+  payment: paidSummary({
+    bill_paise: 5_000,
+    coupon_code: "",
+    coupon_discount_paise: 0,
+    online_paise: 5_000,
+    customer_paid_paise: 5_000,
+  }),
   paidLabel: "₹50",
   paidOn: "29 Nov 2026",
 };
@@ -113,13 +120,18 @@ test.each(["document", "inline"] as const)("the %s receipt shows what was paid a
   mockEngagement.current = view({
     accessReceipt: {
       ...RECEIPT,
-      amountLabel: "₹200",
-      coupon: { label: "Coupon NEW100", amountLabel: "₹100" },
-      paidLabel: "₹100",
+      payment: paidSummary(),
+      paidLabel: "₹258.93",
     },
   });
   const screen = await render(<Receipt engagementId="abcd1234-0000-4000-8000-000000000000" variant={variant} />);
 
-  expect(screen.getByText("₹100")).toBeTruthy();
-  expect(screen.getByText("₹200 less Coupon NEW100 (−₹100)")).toBeTruthy();
+  expect(screen.getAllByText("₹258.93").length).toBeGreaterThan(0);
+  if (variant === "inline") {
+    expect(screen.getByText("₹358.93 less Coupon · SAVE100 (−₹100)")).toBeTruthy();
+  } else {
+    expect(screen.getByText("Bill total")).toBeTruthy();
+    expect(screen.getByText("₹358.93")).toBeTruthy();
+    expect(screen.getByText("Coupon · SAVE100")).toBeTruthy();
+  }
 });

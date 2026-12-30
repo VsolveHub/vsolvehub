@@ -177,10 +177,10 @@ def test_group_coupon_flows_from_fresh_quote_to_one_payment_hold() -> None:
     group = BookingGroup.objects.get(id=checkout.booking_group_id)
     assert checkout.coupon_code == "GROUP1000"
     assert checkout.coupon_discount_paise == 1_000
-    assert (
-        confirmed.json()["booking_group"]["checkout_total_paise"]
-        == checkout.quote.total_paise - 1_000
-    )
+    pending = confirmed.json()["booking_group"]["pending_payment"]
+    assert pending["bill_paise"] == checkout.quote.total_paise
+    assert (pending["coupon_code"], pending["coupon_discount_paise"]) == ("GROUP1000", 1_000)
+    assert pending["to_pay_paise"] == checkout.quote.total_paise - 1_000
     assert not CouponUse.objects.filter(coupon=coupon).exists()
 
     payment_preview = client.post(

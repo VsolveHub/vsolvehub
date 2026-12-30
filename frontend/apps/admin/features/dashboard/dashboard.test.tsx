@@ -23,7 +23,7 @@ beforeEach(() => {
   client.GET.mockImplementation((path: string) => {
     if (path.includes("/api/v1/ops/dashboard-preferences/")) {
       return Promise.resolve({
-        data: { pinned_tiles: ["open_cases", "active_rentals", "active_stays", "active_partners", "payout_ready", "collected_gmv_paise"] },
+        data: { pinned_tiles: ["open_cases", "active_rentals", "active_stays", "active_partners", "payout_ready", "customer_paid_paise"] },
         response: new Response(null, { status: 200 }),
       });
     }
@@ -35,7 +35,7 @@ beforeEach(() => {
           active_stays: 12,
           active_partners: 24,
           payout_ready: 3,
-          collected_gmv_paise: 5000000,
+          customer_paid_paise: 5000000,
         },
         response: new Response(null, { status: 200 }),
       });
@@ -66,9 +66,9 @@ beforeEach(() => {
       return Promise.resolve({
         data: {
           categories: {
-            "Equipment Rentals": { bookings: 10, revenue_paise: 200000 },
-            "Rooms / PG / Hotels": { bookings: 15, revenue_paise: 450000 },
-            "Home Cleaning": { bookings: 20, revenue_paise: 150000 },
+            "Equipment Rentals": { bookings: 10, bill_value_paise: 200000 },
+            "Rooms / PG / Hotels": { bookings: 15, bill_value_paise: 450000 },
+            "Home Cleaning": { bookings: 20, bill_value_paise: 150000 },
           },
         },
         response: new Response(null, { status: 200 }),
@@ -154,11 +154,11 @@ describe("hrefForMetric and METRIC_KEY_HREF route coverage", () => {
     expect(hrefForMetric("", "reports")).toBe("/operations/reports");
     expect(hrefForMetric("", "report")).toBe("/operations/reports");
     expect(hrefForMetric("", "completed_bookings")).toBe("/operations/reports");
-    expect(hrefForMetric("", "collected_gmv_paise")).toBe("/operations/reports");
-    expect(hrefForMetric("", "revenue_paise")).toBe("/operations/reports");
-    expect(hrefForMetric("", "gmv")).toBe("/operations/reports");
-    expect(hrefForMetric("overview", "collected_gmv_paise")).toBe("/operations/reports");
-    expect(METRIC_KEY_HREF.collected_gmv_paise).toBe("/operations/reports");
+    expect(hrefForMetric("", "customer_paid_paise")).toBe("/operations/reports");
+    expect(hrefForMetric("", "bill_value_paise")).toBe("/operations/reports");
+    expect(hrefForMetric("", "online_collected_paise")).toBe("/operations/reports");
+    expect(hrefForMetric("overview", "customer_paid_paise")).toBe("/operations/reports");
+    expect(METRIC_KEY_HREF.customer_paid_paise).toBe("/operations/reports");
   });
 });
 
@@ -181,7 +181,7 @@ describe("DashboardPinStrip KPI tile Links", () => {
     const payoutReadyLink = await screen.findByRole("link", { name: /payout ready/i });
     expect(payoutReadyLink).toHaveAttribute("href", "/operations/payouts");
 
-    const gmvLink = await screen.findByRole("link", { name: /collected gmv/i });
+    const gmvLink = await screen.findByRole("link", { name: /customer paid/i });
     expect(gmvLink).toHaveAttribute("href", "/operations/reports");
   });
 });
@@ -202,7 +202,7 @@ describe("DashboardPinStrip editing", () => {
     await waitFor(() => expect(client.PATCH).toHaveBeenCalled());
     expect(client.PATCH.mock.calls[0]?.[1]).toEqual({
       body: {
-        pinned_tiles: ["open_cases", "active_rentals", "active_partners", "payout_ready", "collected_gmv_paise"],
+        pinned_tiles: ["open_cases", "active_rentals", "active_partners", "payout_ready", "customer_paid_paise"],
       },
     });
   });
@@ -241,7 +241,7 @@ describe("Kind-Dashboard KPI tiles and table links", () => {
     const payoutsLink = await screen.findByRole("link", { name: /payout ready/i });
     expect(payoutsLink).toHaveAttribute("href", "/operations/payouts");
 
-    const gmvLink = await screen.findByRole("link", { name: /collected gmv/i });
+    const gmvLink = await screen.findByRole("link", { name: /customer paid/i });
     expect(gmvLink).toHaveAttribute("href", "/operations/reports");
   });
 
@@ -274,10 +274,10 @@ describe("Kind-Dashboard charts", () => {
     expect(donut).toHaveAccessibleName(/Cancelled or aborted: 2 \(20%\)/);
   });
 
-  it("ranks categories by revenue", async () => {
+  it("ranks categories by bill value", async () => {
     render(<KindDashboardView kind="categories" />, { wrapper });
 
-    const heading = await screen.findByRole("heading", { name: "Revenue by category" });
+    const heading = await screen.findByRole("heading", { name: "Bill value by category" });
     const items = within(heading.closest("section")!).getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("Rooms / PG / Hotels");
     expect(items[0]).toHaveTextContent("₹4,500");

@@ -96,7 +96,7 @@ def test_a_one_day_range_includes_the_whole_day() -> None:
     body = _preview("payments", date_start="2026-10-29", date_end="2026-10-29").json()
 
     assert body["total_rows_count"] == 1
-    assert body["rows"][0]["amount_paise"] == 2000
+    assert body["rows"][0]["bill_paise"] == 2000
 
 
 @pytest.mark.parametrize(
@@ -133,8 +133,8 @@ def test_a_column_sorts_both_ways() -> None:
     for amount in (500, 1500, 1000):
         _payment(amount, at=now)
 
-    up = [r["amount_paise"] for r in _preview("payments", sort="amount_paise").json()["rows"]]
-    down = [r["amount_paise"] for r in _preview("payments", sort="-amount_paise").json()["rows"]]
+    up = [r["bill_paise"] for r in _preview("payments", sort="bill_paise").json()["rows"]]
+    down = [r["bill_paise"] for r in _preview("payments", sort="-bill_paise").json()["rows"]]
 
     assert up == [500, 1000, 1500]
     assert down == [1500, 1000, 500]
@@ -161,7 +161,7 @@ def test_totals_count_every_matching_row_not_one_page() -> None:
     body = _preview("payments", limit=1).json()
     totals = {t["key"]: t["value"] for t in body["totals"]}
 
-    assert totals["collected"] == 4000
+    assert totals["customer_paid"] == 4000
 
 
 # --- readable rows ----------------------------------------------------------------------------

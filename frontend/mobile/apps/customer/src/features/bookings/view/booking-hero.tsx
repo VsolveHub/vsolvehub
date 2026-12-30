@@ -141,9 +141,9 @@ function PayHero({ group }: { group: BookingGroup }) {
       <Body>
         {canPay(group) && countdown?.isExpired
           ? // Until the server moves the booking on, which the screen re-reads for.
-            "The hold on your professional ended before payment. Nothing has been charged. Updating this booking…"
+            "The hold on your professional ended before payment. If any payment was taken, it will be returned. Updating this booking…"
           : canPay(group)
-            ? `${plural ? "Pay to confirm your visits." : "Pay to confirm your visit."} Nothing has been charged yet.`
+            ? plural ? "Pay to confirm your visits." : "Pay to confirm your visit."
             : GROUP_STATUS_MEANING[group.status]}
       </Body>
       {canPay(group) && deadline !== null && countdown && !countdown.isExpired ? (

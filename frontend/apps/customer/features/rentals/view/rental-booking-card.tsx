@@ -7,17 +7,15 @@ import { describeError } from "@vsolve/query";
 import { Badge, Button, formatDate, useToast } from "@vsolve/ui";
 
 import { completeOrOpenCheckout } from "../../payment/standalone-handoff";
-import {
-  formatPaise,
-  getDepositStatusBadge,
-  getRentalStatusBadge,
-  type RentalBooking,
-} from "../model";
+import { getDepositStatusBadge, getRentalStatusBadge, type RentalBooking } from "../model";
 import { canCancelRentalBooking, cancelRentalBooking } from "../queries";
 import { DeliveryRequest } from "./delivery-request";
 import { PickupLocation } from "./pickup-location";
+import { RentalMoney } from "./rental-money";
 
 const BUSINESS_NAME = "Vsolve Hub";
+const PAYMENT_CONFIRMING =
+  "We are confirming your payment. This booking updates once it is confirmed.";
 
 interface RentalBookingCardProps {
   booking: RentalBooking;
@@ -30,7 +28,7 @@ export function RentalBookingCard({ booking }: RentalBookingCardProps) {
   const [isPaying, setIsPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const statusInfo = getRentalStatusBadge(booking.status);
-  const depositInfo = getDepositStatusBadge(booking.deposit?.status ?? "PENDING");
+  const depositInfo = getDepositStatusBadge(booking);
   const cancellable = canCancelRentalBooking(booking.status);
   const pendingPayment = (booking.status ?? "").toUpperCase() === "PENDING_PAYMENT";
   const paymentAttemptId =
@@ -40,7 +38,6 @@ export function RentalBookingCard({ booking }: RentalBookingCardProps) {
       ? String(booking.deposit.payment_attempt_id)
       : null;
   const isDelivery = (booking.pickup_or_delivery_mode ?? "").toUpperCase() === "DELIVERY";
-  const transportPaise = booking.transport_paise ?? 0;
   const active = !["CANCELLED", "RETURNED", "DISPUTED"].includes((booking.status ?? "").toUpperCase());
   const handoverPin =
     booking.handover_pin != null && String(booking.handover_pin).trim().length > 0
@@ -65,13 +62,11 @@ export function RentalBookingCard({ booking }: RentalBookingCardProps) {
     try {
       const result = await completeOrOpenCheckout(paymentAttemptId, {
         businessName: BUSINESS_NAME,
-        onAwaitingCapture: () =>
-          toast.notify("Complete payment in Razorpay. Booking stays Pending until capture."),
       });
-      if (result.mode === "pending") {
-        toast.notify("Payment is still preparing — try Pay Now again in a moment.");
+      if (result.mode === "pending" && result.attempt.status !== "CAPTURED") {
+        toast.notify("Your payment is still getting ready. Try Pay Now again in a moment.");
       } else {
-        toast.notify("Payment submitted. Waiting for capture.");
+        toast.notify(PAYMENT_CONFIRMING);
       }
       void qc.invalidateQueries({ queryKey: ["my-rentals"] });
     } catch (err) {
@@ -106,29 +101,9 @@ export function RentalBookingCard({ booking }: RentalBookingCardProps) {
           )}
         </div>
 
-        <div className="rounded-control border border-line/60 bg-surface-sunken p-3 text-right sm:min-w-40">
-          <div className="text-xs text-text-secondary">
-            {(booking.platform_fee_paise ?? 0) > 0 ? "Rental and platform fee" : "Total Rental Fee"}
-          </div>
-          <div className="text-lg font-extrabold text-action">
-            {formatPaise((booking.price_paise ?? 0) + (booking.platform_fee_paise ?? 0))}
-          </div>
-          {transportPaise > 0 ? (
-            <div className="mt-0.5 text-[11px] text-text-secondary">
-              Transport: {formatPaise(transportPaise)}
-            </div>
-          ) : null}
-          {(booking.platform_fee_paise ?? 0) > 0 ? (
-            <div className="mt-0.5 text-[11px] text-text-secondary">
-              Platform fee ({booking.platform_fee_percent ?? 0}%):{" "}
-              {formatPaise(booking.platform_fee_paise ?? 0)}
-            </div>
-          ) : null}
-          <div className="mt-0.5 text-[11px] text-text-secondary">
-            Deposit: {formatPaise(booking.deposit?.amount_paise ?? 0)}
-          </div>
-        </div>
       </div>
+
+      <RentalMoney booking={booking} />
 
       <div className="mt-4 grid grid-cols-1 gap-3 border-t border-line/70 pt-4 text-xs text-text-secondary sm:grid-cols-2">
         <div className="flex items-center gap-2">
@@ -210,7 +185,7 @@ export function RentalBookingCard({ booking }: RentalBookingCardProps) {
           {confirming ? (
             <div className="flex flex-wrap items-center gap-2">
               <p className="w-full text-xs text-text-secondary">
-                Cancel before handover? Any captured payment will be refunded.
+                Cancel before handover? If you have paid, everything you paid is returned.
               </p>
               <Button
                 size="sm"

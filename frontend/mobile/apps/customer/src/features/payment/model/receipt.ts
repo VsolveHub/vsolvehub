@@ -6,7 +6,7 @@ import { cleanServiceLabel, linePresentationLabel } from "@/features/bookings/vi
 /**
  * What the receipt screen shows, read from the Booking Group and its Order.
  *
- * Amounts are server fields rendered as sent. The one sum made here is `totalPaid`.
+ * Amounts are server fields rendered as sent; what was paid comes from `Order.payment_summary`.
  * The only choices made here are which rows a Customer reads and what they are called.
  *
  * ## What this screen never says
@@ -20,7 +20,6 @@ import { cleanServiceLabel, linePresentationLabel } from "@/features/bookings/vi
 
 type Money = Schemas["Money"];
 type Order = Schemas["Order"];
-type PaymentSplit = Schemas["OrderPaymentSplit"];
 type TaxDocument = Schemas["TaxDocument"];
 type FulfilmentUnit = Schemas["FulfilmentUnit"];
 type FulfilmentUnitLine = Schemas["FulfilmentUnitLine"];
@@ -66,31 +65,6 @@ export function receiptLines(unit: FulfilmentUnit): ReceiptLine[] {
 /** The end of a visit's arrival window: the server sends its start and its length. */
 export function arrivalEndsAt(unit: FulfilmentUnit): string {
   return new Date(Date.parse(unit.starts_at) + unit.arrival_window_minutes * 60_000).toISOString();
-}
-
-/**
- * How the money was paid, when wallet money or V Coins were part of it.
- *
- * Null for a plain online payment, where the total paid already says everything. A coupon is not
- * a way of paying: it comes off the bill (see `couponDiscount`).
- */
-export function walletOrCoinsSplit(order: Order): PaymentSplit | null {
-  const split = order.payment_split;
-  if (split == null) return null;
-  return split.wallet.amount_paise > 0 || split.coin_discount.amount_paise > 0 ? split : null;
-}
-
-/** What a coupon took off the bill, or null when none was used. */
-export function couponDiscount(order: Order): Money | null {
-  const coupon = order.payment_split?.coupon;
-  return coupon != null && coupon.amount_paise > 0 ? coupon : null;
-}
-
-/** What the Customer paid: the bill less the coupon. The Order total is the bill before it. */
-export function totalPaid(order: Order): Money {
-  const coupon = couponDiscount(order);
-  if (coupon === null) return order.total;
-  return { ...order.total, amount_paise: order.total.amount_paise - coupon.amount_paise };
 }
 
 /** The document issued for the payment. Null until the server has issued one. */

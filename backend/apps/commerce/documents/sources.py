@@ -14,9 +14,12 @@ from uuid import UUID
 
 from django.conf import settings
 
-from apps.commerce.models import PaymentAttempt, Refund, TaxDocument, TaxDocumentLine
-from apps.commerce.payment_split import payment_coupon
-from apps.loyalty.models import CouponUse
+from apps.commerce.models import Refund, TaxDocument, TaxDocumentLine
+from apps.commerce.services.payment_summary import (
+    PaymentSummary,
+    payment_summary,
+    refund_cash_parts,
+)
 from apps.pricing.tax import split_cgst_sgst
 
 from .money import format_money
@@ -62,65 +65,54 @@ def _tax_note(line: TaxDocumentLine, *, registered: bool) -> str:
     return f"includes {format_money(line.tax_paise)} tax"
 
 
-def how_you_paid_lines(payment_attempt_id: UUID | None) -> tuple[DocumentLine, ...]:
+def how_you_paid_lines(summary: PaymentSummary) -> tuple[DocumentLine, ...]:
     """Coupon, V Coins, wallet and the online part of one payment.
 
     Empty when the payment used none of the first three: "Paid online" alone would only repeat
-    the total, and receipts from before coupons stay exactly as they were.
+    the total.
     """
-    if payment_attempt_id is None:
-        return ()
-    attempt = PaymentAttempt.objects.filter(id=payment_attempt_id).first()
-    if attempt is None or not (
-        attempt.coupon_discount_paise
-        or attempt.coin_discount_paise
-        or attempt.wallet_reserved_paise
-    ):
+    if not (summary.coupon_discount_paise or summary.coin_value_paise or summary.wallet_paise):
         return ()
     lines: list[DocumentLine] = []
-    if attempt.coupon_discount_paise:
-        use = CouponUse.objects.filter(payment_attempt_id=attempt.id).first()
-        # The code as it was when the coupon was applied, not as the coupon reads today.
-        code = str(use.rule_snapshot.get("code", "")) if use else ""
+    if summary.coupon_discount_paise:
         lines.append(
             DocumentLine(
-                label=f"Coupon {code}".strip(), amount=format_money(attempt.coupon_discount_paise)
+                label=f"Coupon {summary.coupon_code}".strip(),
+                amount=format_money(summary.coupon_discount_paise),
             )
         )
-    if attempt.coin_discount_paise:
+    if summary.coin_value_paise:
         lines.append(
             DocumentLine(
-                label=f"V Coins ({attempt.coins_burned:,})",
-                amount=format_money(attempt.coin_discount_paise),
+                label=f"V Coins ({summary.coins_used:,})",
+                amount=format_money(summary.coin_value_paise),
             )
         )
-    lines.append(DocumentLine(label="Wallet", amount=format_money(attempt.wallet_reserved_paise)))
-    lines.append(
-        DocumentLine(label="Paid online", amount=format_money(attempt.gateway_amount_paise))
-    )
+    if summary.wallet_paise:
+        lines.append(DocumentLine(label="Wallet", amount=format_money(summary.wallet_paise)))
+    if summary.online_paise:
+        lines.append(DocumentLine(label="Paid online", amount=format_money(summary.online_paise)))
     return tuple(lines)
 
 
 def refund_destination_lines(refund_id: object) -> tuple[DocumentLine, ...]:
-    """Where one refund went: online, wallet, V Coins given back, and any coupon share.
+    """Where one refund went, ending with the money that was really returned.
 
-    Empty for a refund that was simply paid back online in full.
+    Empty for a refund that was simply paid back online in full: the total already says it.
     """
     if not refund_id:
         return ()
     refund = Refund.objects.filter(id=str(refund_id)).first()
-    if refund is None or not (
-        refund.wallet_credit_paise or refund.coupon_share_paise or refund.coin_share_paise
-    ):
+    if refund is None:
         return ()
-    online = refund.cash_paise - refund.wallet_credit_paise
-    lines = [DocumentLine(label="Refunded online", amount=format_money(online))]
-    if refund.wallet_credit_paise:
-        lines.append(
-            DocumentLine(
-                label="Refunded to wallet", amount=format_money(refund.wallet_credit_paise)
-            )
-        )
+    wallet, online = refund_cash_parts(refund)
+    if online == refund.amount_paise:
+        return ()
+    lines: list[DocumentLine] = []
+    if online:
+        lines.append(DocumentLine(label="Refunded online", amount=format_money(online)))
+    if wallet:
+        lines.append(DocumentLine(label="Refunded to wallet", amount=format_money(wallet)))
     if refund.coin_share_paise:
         lines.append(
             DocumentLine(
@@ -137,6 +129,7 @@ def refund_destination_lines(refund_id: object) -> tuple[DocumentLine, ...]:
                 note="This part was paid by your coupon, so it is not paid back as money.",
             )
         )
+    lines.append(DocumentLine(label="Money refunded", amount=format_money(wallet + online)))
     return tuple(lines)
 
 
@@ -149,18 +142,21 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
     """
     order = document.order
     gstin = _issuer_gstin()
-    total_label = "Total paid"
     if document.kind == TaxDocument.Kind.CREDIT_NOTE:
         payment_heading = "Where your refund went"
         payment_lines = refund_destination_lines(document.tax_snapshot.get("refund_id"))
+        # The credit note reverses the bill. What came back as money can be less, so it is only
+        # called refunded when nothing but money paid for it.
+        total_label = "Credit note total" if payment_lines else "Total refunded"
     else:
         payment_heading = "How you paid"
-        payment_lines = how_you_paid_lines(document.payment_attempt_id)
-        coupon_paise = payment_coupon(document.payment_attempt_id)[0]
-        if coupon_paise:
+        summary = payment_summary(document.payment_attempt_id)
+        payment_lines = how_you_paid_lines(summary)
+        total_label = "Total paid"
+        if summary.coupon_discount_paise:
             # The coupon does not lower the bill or its tax, so the bill is not what was paid.
             total_label = "Invoice total" if gstin else "Bill total"
-            paid = format_money(document.total_paise - coupon_paise)
+            paid = format_money(summary.customer_paid_paise)
             payment_lines += (DocumentLine(label="Total paid", amount=paid),)
     lines = tuple(
         DocumentLine(
@@ -267,14 +263,17 @@ def access_receipt_spec(
     the work of deciding which one applies. A second resolver here would be a second answer to the
     same question.
 
+    Without a `payment_attempt_id` the reader is the Partner, who is told the bill and never how
+    it was paid.
+
     `tax_note` is the GST inside the fee (a visit plan has it). Like every tax statement here it is
     printed only by a registered issuer; without a GSTIN it would be a claim nobody can make.
     """
-    total_label = "Paid to V Solve Hub"
-    payment_lines = how_you_paid_lines(payment_attempt_id)
-    coupon_paise = payment_coupon(payment_attempt_id)[0]
-    if coupon_paise:
-        paid = format_money(amount_paise - coupon_paise)
+    total_label = "Paid to V Solve Hub" if payment_attempt_id is not None else "Bill total"
+    summary = payment_summary(payment_attempt_id)
+    payment_lines = how_you_paid_lines(summary)
+    if summary.coupon_discount_paise:
+        paid = format_money(summary.customer_paid_paise)
         payment_lines += (DocumentLine(label=total_label, amount=paid),)
         total_label = "Bill total"
     return DocumentSpec(

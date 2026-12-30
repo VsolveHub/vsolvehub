@@ -174,7 +174,7 @@ export function SelectionStatus({
         <Panel tone="neutral" badge={<Badge tone="neutral">Unknown</Badge>} title="We cannot describe this yet">
           <p className="max-w-prose text-sm leading-6 text-text-secondary">
             Something about your choice has changed and this version of the app
-            cannot explain it. Nothing has been charged.
+            cannot explain it.
           </p>
           {supportAction !== undefined ? <div className="mt-3">{supportAction}</div> : null}
         </Panel>

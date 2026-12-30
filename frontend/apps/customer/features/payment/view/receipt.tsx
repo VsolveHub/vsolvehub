@@ -1,6 +1,5 @@
 "use client";
 
-import type { Schemas } from "@vsolve/api-client";
 import { describeError, groupPaymentBadge, refundsToShow, tracksRefunds } from "@vsolve/query";
 import { Button, Disclosure, ErrorState, Logo, Skeleton, useHydrated } from "@vsolve/ui";
 import { CircleCheck, Clock, Download, Share2, TriangleAlert, Undo2, XCircle } from "lucide-react";
@@ -16,18 +15,16 @@ import { SUPPORT } from "@/lib/support";
 import {
   ORDER_STATUS_LABELS,
   arrivalEndsAt,
-  couponDiscount,
   documentTitle,
   hasTestDocument,
   isTaxInvoice,
   paymentDocument,
   pdfFileName,
   receiptLines,
-  totalPaid,
-  walletOrCoinsSplit,
 } from "../model/receipt";
 import { useOrder, type Order, type TaxDocument } from "../queries";
 import { useBookingRefunds } from "../refund-queries";
+import { PaymentTotals } from "./payment-totals";
 import { ReferenceRow } from "./reference-row";
 import { RefundCard } from "./refund-card";
 
@@ -223,42 +220,6 @@ const REFUND_MARKS: Record<string, Order["status"]> = {
   "Refund processed": "REFUNDED",
 };
 
-/** Wallet money, V Coins and the online payment, so the total never hides where it came from. */
-function HowYouPaid({ split }: { split: Schemas["OrderPaymentSplit"] }) {
-  const discounted = split.coin_discount.amount_paise > 0;
-  return (
-    <div className="mt-4 border-t border-line pt-4">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">How you paid</h3>
-      <dl className="mt-3 space-y-2 text-sm text-text">
-        {discounted ? (
-          <div className="flex justify-between gap-3">
-            <dt>V Coins ({split.coins_used} coins)</dt>
-            <dd className="shrink-0 tabular-nums text-success-text">
-              <Money value={split.coin_discount} />
-            </dd>
-          </div>
-        ) : null}
-        {split.wallet.amount_paise > 0 ? (
-          <div className="flex justify-between gap-3">
-            <dt>From your wallet</dt>
-            <dd className="shrink-0 tabular-nums">
-              <Money value={split.wallet} />
-            </dd>
-          </div>
-        ) : null}
-        {split.online.amount_paise > 0 ? (
-          <div className="flex justify-between gap-3">
-            <dt>Paid online</dt>
-            <dd className="shrink-0 tabular-nums">
-              <Money value={split.online} />
-            </dd>
-          </div>
-        ) : null}
-      </dl>
-    </div>
-  );
-}
-
 export function Receipt({ groupId }: { groupId: string }) {
   const groupQuery = useBookingGroup(groupId);
   const group = groupQuery.data;
@@ -305,16 +266,11 @@ export function Receipt({ groupId }: { groupId: string }) {
         </div>
       );
     }
-    const isUnchargedKnown = !tracksRefunds(group) || refunds.summary !== undefined;
     return (
       <ErrorState
         severity="info"
         title="There is no receipt yet"
-        message={
-          isUnchargedKnown
-            ? "A receipt appears once your payment is confirmed. You have not been charged."
-            : "A receipt appears once your payment is confirmed."
-        }
+        message="A receipt appears once your payment is confirmed."
       />
     );
   }
@@ -338,9 +294,10 @@ export function Receipt({ groupId }: { groupId: string }) {
   const order = orderQuery.data;
   const document = paymentDocument(order);
   const isTracked = tracksRefunds(group);
-  const split = walletOrCoinsSplit(order);
-  const coupon = couponDiscount(order);
-  const paid = totalPaid(order);
+  const paid = {
+    amount_paise: order.payment_summary.customer_paid_paise,
+    currency: order.payment_summary.currency,
+  };
   // The Order's own status speaks for the whole booking, so a scheduled one asks its visits. When
   // they differ, the payment is still a payment and the refund card names the visit.
   const status = isTracked
@@ -441,27 +398,9 @@ export function Receipt({ groupId }: { groupId: string }) {
             </li>
           ))}
         </ol>
-        {coupon !== null ? (
-          <dl className="space-y-2 border-t border-line py-4 text-sm text-text">
-            <div className="flex justify-between gap-3">
-              <dt>Bill total</dt>
-              <dd className="shrink-0 tabular-nums">
-                <Money value={order.total} />
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt>{`Coupon ${group.checkout_coupon_code ?? "discount"}`}</dt>
-              <dd className="shrink-0 tabular-nums text-success-text">
-                −<Money value={coupon} />
-              </dd>
-            </div>
-          </dl>
-        ) : null}
-        <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-line-strong pt-4">
-          <span className="text-base font-bold text-text">Total paid</span>
-          <Money value={paid} className="text-lg font-bold tabular-nums text-text" />
+        <div className="border-t border-line-strong pt-4">
+          <PaymentTotals summary={order.payment_summary} showsReturned={false} />
         </div>
-        {split !== null ? <HowYouPaid split={split} /> : null}
       </section>
 
       {order.tax_documents.length > 1 ? (

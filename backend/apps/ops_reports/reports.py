@@ -12,8 +12,8 @@ pages by `limit`/`offset`, and an export refuses (rather than truncates) more th
 """
 
 import uuid
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -22,9 +22,22 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.carts.models import FulfilmentUnit
 from apps.catalog.models import Service
-from apps.commerce.models import Booking, Order, PaymentAttempt, Refund, TaxDocument
-from apps.commerce.ops_money import discount_costs
+from apps.commerce.models import Booking, PaymentAttempt, TaxDocument
+from apps.commerce.money_metrics import (
+    LANDED_UNFUNDED,
+    MoneyMetrics,
+    funding_not_taken,
+    money_metrics,
+    top_ups_paise,
+)
+from apps.commerce.ops_money import annotated, refunded_paise
+from apps.commerce.services.payment_summary import (
+    PaymentSummary,
+    booking_group_payment_summaries,
+    payment_summaries,
+)
 from apps.listings.models import VendorSubscription, VendorSubscriptionPlan
 from apps.partners.models import PartnerProfile
 from apps.payouts.models import PartnerLedgerEntry
@@ -136,6 +149,45 @@ def label_of(text_choices: Any, value: str, labels: Mapping[str, str] | None = N
         return value.replace("_", " ").capitalize()
 
 
+#: What the customer paid for a row, the same columns in every report that has a payment.
+MONEY_COLUMNS = (
+    Column("coupon_code", "Coupon code"),
+    Column("coupon_paise", "Coupon", "money"),
+    Column("customer_paid_paise", "Customer paid", "money"),
+    Column("cash_refunded_paise", "Cash refunded", "money"),
+    Column("refund_pending_paise", "Refund owed", "money"),
+)
+
+
+def _money_cells(summary: PaymentSummary) -> dict[str, Any]:
+    return {
+        # Several payments can carry several codes.
+        "coupon_code": ", ".join(
+            dict.fromkeys(p.coupon_code for p in summary.payments if p.paid_at and p.coupon_code)
+        ),
+        "coupon_paise": summary.coupon_discount_paise,
+        "customer_paid_paise": summary.customer_paid_paise,
+        "cash_refunded_paise": summary.cash_refunded_paise,
+        "refund_pending_paise": summary.refund_pending_paise,
+    }
+
+
+def _money_totals(metrics: MoneyMetrics) -> list[dict[str, Any]]:
+    return [
+        money_total("bill_value", "Bill value", metrics.bill_value),
+        money_total("coupon_funded", "Coupon funded", metrics.coupon_funded),
+        money_total("customer_paid", "Customer paid", metrics.customer_paid),
+        money_total("cash_refunded", "Cash refunded", metrics.cash_refunded),
+        money_total("outstanding_refund", "Refunds still owed", metrics.outstanding_refund),
+        money_total("net_customer_payment", "Net customer payment", metrics.net_customer_payment),
+    ]
+
+
+def _single_payment(path: Callable[[Any], Any]) -> Callable[[list[Any]], dict[Any, PaymentSummary]]:
+    """Rows with one payment each, found by ``path``."""
+    return lambda rows: payment_summaries({row.id: [path(row)] for row in rows})
+
+
 # --- the report base --------------------------------------------------------------------------
 
 
@@ -153,6 +205,8 @@ class Report:
     date_field: str = "created_at"
     search: tuple[str, ...] = ()
     default_sort: tuple[str, ...] = ("-created_at", "-id")
+    #: The payment summary behind each row, by row id: its money columns are added to the row.
+    money: Callable[[list[Any]], dict[Any, PaymentSummary]] | None = None
     #: Columns shown only when this returns True (settlement's TDS needs a configured rate).
     column_visible: Callable[[Column], bool] = field(default=lambda _column: True)
 
@@ -202,11 +256,20 @@ class Report:
         direction = "-" if raw.startswith("-") else ""
         return (f"{direction}{column.sort}", "-id")
 
+    def rows(self, objects: Iterable[Any]) -> list[dict[str, Any]]:
+        """Rows as the page and every export show them. Payments are read once for all of them."""
+        found = list(objects)
+        money = self.money(found) if self.money is not None else {}
+        return [
+            self.row(obj) | (_money_cells(money[obj.id]) if obj.id in money else {})
+            for obj in found
+        ]
+
     def page(
         self, params: Mapping[str, str], *, limit: int, offset: int
     ) -> tuple[list[dict[str, Any]], int, list[dict[str, Any]]]:
         qs = self.query(params)
-        rows = [self.row(obj) for obj in qs[offset : offset + limit]]
+        rows = self.rows(qs[offset : offset + limit])
         return rows, qs.count(), self.totals(qs)
 
 
@@ -266,20 +329,43 @@ def _booking_services(booking: Booking) -> str:
 
 
 def _booking_totals(qs: models.QuerySet[Any]) -> list[dict[str, Any]]:
-    orders = Order.objects.filter(bookings__in=qs.values("id")).distinct()
+    visits = qs.order_by().values("id")
+    payments = PaymentAttempt.objects.filter(
+        models.Q(booking_group__order__bookings__in=visits)
+        | models.Q(fulfilment_price_revisions__booking__order__bookings__in=visits)
+    )
     return [
-        count_total("count", "Bookings", qs.count()),
+        count_total("count", "Visits", qs.count()),
         money_total(
-            "order_value", "Order value", orders.aggregate(v=models.Sum("total_paise"))["v"]
+            "visit_value",
+            "Visit value",
+            FulfilmentUnit.objects.filter(booking__in=visits).aggregate(
+                v=models.Sum("total_paise")
+            )["v"],
         ),
+        # Of the whole bookings these visits belong to, each counted once.
+        *_money_totals(money_metrics(payments)),
     ]
+
+
+def _booking_money(rows: list[Booking]) -> dict[Any, PaymentSummary]:
+    groups = {row.order.booking_group_id for row in rows if row.order.booking_group_id}
+    money = booking_group_payment_summaries(groups)
+    return {
+        row.id: money[row.order.booking_group_id]
+        for row in rows
+        if row.order.booking_group_id is not None
+    }
 
 
 BOOKINGS = Report(
     id="bookings",
     name="Bookings",
     group="Services",
-    description="Home-service visits: who booked, which service, the partner and the order value.",
+    description=(
+        "Home-service visits: who booked, which service, the partner and the visit's value. What"
+        " the customer paid is for the whole booking, so visits booked together repeat it."
+    ),
     filters=(
         DATE_START,
         DATE_END,
@@ -300,7 +386,14 @@ BOOKINGS = Report(
         Column("customer", "Customer"),
         Column("partner", "Partner"),
         Column("status", "Status", "status", "status"),
-        Column("order_total_paise", "Order total", "money", "order__total_paise"),
+        Column("visit_paise", "Visit value", "money", "fulfilment_unit__total_paise"),
+        Column("booking_reference", "Booking", "ref"),
+        *(
+            replace(column, label=f"{column.label} (whole booking)")
+            if column.kind == "money"
+            else column
+            for column in MONEY_COLUMNS
+        ),
     ),
     base=lambda: Booking.objects.select_related(
         "order", "partner__user", "customer"
@@ -313,8 +406,10 @@ BOOKINGS = Report(
         "customer": customer_label(b.customer),
         "partner": partner_label(b.partner),
         "status": label_of(Booking.Status, b.status),
-        "order_total_paise": int(getattr(b.order, "total_paise", 0) or 0),
+        "visit_paise": b.fulfilment_unit.total_paise if b.fulfilment_unit is not None else 0,
+        "booking_reference": ref(b.order.booking_group_id),
     },
+    money=_booking_money,
     totals=_booking_totals,
     search=("partner__display_name", "partner__user__phone_number", "customer__full_name"),
 )
@@ -345,37 +440,59 @@ PAYMENT_PURPOSE_LABELS = {
 }
 
 
+def _why_not_counted(p: PaymentAttempt) -> str:
+    """Why the totals leave this payment out, in the column's words. Blank if they count it."""
+    if p.captured_at is None:
+        return "No: not paid"
+    if p.duplicate_of_id is not None:
+        return "No: paid twice"
+    if p.purpose == PaymentAttempt.Purpose.WALLET_TOP_UP:
+        return "No: wallet top-up"
+    return ""
+
+
 def _payment_row(p: PaymentAttempt) -> dict[str, Any]:
     use = getattr(p, "coupon_use", None)
+    purpose = label_of(PaymentAttempt.Purpose, p.purpose, PAYMENT_PURPOSE_LABELS)
+    paid = p.captured_at is not None
+    # Wallet money or coins that went back before a late payment landed were never part of it.
+    no_wallet, no_coins = funding_not_taken(p) if annotated(p, "landed_unfunded") else (0, 0)
+    bill = p.amount_paise - no_wallet - no_coins
     return {
         "id": str(p.id),
         "reference": ref(p.id),
         "created_at": p.created_at,
         "paid_at": p.captured_at,
-        "purpose": label_of(PaymentAttempt.Purpose, p.purpose, PAYMENT_PURPOSE_LABELS),
+        "purpose": purpose,
         "status": label_of(PaymentAttempt.Status, p.status),
-        "amount_paise": int(p.amount_paise),
-        # These four always add up to the amount: `gateway_amount_paise` is what is left.
+        "counted": _why_not_counted(p) or "Yes",
+        "bill_paise": bill,
+        # These four always add up to the bill: `gateway_amount_paise` is what is left.
         "coupon_code": str(use.rule_snapshot.get("code", "")) if use else "",
         "coupon_paise": int(p.coupon_discount_paise),
-        "coins_paise": int(p.coin_discount_paise),
-        "wallet_paise": int(p.wallet_reserved_paise),
+        "coins_paise": p.coin_discount_paise - no_coins,
+        "wallet_paise": p.wallet_reserved_paise - no_wallet,
         "online_paise": int(p.gateway_amount_paise),
+        # Zero until the payment goes through, whatever it asked for.
+        "customer_paid_paise": bill - p.coupon_discount_paise if paid else 0,
+        "cash_refunded_paise": annotated(p, "cash_refunded"),
         "provider_reference": p.provider_payment_id or p.provider_order_id,
     }
 
 
 def _payment_totals(qs: models.QuerySet[Any]) -> list[dict[str, Any]]:
-    collected = qs.filter(captured_at__isnull=False).aggregate(v=models.Sum("amount_paise"))["v"]
-    refunded = Refund.objects.filter(
-        payment_attempt__in=qs.values("id"), status=Refund.Status.SUCCEEDED
-    ).aggregate(v=models.Sum("amount_paise"))["v"]
-    coupon_paise, coin_paise = discount_costs(qs)
+    metrics = money_metrics(qs)
     return [
-        money_total("collected", "Collected", collected),
-        money_total("refunded", "Refunded", refunded),
-        money_total("coupon_cost", "Coupon cost", coupon_paise),
-        money_total("coin_cost", "V Coins cost", coin_paise),
+        *_money_totals(metrics),
+        money_total("coins_used", "V Coins used", metrics.coins_used),
+        money_total("wallet_used", "Wallet used", metrics.wallet_used),
+        money_total("online_collected", "Online collected", metrics.online_collected),
+        money_total("coins_restored", "V Coins restored", metrics.coins_restored),
+        money_total("coupon_cost", "Coupon cost", metrics.coupon_cost),
+        money_total("coin_cost", "V Coins cost", metrics.coin_cost),
+        # Their money is counted when it is spent, so it is in none of the figures above.
+        money_total("top_ups", "Wallet top-ups", top_ups_paise(qs)),
+        count_total("duplicates", "Paid twice", qs.filter(duplicate_of__isnull=False).count()),
         count_total(
             "failed", "Failed payments", qs.filter(status=PaymentAttempt.Status.FAILED).count()
         ),
@@ -387,8 +504,9 @@ PAYMENTS = Report(
     name="Payments",
     group="Money",
     description=(
-        "Every payment attempt: what it was for, whether it went through, and its provider"
-        " reference."
+        "Every payment attempt: what it was for, whether it went through, how it was paid and"
+        " its provider reference. A payment is on the day it was paid, an unpaid one on the day"
+        " it was started."
     ),
     filters=(
         DATE_START,
@@ -408,15 +526,24 @@ PAYMENTS = Report(
         Column("paid_at", "Paid on", "date", "captured_at"),
         Column("purpose", "Payment for"),
         Column("status", "Status", "status", "status"),
-        Column("amount_paise", "Amount", "money", "amount_paise"),
+        # The totals are the sum of the rows that say Yes.
+        Column("counted", "In totals"),
+        Column("bill_paise", "Bill value", "money", "amount_paise"),
         Column("coupon_code", "Coupon code"),
         Column("coupon_paise", "Coupon", "money", "coupon_discount_paise"),
         Column("coins_paise", "V Coins", "money", "coin_discount_paise"),
         Column("wallet_paise", "Wallet", "money", "wallet_reserved_paise"),
-        Column("online_paise", "Paid online", "money"),
+        Column("online_paise", "Online", "money"),
+        Column("customer_paid_paise", "Customer paid", "money"),
+        Column("cash_refunded_paise", "Cash refunded", "money"),
         Column("provider_reference", "Provider reference"),
     ),
-    base=lambda: PaymentAttempt.objects.select_related("coupon_use"),
+    base=lambda: PaymentAttempt.objects.select_related("coupon_use").annotate(
+        counted_at=Coalesce("captured_at", "created_at"),
+        cash_refunded=refunded_paise("pk"),
+        landed_unfunded=LANDED_UNFUNDED,
+    ),
+    date_field="counted_at",
     row=_payment_row,
     totals=_payment_totals,
     search=("provider_payment_id", "provider_order_id", "coupon_use__coupon__code"),
@@ -536,7 +663,15 @@ TAX_DOCUMENTS = Report(
     },
     totals=lambda qs: [
         count_total("count", "Documents", qs.count()),
-        money_total("total", "Total amount", qs.aggregate(v=models.Sum("total_paise"))["v"]),
+        *(
+            money_total(
+                kind.lower(),
+                label,
+                # A credit note reverses an invoice, so the two are never added together.
+                qs.filter(kind=kind).aggregate(v=models.Sum("total_paise"))["v"],
+            )
+            for kind, label in TaxDocument.Kind.choices
+        ),
     ],
     search=("series",),
 )
@@ -548,11 +683,18 @@ TAX_DOCUMENTS = Report(
 def _wallet_totals(qs: models.QuerySet[Any]) -> list[dict[str, Any]]:
     captured = qs.filter(status="CAPTURED")
     top_ups = captured.filter(kind="TOP_UP").aggregate(v=models.Sum("amount_paise"))["v"] or 0
+    # Debits are stored as negative amounts.
     spent = captured.filter(kind="CHECKOUT_DEBIT").aggregate(v=models.Sum("amount_paise"))["v"] or 0
+    refunds = (
+        captured.filter(kind="REFUND_CREDIT").aggregate(v=models.Sum("amount_paise"))["v"] or 0
+    )
     return [
         money_total("top_ups", "Topped up", top_ups),
-        money_total("spent", "Spent at checkout", spent),
-        money_total("net", "Net movement", top_ups - spent),
+        money_total("spent", "Spent at checkout", -spent),
+        money_total("refunds", "Refunded to wallets", refunds),
+        money_total(
+            "net", "Net movement", captured.aggregate(v=models.Sum("amount_paise"))["v"] or 0
+        ),
     ]
 
 
@@ -598,16 +740,15 @@ def _subscription_totals(qs: models.QuerySet[Any]) -> list[dict[str, Any]]:
     return [
         count_total("count", "Subscriptions", qs.count()),
         count_total("paid", "Paid", paid.count()),
-        money_total(
-            "collected",
-            "Collected",
-            paid.aggregate(v=models.Sum("payment_attempt__amount_paise"))["v"],
+        *_money_totals(
+            money_metrics(
+                PaymentAttempt.objects.filter(id__in=paid.order_by().values("payment_attempt"))
+            )
         ),
     ]
 
 
 def _subscription_row(sub: Any, partner: PartnerProfile, status_choices: Any) -> dict[str, Any]:
-    attempt = sub.payment_attempt
     return {
         "id": str(sub.id),
         "reference": ref(sub.id),
@@ -615,8 +756,7 @@ def _subscription_row(sub: Any, partner: PartnerProfile, status_choices: Any) ->
         "partner": partner_label(partner),
         "plan": sub.plan.name,
         "status": label_of(status_choices, sub.status),
-        "paid_at": getattr(attempt, "captured_at", None),
-        "amount_paise": int(attempt.amount_paise) if attempt and attempt.captured_at else 0,
+        "paid_at": getattr(sub.payment_attempt, "captured_at", None),
         "ends_at": sub.ends_at,
     }
 
@@ -629,7 +769,7 @@ def _subscription_columns(partner_label_text: str) -> tuple[Column, ...]:
         Column("plan", "Plan", "text", "plan__name"),
         Column("status", "Status", "status", "status"),
         Column("paid_at", "Paid on", "date", "payment_attempt__captured_at"),
-        Column("amount_paise", "Paid", "money", "payment_attempt__amount_paise"),
+        *MONEY_COLUMNS[2:],
         Column("ends_at", "Ends on", "date", "ends_at"),
     )
 
@@ -661,6 +801,7 @@ JOB_SUBSCRIPTIONS = Report(
     ),
     row=lambda sub: _subscription_row(sub, sub.poster, VendorSubscription.Status),
     totals=_subscription_totals,
+    money=_single_payment(lambda sub: sub.payment_attempt_id),
     search=("poster__display_name", "poster__user__phone_number"),
 )
 
@@ -689,6 +830,7 @@ STAY_SUBSCRIPTIONS = Report(
     base=lambda: StaySubscription.objects.select_related("plan", "host__user", "payment_attempt"),
     row=lambda sub: _subscription_row(sub, sub.host, StaySubscription.Status),
     totals=_subscription_totals,
+    money=_single_payment(lambda sub: sub.payment_attempt_id),
     search=("host__display_name", "host__user__phone_number"),
 )
 
@@ -715,7 +857,9 @@ STAY_RESERVATIONS = Report(
         Column("status", "Status", "status", "status"),
         Column("check_in", "Check-in", "date", "check_in"),
         Column("nights", "Nights", "number", "nights"),
-        Column("total_paise", "Amount", "money", "total_paise"),
+        # The whole stay. What was paid through us can be less, when the rest is paid on arrival.
+        Column("total_paise", "Stay price", "money", "total_paise"),
+        *MONEY_COLUMNS[1:],
     ),
     base=lambda: StayReservation.objects.select_related("property__host__user", "customer"),
     row=lambda r: {
@@ -732,8 +876,13 @@ STAY_RESERVATIONS = Report(
     },
     totals=lambda qs: [
         count_total("count", "Reservations", qs.count()),
-        money_total("total", "Total amount", qs.aggregate(v=models.Sum("total_paise"))["v"]),
+        *_money_totals(
+            money_metrics(
+                PaymentAttempt.objects.filter(id__in=qs.order_by().values("payment_attempt"))
+            )
+        ),
     ],
+    money=_single_payment(lambda reservation: reservation.payment_attempt_id),
     search=("property__title", "property__host__display_name", "customer__full_name"),
 )
 
@@ -799,6 +948,8 @@ RENTALS = Report(
         Column("end_date", "To", "date", "end_date"),
         Column("price_paise", "Rent", "money", "price_paise"),
         Column("platform_fee_paise", "Platform fee", "money", "platform_fee_paise"),
+        Column("transport_paise", "Transport", "money", "transport_paise"),
+        *MONEY_COLUMNS,
         Column("deposit", "Deposit"),
     ),
     base=lambda: RentalBooking.objects.select_related(
@@ -816,13 +967,25 @@ RENTALS = Report(
         "end_date": b.end_date,
         "price_paise": int(b.price_paise),
         "platform_fee_paise": int(b.platform_fee_paise),
+        "transport_paise": int(b.transport_paise),
         "deposit": label_of(type(b.deposit).Status, b.deposit.status) if b.deposit_id else "",
     },
     totals=lambda qs: [
         count_total("count", "Bookings", qs.count()),
-        money_total("rent", "Rent", qs.aggregate(v=models.Sum("price_paise"))["v"]),
-        money_total("fee", "Platform fee", qs.aggregate(v=models.Sum("platform_fee_paise"))["v"]),
+        # Of every booking listed. What was really paid is in the figures after them.
+        money_total("rent", "Rent quoted", qs.aggregate(v=models.Sum("price_paise"))["v"]),
+        money_total(
+            "fee", "Platform fee quoted", qs.aggregate(v=models.Sum("platform_fee_paise"))["v"]
+        ),
+        *_money_totals(
+            money_metrics(
+                PaymentAttempt.objects.filter(
+                    id__in=qs.order_by().values("deposit__payment_attempt")
+                )
+            )
+        ),
     ],
+    money=_single_payment(lambda b: b.deposit.payment_attempt_id if b.deposit_id else None),
     search=("asset__title", "asset__partner__display_name", "customer__full_name"),
 )
 

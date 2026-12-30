@@ -28,7 +28,9 @@ from django.utils import timezone
 
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services import (
+    PAYMENT_FINAL_STATES,
     allocate_document_number,
+    can_resume,
     complete_if_nothing_to_pay,
     ensure_same_funding,
     initiate_standalone_payment_attempt,
@@ -282,12 +284,16 @@ def create_booking_fee_checkout(
         .first()
     )
     if existing is not None:
-        if existing.status == BookingFee.Status.PENDING and existing.payment_attempt is not None:
+        if (
+            existing.status == BookingFee.Status.PENDING
+            and existing.payment_attempt is not None
+            and can_resume(existing.payment_attempt)
+        ):
             # Resume rather than start a second charge — the shape `create_unlock_checkout` and
             # `approve_scope_amendment` both use for a Customer who closed the tab mid-payment.
             ensure_same_funding(existing.payment_attempt, funding)
             return existing, existing.payment_attempt
-        if existing.status != BookingFee.Status.OFFER_ACCEPTED:
+        if existing.status not in (BookingFee.Status.OFFER_ACCEPTED, BookingFee.Status.PENDING):
             raise BookingFeeNotChargeableError("This booking fee is already settled.")
 
     attempt = initiate_standalone_payment_attempt(
@@ -298,6 +304,7 @@ def create_booking_fee_checkout(
         customer=requirement.customer,
         reference=(ReferenceKind.CREW_BOOKING_FEE, requirement.id),
         funding_request=funding,
+        retry_of=existing.payment_attempt if existing else None,
     )
     fee = existing or BookingFee(
         booking=booking,
@@ -307,6 +314,9 @@ def create_booking_fee_checkout(
         amount_paise=booking.booking_fee_paise,
     )
     fee.status = BookingFee.Status.PENDING
+    # A new payment after a failed one may be for the next crew, and this is who is paid travel
+    # money if they turn up and nobody is there.
+    fee.invitation_id = invitation_id
     fee.payment_attempt = attempt
     fee.save()
     services.record_transition(
@@ -335,6 +345,8 @@ def complete_booking_fee(*, payment_attempt_id: uuid.UUID) -> BookingFee | None:
     outbox event is the same decision `_apply_m2_capture` records for the unlock: a commit boundary
     between "the Customer's money moved" and "the Customer got what they paid for" is a support
     ticket for every event lost in the gap.
+
+    None means the payment confirmed nothing, and the caller sends the money back.
     """
     fee = (
         BookingFee.objects.select_for_update(of=("self",))
@@ -347,8 +359,12 @@ def complete_booking_fee(*, payment_attempt_id: uuid.UUID) -> BookingFee | None:
     if fee.status in BookingFee.CHARGED_STATUSES:
         return fee
     attempt = fee.payment_attempt
-    if attempt is None or attempt.status != PaymentAttempt.Status.CAPTURED:
-        return fee
+    if (
+        attempt is None
+        or attempt.status != PaymentAttempt.Status.CAPTURED
+        or fee.status != BookingFee.Status.PENDING
+    ):
+        return None
     if attempt.amount_paise != fee.amount_paise:
         # Amount tampering, or a rate that moved between checkout and capture. Neither confirms a
         # crew: the booking snapshot is the authority and a mismatch is a financial exception, not
@@ -356,7 +372,7 @@ def complete_booking_fee(*, payment_attempt_id: uuid.UUID) -> BookingFee | None:
         fee.status = BookingFee.Status.FAILED
         fee.failure_code = "amount_mismatch"
         fee.save(update_fields=("status", "failure_code", "updated_at"))
-        return fee
+        return None
 
     booking = RateCardBooking.objects.select_for_update(of=("self",)).get(pk=fee.booking_id)
     if booking.status not in (
@@ -598,9 +614,12 @@ def _refund(*, fee: BookingFee, reason_code: str) -> BookingFee:
         return fee
     if fee.status in (BookingFee.Status.EARNED, BookingFee.Status.FORFEIT_SPLIT):
         raise RequirementTransitionError("This booking fee is already settled.")
-    if fee.payment_attempt_id is not None and fee.status in BookingFee.CHARGED_STATUSES:
+    attempt = fee.payment_attempt
+    # Asked of the payment, not of the fee: a payment that lands after the crew's hold ended is
+    # real money while the fee still says it is pending.
+    if attempt is not None and attempt.status in PAYMENT_FINAL_STATES:
         fee.refund = request_standalone_refund(
-            payment_attempt_id=fee.payment_attempt_id,
+            payment_attempt_id=attempt.id,
             amount_paise=fee.amount_paise,
             reason_code=f"m2_{reason_code}",
             idempotency_key=f"m2-booking-fee-refund:{fee.id}",

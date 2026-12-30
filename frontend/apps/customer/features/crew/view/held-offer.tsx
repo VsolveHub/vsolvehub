@@ -63,8 +63,7 @@ export function HoldEndedNotice() {
     <div className="rounded-card border border-warning-line bg-warning-surface p-4" role="status">
       <p className="font-semibold text-text">Nobody is holding this job any more</p>
       <p className="mt-1 text-sm leading-6 text-text-secondary">
-        The hold ran out, so there is nothing to pay for right now. Nothing has been charged.
-        We are still looking for a crew at the same published rate.
+        The hold ran out, so there is nothing to pay for right now. If any payment was taken, it will be returned. We are still looking for a crew at the same published rate.
       </p>
     </div>
   );

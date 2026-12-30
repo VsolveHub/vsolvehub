@@ -14,7 +14,7 @@ from jsonschema.exceptions import ValidationError as JsonSchemaValidationError
 
 from apps.catalog.models import A9VariantConfiguration, Category, Service, Subcategory
 from apps.commerce.models import FinancialException, PaymentAttempt
-from apps.commerce.services import _request_automatic_refund
+from apps.commerce.services import _request_automatic_refund, can_resume
 from apps.commerce.services.base import PAYMENT_FINAL_STATES, _open_exception
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
 from apps.foundation.models import OutboxEvent
@@ -2440,15 +2440,21 @@ def create_reservation(
 @transaction.atomic
 def initiate_reservation_payment(reservation_id: UUID | str) -> Any:
     res = StayReservation.objects.select_for_update().get(id=_as_uuid(reservation_id))
-    if res.status == StayReservation.Status.PAYMENT_PENDING and res.payment_attempt_id:
-        return res.payment_attempt
-    if res.status != StayReservation.Status.HELD:
+    earlier = res.payment_attempt
+    if res.status == StayReservation.Status.PAYMENT_PENDING and can_resume(earlier):
+        return earlier
+    if res.status not in (
+        StayReservation.Status.HELD,
+        StayReservation.Status.PAYMENT_PENDING,
+    ):
         raise StayStateError("Reservation is not in HELD state.")
 
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.A9_STAY_RESERVATION,
         amount_paise=res.due_now_paise if res.space_id else res.total_paise,
-        idempotency_key=f"a9-reservation:{res.id}",
+        # A payment after one that failed is a new charge, so it needs its own key.
+        idempotency_key=f"a9-reservation:{res.id}" + (f":{earlier.id}" if earlier else ""),
+        retry_of=earlier,
         expires_at=timezone.now() + timedelta(seconds=settings.M1_PAYMENT_WINDOW_SECONDS),
     )
     res.payment_attempt = attempt
@@ -2458,12 +2464,25 @@ def initiate_reservation_payment(reservation_id: UUID | str) -> Any:
 
 
 @transaction.atomic
-def confirm_reservation_payment(payment_attempt_id: UUID | str) -> Any:
-    attempt = PaymentAttempt.objects.get(id=_as_uuid(payment_attempt_id))
-    res = StayReservation.objects.get(payment_attempt=attempt)
+def confirm_reservation_payment(*, payment_attempt_id: UUID | str) -> bool:
+    """Confirm the stay a captured payment was for.
 
+    False when there is no stay left to confirm: it was cancelled, or its payment window ran out
+    and the dates went back on sale. The caller then returns the money; the stay stays closed.
+    """
+    res = (
+        StayReservation.objects.select_for_update(of=("self",))
+        .select_related("payment_attempt", "unit_reservation")
+        .filter(payment_attempt_id=_as_uuid(payment_attempt_id))
+        .first()
+    )
+    if res is None or res.payment_attempt is None:
+        return False
     if res.status != StayReservation.Status.PAYMENT_PENDING:
-        return res
+        return bool(res.status == StayReservation.Status.CONFIRMED)
+    due = res.due_now_paise if res.space_id else res.total_paise
+    if res.payment_attempt.amount_paise != due:
+        return False
 
     res.status = StayReservation.Status.CONFIRMED
     res.save(update_fields=("status", "updated_at"))
@@ -2471,7 +2490,7 @@ def confirm_reservation_payment(payment_attempt_id: UUID | str) -> Any:
     unit_res = res.unit_reservation
     unit_res.status = UnitReservation.Status.CONFIRMED
     unit_res.save(update_fields=("status", "updated_at"))
-    return res
+    return True
 
 
 @transaction.atomic
@@ -2670,6 +2689,7 @@ def check_out_reservation(
                 attempt=reservation.payment_attempt,
                 reason_code="stay_deposit_released",
                 amount_paise=return_amount,
+                deposit_only=True,
             )
         reservation.deposit_deduction_paise = deduction
         reservation.deposit_deduction_reason = reason if deduction else ""
@@ -3685,7 +3705,7 @@ def start_stay_subscription_purchase(
 
 
 @transaction.atomic
-def complete_stay_subscription_payment(*, payment_attempt_id: UUID | str) -> None:
+def complete_stay_subscription_payment(*, payment_attempt_id: UUID | str) -> bool:
     """Activate a paid plan. Paying again while a plan runs (or is in grace) extends it.
 
     The days still left on the running plan carry over to the new one, so renewing early or in
@@ -3704,7 +3724,7 @@ def complete_stay_subscription_payment(*, payment_attempt_id: UUID | str) -> Non
         .first()
     )
     if sub is None or sub.status != StaySubscription.Status.PENDING_ACTIVATION:
-        return
+        return False
     now = timezone.now()
     running = list(
         StaySubscription.objects.select_for_update()
@@ -3736,6 +3756,7 @@ def complete_stay_subscription_payment(*, payment_attempt_id: UUID | str) -> Non
     from apps.stay.documents import issue_stay_invoice  # noqa: PLC0415
 
     issue_stay_invoice(sub)
+    return True
 
 
 def _notify_subscription(sub: StaySubscription, *, template_code: str) -> None:

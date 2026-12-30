@@ -330,7 +330,7 @@ export function MatchingScreen({
                 held.length === 1 ? "has" : "have"
               } a professional`}
             </p>
-            <p className="mt-0.5 text-xs text-info-text">Nothing has been charged yet.</p>
+            <p className="mt-0.5 text-xs text-info-text">You pay once, to confirm the first visit.</p>
           </div>
         </div>
 

@@ -3,7 +3,16 @@ import { cursorFromNextUrl } from "@vsolve/query/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 // Ported from frontend/apps/customer/app/(flow)/stays/[slug]/page.tsx
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Button, COLOR_TOKENS, ErrorState, PhotoViewer, Skeleton, Text, type ViewerPhoto } from "@vsolve/mobile-ui";
+import {
+  Button,
+  COLOR_TOKENS,
+  ErrorState,
+  PhotoViewer,
+  Skeleton,
+  Text,
+  type ViewerPhoto,
+  formatMoney,
+} from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
@@ -23,7 +32,6 @@ import { useIsDesktop } from "@/lib/responsive";
 import { SITE_COLORS } from "@/lib/site-colors";
 import { lookTitle, pickLook, visibleLooks } from "../looks";
 import {
-  formatPaise,
   formatVisitTime,
   pricePeriodOf,
   reviewPhotoUrls,
@@ -271,7 +279,7 @@ function StayDetailLoaded({
                     <Text className="text-sm font-bold text-action">{unitPriceText(unit)}</Text>
                     {unit.deposit_paise != null ? (
                       <Text className="text-xs text-text-secondary">
-                        Deposit {formatPaise(unit.deposit_paise)} · paid to owner
+                        Deposit {formatMoney(unit.deposit_paise)} · paid to owner
                       </Text>
                     ) : null}
                     <Button

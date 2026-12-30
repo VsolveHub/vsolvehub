@@ -1,6 +1,5 @@
 // Ported from frontend/apps/customer/features/stays/model.test.ts
 import {
-  formatPaise,
   formatPhone,
   formatStayBookingDate,
   getEnquiryStatusBadge,
@@ -48,7 +47,7 @@ describe("enquiry launch prices", () => {
     expect(unitPriceText(unit)).toBe("₹1,000/hour per bed · ₹6,500/month");
     expect(startingPriceText({ starting_price: { period: "MONTH", amount_paise: 650_000 } })).toBe("₹6,500/month");
     expect(startingPriceText({ starting_price: null })).toBe("Price on enquiry");
-    expect(formatPaise(100_050)).toBe("₹1,000.5");
+    expect(startingPriceText({ starting_price: { period: "MONTH", amount_paise: 100_050 } })).toBe("₹1,000.50/month");
   });
 });
 

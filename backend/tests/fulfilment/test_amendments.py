@@ -9,7 +9,6 @@ from apps.commerce.providers import ProviderPayment
 from apps.commerce.services import apply_provider_payment, create_provider_order
 from apps.fulfilment.amendments import (
     approve_scope_amendment,
-    confirm_scope_amendment_payment,
     decline_scope_amendment,
     propose_scope_amendment,
 )
@@ -18,6 +17,7 @@ from apps.fulfilment.models import ScopeAmendment, WorkTask
 from apps.fulfilment.otp import operations_assisted_start
 from apps.fulfilment.services import mark_arrived, mark_en_route
 from apps.identity.models import User
+from tests.fulfilment.amendment_support import capture_extra_work
 from tests.fulfilment.conftest import create_booked_group
 
 pytestmark = [
@@ -122,9 +122,9 @@ def test_full_approve_pay_authorize_flow_creates_amendment_work_tasks() -> None:
     attempt = create_provider_order(attempt_id=attempt.id)
     assert attempt.provider_order_id
 
-    outcome = confirm_scope_amendment_payment(
-        payment_attempt_id=attempt.id,
-        payment=ProviderPayment(
+    outcome = capture_extra_work(
+        attempt,
+        ProviderPayment(
             provider_payment_id="fake_amendment_payment_1",
             provider_order_id=attempt.provider_order_id,
             amount_paise=attempt.amount_paise,
@@ -132,7 +132,6 @@ def test_full_approve_pay_authorize_flow_creates_amendment_work_tasks() -> None:
             status="captured",
         ),
     )
-    assert outcome is not None
     assert outcome.amendment.status == ScopeAmendment.Status.AUTHORIZED
     assert outcome.price_revision.authorized_at is not None
     assert len(outcome.work_tasks) == 1
@@ -163,16 +162,14 @@ def test_confirming_payment_twice_is_idempotent() -> None:
         currency=attempt.currency,
         status="captured",
     )
-    first = confirm_scope_amendment_payment(payment_attempt_id=attempt.id, payment=payment)
-    second = confirm_scope_amendment_payment(payment_attempt_id=attempt.id, payment=payment)
-    assert first is not None
-    assert second is not None
+    first = capture_extra_work(attempt, payment)
+    second = capture_extra_work(attempt, payment)
     assert first.amendment.id == second.amendment.id
     assert PaymentAllocation.objects.filter(payment_attempt=attempt).count() == 1
     assert WorkTask.objects.filter(kind=WorkTask.Kind.AMENDMENT).count() == 1
 
 
-# Regression: only `confirm_scope_amendment_payment` authorized the work, and nothing but tests
+# Regression: only a separate confirm function authorized the work, and nothing but tests
 # called it. The webhook goes through `apply_provider_payment`, so paid extra work stayed stuck.
 
 

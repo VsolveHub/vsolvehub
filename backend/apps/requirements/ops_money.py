@@ -10,19 +10,19 @@ as platform revenue that is really the vendor's.
 from typing import Any
 
 from django.db import models
-from django.db.models.functions import Coalesce
 
-from apps.commerce.models import PaymentAttempt, Refund
+from apps.commerce.models import PaymentAttempt
+from apps.commerce.money_metrics import counted_payments, money_metrics
 from apps.commerce.ops_money import (
     Period,
-    annotated,
     counts,
-    discount_cost_totals,
+    metric_totals,
     money_views,
-    refunded_paise,
+    payment_figures,
     summary,
     total,
 )
+from apps.commerce.services.payment_summary import payment_summaries
 from apps.requirements.models import (
     BookingFee,
     CustomerRequirement,
@@ -57,20 +57,12 @@ def _paid(period: Period) -> models.QuerySet[PaymentAttempt]:
     return PaymentAttempt.objects.filter(purpose__in=PURPOSES).filter(period.filter("captured_at"))
 
 
-def _sum(rows: models.QuerySet[PaymentAttempt]) -> tuple[int, int]:
-    agg = rows.aggregate(n=models.Count("id"), t=Coalesce(models.Sum("amount_paise"), 0))
-    return int(agg["n"]), int(agg["t"])
-
-
 def workforce_money_summary(period: Period) -> dict[str, Any]:
     paid = _paid(period)
-    payments, collected = _sum(paid)
-    fee_n, fees = _sum(paid.filter(purpose__in=FEES))
-    visit_n, visits = _sum(paid.filter(purpose__in=VISITS))
-    project_n, project = _sum(paid.filter(purpose__in=PROJECT))
-    refunded = Refund.objects.filter(
-        payment_attempt__in=paid, status=Refund.Status.SUCCEEDED
-    ).aggregate(t=Coalesce(models.Sum("amount_paise"), 0))["t"]
+    metrics = money_metrics(paid)
+    fees = money_metrics(paid.filter(purpose__in=FEES))
+    visits = money_metrics(paid.filter(purpose__in=VISITS))
+    project = money_metrics(paid.filter(purpose__in=PROJECT))
 
     requests = CustomerRequirement.objects.filter(
         archetype__in=("A3_TIME_BLOCK", "A5_CUSTOM_PROJECT")
@@ -99,37 +91,29 @@ def workforce_money_summary(period: Period) -> dict[str, Any]:
         period,
         model=MODEL,
         totals=[
-            total(
-                "collected",
-                "Collected from customers",
-                "money",
-                collected - int(refunded),
-                "All crew and project charges, less refunds.",
-            ),
-            total("payments", "Payments", "count", payments, ""),
+            total("payments", "Payments", "count", metrics.payments, ""),
             total(
                 "fees",
                 "Booking fees and quote unlocks",
                 "money",
-                fees,
-                f"{fee_n} paid. Vsolve's fees, before any refund.",
+                fees.bill_value,
+                f"{fees.payments} paid. Vsolve's fees at full price, before any refund.",
             ),
             total(
                 "visits",
                 "Visit plans and site visits",
                 "money",
-                visits,
-                f"{visit_n} paid.",
+                visits.bill_value,
+                f"{visits.payments} paid. Full price, before any refund.",
             ),
             total(
                 "project",
                 "Project money held for vendors",
                 "money",
-                project,
-                f"{project_n} paid. Stage funding, materials and scope changes.",
+                project.bill_value - project.gross_reversal,
+                f"{project.payments} paid. Stages, materials and scope changes, less reversals.",
             ),
-            total("refunded", "Refunded", "money", int(refunded), "On payments in this period."),
-            *discount_cost_totals(paid),
+            *metric_totals(metrics),
         ],
         listing_counts=request_counts,
     )
@@ -174,15 +158,16 @@ def workforce_money_payments(period: Period, *, limit: int, offset: int) -> list
     """Captured crew and project charges in the period, newest first.
 
     The payer is resolved per row from the charge's own aggregate (a page is at most 60 rows).
-    `platform_paise` is the whole charge for a Vsolve fee and 0 for money held for a vendor.
+    `platform_paise` is what is left of the bill of a Vsolve fee, and 0 for money held for a
+    vendor.
     """
     attempts = list(
-        _paid(period)
-        .annotate(refunded=refunded_paise("pk"))
-        .order_by("-captured_at", "-id")[offset : offset + limit]
+        counted_payments(_paid(period)).order_by("-captured_at", "-id")[offset : offset + limit]
     )
+    money = payment_summaries({attempt.id: [attempt.id] for attempt in attempts})
     result = []
     for attempt in attempts:
+        figures = money[attempt.id]
         requirement = _requirement_for(attempt)
         customer = requirement.customer if requirement is not None else None
         label = ITEM_LABELS.get(attempt.purpose, attempt.purpose)
@@ -195,9 +180,12 @@ def workforce_money_payments(period: Period, *, limit: int, offset: int) -> list
                 "payer_name": (customer.full_name or "").strip() if customer else "",
                 "payer_phone": customer.phone_number if customer else "",
                 "item": label,
-                "amount_paise": attempt.amount_paise,
-                "refunded_paise": annotated(attempt, "refunded"),
-                "platform_paise": attempt.amount_paise if attempt.purpose in FEES else 0,
+                **payment_figures(figures),
+                "platform_paise": (
+                    figures.bill_paise - figures.gross_refunded_paise
+                    if attempt.purpose in FEES
+                    else 0
+                ),
                 "status": attempt.status,
             }
         )

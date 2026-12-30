@@ -116,6 +116,7 @@ function preview(): Schemas["PaymentPreview"] {
     price_paise: 30000,
     taxes_and_fee_paise: 0,
     deposit_paise: 0,
+    lines: [],
     payment_attempt_id: null,
     coupon: null,
     coupon_error: null,

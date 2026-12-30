@@ -1130,25 +1130,38 @@ def create_booking(
     return booking
 
 
-def mark_deposit_held(*, payment_attempt_id: UUID) -> None:
+def mark_deposit_held(*, payment_attempt_id: UUID) -> bool:
     """Capture callback. Replay is a no-op once the deposit is already held.
+
+    False when no deposit is waiting for this payment, so the money must go back.
 
     Lock the deposit row alone, then the booking in a second statement.
     `RentalBooking.deposit` is a reverse OneToOne from this side, so
     `select_related("booking")` under `select_for_update()` becomes a left
     outer join — and PostgreSQL refuses `FOR UPDATE` on that nullable side.
     """
-    deposit = RentalDeposit.objects.select_for_update().get(payment_attempt_id=payment_attempt_id)
+    deposit = _deposit_paid_by(payment_attempt_id)
+    if deposit is None:
+        return False
     booking = RentalBooking.objects.select_for_update().get(deposit_id=deposit.id)
     if _refund_if_cancelled(deposit=deposit, booking=booking):
-        return
+        return True
     if _capture_already_applied(deposit, booking):
-        return
+        return True
     _hold_deposit(deposit)
     if booking.status == RentalBooking.Status.PENDING_PAYMENT:
         booking.status = RentalBooking.Status.CONFIRMED
         booking.save(update_fields=("status", "updated_at"))
         _notify_booking_confirmed(booking)
+    return True
+
+
+def _deposit_paid_by(payment_attempt_id: UUID) -> RentalDeposit | None:
+    return (
+        RentalDeposit.objects.select_for_update()
+        .filter(payment_attempt_id=payment_attempt_id)
+        .first()
+    )
 
 
 def handover_booking(*, booking: RentalBooking, partner: Any, pin: str = "") -> RentalBooking:
@@ -1975,13 +1988,20 @@ def _hold_deposit(deposit: RentalDeposit) -> None:
     deposit.save(update_fields=("status", "provider_note", "updated_at"))
 
 
-def complete_rental_booking_payment(*, payment_attempt_id: UUID) -> None:
-    deposit = RentalDeposit.objects.select_for_update().get(payment_attempt_id=payment_attempt_id)
+def complete_rental_booking_payment(*, payment_attempt_id: UUID) -> bool:
+    """Confirm the rental a captured payment was for.
+
+    False when the booking has moved to another payment (a new transport quote, or a retry), so
+    this one bought nothing and must go back.
+    """
+    deposit = _deposit_paid_by(payment_attempt_id)
+    if deposit is None:
+        return False
     booking = RentalBooking.objects.select_for_update().get(deposit_id=deposit.id)
     if _refund_if_cancelled(deposit=deposit, booking=booking):
-        return
+        return True
     if _capture_already_applied(deposit, booking):
-        return
+        return True
     _hold_deposit(deposit)
 
     confirmed_now = booking.status == RentalBooking.Status.PENDING_PAYMENT
@@ -1995,6 +2015,7 @@ def complete_rental_booking_payment(*, payment_attempt_id: UUID) -> None:
         reservation.save(update_fields=("status", "updated_at"))
     if confirmed_now:
         _notify_booking_confirmed(booking)
+    return True
 
 
 def cancel_booking_on_refund(*, payment_attempt_id: UUID) -> None:

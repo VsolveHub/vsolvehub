@@ -59,6 +59,7 @@ from apps.requirements.serializers import (
 )
 from apps.requirements.views.base import (
     EngagementCursorPagination,
+    _engagement_payload,
     _idempotency_key,
     _partner_profile,
     _raise_api_error,
@@ -100,7 +101,9 @@ class EngagementCollectionView(APIView):
             return Response({"next": None, "previous": None, "results": []})
         paginator = EngagementCursorPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
-        return paginator.get_paginated_response(EngagementSerializer(page, many=True).data)
+        return paginator.get_paginated_response(
+            EngagementSerializer(page, many=True, context={"payment_viewer": user}).data
+        )
 
 
 class EngagementEventListView(APIView):
@@ -201,7 +204,7 @@ class EngagementCompletionView(APIView):
                 )
             except RequirementDomainError as exc:
                 _raise_api_error(exc)
-            return status.HTTP_200_OK, cast(dict[str, object], EngagementSerializer(completed).data)
+            return status.HTTP_200_OK, _engagement_payload(completed, viewer=customer)
 
         result = execute_idempotent(
             actor=customer,
@@ -233,7 +236,9 @@ class EngagementStageDetailView(APIView):
             stage = stage_for_participant(user=cast(User, request.user), stage_id=stage_id)
         except RequirementDomainError as exc:
             _raise_api_error(exc)
-        return Response(EngagementStageSerializer(stage).data)
+        return Response(
+            EngagementStageSerializer(stage, context={"payment_viewer": request.user}).data
+        )
 
 
 class EngagementStageStartView(APIView):
@@ -601,7 +606,10 @@ class EngagementStageDisputeDecisionView(APIView):
             except RequirementDomainError as exc:
                 _raise_api_error(exc)
             return status.HTTP_200_OK, cast(
-                dict[str, object], EngagementStageSerializer(resolved).data
+                dict[str, object],
+                EngagementStageSerializer(
+                    resolved, context={"payment_viewer": actor, "viewer_is_operations": True}
+                ).data,
             )
 
         result = execute_idempotent(
@@ -640,7 +648,10 @@ def _customer_stage_command(
             moved = run(stage, customer, payload)
         except RequirementDomainError as exc:
             _raise_api_error(exc)
-        return status.HTTP_200_OK, cast(dict[str, object], EngagementStageSerializer(moved).data)
+        return status.HTTP_200_OK, cast(
+            dict[str, object],
+            EngagementStageSerializer(moved, context={"payment_viewer": customer}).data,
+        )
 
     result = execute_idempotent(
         actor=customer,

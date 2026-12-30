@@ -11,19 +11,15 @@ import {
 } from "@vsolve/query/native";
 import { getApiClient, useAuthStore, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
 import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
-import { Text, TouchDatePicker, useMaxFontScale } from "@vsolve/mobile-ui";
+import { Text, TouchDatePicker, useMaxFontScale, formatMoney } from "@vsolve/mobile-ui";
 import { AlertCircle, ArrowLeft, Calendar, CheckCircle2, Clock, Info, MapPin, ShieldCheck, Wrench } from "lucide-react-native";
 
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
-import {
-  calculateRentalDays,
-  formatPaise,
-  type RentalAsset,
-  type RentalBooking,
-} from "../model";
+import { calculateRentalDays, type RentalAsset, type RentalBooking } from "../model";
 import { addDaysIso, todayIso } from "../pickup-time";
-import { bookRental, fetchMyRentals, fetchRentalPlatformFee } from "../queries";
+import { bookRental, fetchMyRentals } from "../queries";
+import { RentalPriceBox } from "./rental-price-box";
 
 function formatDmy(iso: string): string {
   if (!iso || !iso.includes("-")) return iso;
@@ -103,21 +99,8 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
       (b.status === "PENDING_PAYMENT" || b.status === "CONFIRMED" || b.status === "HANDED_OVER"),
   );
 
-  const feeQuery = useQuery({
-    queryKey: ["rental-platform-fee"],
-    queryFn: fetchRentalPlatformFee,
-    staleTime: 300_000,
-  });
-
-  const feePercent = feeQuery.data?.percent ?? 0;
-  const days = calculateRentalDays(startDate, endDate);
   const maxQty = Math.max(1, asset.quantity_available ?? 1);
   const clampedQty = Math.min(Math.max(1, quantity), maxQty);
-
-  const rentalChargePaise = asset.daily_rate_paise * days * clampedQty;
-  const platformFeePaise = Math.round((rentalChargePaise * feePercent) / 100);
-  const depositPaise = asset.deposit_paise * clampedQty;
-  const totalDuePaise = rentalChargePaise + platformFeePaise + depositPaise;
 
   const permanentlyOutOfStock = asset.quantity_available === 0;
   const overlap = checkDateOverlap(startDate, endDate, asset.reserved_ranges);
@@ -317,7 +300,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                   <Text className="text-xs font-medium text-slate-500">Daily Rental Rate</Text>
                   <View className="flex-row items-baseline gap-1 mt-1">
                     <Text className="text-xl font-extrabold text-navy-900 tabular-nums">
-                      {formatPaise(asset.daily_rate_paise)}
+                      {formatMoney(asset.daily_rate_paise)}
                     </Text>
                     <Text className="text-xs font-medium text-slate-500">/ day</Text>
                   </View>
@@ -327,7 +310,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 <View className="flex-1 px-2 border-l border-slate-200/60">
                   <Text className="text-xs font-medium text-slate-500">Security Deposit</Text>
                   <Text className="text-xl font-extrabold text-navy-900 tabular-nums mt-1">
-                    {formatPaise(asset.deposit_paise)}
+                    {formatMoney(asset.deposit_paise)}
                   </Text>
                   <Text className="text-[10px] font-semibold text-emerald-700 mt-0.5">
                     100% Refundable
@@ -598,52 +581,14 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 />
               </View>
 
-              {/* Live Price Breakdown Box matching Screenshot 100% */}
-              <View className="rounded-xl border border-[#E5E1DC] bg-warm-50 p-4 gap-2.5">
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-xs text-slate-600">
-                    Rental Duration ({days} days × {formatPaise(asset.daily_rate_paise)})
-                  </Text>
-                  <Text className="text-xs font-semibold text-navy-900 tabular-nums">
-                    {formatPaise(rentalChargePaise)}
-                  </Text>
-                </View>
-
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-row items-center gap-1">
-                    <Text className="text-xs text-slate-600">Refundable Security Deposit</Text>
-                    <ShieldCheck size={12} color="#059669" />
-                  </View>
-                  <Text className="text-xs font-semibold text-navy-900 tabular-nums">
-                    {formatPaise(depositPaise)}
-                  </Text>
-                </View>
-
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-xs text-slate-600">Transport</Text>
-                  <Text className="text-xs font-semibold text-navy-900">
-                    {mode === "DELIVERY" ? "Quoted by owner" : "Free (self pickup)"}
-                  </Text>
-                </View>
-
-                {/* With the pay box below, the total is its server-priced "To pay". */}
-                {reference === null ? (
-                  <View className="border-t border-[#E5E1DC] pt-2 flex-row items-baseline justify-between">
-                    <Text className="text-sm font-bold text-navy-900">Total Value</Text>
-                    <Text className="text-lg font-black text-[#EA580C] tabular-nums">
-                      {formatPaise(totalDuePaise)}
-                    </Text>
-                  </View>
-                ) : null}
-
-                <View className="flex-row items-start gap-1.5 pt-0.5">
-                  <Info size={13} color="#94A3B8" style={{ marginTop: 1.5 }} />
-                  <Text className="flex-1 text-[11px] leading-relaxed text-slate-500">
-                    The security deposit is 100% refundable immediately upon equipment return and
-                    standard condition inspection.
-                  </Text>
-                </View>
-              </View>
+              <RentalPriceBox
+                asset={asset}
+                startDate={startDate}
+                endDate={endDate}
+                quantity={clampedQty}
+                isDelivery={mode === "DELIVERY"}
+                isPricedBelow={reference !== null}
+              />
 
               {reference ? (
                 <View>

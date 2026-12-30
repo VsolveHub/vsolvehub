@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isApiRequestError } from "@vsolve/api-client";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Button, Dialog, ErrorState, Skeleton } from "@vsolve/ui";
+import { Button, Dialog, ErrorState, Skeleton, formatMoney } from "@vsolve/ui";
 import {
   Check,
   Lock,
@@ -32,7 +32,7 @@ import {
   type StayOwnerContact,
   type StayUnlockState,
 } from "../contact-queries";
-import { formatPaise, formatPhone } from "../model";
+import { formatPhone } from "../model";
 
 const BUSINESS_NAME = "Vsolve Hub";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -62,7 +62,7 @@ export function gstLine(price: {
   base_paise: number;
   gst_paise: number;
 }): string {
-  return `${formatPaise(price.base_paise)}${price.gst_paise > 0 ? " + GST" : ""}`;
+  return `${formatMoney(price.base_paise)}${price.gst_paise > 0 ? " + GST" : ""}`;
 }
 
 /**
@@ -359,7 +359,7 @@ export function ContactPlansDialog({
         onOpenChange(false);
       } else {
         setMessage(
-          "Payment not completed, so nothing was charged. If money left your account, the contact unlocks in a few minutes.",
+          "We are confirming your payment. If money left your account, the contact unlocks in a few minutes.",
         );
       }
     } catch (error) {
@@ -415,7 +415,7 @@ export function ContactPlansDialog({
                 loading={busyPlan === plan.id}
                 disabled={busyPlan !== null && busyPlan !== plan.id}
               >
-                Pay {formatPaise(plan.price.total_paise)}
+                Pay {formatMoney(plan.price.total_paise)}
               </Button>
             </li>
           ))}

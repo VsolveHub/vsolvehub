@@ -11,13 +11,13 @@ import {
   Text,
   Textarea,
   TouchDatePicker,
+  formatMoney,
 } from "@vsolve/mobile-ui";
 import { AlertCircle, Calendar, Info, Phone, Users } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import {
-  formatPaise,
   formatRate,
   pricePeriodOf,
   roomConfigurationName,
@@ -200,7 +200,7 @@ export function StayQuotePanel({
     ? "Calculating…"
     : estimate == null
       ? "Ask the owner"
-      : `about ${formatPaise(estimate)}`;
+      : `about ${formatMoney(estimate)}`;
   const problem = error ?? quoteProblem;
 
   return (

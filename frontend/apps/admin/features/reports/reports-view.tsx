@@ -510,56 +510,7 @@ interface KpiCardItem {
   note: string;
 }
 
-function buildKpiCards(report: ReportEntry, first: ReportPreview, rows: ReportRow[]): KpiCardItem[] {
-  if (report.id === "bookings" && first.totals.length < 4) {
-    const countTotal = first.totals.find((t) => t.kind === "number");
-    const moneyTotal = first.totals.find((t) => t.kind === "money");
-    const bookingsCount = countTotal ? Number(countTotal.value) : first.total_rows_count;
-    const loadedOrderValue = rows.reduce((sum, r) => sum + (Number(r.order_total_paise) || 0), 0);
-    const orderValuePaise = moneyTotal ? Number(moneyTotal.value) : loadedOrderValue;
-    const aovPaise = bookingsCount > 0 ? Math.round(orderValuePaise / bookingsCount / 100) * 100 : 0;
-
-    let completed = 0;
-    let cancelled = 0;
-    let inProgress = 0;
-    for (const row of rows) {
-      const s = String(row.status ?? "").toLowerCase();
-      if (/complet/.test(s)) completed += 1;
-      else if (/cancel/.test(s)) cancelled += 1;
-      else if (/progress/.test(s)) inProgress += 1;
-    }
-    const statusParts = [`${cancelled} cancelled`];
-    if (inProgress > 0) statusParts.push(`${inProgress} in progress`);
-    const truncatedNote = first.total_rows_count > rows.length ? " (loaded rows)" : "";
-
-    return [
-      {
-        key: "bookings",
-        label: "Bookings",
-        value: bookingsCount.toLocaleString("en-IN"),
-        note: "In this period",
-      },
-      {
-        key: "order_value",
-        label: "Order value",
-        value: formatMoney(orderValuePaise),
-        note: "All statuses",
-      },
-      {
-        key: "aov",
-        label: "Average order value",
-        value: formatMoney(aovPaise),
-        note: "Per booking",
-      },
-      {
-        key: "completed",
-        label: "Completed",
-        value: completed.toLocaleString("en-IN"),
-        note: `${statusParts.join(", ")}${truncatedNote}`,
-      },
-    ];
-  }
-
+function buildKpiCards(first: ReportPreview): KpiCardItem[] {
   return first.totals.map((total) => ({
     key: total.key,
     label: total.label,
@@ -689,7 +640,7 @@ function ReportResults({
   }
   if (!first) return null;
 
-  const kpiItems = buildKpiCards(report, first, rows);
+  const kpiItems = buildKpiCards(first);
   const countText = `${first.total_rows_count.toLocaleString("en-IN")} ${first.total_rows_count === 1 ? "result" : "results"}`;
 
   return (

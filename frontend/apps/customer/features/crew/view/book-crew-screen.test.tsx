@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { writeCrewBookingIntent } from "../model/booking-intent";
+import { paymentSummary } from "@/features/bookings/fixtures";
 
 /**
  * The A3 booking form and its live rate rail.
@@ -83,6 +84,7 @@ function rateState(
     preview: preview(),
     booking: null,
     booking_fee: null,
+    payment_summary: paymentSummary(),
     cascade: null,
     checkout_available: false,
     confirmed_partner_id: null,

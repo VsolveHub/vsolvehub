@@ -18,11 +18,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.commerce.serializers import PaymentFundingRequestSerializer, funding_from_request
+from apps.commerce.services.payment_summary import payment_summary
 from apps.foundation.services import execute_idempotent
 from apps.identity.models import User
 from apps.requirements import access, pricing, proposals, purchase_gates
 from apps.requirements.exceptions import RequirementDomainError
 from apps.requirements.models import SiteVisit, VisitPlan
+from apps.requirements.payments import visit_plan_payment_ids
 from apps.requirements.selectors import customer_readable_proposals, requirement_for_customer
 from apps.requirements.serializers import (
     AccessCheckoutSerializer,
@@ -82,6 +84,9 @@ class RequirementUnlockView(ThrottledWriteMixin, APIView):
             UnlockStateSerializer(
                 {
                     "unlock": unlock,
+                    "payment_summary": (
+                        payment_summary(unlock.payment_attempt_id) if unlock is not None else None
+                    ),
                     "is_available": access.unlock_availability(requirement),
                     "price_paise": price.amount_paise if price is not None else None,
                     "usable_quote_count": len(access.usable_proposals(requirement)),
@@ -218,6 +223,9 @@ class RequirementVisitPlanView(ThrottledWriteMixin, APIView):
             VisitPlanStateSerializer(
                 {
                     "plan": plan,
+                    "payment_summary": (
+                        payment_summary(*visit_plan_payment_ids(plan)) if plan is not None else None
+                    ),
                     "available_tiers": tiers,
                     "visits": visits,
                     "checkout_available": access.visit_plan_checkout_availability(requirement),

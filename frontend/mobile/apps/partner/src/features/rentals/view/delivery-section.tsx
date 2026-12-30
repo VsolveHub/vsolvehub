@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, COLOR_TOKENS, Input, Text, useT } from "@vsolve/mobile-ui";
+import { Badge, Button, COLOR_TOKENS, Input, Text, useT, formatMoney } from "@vsolve/mobile-ui";
 import { Navigation, Phone, Truck } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, View } from "react-native";
@@ -8,7 +8,7 @@ import {
   fetchTransportFeePercent,
   partnerRentalTransportAction,
 } from "../queries";
-import { formatPaise, type PartnerRentalBooking, type TransportTrip } from "../model";
+import { type PartnerRentalBooking, type TransportTrip } from "../model";
 
 const TRIP_LABELS: Record<string, string> = {
   ONE_WAY: "rentals.delivery.trip.oneWay",
@@ -201,7 +201,7 @@ export function DeliverySection({ booking }: { booking: PartnerRentalBooking }) 
             {t("rentals.delivery.agreedPrice")}{tripSuffix}
           </Text>
           <Text className="text-xs font-bold text-emerald-950">
-            {formatPaise(agreed)}
+            {formatMoney(agreed)}
           </Text>
         </View>
       ) : null}
@@ -255,9 +255,9 @@ export function DeliverySection({ booking }: { booking: PartnerRentalBooking }) 
             {t("rentals.delivery.commissionPrefix", { percent })}{" "}
             {typedPaise
               ? percent === 0
-                ? t("rentals.delivery.receiveFull", { amount: formatPaise(typedPaise) })
+                ? t("rentals.delivery.receiveFull", { amount: formatMoney(typedPaise) })
                 : t("rentals.delivery.receiveAmount", {
-                    amount: formatPaise(transportPayout(typedPaise, percent)),
+                    amount: formatMoney(transportPayout(typedPaise, percent)),
                   })
               : t("rentals.delivery.receiveFullPrice")}
           </Text>

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Schemas } from "@vsolve/api-client";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { paymentSummary } from "@/features/bookings/fixtures";
 
 const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() };
 
@@ -93,6 +94,7 @@ function state(
     },
     booking: booking(),
     booking_fee: fee("OFFER_ACCEPTED"),
+    payment_summary: paymentSummary(),
     cascade: null,
     checkout_available: true,
     confirmed_partner_id: null,
@@ -136,6 +138,7 @@ function preview(): Schemas["PaymentPreview"] {
     price_paise: 15000,
     taxes_and_fee_paise: 0,
     deposit_paise: 0,
+    lines: [],
     payment_attempt_id: null,
     coupon: null,
     coupon_error: null,

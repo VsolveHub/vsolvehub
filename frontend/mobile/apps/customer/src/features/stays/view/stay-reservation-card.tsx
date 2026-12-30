@@ -1,10 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { COLOR_TOKENS, Badge, Button, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, Text, formatMoney } from "@vsolve/mobile-ui";
 import { Calendar, CheckCircle2 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { formatPaise, formatStayBookingDate, type StayReservation } from "../model";
+import { isPaid } from "@vsolve/query/native";
+
+import { PaymentTotals } from "@/features/payment/view/payment-totals";
+import { formatStayBookingDate, type StayReservation } from "../model";
 import { canCancelStayReservation, cancelStayReservation } from "../queries";
 
 interface StayReservationCardProps {
@@ -85,11 +88,11 @@ export function StayReservationCard({ reservation }: StayReservationCardProps) {
           </Text>
         </View>
 
-        {/* Paid Amount */}
+        {/* Stay price */}
         <View className="rounded-control border border-line/60 bg-surface-sunken p-3">
-          <Text className="text-right text-xs text-text-secondary">Paid Amount</Text>
+          <Text className="text-right text-xs text-text-secondary">Stay price</Text>
           <Text className="text-right text-lg font-extrabold text-action">
-            {formatPaise(reservation.total_paise ?? 0)}
+            {formatMoney(reservation.total_paise ?? 0)}
           </Text>
           <Text className="mt-0.5 text-right text-[11px] text-text-secondary">
             {reservation.nights ?? 1} night{(reservation.nights ?? 1) === 1 ? "" : "s"}
@@ -128,13 +131,19 @@ export function StayReservationCard({ reservation }: StayReservationCardProps) {
         </View>
       </View>
 
+      {isPaid(reservation.payment_summary) ? (
+        <View className="mt-4 border-t border-line/70 pt-4">
+          <PaymentTotals summary={reservation.payment_summary} />
+        </View>
+      ) : null}
+
       {/* Cancellation section */}
       {cancellable ? (
         <View className="mt-4 gap-2 border-t border-line/70 pt-4">
           {confirming ? (
             <View className="flex-row flex-wrap items-center gap-2">
               <Text className="w-full text-xs text-text-secondary">
-                Cancel before check-in? If payment was captured, a full refund will be requested.
+                Cancel before check-in? If you have paid, everything you paid is returned.
               </Text>
               <View className="flex-row flex-wrap gap-2">
                 <Button

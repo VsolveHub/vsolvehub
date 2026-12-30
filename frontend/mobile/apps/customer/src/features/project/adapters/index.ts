@@ -110,7 +110,6 @@ export interface TransferView {
   previousRemainingLabel: string;
   replacementRemainingLabel: string;
   deltaLabel: string;
-  refundedLabel: string;
   hasRefund: boolean;
   materialOutstandingLabel: string;
   hasMaterialOutstanding: boolean;
@@ -162,7 +161,6 @@ function toTransferView(
     previousRemainingLabel: formatMoney(transfer.previous_remaining_paise),
     replacementRemainingLabel: formatMoney(transfer.replacement_remaining_paise),
     deltaLabel: formatMoney(Math.abs(transfer.delta_paise)),
-    refundedLabel: formatMoney(transfer.refunded_paise),
     hasRefund: transfer.refunded_paise > 0,
     materialOutstandingLabel: formatMoney(transfer.material_advance_outstanding_paise),
     hasMaterialOutstanding: hasOutstandingMaterialAdvance(transfer),

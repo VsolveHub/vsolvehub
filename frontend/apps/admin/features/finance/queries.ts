@@ -7,7 +7,7 @@ import {
   type Schemas,
 } from "@vsolve/api-client";
 import { EXPIRING_STATE, cursorFromNextUrl } from "@vsolve/query";
-import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { getApiClient } from "@/lib/api/browser";
 
@@ -183,6 +183,27 @@ export function useReconcileRefund() {
           },
         }),
       ),
+    retry: false,
+  });
+}
+
+/**
+ * Sends a failed refund again. The provider refused the first one for good, so this makes one new
+ * refund in its place; Django refuses it when the first is still open or was already replaced.
+ */
+export function useRetryRefund() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (refundId: string): Promise<Refund> =>
+      request(() =>
+        getApiClient().POST("/api/v1/finance/refunds/{refund_id}/retry/", {
+          params: {
+            path: { refund_id: refundId },
+            header: { "Idempotency-Key": getStableIdempotencyKey(`finance-refund-retry:${refundId}`) },
+          },
+        }),
+      ),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ["operations", "refunds"] }),
     retry: false,
   });
 }

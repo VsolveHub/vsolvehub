@@ -13,15 +13,23 @@ export interface HandoffTarget {
   currency: string;
 }
 
-/** Razorpay is the only provider with a checkout screen. */
+/** The only states in which Razorpay can still take this payment. */
+const OPEN_STATUSES: ReadonlySet<PaymentAttemptDetail["status"]> = new Set(["PROVIDER_PENDING", "CREATED"]);
+
+/**
+ * Razorpay is the only provider with a checkout screen. `null` also for a payment that is over, or
+ * that a coupon, V Coins or the wallet already covered: there is nothing to open Razorpay for.
+ */
 export function handoffTarget(attempt: PaymentAttemptDetail): HandoffTarget | null {
   if (attempt.provider !== "razorpay") return null;
+  if (!OPEN_STATUSES.has(attempt.status) || attempt.razorpay_amount_paise <= 0) return null;
   if (attempt.provider_public_key === null || attempt.provider_order_id === "") return null;
   return {
     publicKey: attempt.provider_public_key,
     providerOrderId: attempt.provider_order_id,
-    // Display only: Razorpay charges what its own order says, and this is Django's number.
-    amountPaise: attempt.amount.amount_paise,
+    // What the customer pays online: the bill less any coupon, V Coins and wallet share. Razorpay
+    // charges what its own order says, and this is the same number from Django.
+    amountPaise: attempt.razorpay_amount_paise,
     currency: attempt.amount.currency,
   };
 }

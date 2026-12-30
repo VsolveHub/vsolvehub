@@ -27,8 +27,8 @@ import { isSettled, type PaymentAttempt } from "./model/outcome";
  *
  * ## What this layer will not do
  *
- * It computes no amount. Every rupee on screen comes from `attempt.amount` or an
- * allocation Django wrote; there is no summing, no fee derivation and no tax
+ * It computes no amount. Every rupee on screen comes from `attempt.amount`
+ * as Django wrote it; there is no summing, no fee derivation and no tax
  * arithmetic anywhere in this app. The moment a client can produce a number that
  * disagrees with an invoice, it eventually will.
  *
@@ -38,7 +38,6 @@ import { isSettled, type PaymentAttempt } from "./model/outcome";
 
 export type { PaymentAttempt } from "./model/outcome";
 export type Order = Schemas["Order"];
-export type PaymentAllocation = Schemas["PaymentAllocation"];
 export type TaxDocument = Schemas["TaxDocument"];
 
 /**
@@ -103,7 +102,8 @@ export function useStartPayment() {
             expected_checkout_version: input.expectedCheckoutVersion,
             wallet_amount_paise: input.walletAmountPaise ?? 0,
             coin_burn_amount: input.coinBurnAmount ?? 0,
-            ...(input.couponCode ? { coupon_code: input.couponCode } : {}),
+            // A blank code is an answer: without it Django keeps the coupon chosen at checkout.
+            ...(input.couponCode === undefined ? {} : { coupon_code: input.couponCode }),
             ...(input.expectedToPayPaise === undefined
               ? {}
               : { expected_to_pay_paise: input.expectedToPayPaise }),
@@ -112,9 +112,7 @@ export function useStartPayment() {
       ) as Promise<PaymentAttempt>,
     onSuccess: (attempt) => {
       if (!attempt) return;
-      // Authoritative: seed both the attempt's own entry and the checkout lookup
-      // the recovery path reads, so a return from the provider finds it warm.
-      queryClient.setQueryData(queryKeys.payment.attempt(attempt.id), attempt);
+      // Authoritative: seed the checkout lookup the recovery path reads, so a return from the provider finds it warm.
       queryClient.setQueryData(queryKeys.payment.forCheckout(attempt.checkout_id), attempt);
     },
     onError: (error) => {
@@ -125,32 +123,6 @@ export function useStartPayment() {
       }
     },
     retry: false,
-  });
-}
-
-/**
- * One payment attempt, observed until the provider outcome settles.
- *
- * This is the only thing on the payment screen entitled to say what happened.
- * `isSettled` keeps the poll running through `NEEDS_ATTENTION`, so an attempt
- * Django is actively reconciling does not freeze on a stale answer.
- */
-export function usePaymentAttempt(attemptId: string | null) {
-  return useQuery({
-    queryKey: queryKeys.payment.attempt(attemptId ?? ""),
-    queryFn: () =>
-      request(() =>
-        getApiClient().GET("/api/v1/payment-attempts/{attempt_id}/", {
-          params: { path: { attempt_id: attemptId! } },
-        }),
-      ),
-    enabled: attemptId !== null,
-    ...EXPIRING_STATE,
-    ...boundedPoll<PaymentAttempt>({ isSettled }),
-    retry: (failureCount, error) =>
-      error instanceof ApiRequestError && (error.status === 404 || error.status === 403)
-        ? false
-        : failureCount < 2,
   });
 }
 
@@ -213,7 +185,6 @@ export function useReconcilePayment() {
         }),
       ) as Promise<PaymentAttempt>,
     onSuccess: (attempt) => {
-      queryClient.setQueryData(queryKeys.payment.attempt(attempt.id), attempt);
       queryClient.setQueryData(queryKeys.payment.forCheckout(attempt.checkout_id), attempt);
       // A resolved payment can move the group to BOOKED.
       void queryClient.invalidateQueries({
@@ -232,9 +203,8 @@ export function isProviderUnreachable(error: unknown): boolean {
 /**
  * The paid Order: per-unit allocations, bookings and tax documents.
  *
- * `STATIC_CONTENT` freshness. An order is immutable once written — refunds are
- * separate records that point at it — so re-reading it on a timer would be asking
- * the same question forever.
+ * The order never changes, but the refunds it lists do, so it is read again each time a screen
+ * opens it.
  */
 export function useOrder(orderId: string | null) {
   return useQuery({
@@ -246,7 +216,7 @@ export function useOrder(orderId: string | null) {
         }),
       ),
     enabled: orderId !== null,
-    ...STATIC_CONTENT,
+    ...EXPIRING_STATE,
     retry: false,
   });
 }
