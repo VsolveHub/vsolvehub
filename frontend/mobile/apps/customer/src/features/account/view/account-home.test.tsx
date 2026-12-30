@@ -87,3 +87,10 @@ test("without a name the number is the heading, shown once on the card", async (
   expect(view.getByText("+91 99000 00044")).toBeTruthy();
   expect(view.queryByText("LP")).toBeNull();
 });
+
+test("navigates to the full-screen notifications page when the bell is pressed", async () => {
+  const view = await render(<AccountHome />);
+
+  await fireEvent.press(view.getByLabelText("Notifications"));
+  expect(mockPush).toHaveBeenCalledWith("/notifications");
+});

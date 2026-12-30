@@ -3,7 +3,7 @@ import { Text, useT, ErrorScrollScope, useScrollToError } from "@vsolve/mobile-u
 import { ApiRequestError } from "@vsolve/api-client";
 import { useMobileLogout } from "@vsolve/mobile-core";
 import { Redirect, Slot, usePathname, useRouter } from "expo-router";
-import { ArrowLeft, Bell, BellOff, Check, ChevronLeft, ListChecks, User, X } from "lucide-react-native";
+import { ArrowLeft, Bell, Check, ChevronLeft, ListChecks, User, X } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
@@ -55,7 +55,6 @@ export default function ApplyLayout() {
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [stepSheetOpen, setStepSheetOpen] = useState(false);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const t = useT();
   const privacyRequests = usePrivacyRequests();
@@ -310,7 +309,7 @@ export default function ApplyLayout() {
               <Pressable cssInterop={false}
                 accessibilityRole="button"
                 accessibilityLabel={t("notifications.bell.ariaLabel.unknown")}
-                onPress={() => setNotificationsOpen(true)}
+                onPress={() => router.push("/notifications" as never)}
                 style={({ pressed }) => [
                   styles.headerIconButton,
                   pressed ? styles.headerIconButtonPressed : null,
@@ -460,7 +459,7 @@ export default function ApplyLayout() {
           onClose={() => setProfileModalOpen(false)}
           partnerName={application?.display_name}
           partnerInitial={initialLetter}
-          onOpenNotifications={() => setNotificationsOpen(true)}
+          onOpenNotifications={() => router.push("/notifications" as never)}
           onOpenHelp={() => setHelpModalOpen(true)}
           onOpenDelete={() => setDeleteOpen(true)}
           deletionNote={deletionNote}
@@ -550,86 +549,6 @@ export default function ApplyLayout() {
                     </Pressable>
                   );
                 })}
-              </View>
-            </View>
-          </View>
-        </Modal>
-
-        {/* 2. Notifications Modal Matching Image 2 */}
-        <Modal
-          visible={notificationsOpen}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setNotificationsOpen(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <Pressable
-              cssInterop={false}
-              style={StyleSheet.absoluteFill}
-              onPress={() => setNotificationsOpen(false)}
-              accessibilityLabel={t("screens.dismissNotificationsDialog")}
-            />
-            <View
-              style={[
-                styles.sheetModalCard,
-                { paddingBottom: Math.max(bottomInset + 20, 28) },
-              ]}
-            >
-              {/* Header: "Notifications" + X Close Icon */}
-              <View style={styles.sheetModalHeaderNotifications}>
-                <Text style={styles.sheetModalTitle}>{t("notifications.panel.title")}</Text>
-                <Pressable
-                  cssInterop={false}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("screens.closeNotificationsSheet")}
-                  onPress={() => setNotificationsOpen(false)}
-                  style={({ pressed }) => [
-                    styles.notificationCloseIconButton,
-                    pressed ? styles.headerIconButtonPressed : null,
-                  ]}
-                >
-                  <X size={20} color="#00112e" strokeWidth={2} />
-                </Pressable>
-              </View>
-
-              {/* Dashed/Subtle Card Empty State */}
-              <View
-                style={{
-                  marginTop: 18,
-                  borderRadius: 16,
-                  borderWidth: 1,
-                  borderColor: "#e7e2da",
-                  backgroundColor: "#ffffff",
-                  paddingVertical: 32,
-                  paddingHorizontal: 20,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <BellOff size={28} color="#78716c" strokeWidth={1.8} />
-                <Text
-                  style={{
-                    fontSize: 16,
-                    fontWeight: "700",
-                    color: "#00112e",
-                    marginTop: 14,
-                    textAlign: "center",
-                  }}
-                >
-                  {t("notifications.panel.empty.title")}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 13.5,
-                    lineHeight: 20,
-                    color: "#453f37",
-                    textAlign: "center",
-                    marginTop: 8,
-                    maxWidth: 320,
-                  }}
-                >
-                  {t("notifications.panel.empty.description")}
-                </Text>
               </View>
             </View>
           </View>

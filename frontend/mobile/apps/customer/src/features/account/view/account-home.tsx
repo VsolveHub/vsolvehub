@@ -11,7 +11,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 import { useCustomerProfile } from "@/features/account/queries";
-import { requestOpenNotifications } from "@/features/notifications/alerts-bus";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
 import { profileInitials } from "@/features/session/profile-initials";
 import { useIsDesktop } from "@/lib/responsive";
@@ -325,7 +324,7 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Notifications"
-            onPress={() => requestOpenNotifications()}
+            onPress={() => router.push("/notifications" as never)}
             hitSlop={10}
             className="relative size-9 items-center justify-center rounded-full active:bg-surface-sunken"
           >
