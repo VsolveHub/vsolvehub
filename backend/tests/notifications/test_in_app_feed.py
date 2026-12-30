@@ -211,6 +211,8 @@ def test_every_registered_template_renders_from_its_documented_context() -> None
         "amount_asked": "₹1,200",
         "refund_amount": "₹400",
         "refund_details": "₹400 has been added to your V Solve Hub wallet.",
+        # Blank unless V Coins come back too (`apps.fulfilment.visit_notices`).
+        "coins_note": "",
         "deducted_amount": "₹800",
         "quote_amount": "750",
         # V Coins (`apps.loyalty.services.notifications.notify_coins_ready`).

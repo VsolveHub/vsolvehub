@@ -8,7 +8,7 @@ import { paymentSummary } from "@/features/bookings/fixtures";
 /**
  * A professional holds the accepted visit time while the Customer pays, for a limited time. The
  * pay rail counts the hold down ("held for you for 28:41", never "held until you do") and, once it
- * has ended, takes the pay button away and says nothing was charged.
+ * has ended, takes the pay button away and says any payment comes back.
  */
 
 jest.mock("lottie-react-native", () => () => null);
@@ -120,11 +120,11 @@ test("a live hold is counted down beside the pay button", async () => {
   expect(screen.queryByText(/held until you do/)).toBeNull();
 });
 
-test("an ended hold takes the pay button away and says nothing was charged", async () => {
+test("an ended hold takes the pay button away and says any payment comes back", async () => {
   const screen = await renderTracker("2020-01-01T00:00:00.000Z");
 
   expect(screen.queryByText("Pay ₹99 and lock the visits")).toBeNull();
   expect(
-    screen.getByText("The professional’s hold on this time ended. Nothing was charged — we are offering your visit again."),
+    screen.getByText("The professional’s hold on this time ended. If any payment was taken, it will be returned. We are offering your visit again."),
   ).toBeTruthy();
 });

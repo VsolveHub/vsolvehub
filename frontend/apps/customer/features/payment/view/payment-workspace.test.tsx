@@ -247,9 +247,9 @@ describe("PaymentWorkspace payment", () => {
     const { container } = render(<PaymentWorkspace groupId="group-1" />, { wrapper });
 
     expect((await screen.findByText("To pay")).nextElementSibling).toHaveTextContent("₹198.93");
-    expect(container).toHaveTextContent("−₹100");
-    expect(container).toHaveTextContent("−₹10");
-    expect(container).toHaveTextContent("−₹50");
+    expect(container).toHaveTextContent("₹100");
+    expect(container).toHaveTextContent("Use 100 · save ₹10");
+    expect(container).toHaveTextContent("Available ₹50");
   });
 
   it("confirms without a payment page when a coupon covers the bill", async () => {

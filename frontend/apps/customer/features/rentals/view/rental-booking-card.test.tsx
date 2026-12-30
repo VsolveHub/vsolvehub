@@ -206,7 +206,7 @@ describe("RentalBookingCard", () => {
     expect(screen.getByText("Commercial Concrete Mixer")).toBeInTheDocument();
     expect(screen.getByText("Pro Equipment Hub")).toBeInTheDocument();
     expect(screen.getByText("Booking Confirmed")).toBeInTheDocument();
-    expect(screen.getByText("Deposit Held (Protected)")).toBeInTheDocument();
+    expect(screen.getByText("Deposit held safely")).toBeInTheDocument();
     expect(screen.getByText("₹1,500")).toBeInTheDocument();
     expect(screen.getByText("Self pickup")).toBeInTheDocument();
   });
