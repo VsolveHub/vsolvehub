@@ -69,6 +69,16 @@ it("renders every section of the website profile", async () => {
   expect(screen.queryByText("Change your name")).toBeNull();
 });
 
+it("leaves out the home-services parts for somebody who only shares rides", async () => {
+  await render(<ProfilePanel sharing />);
+  expect(screen.getByText("Ravi Kumar")).toBeTruthy();
+  for (const text of ["Edit starting point, distance and bio", "You can take jobs", "Where you work", "AC installation", "Madhapur, Hyderabad"]) {
+    expect(screen.queryByText(text)).toBeNull();
+  }
+  await fireEvent.press(screen.getByText("Open Money"));
+  expect(mockPush).toHaveBeenCalledWith("/shared-rides/earnings");
+});
+
 it("filters and paginates skills the way the website does", async () => {
   await render(<ProfilePanel />);
   expect(screen.getByText("Showing 1–12 of 13 skills")).toBeTruthy();

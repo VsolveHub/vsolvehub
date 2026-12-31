@@ -1,8 +1,8 @@
 // Ported from frontend/apps/customer/features/session/view/login-referral-input.tsx
-import { COLOR_TOKENS, Badge, Button, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Badge, Button, COLOR_TOKENS, FluidTextInput, MAX_FONT_SCALE, Text } from "@vsolve/mobile-ui";
 import { CheckCircle2, Gift, Tag } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { useValidateReferralCode } from "@/features/account/queries";
 import { readPendingReferral, savePendingReferral } from "@/features/referral/pending-referral";
@@ -91,7 +91,7 @@ export function LoginReferralInput({ initialCode }: { initialCode?: string }) {
         </View>
       ) : (
         <View className="mt-2 flex-row gap-2">
-          <TextInput
+          <FluidTextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             accessibilityLabel="Referral invite code"
             value={code}

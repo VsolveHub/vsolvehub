@@ -31,6 +31,8 @@ export interface QuoteOptions {
   /** Outstation only: a round trip, and when it comes back (ISO). */
   roundTrip?: boolean;
   returnAt?: string;
+  /** Outstation only: places to stop at on the way, in order. */
+  stops?: TripPoint[];
 }
 
 /**
@@ -46,12 +48,13 @@ export function useFareQuotes(
   trip: QuoteTrip | null,
   enabled: boolean,
   kind: RideKind = "RIDE",
-  { pickupAt, rentalHours, roundTrip, returnAt }: QuoteOptions = {},
+  { pickupAt, rentalHours, roundTrip, returnAt, stops }: QuoteOptions = {},
 ) {
   const extra = {
     ...(pickupAt ? { pickup_at: pickupAt } : {}),
     ...(rentalHours ? { rental_hours: rentalHours } : {}),
     ...(roundTrip ? { round_trip: true, return_at: returnAt } : {}),
+    ...(stops?.length ? { stops } : {}),
   };
   return useQuery({
     // A parcel's prices are kept apart from a ride's for the same trip: different cards. A later
@@ -64,6 +67,7 @@ export function useFareQuotes(
       ...(pickupAt ? [pickupAt] : []),
       ...(rentalHours ? [rentalHours] : []),
       ...(roundTrip ? ["round-trip", returnAt] : []),
+      ...(stops?.length ? ["stops", stops] : []),
     ],
     queryFn: () =>
       request(() => getApiClient().POST("/api/v1/rides/quotes/", { body: { ...trip!, kind, ...extra } })),

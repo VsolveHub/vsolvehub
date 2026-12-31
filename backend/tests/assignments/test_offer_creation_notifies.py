@@ -65,9 +65,9 @@ def test_creating_an_offer_notifies_the_offered_partner() -> None:
         "fulfilment_unit_id": str(unit.id),
         "requested_start": unit.requested_start.isoformat(),
         "expires_at": offer.expires_at.isoformat(),
-        "service_label": context["service_label"],
+        "service_label": offer.partner_projection_snapshot["service_lines"][0]["service_label"],
         "area": unit.service_area.name,
-        "net_paise": context["net_paise"],
+        "net_paise": offer.partner_projection_snapshot["estimated_net"]["amount_paise"],
     }
     assert context["service_label"]
     # The card the phone draws (partner app 1.5.3): what the Partner gets, the same figure.
@@ -90,6 +90,9 @@ def test_the_notification_carries_no_customer_identity() -> None:
     offer = same_day_offer(phone=CUSTOMER, key="notify-no-money")
 
     context = _intents(offer)[0].context
+    assert (
+        context["net_paise"] == offer.partner_projection_snapshot["estimated_net"]["amount_paise"]
+    )
     assert set(context) == {
         "offer_id",
         "fulfilment_unit_id",
@@ -102,6 +105,10 @@ def test_the_notification_carries_no_customer_identity() -> None:
     }
     assert CUSTOMER not in str(context)
     assert "customer" not in {key.lower() for key in context}
+    customer = offer.fulfilment_unit.booking_group.customer
+    address = offer.fulfilment_unit.booking_group.address
+    assert customer.phone_number not in str(context)
+    assert address.line1 not in str(context)
 
 
 @freeze_time(FROZEN_NOW)

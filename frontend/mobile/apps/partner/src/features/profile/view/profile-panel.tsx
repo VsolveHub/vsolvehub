@@ -3,19 +3,20 @@ import { ServicePreferences } from "./service-preferences";
 import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { describeError } from "@vsolve/query/native";
 import {
-  useTranslator,
   Button,
   Card,
+  cn,
   COLOR_TOKENS,
   ErrorState,
+  FluidTextInput,
   FontScaleCap,
   PALETTE,
   Skeleton,
   Text,
-  cn,
+  type Translator,
   useMaxFontScale,
   useT,
-  type Translator,
+  useTranslator,
 } from "@vsolve/mobile-ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -46,7 +47,7 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import { useMemo, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { BANK_ACCOUNT_ROUTE } from "@/features/earnings/view/payout-account-card";
 import {
@@ -54,6 +55,8 @@ import {
   PARTNER_SUPPORT_PHONE_DISPLAY,
   openSupportCall,
 } from "@/features/support/contact";
+
+import { OWNER } from "@/features/shared-rides/routes";
 
 import { formatDate } from "../model/format-date";
 import { isNoProfileYet, usePartnerProfile, type PartnerProfile } from "../queries";
@@ -163,7 +166,8 @@ function Page({ children }: { children: ReactNode }) {
   );
 }
 
-export function ProfilePanel() {
+/** `sharing` leaves out what only home-services partners have, for somebody who only shares rides. */
+export function ProfilePanel({ sharing = false }: { sharing?: boolean }) {
   const { locale } = useTranslator();
   const t = useT();
   const router = useRouter();
@@ -218,6 +222,8 @@ export function ProfilePanel() {
   const primaryCraft = profile.skills[0] ?? null;
   const hasLocation = Boolean(profile.default_location_text?.trim());
   const wide = width >= 640;
+  const documents = sharing ? OWNER.documents : "/me/documents";
+  const money = sharing ? OWNER.earnings : "/money";
 
   return (
     <Page>
@@ -243,8 +249,8 @@ export function ProfilePanel() {
         ) : null}
       </View>
 
-      <Pressable accessibilityRole="link" onPress={() => router.push("/me/hours" as never)} className="min-h-touch rounded-xl border border-line bg-surface p-4"><Text className="font-semibold">{t("apply.schedule.pageTitle")}</Text></Pressable>
-      {approval === "APPROVED" && <ServicePreferences profile={profile} />}
+      {!sharing && <Pressable accessibilityRole="link" onPress={() => router.push("/me/hours" as never)} className="min-h-touch rounded-xl border border-line bg-surface p-4"><Text className="font-semibold">{t("apply.schedule.pageTitle")}</Text></Pressable>}
+      {!sharing && approval === "APPROVED" && <ServicePreferences profile={profile} />}
       {/* Hero Partner Identity Card */}
       <Card padding="none" className="relative overflow-hidden rounded-2xl p-4 sm:p-6">
         <View pointerEvents="none" className="absolute -right-12 -top-12 size-44 rounded-full bg-navy-100/40" />
@@ -354,7 +360,7 @@ export function ProfilePanel() {
       </Card>
 
       {/* Approval & Verification Banner */}
-      {status !== null ? <ApprovalBanner status={status} onViewApplication={() => router.push("/me/documents" as never)} /> : null}
+      {status !== null && !sharing ? <ApprovalBanner status={status} onViewApplication={() => router.push(documents as never)} /> : null}
 
       {/* Key Micro-Stats Ribbon */}
       <View className="gap-3 sm:flex-row">
@@ -391,7 +397,7 @@ export function ProfilePanel() {
       {/* Main Details Section */}
       <View className="gap-4">
         {/* Base Dispatch Location Card */}
-        <Card padding="none" className="rounded-2xl p-5">
+        {sharing ? null : <Card padding="none" className="rounded-2xl p-5">
           <View className="flex-row items-start justify-between gap-3">
             <View className="min-w-0 flex-1 flex-row items-center gap-3">
               <SectionIcon surface="border-blue-100 bg-blue-50">
@@ -439,23 +445,23 @@ export function ProfilePanel() {
               <Text className="text-xs italic text-text-secondary">{t("me.profile.locationNotSet")}</Text>
             )}
           </View>
-        </Card>
+        </Card>}
 
         {/* Skills & Trades Card with Categories, Instant Search & Pagination */}
-        <SkillsCard
+        {sharing ? null : <SkillsCard
           skills={profile.skills}
           label={t("me.profile.whatYouDoLabel")}
           hint={t("me.profile.skillsHint")}
           emptyText={t("me.profile.notSetYet")}
-        />
+        />}
 
         {/* Coverage & Service Areas Card with Search & Pagination */}
-        <ServiceAreasCard
+        {sharing ? null : <ServiceAreasCard
           areas={profile.service_areas}
           label={t("me.profile.whereYouWorkLabel")}
           hint={t("me.profile.areasHint")}
           emptyText={t("me.profile.notSetYet")}
-        />
+        />}
 
         {/* Banking & Settlement Card */}
         <Card padding="none" className="rounded-2xl p-5">
@@ -474,7 +480,7 @@ export function ProfilePanel() {
 
             <Pressable
               accessibilityRole="link"
-              onPress={() => router.push("/money" as never)}
+              onPress={() => router.push(money as never)}
               className="shrink-0 flex-row items-center gap-1 active:opacity-70"
             >
               <Text className="text-xs font-bold text-navy-700">{t("me.profile.openMoney")}</Text>
@@ -508,7 +514,7 @@ export function ProfilePanel() {
                   <Text className="mt-0.5 text-xs text-rose-800">{t("me.profile.bankNotReady")}</Text>
                   <Pressable
                     accessibilityRole="link"
-                    onPress={() => router.push(BANK_ACCOUNT_ROUTE as never)}
+                    onPress={() => router.push((sharing ? OWNER.payout : BANK_ACCOUNT_ROUTE) as never)}
                     className="mt-2 flex-row items-center gap-1 self-start rounded-lg bg-rose-600 px-3 py-1.5 active:bg-rose-700"
                   >
                     <Text className="text-xs font-bold text-white">{t("money.payout.addAccount")}</Text>
@@ -534,7 +540,7 @@ export function ProfilePanel() {
               color={COLOR_TOKENS.settingsProfile}
               title={t("me.profile.myBookings")}
               hint={t("me.profile.bookingsHint")}
-              onPress={() => router.push("/work/all" as never)}
+              onPress={() => router.push((sharing ? OWNER.rides : "/work/all") as never)}
             />
             <Shortcut
               icon={FileText}
@@ -542,7 +548,7 @@ export function ProfilePanel() {
               color={COLOR_TOKENS.settingsLanguage}
               title={t("me.profile.myApplication")}
               hint={t("me.profile.applicationHint")}
-              onPress={() => router.push("/me/documents" as never)}
+              onPress={() => router.push(documents as never)}
             />
             <Shortcut
               icon={Wallet}
@@ -550,7 +556,7 @@ export function ProfilePanel() {
               color={COLOR_TOKENS.settingsDocuments}
               title={t("me.profile.myMoney")}
               hint={t("me.profile.moneyHint")}
-              onPress={() => router.push("/money" as never)}
+              onPress={() => router.push(money as never)}
               last
             />
           </View>
@@ -824,7 +830,7 @@ function SearchBox({
       <View pointerEvents="none" className="absolute left-3 z-10">
         <Search size={15} color={COLOR_TOKENS.textMuted} />
       </View>
-      <TextInput
+      <FluidTextInput
         value={value}
         onChangeText={onChange}
         onFocus={() => setFocused(true)}

@@ -15,6 +15,17 @@ describe("resolveCustomerPush", () => {
     });
   });
 
+  it("opens a self-drive rental on its own page, and any other rental in Bookings", () => {
+    expect(resolveCustomerPush({ kind: "RENTAL_VEHICLE_BOOKING", id: "b1" })).toEqual({
+      type: "route",
+      href: "/rentals/self-drive/bookings/b1",
+    });
+    expect(resolveCustomerPush({ kind: "RENTAL_BOOKING", id: "b2" })).toEqual({
+      type: "route",
+      href: "/activity?type=rentals",
+    });
+  });
+
   it("opens the ride for a ride notice", () => {
     expect(resolveCustomerPushData({ target: { kind: "RIDE", id: "ride-1" } })).toEqual({
       type: "route",
@@ -40,6 +51,13 @@ describe("resolveCustomerPushData (OneSignal)", () => {
     expect(resolveCustomerPushData({ url: "https://www.vsolvehub.com/bookings/b-1" })).toEqual({
       type: "route",
       href: "/bookings/b-1",
+    });
+  });
+
+  it("opens a Rides page from a web link", () => {
+    expect(resolveCustomerPushData({ url: "https://www.vsolvehub.com/rides/history" })).toEqual({
+      type: "route",
+      href: "/rides/history",
     });
   });
 

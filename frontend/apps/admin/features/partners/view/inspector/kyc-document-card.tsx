@@ -31,6 +31,8 @@ const KIND_LABELS: Record<Schemas["PartnerDocumentKindEnum"], string> = {
   DRIVING_LICENCE: "Driving licence",
   VEHICLE_RC: "Vehicle registration (RC)",
   VEHICLE_INSURANCE: "Vehicle insurance",
+  COMMERCIAL_PERMIT: "Commercial permit",
+  CAR_PHOTO: "Car photo",
 };
 
 const REJECT_REASONS = [

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import {
   Keyboard,
   Modal,
@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Line } from "react-native-svg";
 import { BlurView } from "expo-blur";
 
@@ -102,6 +102,20 @@ function CloseButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+/**
+ * How much of an edge-to-edge modal the keyboard takes from the bottom. Android reports the
+ * keyboard's height without the navigation bar under it, while the modal reaches the screen's foot,
+ * so the bar is added back there; iOS reports the whole height.
+ */
+/** The safe area's foot, or 0 where no SafeAreaProvider is above (tests and previews). */
+export function useBottomInset(): number {
+  return useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+}
+
+function keyboardRoom(keyboardHeight: number, bottomInset: number): number {
+  return keyboardHeight > 0 && Platform.OS === "android" ? keyboardHeight + bottomInset : keyboardHeight;
+}
+
 export function Dialog({
   open,
   onOpenChange,
@@ -133,7 +147,7 @@ export function Dialog({
     </>
   );
   const { height: windowHeight } = useWindowDimensions();
-  const keyboardHeight = useKeyboardHeight();
+  const keyboardHeight = keyboardRoom(useKeyboardHeight(), useBottomInset());
   const maxDialogHeight = Math.min(
     windowHeight - keyboardHeight - 64,
     Math.floor(windowHeight * 0.85),
@@ -144,6 +158,10 @@ export function Dialog({
       visible={open}
       transparent
       animationType="fade"
+      // Edge to edge on Android, as the app is: the dimmed backdrop covers the status bar and the
+      // sheet reaches the screen's foot (it pads itself by the safe area), with no grey strip under it.
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={() => {
         if (dismissable) onOpenChange(false);
       }}
@@ -187,23 +205,25 @@ export function Dialog({
 export function Sheet(props: BaseProps & {
   errorScroll?: ErrorScroll;
   onDismiss?: () => void;
+  /** `false` holds the sheet still while a finger drags something inside it, such as a map. */
+  scrollEnabled?: boolean;
   /** Use the modal's measured viewport when Android may already have resized it. */
   measureKeyboardOverlap?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const keyboardHeight = useKeyboardHeight();
-  const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true, side = "bottom", portal = false, webParity = false, errorScroll } = props;
+  const keyboardHeight = keyboardRoom(useKeyboardHeight(), insets.bottom);
+  const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true, side = "bottom", portal = false, webParity = false, errorScroll, scrollEnabled = true } = props;
   const atEnd = side === "end" && windowWidth >= 1024;
   const measure = props.measureKeyboardOverlap && Platform.OS === "android";
   const [modalHeight, setModalHeight] = useState(0);
   const viewport = measure && modalHeight > 0 ? modalHeight : windowHeight;
-  // Android's non-translucent modal starts below the status bar. Some hosts
+  // The edge-to-edge modal starts at the top of the screen. Some Android hosts
   // resize it for the IME and some draw behind it. Pad only the covered part.
   const keyboardTop = measure && keyboardHeight > 0 ? Keyboard.metrics()?.screenY : undefined;
   const overlap = keyboardTop === undefined ? keyboardHeight :
-    Math.max(0, Math.min(keyboardHeight, viewport + insets.top - keyboardTop));
-  const availableHeight = Math.max(0, viewport - overlap - (measure ? 0 : insets.top));
+    Math.max(0, Math.min(keyboardHeight, viewport - keyboardTop));
+  const availableHeight = Math.max(0, viewport - overlap - insets.top);
   const maxSheetHeight = Math.min(availableHeight, Math.floor(viewport * (measure && keyboardHeight > 0 ? 1 : portal || webParity ? 0.96 : 0.85)));
   const scrollFooter = !atEnd && !webParity && !portal && maxSheetHeight < 320;
   const actions = footer ? <View className={cn("mt-3 shrink-0 border-t border-line/40", portal ? "px-4 pt-3" : "pt-2")}>{footer}</View> : null;
@@ -213,6 +233,10 @@ export function Sheet(props: BaseProps & {
       visible={open}
       transparent
       animationType="slide"
+      // Edge to edge on Android, as the app is: the dimmed backdrop covers the status bar and the
+      // sheet reaches the screen's foot (it pads itself by the safe area), with no grey strip under it.
+      statusBarTranslucent
+      navigationBarTranslucent
       onDismiss={props.onDismiss}
       onRequestClose={() => {
         if (dismissable) onOpenChange(false);
@@ -254,6 +278,7 @@ export function Sheet(props: BaseProps & {
             {children ? (
               <ScrollView
                 ref={errorScroll?.scrollRef}
+                scrollEnabled={scrollEnabled}
                 className={portal || webParity ? undefined : "mt-3"}
                 // Padding goes on the content: on the frame, a phone leaves it out of the scroll
                 // range and the last button is cut off at the bottom.

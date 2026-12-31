@@ -17,7 +17,7 @@ from apps.pricing.models import TaskRate
 
 pytestmark = pytest.mark.django_db
 
-EXPECTED_TRADES = 41
+EXPECTED_TRADES = 53
 
 
 def _seeded_slugs() -> set[str]:
@@ -84,17 +84,24 @@ def test_every_trade_becomes_a_partner_skill() -> None:
     """Dispatch matches `required_skill_code` against `PartnerSkill`.
 
     A trade with no matching `Skill` row is a trade no Partner can ever be approved for, so every
-    one of its services would be permanently unstaffable while looking perfectly bookable.
+    one of its services would be permanently unstaffable while looking perfectly bookable. Several
+    browse tiles share one skill: every electrician tile dispatches on `electrician`.
     """
 
     call_command("seed_task_catalog")
     call_command("seed_partner_reference_data")
 
     skill_codes = set(Skill.objects.filter(is_active=True).values_list("code", flat=True))
-    trade_codes = {trade.slug for entry in CATALOG for trade in entry[5]}
+    trades = [trade for entry in CATALOG for trade in entry[5]]
+    dispatched_on = set(
+        ServiceVariant.objects.filter(
+            service__slug__in=_seeded_slugs(), is_active=True
+        ).values_list("required_skill_code", flat=True)
+    )
 
-    assert trade_codes <= skill_codes
-    assert len(trade_codes) == EXPECTED_TRADES
+    assert {trade.dispatch_skill for trade in trades} <= skill_codes
+    assert dispatched_on <= skill_codes
+    assert len({trade.slug for trade in trades}) == EXPECTED_TRADES
 
 
 def test_each_task_carries_an_active_scope_and_safety_configuration() -> None:
@@ -120,8 +127,12 @@ def test_all_four_categories_are_seeded_active() -> None:
 
 
 def test_every_task_trade_has_an_explicit_supported_service_icon() -> None:
-    trade_slugs = {trade.slug for entry in CATALOG for trade in entry[5]}
-    assert set(SERVICE_ICON_BY_SUBCATEGORY) == trade_slugs
+    trades = [trade for entry in CATALOG for trade in entry[5]]
+    # A tile, or the trade it was split from (`electrician`), and nothing else.
+    assert {trade.slug for trade in trades} <= set(SERVICE_ICON_BY_SUBCATEGORY)
+    assert set(SERVICE_ICON_BY_SUBCATEGORY) <= {
+        code for trade in trades for code in (trade.slug, trade.dispatch_skill)
+    }
 
     call_command("seed_task_catalog")
 

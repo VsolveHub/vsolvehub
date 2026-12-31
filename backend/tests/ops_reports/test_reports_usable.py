@@ -14,9 +14,11 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.commerce.models import PaymentAttempt
+from apps.listings.models import VendorSubscriptionPlan
 from apps.ops_reports import views as report_views
 from apps.ops_reports.reports import REPORTS_CATALOG
 from apps.rental.models import RentalBooking
+from apps.stay.models import StaySubscriptionPlan
 from tests.rental.test_cancel_booking import _booked, rental_world  # noqa: F401
 from tests.test_list_pagination import _ops_client
 
@@ -45,6 +47,13 @@ def _preview(report: str, **query: Any) -> Any:
 
 
 def test_every_filter_is_a_date_a_dropdown_or_a_partner_search() -> None:
+    # Plans are Operations' own rows, so the dropdown needs one of each to show.
+    VendorSubscriptionPlan.objects.create(
+        code="report-plan", name="Report plan", price_paise=9900, duration_days=30
+    )
+    StaySubscriptionPlan.objects.get_or_create(
+        code="starter", defaults={"name": "Starter", "price_paise": 19900}
+    )
     body = _ops_client().get("/api/v1/ops/reports/").json()
 
     for report in body:

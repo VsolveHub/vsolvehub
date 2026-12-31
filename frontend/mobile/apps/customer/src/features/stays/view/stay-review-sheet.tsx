@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 
+import { GALLERY_AS_JPEG } from "@/lib/gallery-photo";
 import { SITE_COLORS } from "@/lib/site-colors";
 import { MAX_PHOTO_BYTES, MAX_REVIEW_PHOTOS, PHOTO_TOO_LARGE } from "../model";
 import { submitStayReview, uploadStayReviewPhoto } from "../queries";
@@ -94,6 +95,7 @@ export function StayReviewSheet({
         allowsMultipleSelection: true,
         selectionLimit: remainingSlots,
         quality: 0.8,
+        ...GALLERY_AS_JPEG,
       });
 
       if (result.canceled || !result.assets?.length) return;
@@ -112,7 +114,7 @@ export function StayReviewSheet({
       setUploading(true);
       for (const asset of toUpload) {
         try {
-          const res = await uploadStayReviewPhoto(asset.uri, asset.fileName || "review.jpg");
+          const res = await uploadStayReviewPhoto(asset.uri);
           if (res.url) {
             setPhotos((curr) => [...curr, res.url]);
           }

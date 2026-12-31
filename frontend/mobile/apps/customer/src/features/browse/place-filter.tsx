@@ -1,9 +1,9 @@
 import * as Location from "expo-location";
 import { LocateFixed, MapPin, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 
-import { COLOR_TOKENS, Text, useMaxFontScale } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, FluidTextInput, Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { useVoiceInput, voicePlaceholder, VoiceMessage, VoiceMicButton } from "@/features/voice";
 
 import { EMPTY_PLACE, type PlaceFilterValue } from "./nearby";
@@ -200,7 +200,7 @@ export function PlaceFilter({
     <View className={`relative ${className ?? ""}`}>
       <View className="flex-row items-center rounded-xl border border-line bg-surface-sunken px-3 py-1.5 focus:border-line-strong">
         <MapPin size={16} color={COLOR_TOKENS.textMuted} />
-        <TextInput
+        <FluidTextInput
           maxFontSizeMultiplier={maxFontScale}
           accessibilityLabel="City or area"
           placeholder={voicePlaceholder(voice.listening, placeholder, "Gachibowli")}

@@ -285,7 +285,7 @@ def evaluate_referral_qualification(event: OutboxEvent) -> None:
 
 
 def _rewarded_this_month(referrer_id: UUID, now: datetime) -> int:
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_start = timezone.localtime(now).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     return ReferralAttribution.objects.filter(
         referrer_id=referrer_id,
         status=ReferralAttribution.Status.REWARDED,

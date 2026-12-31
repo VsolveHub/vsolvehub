@@ -1,7 +1,7 @@
 // Ported from frontend/apps/partner/features/session/partner-shell.tsx BottomTabBar
-import { Logo, Text, cn, useT } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Logo, PALETTE, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useRouter, usePathname, Slot } from "expo-router";
-import { ArrowLeft, UserCircle2, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, Bell, CircleUserRound, HardHat, House, UserCircle2, Wallet, type LucideIcon } from "lucide-react-native";
 import { useEffect } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +29,10 @@ import {
 import { usePartnerWorkspaceGrants } from "@/features/workspace/queries";
 import { isCaptainShell } from "@/features/rides/model/shell";
 import { useCaptainStatus } from "@/features/rides/queries";
+import { Dock } from "@/features/shared-rides/kit";
+import { useOnlySharing } from "@/features/shared-rides/only-sharing";
+import { OWNER } from "@/features/shared-rides/routes";
+import { useVehicleHost } from "@/features/vehicles/use-vehicle-host";
 import { StaysPortalShell } from "@/features/stays/view/stays-portal-shell";
 
 export default function TabsLayout() {
@@ -53,7 +57,21 @@ export default function TabsLayout() {
     if (isCaptain && pathname === "/home") router.replace("/rides");
   }, [isCaptain, pathname, router]);
 
-  // The estimate composer and job pages carry their own back control and title, so they
+  // An approved car owner with no other work has the shared rides home as theirs.
+  const onlySharing = useOnlySharing();
+  useEffect(() => {
+    if (onlySharing && pathname === "/home") router.replace(OWNER.home as never);
+  }, [onlySharing, pathname, router]);
+
+  // The vehicle screens draw their own header, and so do the home and money of a partner who has
+  // vehicles. That partner's tabs look like the vehicle screens everywhere.
+  const { host } = useVehicleHost();
+  const onVehicles = pathname.startsWith("/rentals/vehicles");
+  const ownHeader = onVehicles || (host && (pathname === "/home" || pathname === "/money"));
+  if (chrome === "focused" && onVehicles) return <Slot />;
+
+  // The estimate composer and the job pages (post a job, a job's applicants) carry their own back
+  // control and title, so they
   // get no bar of their own, only room for the status bar.
   if (chrome === "focused" && (pathname.startsWith("/listings/") || /^\/work\/enquiries\/[^/]+\/estimate\/?$/.test(pathname))) {
     return (
@@ -119,7 +137,7 @@ export default function TabsLayout() {
   return (
     <View className={cn("flex-1", isDarkHero ? "bg-navy-900" : "bg-canvas")}>
       {/* Top header: logo on the left, alerts and account on the right */}
-      {chrome === "full" ? (
+      {chrome === "full" && !ownHeader ? (
         <View
           style={{ paddingTop: insets.top + 8 }}
           className={cn(
@@ -155,16 +173,36 @@ export default function TabsLayout() {
 
       {/* The notification permission ask. Not on the work Home: its go-online check already says
           when notifications are off, with a button to fix it, and two banners said it twice. */}
-      {isWorkHome ? null : <PushPermissionBanner />}
-      <UpdateReady />
+      {isWorkHome || ownHeader ? null : <PushPermissionBanner sharing={onlySharing} />}
+      {ownHeader ? null : <UpdateReady />}
 
       {/* Main Content Area */}
       <View className="flex-1">
         <Slot />
       </View>
+      {ownHeader ? <PushPermissionBanner sharing={onlySharing} /> : null}
+      {ownHeader ? <UpdateReady /> : null}
 
       {/* Bottom tab bar: flat, equal tabs */}
-      {showsTabBar(pathname) ? (
+      {!showsTabBar(pathname) ? null : onlySharing ? (
+        // Profile and language, opened from a car owner's Me, keep the shared rides tabs.
+        <Dock within current="me" />
+      ) : host || onVehicles ? (
+        <View style={{ paddingBottom: Math.max(insets.bottom, 6) }} className="border-t border-line bg-surface px-1.5">
+          <View className="w-full max-w-md flex-row self-center">
+            {tabItems.map((item) => (
+              <VehicleDockTab
+                key={item.href}
+                item={host && item.href === "/rentals" ? { ...item, href: "/rentals/vehicles", activePrefix: "/rentals" } : item}
+                pathname={pathname}
+                unread={unread}
+                badge={badge}
+                onAlerts={() => router.push("/notifications" as never)}
+              />
+            ))}
+          </View>
+        </View>
+      ) : (
         <View
           style={{ paddingBottom: Math.max(insets.bottom, 8) }}
           className="border-t border-line bg-surface px-2 pt-1.5"
@@ -173,8 +211,60 @@ export default function TabsLayout() {
             {tabItems.map((item) => renderTab(item, pathname, router, unread, badge))}
           </View>
         </View>
-      ) : null}
+      )}
     </View>
+  );
+}
+
+const DOCK_ICONS: Readonly<Record<string, LucideIcon>> = {
+  "/home": House,
+  "/rentals/vehicles": HardHat,
+  "/rentals": HardHat,
+  "/money": Wallet,
+  "/me": CircleUserRound,
+};
+
+/** One tab in the look of the vehicle screens: a bar on top and a filled icon where the partner is. */
+function VehicleDockTab({
+  item,
+  pathname,
+  unread,
+  badge,
+  onAlerts,
+}: {
+  item: WorkspaceNavItem;
+  pathname: string;
+  unread: number | null;
+  badge: string | null;
+  onAlerts: () => void;
+}) {
+  const router = useRouter();
+  const alerts = item.kind === "notifications";
+  const Icon = alerts ? Bell : (DOCK_ICONS[item.href] ?? (item.icon as LucideIcon));
+  const owned = item.activePrefix ?? item.href;
+  const on = !alerts && (pathname === owned || pathname.startsWith(`${owned}/`));
+  return (
+    <Pressable
+      accessibilityRole={alerts ? "button" : "tab"}
+      accessibilityLabel={alerts ? unreadBadgeLabel(unread) : item.label}
+      accessibilityState={alerts ? undefined : { selected: on }}
+      onPress={alerts ? onAlerts : () => router.push(item.href as never)}
+      className="min-h-[57px] flex-1 items-center justify-center gap-[3px] active:opacity-70"
+    >
+      <View className={cn("absolute top-0 h-[3px] w-[64%] rounded-full", on && "bg-action")} />
+      <Icon
+        size={21}
+        strokeWidth={1.85}
+        color={on ? COLOR_TOKENS.textLink : PALETTE.warm[600]}
+        fill={on ? PALETTE.signal[100] : "none"}
+      />
+      <Text className={cn("text-center text-xs font-bold", on ? "text-text-link" : "text-warm-600")}>{item.label}</Text>
+      {alerts && badge ? (
+        <View className="absolute right-3 top-1 min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-action px-1">
+          <Text className="text-xs font-bold text-text">{badge}</Text>
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 

@@ -1,9 +1,14 @@
+import { Platform } from "react-native";
+
 import { START_FAILED_MESSAGE, goOffDuty, goOnDuty, reconcileDuty } from "./duty";
+import { foregroundPingsRunning, stopForegroundPings } from "./foreground-pings";
 
 const mockRequest = jest.fn();
 const mockStart = jest.fn();
 const mockStop = jest.fn();
 const mockHasStarted = jest.fn();
+const mockAskLocation = jest.fn();
+const mockReadPosition = jest.fn();
 const mockStore: Record<string, string> = {};
 
 jest.mock("expo-task-manager", () => ({ defineTask: jest.fn() }));
@@ -12,6 +17,8 @@ jest.mock("expo-location", () => ({
   startLocationUpdatesAsync: (...args: unknown[]) => mockStart(...args),
   stopLocationUpdatesAsync: (...args: unknown[]) => mockStop(...args),
   hasStartedLocationUpdatesAsync: (...args: unknown[]) => mockHasStarted(...args),
+  requestForegroundPermissionsAsync: (...args: unknown[]) => mockAskLocation(...args),
+  getCurrentPositionAsync: (...args: unknown[]) => mockReadPosition(...args),
 }));
 jest.mock("@vsolve/api-client", () => ({
   request: (call: () => unknown) => mockRequest(call),
@@ -33,6 +40,8 @@ function paths(): string[] {
 }
 
 beforeEach(() => {
+  jest.replaceProperty(Platform, "OS", "android");
+  stopForegroundPings();
   order.length = 0;
   mockRequest.mockReset().mockImplementation(async (call: () => string) => {
     order.push(call());
@@ -112,3 +121,53 @@ describe("matching the phone to the server on open", () => {
     expect(mockStop).not.toHaveBeenCalled();
   });
 });
+
+// The development preview off Android (`RIDES_ALL_PLATFORMS`): no location service, so duty
+// sends the position while the app is open.
+describe("off Android, in the development preview", () => {
+  beforeEach(() => {
+    jest.replaceProperty(Platform, "OS", "ios");
+    mockAskLocation.mockReset().mockResolvedValue({ granted: true });
+    mockReadPosition.mockReset().mockResolvedValue({
+      timestamp: Date.now(),
+      coords: { latitude: 17.44, longitude: 78.35, accuracy: 8, heading: null },
+    });
+  });
+  afterEach(() => stopForegroundPings());
+
+  it("goes on duty with location while using the app, never the background service", async () => {
+    await goOnDuty();
+
+    expect(mockAskLocation).toHaveBeenCalled();
+    expect(mockStart).not.toHaveBeenCalled();
+    expect(foregroundPingsRunning()).toBe(true);
+    await waitForPing();
+    expect(paths()).toContain("/api/v1/partner/rides/location/");
+  });
+
+  it("goes off duty again at once when location is refused", async () => {
+    mockAskLocation.mockResolvedValue({ granted: false });
+
+    await expect(goOnDuty()).rejects.toThrow(START_FAILED_MESSAGE);
+    expect(paths()).toEqual(["/api/v1/partner/rides/duty/start/", "/api/v1/partner/rides/duty/stop/"]);
+    expect(foregroundPingsRunning()).toBe(false);
+  });
+
+  it("stops sending when going off duty, or when the server ended duty", async () => {
+    await goOnDuty();
+    await goOffDuty();
+    expect(foregroundPingsRunning()).toBe(false);
+
+    expect(await reconcileDuty(true)).toBe("restarted");
+    expect(await reconcileDuty(true)).toBe("in_sync");
+    expect(await reconcileDuty(false)).toBe("stopped");
+    expect(foregroundPingsRunning()).toBe(false);
+    expect(mockStart).not.toHaveBeenCalled();
+  });
+});
+
+async function waitForPing() {
+  for (let tries = 0; tries < 20 && !paths().includes("/api/v1/partner/rides/location/"); tries += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}

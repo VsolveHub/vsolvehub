@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Linking, TextInput, View } from "react-native";
+import { Linking, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { COLOR_TOKENS, Badge, Button, Text, useToast, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Badge, Button, COLOR_TOKENS, FluidTextInput, MAX_FONT_SCALE, Text, useToast } from "@vsolve/mobile-ui";
 import {
   Award,
   Calendar,
@@ -115,7 +115,7 @@ export function HiringProgress({ app }: { app: ListingApplication }) {
           {interview.status === "PROPOSED" ? (
             asking ? (
               <View className="mt-2 gap-2 border-t border-info-line/80 pt-2.5">
-                <TextInput
+                <FluidTextInput
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
                   multiline
                   numberOfLines={2}

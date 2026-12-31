@@ -5,6 +5,7 @@ from typing import Any
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Sum
+from django.utils import timezone
 
 from apps.commerce.documents.money import format_money
 from apps.commerce.documents.render import DocumentLine, DocumentSpec, render_pdf
@@ -57,7 +58,8 @@ def stay_document_pdf(document: StayDocument) -> bytes:
                     ("Payment reference", document.payment_attempt.provider_payment_id),
                     (
                         "Period",
-                        f"{document.starts_at:%d %b %Y} - {document.ends_at:%d %b %Y}"
+                        f"{timezone.localtime(document.starts_at):%d %b %Y} - "
+                        f"{timezone.localtime(document.ends_at):%d %b %Y}"
                         if document.starts_at and document.ends_at
                         else "",
                     ),

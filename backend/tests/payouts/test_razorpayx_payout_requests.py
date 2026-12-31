@@ -158,6 +158,8 @@ def test_the_idempotency_key_is_stable_for_one_partner_in_one_batch() -> None:
         (uuid.uuid4().hex, "abc", "idempotency_key_invalid"),
         ("r" * 41, str(uuid.uuid4()), "reference_id_invalid"),
     ],
+    # Named here: the values are random, and xdist needs every worker to agree on the names.
+    ids=("long-key-with-colons", "short-key", "long-reference"),
 )
 def test_a_request_outside_razorpayx_limits_is_never_sent(
     monkeypatch: pytest.MonkeyPatch, reference: str, key: str, reason: str

@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
-import { Alert, Linking } from "react-native";
+import { ConfirmProvider } from "@vsolve/mobile-ui";
+import { Linking } from "react-native";
 
 import { ParcelTripScreen } from "./parcel-trip-screen";
 
@@ -32,7 +33,14 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ replace: mockReplace, push
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock("react-native-maps", () => ({ __esModule: true, default: () => null, Marker: () => null }));
+jest.mock("react-native-maps", () => ({
+  __esModule: true,
+  default: () => null,
+  Marker: () => null,
+  Polyline: () => null,
+  PROVIDER_DEFAULT: undefined,
+  PROVIDER_GOOGLE: "google",
+}));
 jest.mock("@/features/work/route", () => ({ isInAppMapAvailable: () => false }));
 jest.mock("@vsolve/query/native", () => ({
   ...jest.requireActual("@vsolve/query/native"),
@@ -101,23 +109,25 @@ async function renderParcel() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <ParcelTripScreen />
+      <ConfirmProvider>
+        <ParcelTripScreen />
+      </ConfirmProvider>
     </QueryClientProvider>,
   );
+}
+
+type View = Awaited<ReturnType<typeof renderParcel>>;
+
+/** Answer the app's own dialog, once it shows `title`, with the button `label`, as a person would. */
+async function answer(view: View, title: string, label: string) {
+  expect(await view.findByText(title)).toBeTruthy();
+  const buttons = view.getAllByText(label);
+  await fireEvent.press(buttons[buttons.length - 1]!);
 }
 
 // Only the spies made here are undone after each test: restoring everything would also wipe React
 // Native's own mocks (the keyboard listener the screen uses).
 const spies: jest.SpyInstance[] = [];
-
-/** Press the button of an Alert by its label, as a person would. */
-function confirmAlert(label: string) {
-  spies.push(
-    jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => {
-      buttons?.find((button) => button.text === label)?.onPress?.();
-    }),
-  );
-}
 
 beforeEach(() => {
   mockReplace.mockClear();
@@ -136,18 +146,20 @@ describe("the way to the pickup", () => {
 
     expect(view.getByText("Go to the pickup")).toBeTruthy();
     expect(view.getByText("Pick up from Ravi")).toBeTruthy();
+    // The sender's card is open on the way to the pickup; the receiver's shows the name only.
     for (const text of ["Gachibowli Stadium", "Ravi Kumar", "Sky Towers · 4B", "Meet at curb"]) {
       expect(view.getByText(text)).toBeTruthy();
     }
-    for (const text of ["Hitec City", "Asha Rao", "Green Villas", "Meet at door", "Ring twice"]) {
+    expect(view.getByText("Asha Rao")).toBeTruthy();
+    expect(view.queryByText("Green Villas")).toBeNull();
+
+    await fireEvent.press(view.getByText("Asha Rao"));
+    for (const text of ["Hitec City", "Green Villas", "Meet at door", "Ring twice"]) {
       expect(view.getByText(text)).toBeTruthy();
     }
     expect(view.getByLabelText("Call Ravi")).toBeTruthy();
     expect(view.getByLabelText("Call Asha")).toBeTruthy();
-    // "Pickup" and "Drop" are both a progress step and the title of an end, so they appear twice.
-    for (const label of ["Pickup", "Code", "Drop", "Hand over", "Done"]) {
-      expect(view.getAllByText(label).length).toBeGreaterThan(0);
-    }
+    expect(view.queryByRole("progressbar")).toBeNull(); // no step timeline
   });
 
   it("calls the person with India's code added", async () => {
@@ -200,31 +212,38 @@ describe("the pickup code, and Can't take this item", () => {
 
   it("refuses the item with the one reason the server knows, after a confirmation", async () => {
     mockApi.cancelAsCaptain.mockResolvedValue(undefined);
-    confirmAlert("Can't take it");
     const view = await renderParcel();
 
     await fireEvent.press(view.getByText("Can't take this item"));
+    expect(mockApi.cancelAsCaptain).not.toHaveBeenCalled();
+    await answer(view, "Can't take this item?", "Can't take it");
 
     await waitFor(() => expect(mockApi.cancelAsCaptain).toHaveBeenCalledWith("ride-1", "ITEM_NOT_ALLOWED"));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/rides"));
   });
 
   it("does nothing when the captain backs out of the confirmation", async () => {
-    confirmAlert("Not now");
     const view = await renderParcel();
 
     await fireEvent.press(view.getByText("Can't take this item"));
+    await answer(view, "Can't take this item?", "Not now");
 
     expect(mockApi.cancelAsCaptain).not.toHaveBeenCalled();
   });
 
-  it("keeps the ordinary cancel with its reasons, and no other way to refuse", async () => {
+  it("keeps the ordinary cancel with its reasons, sent only on the second tap", async () => {
+    mockApi.cancelAsCaptain.mockResolvedValue(undefined);
     const view = await renderParcel();
 
-    await fireEvent.press(view.getByText("Cancel"));
+    await fireEvent.press(view.getByText("Cancel parcel"));
 
     expect(view.getByText("Why are you cancelling?")).toBeTruthy();
-    expect(view.getByText("Vehicle problem")).toBeTruthy();
+    await fireEvent.press(view.getByText("Vehicle problem"));
+    expect(mockApi.cancelAsCaptain).not.toHaveBeenCalled();
+    const buttons = view.getAllByText("Cancel parcel");
+    await fireEvent.press(buttons[buttons.length - 1]!);
+
+    await waitFor(() => expect(mockApi.cancelAsCaptain).toHaveBeenCalledWith("ride-1", "VEHICLE_ISSUE"));
   });
 });
 
@@ -251,7 +270,18 @@ describe("collecting the sender's money", () => {
     await fireEvent.press(view.getByText("Collect later"));
 
     expect(await view.findByText("Take it to the drop")).toBeTruthy();
+    expect(view.getByText("Collect the fare from Ravi after delivery.")).toBeTruthy();
     expect(mockApi.markPaymentReceived).not.toHaveBeenCalled();
+  });
+
+  it("explains that Not paid waits until the parcel is back, and offers to collect later", async () => {
+    const view = await renderParcel();
+
+    await fireEvent.press(view.getByText("Not paid"));
+    await answer(view, "Not paid?", "Collect later");
+
+    expect(await view.findByText("Take it to the drop")).toBeTruthy();
+    expect(mockApi.markPaymentNotReceived).not.toHaveBeenCalled();
   });
 
   it("goes straight to the drop when the sender has already paid", async () => {
@@ -321,11 +351,12 @@ describe("handing over", () => {
   it("is just Delivered when PIN confirmation is off", async () => {
     mockRide = parcelRide("IN_TRIP", { payment_status: "COLLECTED" }, { pin_required: false, ...AT_DROP });
     mockApi.deliverParcel.mockResolvedValue(parcelRide("COMPLETED", { payment_status: "COLLECTED" }, AT_DROP));
-    confirmAlert("Delivered");
     const view = await renderParcel();
 
     expect(view.queryByLabelText("Delivery PIN")).toBeNull();
     await fireEvent.press(view.getByText("Delivered"));
+    expect(mockApi.deliverParcel).not.toHaveBeenCalled();
+    await answer(view, "Delivered?", "Delivered");
 
     await waitFor(() => expect(mockApi.deliverParcel).toHaveBeenCalledWith("ride-1", undefined));
   });
@@ -340,14 +371,14 @@ describe("handing over", () => {
     expect(mockApi.markReceiverUnavailable).not.toHaveBeenCalled();
   });
 
-  it("opens Receiver not available once the wait is over, and takes the parcel back", async () => {
+  it("offers Take it back once the wait is over, and asks first", async () => {
     mockRide = parcelRide("IN_TRIP", { payment_status: "COLLECTED" }, AT_DROP);
     mockWait = { remainingMs: 0, isExpired: true, display: "0:00" };
     mockApi.markReceiverUnavailable.mockResolvedValue(parcelRide("RETURNING", { payment_status: "COLLECTED" }));
-    confirmAlert("Take it back");
     const view = await renderParcel();
 
-    await fireEvent.press(view.getByText("Receiver not available"));
+    await fireEvent.press(view.getByText("Take it back"));
+    await answer(view, "Take it back?", "Take it back");
 
     await waitFor(() => expect(mockApi.markReceiverUnavailable).toHaveBeenCalledWith("ride-1"));
   });
@@ -360,11 +391,7 @@ describe("taking it back", () => {
     const view = await renderParcel();
 
     expect(view.getByText("Take it back to the pickup")).toBeTruthy();
-    expect(view.getByText("Return it to Ravi")).toBeTruthy();
-    expect(view.getByText("₹30")).toBeTruthy();
-    for (const label of ["Pickup", "Code", "Return", "Payment", "Done"]) {
-      expect(view.getAllByText(label).length).toBeGreaterThan(0);
-    }
+    expect(view.getByText("Return it to Ravi · Return fare ₹30")).toBeTruthy();
     await fireEvent.changeText(view.getByLabelText("Pickup code"), "5678");
     await fireEvent.press(view.getByText("Parcel returned"));
 
@@ -378,7 +405,6 @@ describe("taking it back", () => {
       { return_fare_paise: 3000, return_payment_status: "DUE", pickup: null, drop: null },
     );
     mockApi.markPaymentNotReceived.mockResolvedValue(parcelRide("RETURNED", { payment_status: "COLLECTED" }));
-    confirmAlert("Not paid");
     const view = await renderParcel();
 
     expect(view.getByText("Collect at the pickup")).toBeTruthy();
@@ -386,6 +412,7 @@ describe("taking it back", () => {
     expect(view.getByText("The return trip")).toBeTruthy();
     expect(view.queryByText("Collect later")).toBeNull();
     await fireEvent.press(view.getByText("Not paid"));
+    await answer(view, "Not paid?", "Not paid");
 
     await waitFor(() => expect(mockApi.markPaymentNotReceived).toHaveBeenCalledWith("ride-1"));
   });
@@ -432,10 +459,10 @@ describe("the end", () => {
     mockApi.markPaymentNotReceived.mockResolvedValue(
       parcelRide("RETURNED", { payment_status: "UNPAID" }, { return_payment_status: "UNPAID", return_fare_paise: 3000 }),
     );
-    confirmAlert("Not paid");
     const view = await renderParcel();
 
     await fireEvent.press(view.getByText("Not paid"));
+    await answer(view, "Not paid?", "Not paid");
 
     expect(await view.findByText("Parcel returned")).toBeTruthy();
     expect(view.getByText("Not paid. Operations will follow it up.")).toBeTruthy();

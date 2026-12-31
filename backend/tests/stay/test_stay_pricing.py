@@ -368,11 +368,17 @@ def test_only_operations_read_the_pricing_history(world):
 # --- search filters and priority --------------------------------------------------------------
 
 
+def _allow_two_free_properties() -> None:
+    """These tests compare two of one owner's listings, and are not about the free limit."""
+    StayMonetizationSettings.objects.filter(pk=1).update(free_property_limit=2)
+
+
 def _ids(**filters) -> set:
     return {prop.id for prop in public_properties(**filters)}
 
 
 def test_search_filters_by_furnishing_bathroom_amenities_and_layout(world):
+    _allow_two_free_properties()
     wifi_flat = _live(world, "Flat")
     plain = _live(world, "Plain")
     Property.objects.filter(id=wifi_flat.id).update(
@@ -394,6 +400,7 @@ def test_search_filters_by_furnishing_bathroom_amenities_and_layout(world):
 
 
 def test_available_now_skips_a_listing_whose_rooms_are_all_taken(world):
+    _allow_two_free_properties()
     free = _live(world, "Free")
     full = _live(world, "Full")
     full.rooms.update(status="BOOKED")
@@ -406,8 +413,8 @@ def test_search_endpoint_takes_the_new_filters(world):
     Unit.objects.filter(property=prop).update(attributes={"bathroom": "Attached"})
     client = _client(world["ops"], "customer")
 
-    found = client.get("/api/v1/stays", {"attached_bathroom": "true"}).data["results"]
-    none = client.get("/api/v1/stays", {"furnishing": "furnished"}).data["results"]
+    found = client.get("/api/v1/stays", {"attached_bathroom": "true"}).data
+    none = client.get("/api/v1/stays", {"furnishing": "furnished"}).data
 
     assert [row["id"] for row in found] == [str(prop.id)]
     assert none == []
@@ -441,6 +448,8 @@ def test_an_owner_on_a_priority_plan_lists_above_free_owners(world, django_user_
         ),
         host=free_host,
     )
+    newer_free.moderation_status = Property.ModerationStatus.APPROVED
+    newer_free.save(update_fields=("moderation_status", "updated_at"))
     sub = start_stay_subscription_purchase(
         host=world["host"], plan=_plan("growth"), idempotency_key=uuid.uuid4().hex
     )

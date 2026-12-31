@@ -317,6 +317,12 @@ def test_expiry_ends_included_slots_but_not_bought_ones(world):
     bought = StayFeaturedSlot.objects.create(
         host=world["host"],
         source=StayFeaturedSlot.Source.PAID,
+        payment_attempt=PaymentAttempt.objects.create(
+            purpose=PaymentAttempt.Purpose.A9_STAY_FEATURED_SLOT,
+            amount_paise=SLOT_TOTAL,
+            provider="fake",
+            status=PaymentAttempt.Status.CAPTURED,
+        ),
         status=StayFeaturedSlot.Status.ACTIVE,
         starts_at=timezone.now(),
         ends_at=timezone.now() + timedelta(days=20),

@@ -8,7 +8,7 @@ import {
   AlertCircle,
   Briefcase,
   Building2,
-  CheckCircle2,
+  CarFront, CheckCircle2,
   ExternalLink,
   FileCheck,
   History,
@@ -39,6 +39,7 @@ import { useDismissAreaRequest } from "@/features/area-requests/queries";
 import { getApiClient } from "@/lib/api/browser";
 import { formatIstShort } from "@/features/partners/model/unified-meta";
 
+import { CarOwnerPanel } from "@/features/shared-rides/view/car-owner-panel";
 import { DocumentReveal } from "./document-reveal";
 import {
   EmployerChecklist,
@@ -88,6 +89,11 @@ const TRACK_CONFIG: Record<
     icon: Package,
     description: "Rents tools, machinery, and equipment.",
   },
+  SHARED_DRIVER: {
+    label: "Car owner",
+    icon: CarFront,
+    description: "Shares spare seats in their own car on journeys between towns.",
+  },
   EMPLOYER: {
     label: "Employer",
     icon: Briefcase,
@@ -95,6 +101,12 @@ const TRACK_CONFIG: Record<
   },
 };
 
+
+/** The papers the server dates: every commercial permit, and a car owner's licence and car papers. */
+function needsLastDay(track: string, kind: string): boolean {
+  if (kind === "COMMERCIAL_PERMIT") return true;
+  return track === "SHARED_DRIVER" && ["DRIVING_LICENCE", "VEHICLE_RC", "VEHICLE_INSURANCE"].includes(kind);
+}
 
 const STATUS_TONES: Record<string, "info" | "warning" | "success" | "danger" | "neutral"> = {
   SUBMITTED: "info",
@@ -744,11 +756,14 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
                 document={document}
                 applicationId={application.id}
                 canReview={isMine}
+                needsLastDay={needsLastDay(application.track, document.kind)}
               />
             ))
           )}
         </div>
       </section>
+
+      {application.track === "SHARED_DRIVER" ? <CarOwnerPanel partnerId={application.partner_id} /> : null}
 
       {/* 4b. The employer's checks, below the documents they are about */}
       <EmployerChecklist application={application} canRecord={isMine && application.status === "UNDER_REVIEW"} />

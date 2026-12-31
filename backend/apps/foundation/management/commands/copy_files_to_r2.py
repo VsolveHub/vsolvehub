@@ -184,6 +184,8 @@ class Command(BaseCommand):
         buckets = {
             settings.PARTNER_DOCUMENT_BUCKET,
             settings.CREW_DOCUMENT_BUCKET,
+            settings.VEHICLE_PAPER_BUCKET,
+            settings.DRIVING_LICENCE_BUCKET,
             settings.FULFILMENT_EVIDENCE_BUCKET,
             settings.REQUIREMENT_ATTACHMENT_BUCKET,
         }

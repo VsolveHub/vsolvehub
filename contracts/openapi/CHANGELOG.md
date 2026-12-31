@@ -1,5 +1,202 @@
 # API Contract Changelog
 
+## 1.182.0 - Self-drive: no approval of driving licences (30 December 2026)
+
+- **Changed** `POST /rentals/vehicles/licence`: a licence that passes the age, expiry and class
+  checks can be used at once. Its `state` is now `MISSING`, `ADDED` or `NOT_VALID`, and `problem`
+  can be `licence_mismatch`.
+- **Changed** the partner's `GET .../handover/licence`: open from the payment, not only from the
+  start time. It gives `date_of_birth`, and `licence_class` in place of `classes`.
+- **Renamed** `licence_approved` to `licence_added` on a partner's and Operations' booking.
+- **Added** `GET /ops/rentals/vehicles/bookings/{booking_id}/licence`: the licence a partner
+  reported, while the mismatch is waiting.
+- **Changed** the vehicle handover opens an hour before the booked start time. The code is still
+  taken only from the start time; before it the call is refused with `handover_too_early`.
+- **Removed** `/ops/rentals/vehicles/licences`, its detail and its `decision`. No released app used
+  them.
+- **Added** `vehicle_kind` and `shared_ride_id` to `origin` on a partner's ledger lines.
+- **Changed** `earned_paise` on a driver's shared ride: a ride cancelled part-way now also reports
+  what its carried passengers earned the driver.
+- **Changed** `POST /partner/shared-trips/rides/{ride_id}/position/`: 409 when the trip is not under
+  way, so the phone stops sending.
+- **Changed** `POST /ops/rentals/bookings/{booking_id}/cancel`: `reason` is now required and is kept
+  in the access log. The admin site always sent it; the server used to ignore it.
+
+## 1.181.0 - Outstation: shared and private trips (29 December 2026)
+
+- **Added** shared trips for customers under `/shared-trips/`: search, ride and driver details,
+  saved routes, alerts, the one-time ID check, and bookings (`pay`, `withdraw`, `cancel`,
+  `accept-change`, `messages`, `rating`, `sos`, `report`, `dispute`).
+- **Added** shared trips for car owners under `/partner/shared-trips/`: `home`, `car`, `plan`,
+  `rides` with their stops and trip steps, `requests`, `bookings` and `earnings`.
+- **Added** for Operations under `/operations/shared-trips/`: rides, SOS, disputes, missed
+  pickups, refunds, reports, blocked people, rules, routes, ID checks and the woman driver check.
+  Saving rules or routes, refunding and cancelling need a recent code.
+- **Added** to private outstation trips: `stops` on a quote, `toll_estimate_paise`, and
+  `round_trip_stage` with `POST /partner/rides/{ride_id}/round-trip/`.
+- **Added** `billed_km` to a captain's ride request, `free_waiting_ends_at` and
+  `waiting_per_minute_paise` to the captain's ride while at the pickup, and `car_photo_url` to a
+  customer's list of shared bookings.
+- **Added** the partner track `SHARED_DRIVER`, the document kinds `COMMERCIAL_PERMIT` and
+  `CAR_PHOTO`, and renewing a driving paper after approval.
+- **Added** the payment purpose and ledger source for shared trips.
+- **Changed** outstation requests: they go only to captains whose commercial permit is approved
+  and lasts until the trip ends.
+
+## 1.180.0 - Self-drive: partner card and highest rated (29 December 2026)
+
+- **Added** `rentals_count` and `owner_name` (first name only) to the `host` of
+  `GET /rentals/vehicles/{vehicle_id}`.
+- **Added** the search sort `rating` on `GET /rentals/vehicles`.
+- **Added** `extra_km_paise` and `extra_minute_paise` to a ride's `rental` usage.
+
+## 1.177.0 - Self-drive rentals, step 7: returns, charges and deposits (29 December 2026)
+
+- **Added** `GET .../vehicles/bookings/{booking_id}/return` (partner) and
+  `GET /me/rentals/vehicles/{booking_id}/return` (customer): the `step` (`RETURN`, `INSPECTION`,
+  `REPLY`, `REVIEW`, `BALANCE`, `SETTLED`), deadlines, both condition records, the charges and
+  what was refunded.
+- **Added** for the partner: `POST .../return/photos`, `.../return/inspection` (ends the rental,
+  holds the deposit), `.../return/evidence`, `.../return/charges` (none: full refund) and
+  `.../return/not-returned`.
+- **Added** for the customer: `POST .../return` ("I have brought it back"), `.../return/photos`,
+  `.../return/charges/{charge_id}/reply` and `.../return/pay` (the balance above the deposit).
+- **Added** for Operations: `GET /ops/rentals/vehicles/charges` and
+  `POST .../charges/{charge_id}/decision`.
+- **Added** payment purpose `A7_RENTAL_CHARGE`. New refusal `vehicle_balance_due` on booking.
+- **Changed** the deposit release and dispute actions for tools now refuse a vehicle booking
+  (`rental_is_vehicle`).
+
+## 1.176.0 - Self-drive rentals, step 6: collecting and driving (29 December 2026)
+
+- **Added** `GET /partner/rentals/vehicles/bookings/{booking_id}/handover`: the next `step`
+  (`LICENCE`, `CONDITION`, `WAITING`, `DIFFERENT`, `CODE`, `DONE`), why it is `blocked`, the photo
+  `angles` and `items` this vehicle needs, and the newest condition record. `POST` to the same
+  address takes the customer's `code` and starts the rental. 400 `handover_not_ready`,
+  `handover_pin_invalid`, `handover_code_locked` (15 minutes after 5 wrong codes).
+- **Added** `GET .../handover/licence`: the front photo, classes, last day and part of the number.
+  Only for this booking, only from the start time until the handover; every call is recorded.
+  `POST` with `matches`: `false` puts the handover on hold and tells Operations.
+- **Added** `POST .../handover/photos` (declare a photo, get a private address to PUT it to) and
+  `POST .../handover/condition` (odometer, fuel or battery, marks, items and one photo of each
+  angle). 400 `licence_check_first`, `condition_waiting`, `condition_confirmed`,
+  `condition_photos_missing`, `condition_items_invalid`, `condition_photo_*`.
+- **Added** `GET /me/rentals/vehicles/{booking_id}/handover`: the record to check, the `code` once
+  it is confirmed, and the vehicle number while the vehicle is with the customer. `POST` confirms
+  the record (`record_id`, `matches`) or reports a `difference`. 400 `condition_updated`,
+  `condition_missing`, `condition_not_waiting`. `POST .../handover/photos` adds a photo.
+- **Added** `GET /me/rentals/vehicles/{booking_id}/papers`: the registration and insurance, only
+  during the rental. 400 `vehicle_papers_closed`.
+- **Added** `POST /ops/rentals/vehicles/bookings/{booking_id}/licence-mismatch/clear`, and
+  `licence_mismatch` to `vehicle_details` of an Operations booking.
+- Every handover call is refused with the reason in `blocked`: `handover_too_early`,
+  `handover_too_late`, `handover_not_out`, `vehicle_papers_expired`, `licence_mismatch`,
+  `handover_not_open`.
+- **Changed**, for vehicles only: marking one returned with the old call is refused with
+  `rental_is_vehicle`. Nothing changes for tools.
+
+## 1.175.0 - Self-drive rentals, step 5: booking and paying (29 December 2026)
+
+- **Added** `POST /rentals/vehicles/{vehicle_id}/book`: `starts_at`, `days`, `mode`. Collection
+  needs `terms_accepted` and an approved licence, and starts the payment. Delivery needs a
+  `delivery_address` and asks the partner for a price first, with nothing to pay. The same
+  request again returns the same booking. 400 `vehicle_unavailable`, `vehicle_already_yours`,
+  `vehicle_not_listed`, `delivery_not_offered`, `delivery_too_soon`, `terms_required`,
+  `payment_still_closing`, `vehicle_papers_expired`, `licence_required`; 403
+  `self_drive_not_open`.
+- **Added** `GET /me/rentals/vehicles?tab=` (`upcoming`, `active`, `past`, `cancelled`) and
+  `GET /me/rentals/vehicles/{booking_id}`. `collection` (the exact place) and `partner_phone` are
+  empty until the rental is paid for. `ended` says who cancelled it, or that the payment time
+  ended; `refund` how much is going back.
+- **Added** `POST /me/rentals/vehicles/{booking_id}/delivery`: `accept`, `reject` or `collect`;
+  and `POST .../cancel` with an optional `reason`.
+- **Added** `GET /partner/rentals/vehicles/bookings?tab=` (`requests`, `upcoming`, `active`,
+  `returned`, `cancelled`) and `GET /partner/rentals/vehicles/bookings/{booking_id}`. Sending a
+  price, declining, sending the vehicle out and cancelling use the existing
+  `/partner/rentals/bookings/{booking_id}/...` calls.
+- **Added** the payment preview kind `RENTAL_BOOKING_COLLECT`: a rental's price without the
+  delivery price that is waiting, for a customer who will collect it instead.
+- **Added** `vehicle` to every rental booking and `vehicle_details` to the Operations one; both
+  are null for tools. `GET /ops/rentals/bookings?q=` also finds a vehicle booking's number.
+- **Changed**, for vehicles only: `handover_pin` is always null, the address in `asset` is blank
+  for the customer until payment, and handing over with the old call is refused with
+  `rental_is_vehicle`. Nothing changes for tools.
+
+## 1.174.0 - Self-drive rentals, step 4: the driving licence (29 December 2026)
+
+- **Added** `GET /rentals/vehicles/licence` (signed in): where the customer's licence stands for
+  one rental (`vehicle`, `starts_at`, `days`), or for the one they last sent a licence for.
+  `state` is `MISSING`, `CHECKING`, `APPROVED`, `REJECTED` or `NOT_VALID` (approved, but expired,
+  under age or the wrong class for this rental; see `problem` and `message`).
+- **Added** `POST /rentals/vehicles/licence/photos` (declare the front or back photo, get a
+  private address to PUT it to) and `POST /rentals/vehicles/licence` (send both photos and the
+  details for a check). 400 `licence_expired`, `licence_expires_before_return`,
+  `licence_under_age`, `licence_number_invalid`, `licence_birth_date_invalid`, `licence_photo_*`.
+- **Added** `GET /ops/rentals/vehicles/licences` (waiting, longest first, without numbers or
+  photos), `GET .../licences/{licence_id}` (opens one; every call is recorded with who made it)
+  and `POST .../licences/{licence_id}/decision`: `approve`, with any other `classes` seen on it,
+  or `reject`. 400 `licence_not_waiting`.
+- The licence number is only ever returned by the Operations open call.
+
+## 1.173.0 - Self-drive rentals, step 3: finding a vehicle (29 December 2026)
+
+- **Added** `GET /rentals/vehicles` (public once self-drive is open, else 403
+  `self_drive_not_open`): vehicles on sale and free from `starts_at` for `days` 24-hour days.
+  `count` is every match, `results` one page. Filters: `kind`, `q`, `gearbox`, `fuel`,
+  `body_type`, `seats`, engine size, price a day, `unlimited_km`, `delivery`, `helmet`; `sort`
+  is `recommended`, `nearest` or `price`. 400 `rental_time_passed`, `rental_time_step`,
+  `rental_too_far_ahead`, `rental_days_invalid`.
+- **Added** `GET /rentals/vehicles/{vehicle_id}`: one vehicle, with `available` for the asked
+  times, `busy`, `blocked_days`, the partner's `hours` and the rental `terms`. 404 once off sale.
+- Neither returns the vehicle number, the partner's phone or the address: `area`, `city`, a pin
+  rounded to about 1 km, and a distance measured from that rounded pin.
+- **Added** `GET` and `POST /partner/rentals/vehicles/{vehicle_id}/calendar`: booked days, and
+  blocking or freeing days. 400 `vehicle_day_booked`, `vehicle_day_invalid`.
+- **Added** `body_type` to a partner's vehicle, required for a car (400
+  `vehicle_body_type_required`). A vehicle now needs a map pin before it can be sent for a check.
+- Tools and appliances are unchanged.
+
+## 1.172.0 - Self-drive rentals, step 2: listing a vehicle (29 December 2026)
+
+- **Added** `GET` and `POST /partner/rentals/vehicles`, `GET`, `PATCH` and `DELETE
+  /partner/rentals/vehicles/{vehicle_id}`. A new vehicle is a draft. `state` is `DRAFT`,
+  `IN_REVIEW`, `LIVE`, `PAUSED`, `CHANGES_NEEDED` or `PAPERS_EXPIRED`; `todo` lists what is still
+  missing. Changing the photos or a checked detail of an approved vehicle sends it back to
+  `IN_REVIEW`; changing the price does not. 400 `vehicle_already_listed`, `vehicle_has_booking`.
+- **Added** `POST /partner/rentals/vehicles/{vehicle_id}/action` `{action}`: `submit`, `go-live`
+  or `pause`. 403 `self_drive_not_open` while self-drive is closed to the caller (not for `pause`).
+- **Added** `POST /partner/rentals/vehicles/{vehicle_id}/papers` (declare a file, get a private
+  address to PUT it to) and `POST` / `PATCH .../papers/{paper_id}` (the file has arrived; correct
+  its expiry date). Four papers: `REGISTRATION`, `INSURANCE`, `POLLUTION`, `PERMIT`.
+- **Added** `GET /ops/rentals/vehicles` (waiting for a check, longest first, with 10-minute links
+  to the papers) and `POST /ops/rentals/vehicles/{vehicle_id}/decision`: `approve`, `reject` or
+  `ask-for-paper`. 400 `vehicle_changed` when the partner edited it after it was opened.
+- **Unchanged for tools.** Vehicles are left out of `GET /rentals`, `/rentals/{key}`,
+  `/rentals/taxonomy`, `/partner/rentals/assets` and `/ops/rentals`, and every tool command
+  refuses one. 400 `rental_is_vehicle` from `POST /rentals/book` and the moderate action.
+
+## 1.171.0 - Self-drive rentals, step 1: the launch switch and the rules (29 December 2026)
+
+- **Added** `GET /rentals/vehicles/access` (public): `open`, whether self-drive rentals are open
+  to the caller (`SELF_DRIVE_ACCESS`). The apps hide every self-drive entry while it is false.
+- **Added** `GET` and `POST /ops/rentals/vehicles/rules`: the versioned self-drive rules
+  (`current`, `upcoming`, `history`). Each version states every rule: `grace_minutes`,
+  `late_fee_per_hour_paise`, `free_cancel_hours`, `late_cancel_refund_percent`,
+  `minimum_age_car`, `minimum_age_two_wheeler`, `booking_gap_minutes`, `inspection_hours` and
+  `charge_reply_hours`, with an `approval_reference` and a start.
+- **Added** `DELETE /ops/rentals/vehicles/rules/{version_id}`: withdraws a version that has not
+  started. 400 `self_drive_rules_version_in_force` for one that has.
+- Tools and appliances are unchanged: no existing rental endpoint changed.
+
+## 1.170.0 - The rental owner's phone is Operations-only (29 December 2026)
+
+- **Removed** `RentalAsset.partner_phone`. `GET /rentals/` and `GET /rentals/{key}/` answer
+  signed-out callers, so they published every owner's phone number. It is also gone from the
+  `asset` inside a booking and from the Partner's own listing responses. No customer or partner
+  screen read it.
+- **Added** `OpsRentalAsset`: `RentalAsset` plus `partner_phone`. `GET /ops/rentals` (now
+  `OpsRentalAssetPage`) and the Operations moderate action return it.
+
 ## 1.169.0 - One payment summary everywhere (29 December 2026)
 
 Breaking. There are no compatibility fields: update the clients together with the API.

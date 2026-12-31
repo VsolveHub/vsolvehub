@@ -5,6 +5,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { Camera, Plus, Trash2, X } from "lucide-react-native";
 
+import { GALLERY_AS_JPEG } from "@/lib/gallery-photo";
+
 import {
   type StayProperty,
   type StayRoom,
@@ -176,6 +178,7 @@ function UnitSheetContent({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
       quality: 0.8,
+      ...GALLERY_AS_JPEG,
     });
     if (result.canceled || !result.assets.length) return;
 

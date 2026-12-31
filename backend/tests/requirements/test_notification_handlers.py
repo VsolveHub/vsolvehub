@@ -179,7 +179,8 @@ def test_the_exhausted_notice_asks_rather_than_announces(world: M2World) -> None
     # The three ways out are the content. A notice that only said "nobody accepted" would leave
     # the Customer watching a request that has stopped moving with nothing to do about it.
     assert "cancel" in rendered.body.lower()
-    assert "quotes" in rendered.body.lower()
+    assert "search wider" in rendered.body.lower()
+    assert "talk to us" in rendered.body.lower()
     # And it must not repeat the old promise that we have already moved them.
     assert "moving you to quotes" not in rendered.title.lower()
 
@@ -416,7 +417,10 @@ def test_every_template_only_names_context_the_resolver_guarantees() -> None:
     """
 
     guaranteed = {"partner_name", "headcount", "visit_count", *_DETAIL_FALLBACKS}
-    for code, (title, body) in _TEMPLATES.items():
+    # The other services share this registry but have their own notices, sent with their own facts.
+    crew_and_project = {k: v for k, v in _TEMPLATES.items() if k.startswith("m2_")}
+    assert crew_and_project
+    for code, (title, body) in crew_and_project.items():
         used = {field for _, field, _, _ in Formatter().parse(f"{title} {body}") if field}
         assert used <= guaranteed, f"{code} names context nothing guarantees: {used - guaranteed}"
 

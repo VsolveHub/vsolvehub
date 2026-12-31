@@ -30,6 +30,7 @@ import { isRequestOpen, usePrivacyRequests } from "@/features/account/privacy-qu
 import { DeleteAccountDialog } from "@/features/application/view/delete-account-dialog";
 import { HelpSheet } from "@/features/application/view/help-sheet";
 import { ProfileMenuSheet } from "@/features/onboarding/components/profile-menu-sheet";
+import { isOwnerReview } from "@/features/shared-rides/papers";
 
 const logoMark = require("../../../assets/logo-mark.png");
 
@@ -219,6 +220,14 @@ export default function ApplyLayout() {
   // An approved Partner has finished onboarding: their place is the workspace, not this form.
   // Every way in (a sign-in with next=/apply, an Apply button, a back gesture) ends up here.
   if (application?.status === "APPROVED") return <Redirect href="/home" />;
+
+  // A car owner's documents and "Under review" pages bring their own header and button.
+  if (
+    (application?.track === "SHARED_DRIVER" && pathname === "/apply/documents") ||
+    (isOverview && isOwnerReview(application))
+  ) {
+    return <Slot />;
+  }
 
   return (
     <ApplyDockContext.Provider value={{ dockConfig, registerDock, scrollFieldIntoView }}>

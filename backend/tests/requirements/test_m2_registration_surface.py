@@ -30,7 +30,7 @@ from tests.requirements.conftest import M2World, invitation_for, submitted_requi
 
 pytestmark = pytest.mark.django_db
 
-BUSINESS_TYPE_COUNT = 3
+BUSINESS_TYPE_COUNT = len(PartnerBusinessProfile.BusinessType.values)
 GATE_COUNT = 3
 COVERAGE_PAISE = 50_000_000
 MAX_CREW = 12

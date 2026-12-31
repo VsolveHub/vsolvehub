@@ -60,6 +60,6 @@ describe("stay requests, as the server expects them", () => {
     const days = [{ date: "2026-12-12", slots: [{ id: "s1", start_time: "10:00:00", end_time: "12:00:00" }] }];
     mockGet.mockResolvedValue(ok(days));
     await expect(fetchVisitSlots("p1")).resolves.toEqual(days);
-    expect(mockGet).toHaveBeenCalledWith("/api/v1/stays/{key}/visit-slots", { params: { path: { key: "p1" } } });
+    expect(mockGet).toHaveBeenCalledWith("/api/v1/stays/{property_id}/visit-slots", { params: { path: { property_id: "p1" } } });
   });
 });

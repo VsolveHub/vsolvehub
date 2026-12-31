@@ -376,6 +376,7 @@ def test_a_visit_never_carries_contact_details(world: M2World) -> None:
         "display_name",
         "business_type",
         "is_verified",
+        "experience_band",
         "experience_years",
         "photo_url",
     }

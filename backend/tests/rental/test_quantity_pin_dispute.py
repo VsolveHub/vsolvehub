@@ -38,6 +38,7 @@ from apps.rental.services import (
     verify_handover_pin,
 )
 from tests.helpers import force_role_client
+from tests.rental.conftest import with_listing_basics
 
 User = get_user_model()
 
@@ -99,7 +100,7 @@ def _publish_asset(world, *, quantity_available: int = 1, deposit_paise: int = 5
     )
     assert asset.location_text == "Hitech City pickup"
     assert asset.quantity_available == quantity_available
-    submit_asset(asset=asset, partner=world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=world["partner"])
     moderate_asset(asset=asset, actor=world["owner"], action="APPROVE", reason="ok")
     return asset
 

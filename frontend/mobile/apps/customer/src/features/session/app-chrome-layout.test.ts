@@ -1,4 +1,4 @@
-import { appChromeLayout, CUSTOMER_VIEWPORT_WIDTH_CLASS, showFixedBackButton } from "./app-chrome-layout";
+import { appChromeLayout, CUSTOMER_VIEWPORT_WIDTH_CLASS, isRidesHubPath, showFixedBackButton } from "./app-chrome-layout";
 
 describe("appChromeLayout", () => {
   it("binds static chrome to the same visual viewport as fixed navigation", () => {
@@ -26,6 +26,18 @@ describe("appChromeLayout", () => {
     const layout = appChromeLayout("/notifications");
     expect(layout.hideMobileChrome).toBe(true);
     expect(layout.hideMobileFooter).toBe(true);
+  });
+
+  it("keeps the bottom bar on the Pick up & Drop home and Rides history only (rides V3, V9)", () => {
+    for (const path of ["/rides/start", "/(tabs)/rides/start", "/rides/history/"]) {
+      expect(isRidesHubPath(path)).toBe(true);
+      expect(appChromeLayout(path).hideMobileFooter).toBe(false);
+      expect(appChromeLayout(path).hideMobileChrome).toBeUndefined();
+    }
+    for (const path of ["/rides", "/rides/choose-ride", "/rides/parcel/review", "/rides/ride/abc"]) {
+      expect(isRidesHubPath(path)).toBe(false);
+      expect(appChromeLayout(path).hideMobileChrome).toBe(true);
+    }
   });
 
   it("keeps the existing site footer and page height on non-cart routes", () => {

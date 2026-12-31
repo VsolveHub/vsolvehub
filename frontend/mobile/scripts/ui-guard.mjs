@@ -91,6 +91,14 @@ const WEB_PARITY_COLOUR_PATHS = new Set([
   "apps/customer/src/features/account/view/wallet-screen.tsx",
 ]);
 const WEB_PARITY_RULES = new Set(["small-text", "off-scale-text", "line-limit"]);
+// Owner directive, 23 December 2026: the Rides screens show a place on one line, cut with "…" as the
+// approved V3 preview does (docs/rides-v3/DECISIONS.md V25). Only through this one component, so
+// every cut stays in one place.
+const LINE_CLAMP_PATHS = new Set([
+  "apps/customer/src/features/rides/line-clamp.tsx",
+  // The captain screens follow the same one-line places rule (Partner-Captain-Premium-V3.html).
+  "apps/partner/src/features/rides/view/line-clamp.tsx",
+]);
 const isWebParity = (file) =>
   WEB_PARITY_PATHS.some((path) => (path.endsWith("/") ? file.startsWith(path) : file === path));
 
@@ -166,11 +174,11 @@ const RULES = {
   },
 };
 
-/** "input" when the element open at the end of `source` is a TextInput, Textarea or Input. */
+/** "input" when the element open at the end of `source` is a TextInput (the kit's FluidTextInput too), Textarea or Input. */
 function lastTag(source) {
   const tags = [...source.matchAll(/<([A-Z][\w.]*)/g)];
   const last = tags.at(-1)?.[1] ?? "";
-  return /^(TextInput|Textarea|Input)$/.test(last) ? "input" : last;
+  return /^(TextInput|FluidTextInput|Textarea|Input)$/.test(last) ? "input" : last;
 }
 
 function isComment(line) {
@@ -205,6 +213,7 @@ function scan(scopes) {
             if (onlyIn && !file.startsWith(onlyIn)) continue;
             if (onlyExt && !file.endsWith(onlyExt)) continue;
             if (WEB_PARITY_RULES.has(rule) && isWebParity(file)) continue;
+            if (rule === "line-limit" && LINE_CLAMP_PATHS.has(file)) continue;
             if (rule === "off-theme-colour" && WEB_PARITY_COLOUR_PATHS.has(file)) continue;
             const prev = lines.slice(Math.max(0, index - before), index).join("\n");
             const n = count(line, lines.slice(index, index + window).join("\n"), prev);

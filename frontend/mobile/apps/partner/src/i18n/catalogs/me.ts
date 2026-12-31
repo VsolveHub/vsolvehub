@@ -197,6 +197,7 @@ const en: Catalog = {
   "apply.track.rentals": "Rentals",
   "apply.track.employer": "Hiring",
   "apply.track.rideCaptain": "Rides",
+  "apply.track.sharedDriver": "Shared rides",
 
   /* -- capability feature (features/capability/**) --------------------------- */
   "me.capability.business.refusalNoRegistration":
@@ -686,6 +687,7 @@ const te: Catalog = {
   "apply.track.rentals": "అద్దెలు",
   "apply.track.employer": "నియామకం",
   "apply.track.rideCaptain": "రైడ్స్",
+  "apply.track.sharedDriver": "షేర్డ్ రైడ్స్",
 
   "me.capability.business.refusalNoRegistration":
     "మీరు సొంతంగా పని చేస్తుంటే, కంపెనీ రిజిస్ట్రేషన్ అక్కర్లేదు. మీకు బిజినెస్ ఉంటే దాని రకం ఎంచుకోండి.",
@@ -1176,6 +1178,7 @@ const hi: Catalog = {
   "apply.track.rentals": "किराये",
   "apply.track.employer": "भर्ती",
   "apply.track.rideCaptain": "राइड्स",
+  "apply.track.sharedDriver": "शेयर्ड राइड्स",
 
   "me.capability.business.refusalNoRegistration":
     "खुद के तौर पर काम करने का मतलब है दर्ज करने के लिए कोई कंपनी रजिस्ट्रेशन नहीं है। अगर आपके पास है तो बिज़नेस टाइप चुनें।",

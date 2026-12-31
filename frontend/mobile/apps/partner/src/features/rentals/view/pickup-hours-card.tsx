@@ -135,12 +135,12 @@ export function PickupHoursCard() {
   return (
     <>
       <View className="overflow-hidden rounded-2xl border border-line bg-surface p-4 shadow-xs">
-        <View className="flex-row items-start justify-between gap-3">
-          <View className="flex-row items-center gap-2">
+        <View className="flex-row flex-wrap items-start justify-between gap-3">
+          <View className="min-w-0 grow basis-48 flex-row items-center gap-2">
             <View className="size-8 items-center justify-center rounded-lg bg-primary/10">
               <Clock size={16} color={COLOR_TOKENS.action} />
             </View>
-            <View>
+            <View className="min-w-0 flex-1">
               <Text className="text-sm font-bold text-navy-900">{t("rentals.hours.title")}</Text>
               <Text className="text-xs text-text-muted">
                 {isSet ? t("rentals.hours.summarySet") : t("rentals.hours.notSet")}

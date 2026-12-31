@@ -1,5 +1,5 @@
 import { createIdempotencyKey, request, type Schemas } from "@vsolve/api-client";
-import { getApiClient } from "@vsolve/mobile-core";
+import { getApiClient, pickedFilePart, type PickedUpload } from "@vsolve/mobile-core";
 
 export type ListingPay = {
   salary_min_paise?: number;
@@ -265,16 +265,15 @@ export function submitListingApplication(
   ) as Promise<ListingApplication>;
 }
 
-export function uploadListingResume(
+export async function uploadListingResume(
   listingId: string,
-  file: { uri: string; name: string; type: string },
+  file: PickedUpload,
 ): Promise<{ upload_id: string; resume_url: string; original_name: string }> {
   const formData = new FormData();
-  formData.append("file", {
-    uri: file.uri,
-    name: file.name,
-    type: file.type || "application/pdf",
-  } as any);
+  formData.append(
+    "file",
+    await pickedFilePart({ ...file, type: file.type || "application/pdf" }),
+  );
 
   return request(() =>
     getApiClient().POST("/api/v1/listings/{listing_id}/resume-uploads", {

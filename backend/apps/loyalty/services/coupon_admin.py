@@ -64,6 +64,8 @@ _ARCHETYPES: dict[BookingType, tuple[str, ...]] = {
     BookingType.CREW: (_Archetype.A3_TIME_BLOCK,),
     BookingType.PROJECT: (_Archetype.A5_CUSTOM_PROJECT,),
     BookingType.RENTAL: (_Archetype.A7_RENTAL,),
+    # Shared trips are not in the catalogue, so a coupon for them always covers all of them.
+    BookingType.SHARED_TRIP: (),
 }
 
 
@@ -123,6 +125,15 @@ def _rental_earnings() -> list[str]:
     return [f"{current_platform_fee_percent()}% platform fee on the rent"]
 
 
+def _shared_trip_earnings() -> list[str]:
+    from apps.shared_trips.access import current_rules  # noqa: PLC0415 - import cycle
+
+    rules = current_rules()
+    if rules is None:
+        return ["No shared trip fee is set."]
+    return [f"{_rupees(rules.platform_fee_paise)} platform fee per booking"]
+
+
 def _earnings(booking_type: BookingType) -> list[str]:
     """What VSolveHub earns on a booking type today, for the create screen's review step."""
     if booking_type == BookingType.FIXED_PRICE:
@@ -131,6 +142,8 @@ def _earnings(booking_type: BookingType) -> list[str]:
         return _project_earnings()
     if booking_type == BookingType.RENTAL:
         return _rental_earnings()
+    if booking_type == BookingType.SHARED_TRIP:
+        return _shared_trip_earnings()
     return ["The whole booking fee (less the lead's travel compensation if it's forfeited)"]
 
 

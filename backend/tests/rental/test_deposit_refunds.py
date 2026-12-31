@@ -31,6 +31,7 @@ from apps.rental.services import (
     return_booking,
     submit_asset,
 )
+from tests.rental.conftest import with_listing_basics
 
 User = get_user_model()
 
@@ -98,7 +99,7 @@ def _returned_paid_booking(world, *, deposit_paise: int = 50000, daily_rate_pais
         location_text="",
         **READY_TO_LIST,
     )
-    submit_asset(asset=asset, partner=world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=world["partner"])
     moderate_asset(asset=asset, actor=world["owner"], action="APPROVE", reason="ok")
     start = timezone.localdate() + timedelta(days=1)
     booking = create_booking(
@@ -267,7 +268,7 @@ def test_release_without_payment_attempt_still_releases(rental_world):
         deposit_paise=30000,
         **READY_TO_LIST,
     )
-    submit_asset(asset=asset, partner=rental_world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=rental_world["partner"])
     moderate_asset(asset=asset, actor=rental_world["owner"], action="APPROVE", reason="ok")
     start = timezone.localdate() + timedelta(days=2)
     booking = create_booking(

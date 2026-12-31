@@ -13,7 +13,7 @@ from django.db import IntegrityError, transaction
 from apps.rental.models import RentalAsset
 from apps.rental.pickup_address import maps_url
 from apps.rental.services import create_asset, moderate_asset, submit_asset, update_asset
-from tests.rental.conftest import role_client
+from tests.rental.conftest import role_client, with_listing_basics
 
 PICKUP = {
     "pickup_address_line": "Plot 12, KPHB Colony",
@@ -70,7 +70,7 @@ def test_create_stores_the_pin(rental_world):
     asset = RentalAsset.objects.get(id=response.json()["id"])
     assert (asset.pickup_latitude, asset.pickup_longitude) == PIN
     assert response.json()["pickup_latitude"] == "17.494812"
-    assert response.json()["pickup_address"]["latitude"] == "17.494812"
+    assert response.json()["pickup_address"]["latitude"] == 17.494812
 
 
 def test_create_without_a_pin_is_still_allowed(rental_world):
@@ -192,12 +192,12 @@ def test_view_location_still_searches_the_text_without_a_pin():
 
 def test_the_item_page_carries_the_pin(rental_world, client):
     asset = _asset(rental_world, pickup_pin=PIN)
-    submit_asset(asset=asset, partner=rental_world["partner"])
+    submit_asset(asset=with_listing_basics(asset), partner=rental_world["partner"])
     moderate_asset(asset=asset, actor=rental_world["owner"], action="APPROVE", reason="ok")
 
     page = client.get(f"/api/v1/rentals/{asset.slug}")
 
     assert page.status_code == HTTPStatus.OK
     pickup = page.json()["pickup_address"]
-    assert (pickup["latitude"], pickup["longitude"]) == ("17.494812", "78.399574")
+    assert (pickup["latitude"], pickup["longitude"]) == (17.494812, 78.399574)
     assert pickup["maps_url"].endswith("query=17.494812,78.399574")

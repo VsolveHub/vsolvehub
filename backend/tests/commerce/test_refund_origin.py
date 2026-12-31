@@ -9,12 +9,14 @@ from typing import Any
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.commerce.models import PaymentAttempt, Refund
 from apps.identity.models import Role, UserRole
+from tests.assignments.test_matching import _checkout
 from tests.fulfilment.conftest import create_booked_group
 from tests.helpers import force_role_client
 
@@ -23,7 +25,13 @@ pytestmark = pytest.mark.django_db
 
 
 def _attempt(purpose: str) -> PaymentAttempt:
+    checkout = None
+    if purpose == PaymentAttempt.Purpose.BOOKING_GROUP:
+        # Only a home visit is paid for through a checkout, and the database insists on it.
+        call_command("seed_technician_catalog")
+        checkout = _checkout()
     return PaymentAttempt.objects.create(
+        checkout=checkout,
         purpose=purpose,
         amount_paise=100000,
         provider="fake",

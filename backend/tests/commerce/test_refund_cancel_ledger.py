@@ -56,6 +56,7 @@ from apps.stay.services import (
     initiate_reservation_payment,
 )
 from tests.fulfilment.conftest import BookedGroup, create_booked_group
+from tests.rental.conftest import with_listing_basics
 
 User = get_user_model()
 
@@ -211,7 +212,7 @@ def test_full_rental_refund_cancels_booking_and_releases_asset_reservation() -> 
         pickup_city="Hyderabad",
         pickup_pincode="500072",
     )
-    submit_asset(asset=asset, partner=partner)
+    submit_asset(asset=with_listing_basics(asset), partner=partner)
     moderate_asset(asset=asset, actor=owner, action="APPROVE", reason="ok")
     start = timezone.localdate() + timedelta(days=1)
     booking = create_booking(

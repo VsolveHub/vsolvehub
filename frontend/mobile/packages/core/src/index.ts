@@ -39,8 +39,15 @@ export type { PushPayload, PushPermission } from "./push/onesignal";
 export { pushedAppPath, routePushData } from "./push/routing";
 export type { PushData, PushTarget } from "./push/routing";
 
-export { describeLocalFile, LocalFileUnreadableError, uploadToSignedUrl } from "./upload/upload";
-export type { LocalFileFacts } from "./upload/upload";
+export {
+  describeLocalFile,
+  LocalFileUnreadableError,
+  photoTypeOf,
+  pickedFilePart,
+  pickedImagePart,
+  uploadToSignedUrl,
+} from "./upload/upload";
+export type { LocalFileFacts, PickedUpload } from "./upload/upload";
 export type { SignedUpload } from "./upload/upload";
 
 export { RazorpayCheckout } from "./payments/RazorpayCheckout";

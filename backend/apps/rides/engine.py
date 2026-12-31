@@ -22,7 +22,8 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.foundation.services import enqueue_outbox_event
 from apps.identity.account_status import pending_deletion_user_ids
-from apps.partners.models import PartnerApplication, PartnerProfile
+from apps.partners.driving_papers import valid_paper_filter
+from apps.partners.models import PartnerApplication, PartnerDocument, PartnerProfile
 from apps.rides import location, notify, selectors
 from apps.rides.exceptions import (
     InvalidTransitionError,
@@ -65,6 +66,7 @@ from apps.rides.models import (
     RideState,
     RideTrackPoint,
     RideTransition,
+    RoundTripStage,
 )
 from apps.rides.routing import RoutingUnavailableError, get_route
 from apps.rides.services import require_can_drive
@@ -81,6 +83,7 @@ __all__ = [
     "PIN_LOCKED",
     "RIDER_CANCEL_REASONS",
     "RIDE_REQUESTED",
+    "ROUND_TRIP_STEPS",
     "accept_offer",
     "captain_cancel",
     "captain_current_ride",
@@ -108,6 +111,7 @@ __all__ = [
     "rider_cancel",
     "run_dispatch_round",
     "searching_again",
+    "set_round_trip_stage",
     "start_booked_rides",
     "start_trip",
 ]
@@ -288,6 +292,21 @@ def _search_started_at(ride: Ride) -> datetime:
     return started or ride.created_at
 
 
+def _permit_needed(ride: Ride, *, partner: Any, now: datetime) -> list[Any]:
+    """A private outstation trip needs a commercial permit that is good until the trip ends."""
+    if ride.kind != RideKind.OUTSTATION:
+        return []
+    last_day = timezone.localdate(ride.return_at or ride.pickup_at or now)
+    return [
+        models.Exists(
+            PartnerDocument.objects.filter(
+                valid_paper_filter(PartnerDocument.Kind.COMMERCIAL_PERMIT, on_day=last_day),
+                application__partner=partner,
+            )
+        )
+    ]
+
+
 def _eligible_captains(ride: Ride, *, candidate_ids: list[str], now: datetime) -> set[UUID]:
     """Which of these nearby captains may get this ride now, locked so no other round takes them.
 
@@ -325,6 +344,7 @@ def _eligible_captains(ride: Ride, *, candidate_ids: list[str], now: datetime) -
                 )
             ),
             models.Exists(CaptainVehicle.objects.filter(partner=partner, **vehicle_match)),
+            *_permit_needed(ride, partner=partner, now=now),
         )
         .exclude(models.Exists(Ride.objects.filter(captain=partner, state__in=OPEN_RIDE_STATES)))
         .exclude(
@@ -929,6 +949,39 @@ def complete_trip(*, partner: PartnerProfile, ride_id: UUID) -> Ride:
     )
     _end_pass_if_trip_limit_reached(partner, now)
     _log_step("ride_completed", ride)
+    return ride
+
+
+#: Round-trip steps the captain takes, with the time each one sets.
+_ROUND_TRIP_STEPS: dict[str, str] = {
+    RoundTripStage.REACHED: "destination_reached_at",
+    RoundTripStage.WAITING: "return_wait_at",
+    RoundTripStage.RETURNING: "return_started_at",
+}
+ROUND_TRIP_STEPS = tuple(str(stage) for stage in _ROUND_TRIP_STEPS)
+
+
+@transaction.atomic
+def set_round_trip_stage(*, partner: PartnerProfile, ride_id: UUID, stage: str) -> Ride:
+    """Reached the destination, waiting for the rider, or heading back. Forwards only.
+
+    Not a state change: the ride stays `IN_TRIP` and gets a timestamp, so the rider sees where the
+    trip has got to. Repeating a step, or one already passed, changes nothing. The price is fixed,
+    so none of these touch the money.
+    """
+    ride = _captain_ride(partner, ride_id)
+    if not ride.round_trip or ride.state != RideState.IN_TRIP or stage not in _ROUND_TRIP_STEPS:
+        raise InvalidTransitionError
+    order = list(RoundTripStage.values)
+    current = ride.round_trip_stage or RoundTripStage.OUTBOUND
+    if order.index(stage) <= order.index(current):
+        return ride
+    if current == RoundTripStage.OUTBOUND and stage != RoundTripStage.REACHED:
+        raise InvalidTransitionError
+    field = _ROUND_TRIP_STEPS[stage]
+    setattr(ride, field, timezone.now())
+    ride.save(update_fields=(field, "updated_at"))
+    _log_step(f"ride_round_trip_{stage.lower()}", ride)
     return ride
 
 

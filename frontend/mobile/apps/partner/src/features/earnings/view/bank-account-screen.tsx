@@ -11,11 +11,12 @@ import {
   ErrorAnchor,
   ErrorScrollScope,
   useScrollToError,
+  type ErrorScroll,
 } from "@vsolve/mobile-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { AlertCircle, Building2 } from "lucide-react-native";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { Fragment, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -72,7 +73,17 @@ function fieldError(error: unknown, field: keyof PayoutAccountInput): string | u
  * comes last, pre-filled from their profile. The Next key walks the fields in order and Save stays
  * above the keyboard.
  */
-export function BankAccountScreen() {
+export interface BankAccountFrame {
+  fields: ReactNode;
+  save: () => void;
+  saving: boolean;
+  /** No account saved yet. */
+  first: boolean;
+  errorScroll: ErrorScroll;
+}
+
+/** `frame` puts the same form in another page's header and button (a car owner's), name first. */
+export function BankAccountScreen({ frame }: { frame?: (form: BankAccountFrame) => ReactNode }) {
   const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -96,6 +107,7 @@ export function BankAccountScreen() {
   });
   const [nameTouched, setNameTouched] = useState(false);
   const [localErrors, setLocalErrors] = useState<Partial<Record<keyof PayoutAccountInput, string>>>({});
+  const ifscRef = useRef<ComponentRef<typeof TextInput>>(null);
   const accountRef = useRef<ComponentRef<typeof TextInput>>(null);
   const confirmRef = useRef<ComponentRef<typeof TextInput>>(null);
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -151,6 +163,149 @@ export function BankAccountScreen() {
       ? describeError(submit.error, "financial").message
       : null;
 
+  const ifscField = (
+    <Fragment key="ifscField">
+      <Field
+        label={t("money.payout.field.ifsc")}
+        description={t("money.bank.ifscHint")}
+        required
+        error={localErrors.ifsc || fieldError(submit.error, "ifsc")}
+      >
+        <Input
+          ref={ifscRef}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={11}
+          value={form.ifsc}
+          placeholder="SBIN0001234"
+          returnKeyType="next"
+          onSubmitEditing={() => (frame ? panRef : accountRef).current?.focus()}
+          onChangeText={(text) => update("ifsc", text.toUpperCase().replace(/\s/g, ""))}
+        />
+      </Field>
+      {branch.isFetching ? (
+        <Text className="-mt-2 text-xs text-text-muted">{t("money.bank.ifscChecking")}</Text>
+      ) : branch.data ? (
+        <Text className="-mt-2 text-xs font-semibold text-success-text">
+          {t("money.bank.ifscFound", { bank: branch.data.bank, branch: branch.data.branch })}
+        </Text>
+      ) : branch.data === null ? (
+        <Text className="-mt-2 text-xs text-danger-text">{t("money.bank.ifscNotFound")}</Text>
+      ) : null}
+    </Fragment>
+  );
+  const accountFields = (
+    <Fragment key="accountFields">
+      <Field
+        label={t("money.payout.field.accountNumber")}
+        required
+        error={localErrors.account_number || fieldError(submit.error, "account_number")}
+      >
+        <Input
+          ref={accountRef}
+          keyboardType="number-pad"
+          secureTextEntry
+          value={form.account_number}
+          placeholder={t("money.payout.field.accountNumberPlaceholder")}
+          returnKeyType="next"
+          onSubmitEditing={() => confirmRef.current?.focus()}
+          onChangeText={(text) => update("account_number", text.replace(/\D/g, ""))}
+        />
+      </Field>
+
+      <Field
+        label={t("money.payout.field.confirmAccountNumber")}
+        required
+        error={localErrors.confirm_account_number || fieldError(submit.error, "confirm_account_number")}
+      >
+        <Input
+          ref={confirmRef}
+          keyboardType="number-pad"
+          contextMenuHidden
+          value={form.confirm_account_number}
+          placeholder={t("money.payout.field.confirmAccountNumberPlaceholder")}
+          returnKeyType="next"
+          onSubmitEditing={() => (frame ? ifscRef : nameRef).current?.focus()}
+          onChangeText={(text) => update("confirm_account_number", text.replace(/\D/g, ""))}
+        />
+      </Field>
+    </Fragment>
+  );
+  const holderField = (
+    <Fragment key="holderField">
+      <Field
+        label={t("money.payout.field.holderName")}
+        description={t("money.bank.nameHint")}
+        required
+        error={localErrors.holder_name || fieldError(submit.error, "holder_name")}
+      >
+        <Input
+          ref={nameRef}
+          autoCapitalize="words"
+          value={holderName}
+          placeholder={t("money.payout.field.holderNamePlaceholder")}
+          returnKeyType="next"
+          onSubmitEditing={() => (frame ? accountRef : panRef).current?.focus()}
+          onChangeText={(text) => {
+            setNameTouched(true);
+            update("holder_name", text);
+          }}
+        />
+      </Field>
+    </Fragment>
+  );
+
+  const fields = (
+    <>
+      {current && current.status !== "REJECTED" ? (
+        <View className="rounded-2xl border border-warning-line bg-warning-surface p-3">
+          <Text className="text-xs leading-relaxed text-warning-text">{t("money.payout.changeWarning")}</Text>
+        </View>
+      ) : null}
+
+      {frame ? [holderField, accountFields, ifscField] : [ifscField, accountFields, holderField]}
+
+      <Field
+        label={t("money.payout.field.pan")}
+        description={t("money.payout.field.panHint")}
+        error={localErrors.pan || fieldError(submit.error, "pan")}
+      >
+        <Input
+          ref={panRef}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={10}
+          value={form.pan}
+          placeholder="ABCPE1234F"
+          returnKeyType="done"
+          onSubmitEditing={() => void save()}
+          onChangeText={(text) => update("pan", text.toUpperCase().replace(/\s/g, ""))}
+        />
+      </Field>
+
+      <Text className="text-xs leading-relaxed text-text-muted">{t("money.bank.checkNote")}</Text>
+
+      {serverMessage ? (
+        <ErrorAnchor>
+          <View className="flex-row items-center gap-2 rounded-xl bg-danger-surface p-3">
+            <AlertCircle size={16} color={COLOR_TOKENS.danger} />
+            <Text className="flex-1 text-xs font-medium text-danger-text">{serverMessage}</Text>
+          </View>
+        </ErrorAnchor>
+      ) : null}
+    </>
+  );
+
+  if (frame) {
+    return (
+      <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
+        <ErrorScrollScope scroll={errorScroll}>
+          {frame({ fields, save: () => void save(), saving: submit.isPending, first: !current, errorScroll })}
+        </ErrorScrollScope>
+      </View>
+    );
+  }
+
   return (
     <View className="flex-1 bg-canvas" style={{ paddingBottom: keyboardHeight }}>
       <ScrollView
@@ -174,121 +329,7 @@ export function BankAccountScreen() {
             </View>
           </View>
 
-          {current && current.status !== "REJECTED" ? (
-            <View className="rounded-2xl border border-warning-line bg-warning-surface p-3">
-              <Text className="text-xs leading-relaxed text-warning-text">{t("money.payout.changeWarning")}</Text>
-            </View>
-          ) : null}
-
-          <Field
-            label={t("money.payout.field.ifsc")}
-            description={t("money.bank.ifscHint")}
-            required
-            error={localErrors.ifsc || fieldError(submit.error, "ifsc")}
-          >
-            <Input
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={11}
-              value={form.ifsc}
-              placeholder="SBIN0001234"
-              returnKeyType="next"
-              onSubmitEditing={() => accountRef.current?.focus()}
-              onChangeText={(text) => update("ifsc", text.toUpperCase().replace(/\s/g, ""))}
-            />
-          </Field>
-          {branch.isFetching ? (
-            <Text className="-mt-2 text-xs text-text-muted">{t("money.bank.ifscChecking")}</Text>
-          ) : branch.data ? (
-            <Text className="-mt-2 text-xs font-semibold text-success-text">
-              {t("money.bank.ifscFound", { bank: branch.data.bank, branch: branch.data.branch })}
-            </Text>
-          ) : branch.data === null ? (
-            <Text className="-mt-2 text-xs text-danger-text">{t("money.bank.ifscNotFound")}</Text>
-          ) : null}
-
-          <Field
-            label={t("money.payout.field.accountNumber")}
-            required
-            error={localErrors.account_number || fieldError(submit.error, "account_number")}
-          >
-            <Input
-              ref={accountRef}
-              keyboardType="number-pad"
-              secureTextEntry
-              value={form.account_number}
-              placeholder={t("money.payout.field.accountNumberPlaceholder")}
-              returnKeyType="next"
-              onSubmitEditing={() => confirmRef.current?.focus()}
-              onChangeText={(text) => update("account_number", text.replace(/\D/g, ""))}
-            />
-          </Field>
-
-          <Field
-            label={t("money.payout.field.confirmAccountNumber")}
-            required
-            error={localErrors.confirm_account_number || fieldError(submit.error, "confirm_account_number")}
-          >
-            <Input
-              ref={confirmRef}
-              keyboardType="number-pad"
-              contextMenuHidden
-              value={form.confirm_account_number}
-              placeholder={t("money.payout.field.confirmAccountNumberPlaceholder")}
-              returnKeyType="next"
-              onSubmitEditing={() => nameRef.current?.focus()}
-              onChangeText={(text) => update("confirm_account_number", text.replace(/\D/g, ""))}
-            />
-          </Field>
-
-          <Field
-            label={t("money.payout.field.holderName")}
-            description={t("money.bank.nameHint")}
-            required
-            error={localErrors.holder_name || fieldError(submit.error, "holder_name")}
-          >
-            <Input
-              ref={nameRef}
-              autoCapitalize="words"
-              value={holderName}
-              placeholder={t("money.payout.field.holderNamePlaceholder")}
-              returnKeyType="next"
-              onSubmitEditing={() => panRef.current?.focus()}
-              onChangeText={(text) => {
-                setNameTouched(true);
-                update("holder_name", text);
-              }}
-            />
-          </Field>
-
-          <Field
-            label={t("money.payout.field.pan")}
-            description={t("money.payout.field.panHint")}
-            error={localErrors.pan || fieldError(submit.error, "pan")}
-          >
-            <Input
-              ref={panRef}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={10}
-              value={form.pan}
-              placeholder="ABCPE1234F"
-              returnKeyType="done"
-              onSubmitEditing={() => void save()}
-              onChangeText={(text) => update("pan", text.toUpperCase().replace(/\s/g, ""))}
-            />
-          </Field>
-
-          <Text className="text-xs leading-relaxed text-text-muted">{t("money.bank.checkNote")}</Text>
-
-          {serverMessage ? (
-            <ErrorAnchor>
-              <View className="flex-row items-center gap-2 rounded-xl bg-danger-surface p-3">
-                <AlertCircle size={16} color={COLOR_TOKENS.danger} />
-                <Text className="flex-1 text-xs font-medium text-danger-text">{serverMessage}</Text>
-              </View>
-            </ErrorAnchor>
-          ) : null}
+          {fields}
         </ErrorScrollScope>
       </ScrollView>
 

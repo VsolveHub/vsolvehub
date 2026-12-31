@@ -23,6 +23,22 @@ export const RENTAL_STATUS_TONE: Record<string, "warning" | "info" | "success" |
   DISPUTED: "danger",
 };
 
+/** How a self-drive rental ended. Blank while it has not. */
+export const VEHICLE_ENDED_LABEL: Record<string, string> = {
+  CUSTOMER: "Cancelled by the customer",
+  PARTNER: "Cancelled by the partner",
+  OPERATIONS: "Cancelled by Operations",
+  PAYMENT_TIME: "Payment time ended",
+  REQUEST_ENDED: "Delivery request expired",
+};
+
+/** "Cancelled by the partner: Maintenance needed" */
+export function vehicleEnding(details: { ended_by: string; cancel_reason: string }): string {
+  if (!details.ended_by) return "";
+  const how = VEHICLE_ENDED_LABEL[details.ended_by] ?? details.ended_by;
+  return details.cancel_reason ? `${how}: ${details.cancel_reason}` : how;
+}
+
 /** The server refuses a cancel once the equipment has left the owner. Mirror it, never widen it. */
 const RENTAL_CANCELLABLE = new Set(["AWAITING_TRANSPORT_QUOTE", "PENDING_PAYMENT", "CONFIRMED"]);
 

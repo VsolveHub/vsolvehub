@@ -7,6 +7,7 @@ export type BookAhead = Schemas["BookAhead"];
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -51,6 +52,40 @@ export function dayLabel(day: Date, now: Date): string {
   return `${WEEKDAYS[day.getDay()]} ${day.getDate()}`;
 }
 
+/** The day card's top line in the preview: "Today", else "Sat". */
+export function weekdayLabel(day: Date, now: Date): string {
+  return startOfDay(day).getTime() === startOfDay(now).getTime() ? "Today" : (WEEKDAYS[day.getDay()] ?? "");
+}
+
+/**
+ * The time to show on a newly chosen day: the same clock time as before when that day offers it,
+ * else the day's first time, as the preview's day cards do.
+ */
+export function timeOnDay(day: Date, previous: Date | null, now: Date, limits: BookAhead): Date | null {
+  const times = bookableTimes(day, now, limits);
+  const same = previous
+    ? times.find((t) => t.getHours() === previous.getHours() && t.getMinutes() === previous.getMinutes())
+    : undefined;
+  return same ?? times[0] ?? null;
+}
+
+function count(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** "Available every 15 minutes, from 1 hour to 7 days ahead.", from the server's limits. */
+export function aheadText(limits: BookAhead): string {
+  const lead =
+    limits.min_minutes % 60 === 0
+      ? count(limits.min_minutes / 60, "hour", "hours")
+      : count(limits.min_minutes, "minute", "minutes");
+  return `Available every ${count(limits.step_minutes, "minute", "minutes")}, from ${lead} to ${count(
+    limits.max_days,
+    "day",
+    "days",
+  )} ahead.`;
+}
+
 /** "5:45 AM". */
 export function timeLabel(time: Date): string {
   const hours = time.getHours();
@@ -61,4 +96,14 @@ export function timeLabel(time: Date): string {
 /** "Sun 29 · 5:45 AM". */
 export function whenLabel(time: Date): string {
   return `${WEEKDAYS[time.getDay()]} ${time.getDate()} · ${timeLabel(time)}`;
+}
+
+/**
+ * When a trip was booked, began or ended, as the V3 preview writes it: "11 Nov, 3:30 PM". A trip
+ * from another year also gets its year ("20 Dec 2025, 3:30 PM"), so an old trip is never mistaken
+ * for this year's.
+ */
+export function tripTime(time: Date, now: Date): string {
+  const year = time.getFullYear() === now.getFullYear() ? "" : ` ${time.getFullYear()}`;
+  return `${time.getDate()} ${MONTHS[time.getMonth()]}${year}, ${timeLabel(time)}`;
 }

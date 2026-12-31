@@ -16,11 +16,15 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.foundation.services import execute_idempotent
+from apps.foundation.services import CommitThenRaise, execute_idempotent
 from apps.identity.models import User
 from apps.partners.permissions import IsPartnerUser
 from apps.requirements import attachments, proposals
-from apps.requirements.exceptions import RequirementDomainError, RequirementNotFoundError
+from apps.requirements.exceptions import (
+    AttachmentRejectedError,
+    RequirementDomainError,
+    RequirementNotFoundError,
+)
 from apps.requirements.models import RequirementAttachment, RequirementQuestion
 from apps.requirements.selectors import question_asker_role, requirement_for_customer
 from apps.requirements.serializers import (
@@ -34,6 +38,7 @@ from apps.requirements.serializers import (
     RequirementQuestionSerializer,
 )
 from apps.requirements.views.base import (
+    M2ApiException,
     _idempotency_key,
     _partner_profile,
     _proposal_for_customer,
@@ -232,6 +237,9 @@ class RequirementAttachmentFinalizeView(ThrottledWriteMixin, APIView):
                     requirement=requirement,
                     upload_id=upload_id,
                 )
+            except AttachmentRejectedError as exc:
+                # The upload was marked expired or failed: keep that mark, then refuse.
+                raise CommitThenRaise(M2ApiException(exc)) from exc
             except RequirementDomainError as exc:
                 _raise_api_error(exc)
 

@@ -24,9 +24,9 @@ from apps.payouts.services import (
 )
 from apps.rental.models import RentalBooking
 from tests.fulfilment.conftest import create_booked_group
-from tests.helpers import force_role_client
 from tests.payouts.test_ledger_and_payout import _deliver
 from tests.payouts.test_rental_payout import rental_payout_setup  # noqa: F401 - fixture
+from tests.rental.conftest import role_client
 
 pytestmark = [
     pytest.mark.django_db(transaction=True),
@@ -67,6 +67,7 @@ def test_a_rental_line_names_the_item_and_both_days(rental_payout_setup: dict[st
     assert origin.title == booking.asset.title
     assert (origin.starts_on, origin.ends_on) == (booking.start_date, booking.end_date)
     assert origin.rental_booking_id == booking.id
+    assert origin.vehicle_kind is None  # a tool, not a self-drive vehicle
 
 
 def test_a_correction_of_a_visit_points_back_at_that_visit() -> None:
@@ -157,7 +158,7 @@ def test_a_page_of_lines_costs_a_fixed_handful_of_queries() -> None:
 
 def test_the_partner_ledger_api_carries_each_lines_origin() -> None:
     entry = _visit_earning("origin-api")
-    client = force_role_client(user=entry.partner.user, role_code="partner")
+    client = role_client(entry.partner.user, "partner")
 
     response = client.get("/api/v1/partner/ledger/")
 

@@ -13,7 +13,7 @@ class RentalStateApiError(APIException):
     ``{error: {code, message, ...}}`` envelope.
     """
 
-    status_code = status.HTTP_400_BAD_REQUEST
+    status_code: int = status.HTTP_400_BAD_REQUEST
     default_code = "rental_state_invalid"
     error_code = "rental_state_invalid"
     retryable = False

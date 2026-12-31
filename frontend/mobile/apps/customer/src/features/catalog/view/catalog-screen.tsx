@@ -2,7 +2,7 @@
 // and features/catalog/components/catalog-category-rows.tsx, search-results.tsx, service-row.tsx.
 // 100% faithful desktop layout matching the web customer portal when on desktop,
 // while leaving the mobile version 100% unchanged.
-import { COLOR_TOKENS, Button, EmptyState, Skeleton, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, EmptyState, FluidTextInput, MAX_FONT_SCALE, Skeleton, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ElementRef, useEffect, useRef, useState } from "react";
@@ -142,7 +142,7 @@ export function CatalogScreen() {
                 <Circle cx={11} cy={11} r={7} />
                 <Path d="m20 20-3.5-3.5" strokeLinecap="round" />
               </Svg>
-              <TextInput
+              <FluidTextInput
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={query}
                 onChangeText={(text) => {

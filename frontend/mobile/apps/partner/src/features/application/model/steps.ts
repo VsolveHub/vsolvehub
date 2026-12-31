@@ -1,4 +1,6 @@
 import { isListingTrack } from "@vsolve/query/native";
+
+import { RIDES_ALL_PLATFORMS } from "@/features/rides/model/shell";
 // Ported from frontend/apps/partner/features/application/model/steps.ts
 /**
  * The same steps, in the same order, as the website: the agreements are accepted on the last
@@ -22,6 +24,14 @@ export const CAPTAIN_APPLICATION_STEPS: readonly ApplicationStep[] = [
   { href: "/apply/about", label: "About you" },
   { href: "/apply/documents", label: "Documents" },
   { href: "/rides/vehicle", label: "Your vehicle" },
+  { href: "/apply/review", label: "Agree & send" },
+] as const;
+
+/** Car owners sharing a trip add their car the same way (Outstation D3). */
+export const SHARED_DRIVER_APPLICATION_STEPS: readonly ApplicationStep[] = [
+  { href: "/apply/about", label: "About you" },
+  { href: "/apply/documents", label: "Documents" },
+  { href: "/shared-rides/car", label: "Your car" },
   { href: "/apply/review", label: "Agree & send" },
 ] as const;
 
@@ -79,6 +89,7 @@ export function applicationSteps(
     return EMPLOYER_UNCHOSEN_STEPS;
   }
   if (track === "RIDE_CAPTAIN") return CAPTAIN_APPLICATION_STEPS;
+  if (track === "SHARED_DRIVER") return SHARED_DRIVER_APPLICATION_STEPS;
   return isListingTrack(track) ? APPLICATION_STEPS : SERVICE_APPLICATION_STEPS;
 }
 
@@ -102,15 +113,22 @@ export function firstStepHref(track: string): string {
 }
 
 /** The ways to join offered on the first screen. */
-export type StartTrack = "SERVICES" | "STAY_HOST" | "RENTAL_OWNER" | "EMPLOYER" | "RIDE_CAPTAIN";
+export type StartTrack = "SERVICES" | "STAY_HOST" | "RENTAL_OWNER" | "EMPLOYER" | "RIDE_CAPTAIN" | "SHARED_DRIVER";
 
 /**
  * Whether this device offers a way of joining. The rides track shows only on Android (captains
  * are Android only in V1, Rides brief Revision 2) and only while Rides is open to this person
  * (`RIDES_ACCESS`: before the launch, listed testers). Every other track shows everywhere.
  */
-export function isTrackOffered(track: StartTrack, os: string, ridesOpen: boolean): boolean {
-  return track !== "RIDE_CAPTAIN" || (os !== "ios" && ridesOpen);
+export function isTrackOffered(
+  track: StartTrack,
+  os: string,
+  ridesOpen: boolean,
+  allPlatforms: boolean = RIDES_ALL_PLATFORMS,
+): boolean {
+  // Sharing your own car needs no captain's phone, only Rides open to this person.
+  if (track === "SHARED_DRIVER") return ridesOpen;
+  return track !== "RIDE_CAPTAIN" || ((os !== "ios" || allPlatforms) && ridesOpen);
 }
 
 const AFTER_APPROVAL: Record<StartTrack, string> = {
@@ -119,6 +137,7 @@ const AFTER_APPROVAL: Record<StartTrack, string> = {
   RENTAL_OWNER: "After approval, you add your items, and customers can rent them.",
   EMPLOYER: "After approval, you post your jobs and people can apply.",
   RIDE_CAPTAIN: "After approval, you go on duty and ride requests come to you.",
+  SHARED_DRIVER: "After approval, you post your journeys and passengers book your spare seats.",
 };
 
 /** What the first screen shows once a way of joining is picked, before anything starts. */

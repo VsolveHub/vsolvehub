@@ -26,7 +26,7 @@ pytestmark = pytest.mark.django_db
 
 def test_submitting_fills_the_closing_date_from_the_start_day(world: M2World) -> None:
     """The day the work was meant to begin is the day it stops being worth finding a crew for."""
-    requirement = submitted_requirement(world=world)
+    requirement = submitted_requirement(world=world, closing_date_given=False)
 
     assert requirement.service_by is not None
     assert requirement.service_by == timezone.localtime(requirement.requested_start).date()
@@ -107,7 +107,9 @@ def test_an_explicit_date_is_a_default_not_an_override(world: M2World) -> None:
 def test_both_archetypes_get_one(world: M2World) -> None:
     """A5 lost the field too, so the derivation cannot be an A3-only rule."""
     project = submitted_requirement(
-        world=world, archetype=ServiceVariant.BookingArchetype.A5_CUSTOM_PROJECT
+        world=world,
+        archetype=ServiceVariant.BookingArchetype.A5_CUSTOM_PROJECT,
+        closing_date_given=False,
     )
 
     assert project.service_by is not None

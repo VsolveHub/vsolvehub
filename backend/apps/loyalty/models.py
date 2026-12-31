@@ -512,6 +512,7 @@ class BookingType(models.TextChoices):
     CREW = "CREW", "Crew"
     PROJECT = "PROJECT", "Project"
     RENTAL = "RENTAL", "Rental"
+    SHARED_TRIP = "SHARED_TRIP", "Shared trip"
 
 
 class PaymentKind(models.TextChoices):
@@ -524,6 +525,7 @@ class PaymentKind(models.TextChoices):
     STAGE_PAYMENT = "STAGE_PAYMENT", "Stage payment"
     MATERIAL_ADVANCE = "MATERIAL_ADVANCE", "Material advance"
     RENT = "RENT", "Rent"
+    PLATFORM_FEE = "PLATFORM_FEE", "Platform fee"
 
 
 #: Which payments exist under each booking type. The check constraints below are built from this.
@@ -537,6 +539,7 @@ PAYMENT_KINDS_BY_BOOKING_TYPE: dict[BookingType, tuple[PaymentKind, ...]] = {
         PaymentKind.EXTRA_WORK,
     ),
     BookingType.RENTAL: (PaymentKind.RENT,),
+    BookingType.SHARED_TRIP: (PaymentKind.PLATFORM_FEE,),
 }
 
 

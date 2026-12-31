@@ -1,5 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, COLOR_TOKENS, Text, formatMoney, useMaxFontScale, useToast } from "@vsolve/mobile-ui";
+import {
+  Badge,
+  Button,
+  COLOR_TOKENS,
+  FluidTextInput,
+  formatMoney,
+  Text,
+  useMaxFontScale,
+  useToast,
+} from "@vsolve/mobile-ui";
 import {
   isPaymentPreviewChanged,
   usePaymentBox,
@@ -8,7 +17,7 @@ import {
 } from "@vsolve/query/native";
 import { Truck } from "lucide-react-native";
 import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 
 import { type RentalBooking } from "../model";
 import { getApiClient, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
@@ -206,7 +215,7 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
 
           {rejecting ? (
             <View className="flex-col gap-2">
-              <TextInput
+              <FluidTextInput
                 maxFontSizeMultiplier={maxFontScale}
                 accessibilityLabel="Tell the owner why"
                 placeholder="Optional: tell the owner why (e.g. too high)"

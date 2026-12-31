@@ -273,7 +273,7 @@ def test_g8_the_rules_of_a_used_coupon_cannot_change(changes: dict[str, Any]) ->
     response = _edit(client, coupon_id, **changes)
 
     assert response.status_code == HTTPStatus.CONFLICT
-    assert response.json()["code"] == "coupon_rules_locked"
+    assert response.json()["error"]["code"] == "coupon_rules_locked"
 
 
 def test_g8_dates_and_limits_of_a_used_coupon_can_change() -> None:
@@ -337,7 +337,7 @@ def test_a_limit_cannot_go_below_what_is_used(changes: dict[str, Any]) -> None:
     response = _edit(client, coupon_id, **changes)
 
     assert response.status_code == HTTPStatus.CONFLICT
-    assert response.json()["code"] == "coupon_limit_below_used"
+    assert response.json()["error"]["code"] == "coupon_limit_below_used"
 
 
 def test_uses_per_customer_cannot_go_below_what_one_customer_has_used() -> None:
@@ -400,6 +400,7 @@ def test_booking_types_show_stays_as_not_live() -> None:
         "CREW": True,
         "PROJECT": True,
         "RENTAL": True,
+        "SHARED_TRIP": True,
         "STAYS": False,
     }
 

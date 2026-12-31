@@ -54,15 +54,17 @@ export function fetchRentalAsset(key: string) {
  * One page of the customer's rentals, newest first. The tab's states (comma-separated) are
  * filtered on the server, so a tab never hides rows that sit on a page not yet loaded.
  */
-export function fetchMyRentalsPage(
+/** Self-drive vehicle bookings are left out: they are only in the mobile app. */
+export async function fetchMyRentalsPage(
   statuses?: string,
   cursor?: string,
 ): Promise<Page<RentalBooking>> {
-  return request(() =>
+  const page = await request(() =>
     getApiClient().GET("/api/v1/me/rentals", {
       params: { query: { status: statuses || undefined, cursor } },
     }),
   );
+  return { ...page, results: page.results.filter((booking) => !booking.vehicle) };
 }
 
 export function fetchRentalTaxonomy() {

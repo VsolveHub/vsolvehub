@@ -144,12 +144,20 @@ def test_stream_emits_the_offer_created_event_for_a_new_offer() -> None:
     assert response.status_code == HTTPStatus.OK
     assert response["Content-Type"] == "text/event-stream"
     body = _read(response)
+    # The card the phone draws (partner app 1.5.3) travels exactly as it was stored for this offer.
+    stored = NotificationIntent.objects.get(idempotency_key=f"offer-created:{offer.id}")
+    card = stored.context["card"]
+    assert card["kind"] == "instant"
     assert _events(body) == [
         {
+            "card": card,
             "offer_id": str(offer.id),
             "fulfilment_unit_id": str(offer.fulfilment_unit_id),
             "requested_start": offer.fulfilment_unit.requested_start.isoformat(),
             "expires_at": offer.expires_at.isoformat(),
+            "service_label": offer.partner_projection_snapshot["service_lines"][0]["service_label"],
+            "area": offer.fulfilment_unit.service_area.name,
+            "net_paise": offer.partner_projection_snapshot["estimated_net"]["amount_paise"],
         }
     ]
 

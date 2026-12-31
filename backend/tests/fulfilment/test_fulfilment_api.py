@@ -13,6 +13,7 @@ because a surface where every command works alone but the sequence does not is n
 """
 
 import itertools
+from datetime import datetime
 from http import HTTPStatus
 
 import pytest
@@ -260,6 +261,7 @@ def test_the_partner_projection_carries_no_route_to_a_sibling_unit() -> None:
     assert str(units[1].id) not in str(body), "a sibling unit id leaked into the Partner payload"
 
 
+@pytest.mark.usefixtures("instant_bookings")
 def test_a_confirmed_job_names_and_prices_the_booked_scope_before_work_starts() -> None:
     """The work list must not depend on WorkTasks that only exist after OTP verification."""
 
@@ -280,7 +282,8 @@ def test_a_confirmed_job_names_and_prices_the_booked_scope_before_work_starts() 
 
     assert body["display_title"] == expected_title
     assert body["display_title"] != "Job"
-    assert body["approximate_area"] == booked.unit.service_area.name
+    # The Customer's locality, not the service area, which can span a whole city.
+    assert body["approximate_area"] == booked.group.address.locality
     assert body["service_lines"] == [
         {
             "line_id": str(line.id),
@@ -304,7 +307,7 @@ def test_a_confirmed_job_names_and_prices_the_booked_scope_before_work_starts() 
         "currency": offered["estimated_net"]["currency"],
     }
     assert body["earning"] is None
-    assert body["scheduled_start"] == booking.scheduled_start.isoformat().replace("+00:00", "Z")
+    assert datetime.fromisoformat(body["scheduled_start"]) == booking.scheduled_start
     assert body["estimated_duration_minutes"] == booking.estimated_duration_minutes
 
 
@@ -527,7 +530,9 @@ def test_the_customer_start_otp_never_publishes_the_code_to_the_partner() -> Non
         _partner_client(booked.partner).get(f"/api/v1/partner/bookings/{booked.booking.id}/").json()
     )
 
-    assert "code" not in str(partner_body)
+    # `start_code_length` tells the app how many boxes to draw; it says nothing about the digits.
+    assert [key for key in partner_body if "code" in key] == ["start_code_length"]
+    assert "development_code" not in str(partner_body)
     assert challenge.code_hash not in str(partner_body)
 
 

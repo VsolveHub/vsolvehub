@@ -52,10 +52,10 @@ export function RentalBookingCard({
         </View>
 
         <View className="mt-3 flex-col gap-2">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2">
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            <View className="max-w-full shrink flex-row items-center gap-2">
               <User size={14} color={COLOR_TOKENS.textMuted} />
-              <Text className="text-sm font-medium text-text">
+              <Text className="shrink text-sm font-medium text-text">
                 {booking.customer_name || "Customer"}
               </Text>
             </View>
@@ -65,10 +65,10 @@ export function RentalBookingCard({
                 variant="secondary"
                 size="sm"
                 onPress={handleCall}
-                className="h-8 flex-row items-center gap-1.5 px-3"
+                className="max-w-full"
+                icon={<Phone size={14} color={COLOR_TOKENS.action} />}
               >
-                <Phone size={12} color={COLOR_TOKENS.action} />
-                <Text className="text-xs font-semibold text-white">{t("screens.callRenter")}</Text>
+                {t("screens.callRenter")}
               </Button>
             ) : null}
           </View>

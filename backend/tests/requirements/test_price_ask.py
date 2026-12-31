@@ -9,15 +9,24 @@ Written, not run: the owner runs the suite.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import timedelta
+from decimal import Decimal
+
 import pytest
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
+from apps.identity.models import User
 from apps.requirements import proposals
 from apps.requirements.exceptions import (
     ProposalNotSelectableError,
     RequirementTransitionError,
 )
-from apps.requirements.models import Proposal, RevisionRequest
+from apps.requirements.models import CustomerRequirement, Proposal, RevisionRequest
+
+from .conftest import M2World
+from .test_overall_discount import _commercial_policy, _completed_visit
 
 pytestmark = pytest.mark.django_db
 
@@ -27,6 +36,71 @@ FIVE_PERCENT_BPS = 500
 THREE_PERCENT_BPS = 300
 #: 2% -- a vendor countering below what was asked.
 TWO_PERCENT_BPS = 200
+#: The one priced line of the vendor's estimate; the server works out the total from it.
+LINE_PAISE = 100_000
+
+
+def _estimate(*, invitation_id, site_visit_id, line_paise: int) -> Proposal:
+    return proposals.submit_proposal(
+        invitation_id=invitation_id,
+        site_visit_id=site_visit_id,
+        estimate_type=Proposal.EstimateType.ITEM_WISE,
+        item_lines=[
+            {
+                "category": "Electrical",
+                "title": "Rewire distribution board",
+                "unit": "job",
+                "quantity": Decimal("1.000"),
+                "rate_paise": line_paise,
+            }
+        ],
+        stages=[
+            {
+                "title": "Installation",
+                "deliverable": "Board rewired and tested",
+                "amount_paise": line_paise,
+            }
+        ],
+        valid_until=timezone.now() + timedelta(days=7),
+    )
+
+
+@pytest.fixture
+def submitted_proposal(world: M2World) -> Proposal:
+    """A vendor's live estimate for a project they have visited."""
+    _commercial_policy(world)
+    invitation, visit = _completed_visit(world)
+    return _estimate(invitation_id=invitation.id, site_visit_id=visit.id, line_paise=LINE_PAISE)
+
+
+@pytest.fixture
+def requirement(submitted_proposal: Proposal) -> CustomerRequirement:
+    return submitted_proposal.requirement
+
+
+@pytest.fixture
+def customer(world: M2World) -> User:
+    return world.customer
+
+
+@pytest.fixture
+def submit_revision() -> Callable[..., Proposal]:
+    """The vendor sends a new estimate whose total is the one asked for.
+
+    The server prices an estimate from its lines, so the line is moved in proportion and the
+    total is checked rather than handed in.
+    """
+
+    def submit(previous: Proposal, *, total_paise: int) -> Proposal:
+        revised = _estimate(
+            invitation_id=previous.invitation_id,
+            site_visit_id=previous.site_visit_id,
+            line_paise=round(LINE_PAISE * total_paise / previous.total_paise),
+        )
+        assert abs(revised.total_paise - total_paise) <= 1
+        return revised
+
+    return submit
 
 
 def _ask(requirement, proposal, customer, **overrides):

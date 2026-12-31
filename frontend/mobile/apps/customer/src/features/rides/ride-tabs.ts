@@ -1,5 +1,5 @@
-// Which tabs the Ride screen has (Taxi brief D1, D19). The Rental and Outstation tabs are drawn
-// once their screens exist.
+// Which kinds of trip the search screen can be for (Taxi brief D1, D19). The rider chooses between
+// them on the Pick up & Drop home's tabs (docs/rides-v3/DECISIONS.md V29).
 import type { RideKind } from "./queries";
 
 export type RideTab = "RIDE" | "RENTAL" | "OUTSTATION";

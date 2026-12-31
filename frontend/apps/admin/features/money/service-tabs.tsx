@@ -36,11 +36,17 @@ export function ServiceTabs<K extends string>({
   active,
   onChange,
   label,
+  counts,
+  urgent,
 }: {
   tabs: readonly ServiceTab<K>[];
   active: K;
   onChange: (next: K) => void;
   label: string;
+  /** How many things wait in a tab. Nothing is shown for none. */
+  counts?: Partial<Record<K, number>>;
+  /** The tab whose count is red, because someone may be in danger. */
+  urgent?: K;
 }) {
   return (
     <div
@@ -50,6 +56,7 @@ export function ServiceTabs<K extends string>({
     >
       {tabs.map((tab) => {
         const selected = active === tab.key;
+        const waiting = counts?.[tab.key] ?? 0;
         return (
           <button
             key={tab.key}
@@ -67,6 +74,17 @@ export function ServiceTabs<K extends string>({
             onClick={() => onChange(tab.key)}
           >
             {tab.label}
+            {waiting ? (
+              <span
+                className={cn(
+                  "ml-1.5 inline-flex min-w-5 justify-center rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums",
+                  tab.key === urgent ? "bg-danger-surface text-danger-text" : "bg-surface-sunken text-text-secondary",
+                )}
+              >
+                {waiting}
+                <span className="sr-only"> waiting</span>
+              </span>
+            ) : null}
           </button>
         );
       })}

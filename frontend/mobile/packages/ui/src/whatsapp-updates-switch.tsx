@@ -1,4 +1,5 @@
 import { Pressable, Switch, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { cn } from "./cn";
 import { Text } from "./text";
 import { COLOR_TOKENS } from "./tokens";
@@ -46,7 +47,11 @@ export function WhatsAppUpdatesSwitch({
         className,
       )}
     >
-      {variant === "card" ? <View className="size-9 shrink-0 items-center justify-center rounded-full bg-success-surface" /> : null}
+      {variant === "card" ? (
+        <View className="size-9 shrink-0 items-center justify-center rounded-full bg-success-surface">
+          <ChatBubble />
+        </View>
+      ) : null}
       <View className="min-w-0 flex-1">
         <Text className="text-sm font-semibold text-navy-900">{label}</Text>
         {hint ? <Text className="mt-0.5 text-xs leading-relaxed text-text-muted">{hint}</Text> : null}
@@ -60,5 +65,14 @@ export function WhatsAppUpdatesSwitch({
         importantForAccessibility="no-hide-descendants"
       />
     </Pressable>
+  );
+}
+
+/** A speech bubble in WhatsApp green: a message is what is being offered. */
+function ChatBubble() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={COLOR_TOKENS.success} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+    </Svg>
   );
 }

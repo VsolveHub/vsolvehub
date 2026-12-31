@@ -20,6 +20,7 @@ const CUSTOMER_APP_ROOTS = [
   "/projects",
   "/rentals",
   "/requests",
+  "/rides",
   "/stays",
 ] as const;
 

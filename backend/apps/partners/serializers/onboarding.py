@@ -241,6 +241,14 @@ class OperationsDocumentReviewSerializer(serializers.Serializer[dict[str, object
         choices=(PartnerDocument.Status.APPROVED, PartnerDocument.Status.REJECTED),
     )
     reason = serializers.CharField(required=False, default="", allow_blank=True, max_length=2000)
+    expires_on = serializers.DateField(
+        required=False,
+        allow_null=True,
+        help_text=(
+            "The last valid day printed on the document. Required to approve a commercial permit, "
+            "and a shared-ride driver's licence, registration certificate or insurance."
+        ),
+    )
 
 
 class OperationsApplicationQueueQuerySerializer(serializers.Serializer[dict[str, object]]):

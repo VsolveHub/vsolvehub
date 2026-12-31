@@ -111,6 +111,15 @@ def test_exhausting_is_not_dispatchable_so_slot_accounting_reverts(world: M2Worl
 def test_retry_widens_rather_than_starting_over(world: M2World) -> None:
     """Wave one already asked the nearest leads. Asking them again is not trying again."""
     requirement, booking = _exhausted(world=world)
+    # How a crew search widens is the owner's setting, and the code refuses to guess it.
+    configuration = requirement.configuration
+    assert configuration is not None
+    configuration.crew_wave_size = 3
+    configuration.crew_wave_widening_step = 2
+    configuration.crew_offer_timeout_seconds = 120
+    configuration.crew_cascade_max_waves = 4
+    configuration.crew_offer_hold_seconds = 900
+    configuration.save()
     wave_before = booking.wave
 
     crew_dispatch.retry_cascade(requirement_id=requirement.id, actor=world.customer)

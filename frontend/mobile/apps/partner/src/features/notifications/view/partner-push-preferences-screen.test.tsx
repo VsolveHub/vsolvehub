@@ -19,10 +19,12 @@ const mockClient = {
   DELETE: jest.fn(),
 };
 
+let mockPermission = "unavailable";
+
 jest.mock("@vsolve/mobile-core", () => ({
   getApiClient: () => mockClient,
   // Expo Go: OneSignal cannot run, so the phone reports push as unavailable.
-  pushPermission: async () => "unavailable",
+  pushPermission: async () => mockPermission,
   enablePush: jest.fn(async () => "unavailable"),
   useWhatsAppUpdates: () => ({ data: true, isPending: false }),
   useSetWhatsAppUpdates: () => ({ mutate: jest.fn(), isPending: false, isError: false }),
@@ -79,6 +81,7 @@ describe("PartnerPushPreferencesScreen", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPermission = "unavailable";
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } },
     });
@@ -158,6 +161,31 @@ describe("PartnerPushPreferencesScreen", () => {
         }),
       );
     });
+  });
+
+  it.each(["granted", "undetermined", "denied"])("never talks about jobs to a car owner (%s)", async (permission) => {
+    mockPermission = permission;
+    mockClient.GET.mockResolvedValue(ok(mockPreferences));
+    const view = await render(<PartnerPushPreferencesScreen embedded sharing />, { wrapper: QueryWrapper });
+    expect(await view.findByText("Ride alerts")).toBeTruthy();
+    const line = {
+      granted: "This phone gets your ride alerts, even when the app is closed.",
+      undetermined: "Turn on ride alerts",
+      denied: "To get ride alerts, go to device settings and set Notifications to Allow.",
+    }[permission]!;
+    expect(await view.findByText(line)).toBeTruthy();
+    await waitFor(() => expect(view.queryByText(/job|dispatch|instant|shift|go online/i)).toBeNull());
+  });
+
+  it("turns a car owner's ride alerts off through the same saved choice", async () => {
+    mockClient.GET.mockResolvedValue(ok(mockPreferences));
+    mockClient.PATCH.mockResolvedValue(ok(mockPreferences));
+    const view = await render(<PartnerPushPreferencesScreen embedded sharing />, { wrapper: QueryWrapper });
+    await fireEvent.press(await view.findByRole("checkbox", { name: "Ride alerts push notifications" }));
+    expect(await view.findByText("Turn off ride alerts?")).toBeTruthy();
+    expect(view.queryByText(/job|dispatch|instant/i)).toBeNull();
+    await fireEvent.press(view.getByText("Disable Alerts"));
+    await waitFor(() => expect(mockClient.PATCH).toHaveBeenCalledWith("/api/v1/partner/notification-preferences/", expect.objectContaining({ body: { category: "JOB_AND_DISPATCH_ALERTS", is_enabled: false } })));
   });
 
   it("renders error state when query fails and allows retry", async () => {

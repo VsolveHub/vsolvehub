@@ -36,7 +36,10 @@ from apps.partners.models import PartnerProfile
 from tests.carts.test_fulfilment_planning import _partner
 from tests.fulfilment.conftest import BookedGroup, create_booked_group
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = [
+    pytest.mark.django_db(transaction=True),
+    pytest.mark.usefixtures("replacement_search_waits"),
+]
 
 DEFAULT_SLUG = "switch-socket-repair"
 _partner_counter = iter(range(6000, 9000))

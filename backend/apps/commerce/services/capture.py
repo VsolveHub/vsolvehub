@@ -402,6 +402,21 @@ def _apply_standalone_capture(*, attempt: PaymentAttempt) -> bool:  # noqa: PLR0
         from apps.rental.services import complete_rental_booking_payment  # noqa: PLC0415
 
         return complete_rental_booking_payment(payment_attempt_id=attempt.id)
+    if attempt.purpose == PaymentAttempt.Purpose.A7_RENTAL_CHARGE:
+        from apps.rental.vehicles.after import FINE_KEY, complete_fine_payment  # noqa: PLC0415
+        from apps.rental.vehicles.returns import complete_charge_payment  # noqa: PLC0415
+
+        if attempt.idempotency_key.startswith(f"{FINE_KEY}:"):
+            return complete_fine_payment(payment_attempt_id=attempt.id)
+        return complete_charge_payment(payment_attempt_id=attempt.id)
+    if attempt.purpose == PaymentAttempt.Purpose.A7_RENTAL_EXTENSION:
+        from apps.rental.vehicles.road import complete_extension_payment  # noqa: PLC0415
+
+        return complete_extension_payment(payment_attempt_id=attempt.id)
+    if attempt.purpose == PaymentAttempt.Purpose.SHARED_TRIP:
+        from apps.shared_trips.bookings import complete_payment  # noqa: PLC0415
+
+        return complete_payment(payment_attempt_id=attempt.id)
     if attempt.purpose == PaymentAttempt.Purpose.RIDE_CAPTAIN_PASS:
         from apps.rides.services import complete_pass_payment  # noqa: PLC0415
 

@@ -9,12 +9,15 @@ difference. The same visit under an old snapshot still has its GST taken out fir
 from typing import Any
 
 import pytest
+from django.core.management import call_command
 
-from apps.carts.models import Quote
+from apps.carts.models import Quote, QuoteLine
 from apps.commerce.models import Booking
 from apps.fulfilment.completion import confirm_completion, submit_completion
 from apps.payouts.models import PartnerLedgerEntry
 from apps.payouts.services import estimated_booking_earning
+from tests.carts.test_gst_on_top import _switch_to_gst_on_top
+from tests.fulfilment import conftest as booked_helpers
 from tests.fulfilment.test_completion import _in_progress_booking
 from tests.fulfilment.test_completion_settles_earnings import _all_outcomes, _entries
 
@@ -102,6 +105,36 @@ def test_the_estimate_shown_before_the_job_is_the_same_rule() -> None:
         quote_unit.task_subtotal_paise + quote_unit.minimum_visit_adjustment_paise
     )
     assert estimate.net_paise == estimate.gross_paise - estimate.commission_paise
+
+
+@pytest.mark.parametrize("gst_on_top", [False, True], ids=["gst inside", "gst on top"])
+def test_the_partner_is_paid_what_the_offer_promised(
+    gst_on_top: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The platform fee and the GST are lines of the visit, and tasks in its completion report,
+    but never the Partner's money. Both used to be paid out with the job."""
+
+    if gst_on_top:
+
+        def seed_then_switch(*args: Any, **kwargs: Any) -> None:
+            call_command(*args, **kwargs)
+            _switch_to_gst_on_top()
+
+        monkeypatch.setattr(booked_helpers, "call_command", seed_then_switch)
+    booking = _completed(f"pay-as-promised-{gst_on_top}", rule=None)
+    kinds = set(booking.fulfilment_unit.lines.values_list("kind", flat=True))
+    assert QuoteLine.Kind.PLATFORM_FEE_ALLOCATION in kinds
+    assert (QuoteLine.Kind.TAX in kinds) is gst_on_top
+
+    promised = estimated_booking_earning(booking)
+    paid = _the_earning(booking)
+
+    assert promised is not None
+    assert (paid.gross_paise, paid.commission_paise, paid.net_paise) == (
+        promised.gross_paise,
+        promised.commission_paise,
+        promised.net_paise,
+    )
 
 
 def test_a_visit_booked_the_old_way_still_has_its_gst_taken_out_first() -> None:

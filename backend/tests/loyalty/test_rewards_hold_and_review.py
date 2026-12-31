@@ -11,6 +11,7 @@ reverse a referral with an audit trail.
 import uuid
 from datetime import timedelta
 from http import HTTPStatus
+from typing import Any
 
 import pytest
 from django.core.cache import cache
@@ -252,7 +253,7 @@ def test_monthly_cap_holds_extra_referral_rewards_for_next_month() -> None:
 
     with freeze_time("2026-10-20 10:00:00"):
         assert release_due_referral_rewards() == 0
-    with freeze_time("2026-11-01 00:30:00"):
+    with freeze_time("2026-10-31 18:35:00"):  # 00:05 on 1 November in India
         assert release_due_referral_rewards() == 1
     a2.refresh_from_db()
     assert a2.status == ReferralAttribution.Status.REWARDED
@@ -493,7 +494,8 @@ def test_otp_signup_applies_referral_and_grants_signup_coins() -> None:
     assert grant.locked_coins == 100
 
 
-def test_existing_account_login_ignores_referral_code_and_signup_coins() -> None:
+def test_existing_account_login_ignores_referral_code_and_signup_coins(settings: Any) -> None:
+    settings.OTP_RESEND_COOLDOWN_SECONDS = 0  # The same number signs in twice in a row.
     CoinGrantRule.objects.create(
         name="Welcome",
         earn_mode=CoinGrantRule.EarnMode.FLAT,

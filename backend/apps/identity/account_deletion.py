@@ -208,6 +208,7 @@ def _open_booking_count(user: User, sides: frozenset[AccountScope] = BOTH_ACCOUN
     from apps.fulfilment.services import TERMINAL_BOOKING_STATUSES  # noqa: PLC0415
     from apps.rental.models import RentalBooking  # noqa: PLC0415
     from apps.rides.models import OPEN_RIDE_STATES, Ride, RideState  # noqa: PLC0415
+    from apps.shared_trips.erasure import open_count as open_shared_trips  # noqa: PLC0415
     from apps.stay.models import StayReservation, StayVisit  # noqa: PLC0415
 
     def involving(as_customer: str, as_partner: str) -> Q:
@@ -244,6 +245,11 @@ def _open_booking_count(user: User, sides: frozenset[AccountScope] = BOTH_ACCOUN
             involving("rider", "captain__user"),
             state__in=(*OPEN_RIDE_STATES, RideState.BOOKED),
         ).count()
+        + open_shared_trips(
+            user,
+            as_rider=AccountScope.CUSTOMER in sides,
+            as_driver=AccountScope.PARTNER in sides,
+        )
     )
 
 
@@ -652,7 +658,10 @@ def _erase_push(user: User) -> None:
 
 
 def _erase_identity(*, user: User, now: datetime) -> None:
+    from apps.shared_trips.erasure import remember_suspension  # noqa: PLC0415
+
     old_phone = user.phone_number
+    remember_suspension(user)
     # `update()` on purpose: `User.save()` normalises the phone number, and the placeholder is
     # deliberately not one.
     User.objects.filter(pk=user.pk).update(
@@ -804,7 +813,9 @@ def _erase_partner(*, user: User, actor: User, now: datetime) -> tuple[list[str]
     )
     from apps.payouts.models import PartnerPayoutAccount  # noqa: PLC0415
     from apps.rental.models import RentalAsset  # noqa: PLC0415
+    from apps.rental.vehicles.listings import erase_partner_vehicles  # noqa: PLC0415
     from apps.rides.models import CaptainVehicle  # noqa: PLC0415
+    from apps.shared_trips.erasure import erase_driver as erase_shared_driver  # noqa: PLC0415
     from apps.stay.models import Property  # noqa: PLC0415
 
     partner = PartnerProfile.objects.select_for_update().filter(user=user).first()
@@ -813,6 +824,7 @@ def _erase_partner(*, user: User, actor: User, now: datetime) -> tuple[list[str]
 
     keys = _partner_object_keys(partner)
     CaptainVehicle.objects.filter(partner=partner).delete()
+    erase_shared_driver(partner)
     PartnerProfile.objects.filter(pk=partner.pk).update(
         display_name=ERASED_PARTNER_NAME,
         biography="",
@@ -838,6 +850,7 @@ def _erase_partner(*, user: User, actor: User, now: datetime) -> tuple[list[str]
     RentalAsset.objects.filter(partner=partner).update(
         current_status=RentalAsset.Status.RETIRED, updated_at=now
     )
+    erase_partner_vehicles(partner)
     Property.objects.filter(host=partner).update(
         listing_status=Property.ListingStatus.ARCHIVED, updated_at=now
     )

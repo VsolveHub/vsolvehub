@@ -13,10 +13,13 @@ const STEP_MS = 45;
 export function DrawnRoute({
   coordinates,
   color,
+  casing,
   reduceMotion,
 }: {
   coordinates: LatLng[];
   color: string;
+  /** A wider line under the route, as the preview's white road edge. */
+  casing?: string;
   reduceMotion: boolean;
 }) {
   const total = coordinates.length;
@@ -36,5 +39,11 @@ export function DrawnRoute({
 
   if (total < 2) return null;
   const visible = reduceMotion || total <= 2 ? total : shown;
-  return <Polyline coordinates={coordinates.slice(0, visible)} strokeColor={color} strokeWidth={5} />;
+  const drawn = coordinates.slice(0, visible);
+  return (
+    <>
+      {casing ? <Polyline coordinates={drawn} strokeColor={casing} strokeWidth={9} /> : null}
+      <Polyline coordinates={drawn} strokeColor={color} strokeWidth={5} />
+    </>
+  );
 }
