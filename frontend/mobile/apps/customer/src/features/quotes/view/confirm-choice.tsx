@@ -1,9 +1,9 @@
 // Ported from frontend/apps/customer/features/quotes/view/confirm-choice-screen.tsx
 import { blocksNewSelection, isSelectionConflict } from "@vsolve/query/native";
-import { COLOR_TOKENS, Button, ErrorState, Skeleton, Text, cn } from "@vsolve/mobile-ui";
-import { Link, useRouter } from "expo-router";
+import { AppHeader, Screen, Button, ErrorState, Skeleton, Text, cn } from "@vsolve/mobile-ui";
+import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { View } from "react-native";
 
 import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
 import { requestEstimateHref, requestQuotesHref } from "@/lib/routes";
@@ -39,18 +39,26 @@ export function ConfirmChoice({ requirementId, proposalId }: { requirementId: st
     />
   );
 
-  if (access.isPending) {
+  if (access.isPending || selectionQuery.isPending) {
     return (
-      <View className="mx-auto w-full max-w-2xl px-4 py-5" accessibilityState={{ busy: true }}>
+      <Screen scroll contentClassName="mx-auto w-full max-w-2xl px-4 py-5">
         <Text className="sr-only">Loading</Text>
         <Skeleton className="h-64 w-full" />
-      </View>
+      </Screen>
+    );
+  }
+
+  if (access.error || selectionQuery.error) {
+    return (
+      <Screen scroll header={<AppHeader title="Confirm choice" onBack={() => router.replace(requestQuotesHref(requirementId) as never)} />}>
+        <AccessRefusal error={access.error ?? selectionQuery.error} attempting="refresh the estimate" onRetry={() => void onRefresh()} />
+      </Screen>
     );
   }
 
   if (card === null || !card.isSelectable || card.isExpired || !canChoose) {
     return (
-      <View className="mx-auto w-full max-w-2xl px-4 py-5">
+      <Screen scroll contentClassName="mx-auto w-full max-w-2xl px-4 py-5">
         <ErrorState
           title={!canChoose ? "You have already chosen a professional" : "This estimate cannot be chosen"}
           message={
@@ -62,7 +70,7 @@ export function ConfirmChoice({ requirementId, proposalId }: { requirementId: st
           actionLabel="Back to the estimates"
           onAction={() => router.replace(requestQuotesHref(requirementId) as never)}
         />
-      </View>
+      </Screen>
     );
   }
 
@@ -71,25 +79,16 @@ export function ConfirmChoice({ requirementId, proposalId }: { requirementId: st
   const others = (access.list?.cards.length ?? 1) - 1;
 
   return (
-    <ScrollView
-      className="flex-1 bg-canvas"
-      contentContainerClassName="mx-auto w-full max-w-2xl gap-5 px-4 py-5"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
-      }
-    >
-      <Link href={requestEstimateHref(requirementId, proposalId) as never} asChild>
-        <Pressable accessibilityRole="link">
-          <Text className="text-sm font-semibold text-text-link">← Back to the estimate</Text>
-        </Pressable>
-      </Link>
+    <Screen scroll refreshing={refreshing} onRefresh={onRefresh}
+      contentClassName="mx-auto w-full max-w-2xl gap-4 px-4 py-3"
+      header={<AppHeader title="Confirm choice" onBack={() => router.canGoBack() ? router.back() : router.replace(requestEstimateHref(requirementId, proposalId) as never)} />}>
 
       <View>
-        <Text className="text-xs font-bold uppercase tracking-[0.12em] text-signal-700">Confirm your choice</Text>
+        <Text className="text-xs font-semibold uppercase tracking-[0.12em] text-signal-700">Confirm your choice</Text>
         <View className="mt-2 flex-row items-center gap-3">
           <VendorMark name={card.vendorName} />
           <View className="min-w-0 flex-1">
-            <Text className="text-xl font-extrabold leading-tight text-text">
+            <Text className="text-xl font-semibold leading-tight text-text">
               {card.vendorName ?? "This professional"} · {card.payableLabel}
             </Text>
             <VendorTrustLine trust={card.trust} />
@@ -109,7 +108,7 @@ export function ConfirmChoice({ requirementId, proposalId }: { requirementId: st
       )}
 
       <View className="rounded-[18px] border border-line bg-surface p-4 shadow-sm">
-        <Text className="text-xs font-extrabold uppercase tracking-[0.12em] text-text-muted">You are agreeing to</Text>
+        <Text className="text-xs font-semibold uppercase tracking-[0.12em] text-text-muted">You are agreeing to</Text>
         <View className="mt-3 gap-2.5">
           <Line ok>
             The scope on their estimate
@@ -138,7 +137,7 @@ export function ConfirmChoice({ requirementId, proposalId }: { requirementId: st
 
       <Text className="rounded-[14px] border border-info-line bg-info-surface px-4 py-3 text-sm leading-6 text-info-text">
         Any change after this is a written change order you approve in the app.{" "}
-        <Text className="text-sm font-bold text-info-text">Nothing is charged now.</Text>
+        <Text className="text-sm font-semibold text-info-text">Nothing is charged now.</Text>
       </Text>
 
       <View className="gap-2">
@@ -167,14 +166,14 @@ export function ConfirmChoice({ requirementId, proposalId }: { requirementId: st
             : "If this falls through, we look for another professional at no extra charge."}
         </Text>
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
 
 function Line({ ok, warn = false, children }: { ok: boolean; warn?: boolean; children: ReactNode }) {
   return (
     <View className="flex-row items-start gap-2.5">
-      <Text className={cn("mt-0.5 font-bold", ok ? "text-success-text" : warn ? "text-warning-text" : "text-warm-400")}>
+      <Text className={cn("mt-0.5 font-semibold", ok ? "text-success-text" : warn ? "text-warning-text" : "text-warm-400")}>
         {ok ? "✓" : warn ? "⚠" : "✗"}
       </Text>
       <Text className="min-w-0 flex-1 text-sm leading-6 text-text">{children}</Text>

@@ -130,6 +130,9 @@ function EstimateWithRevision({
     const presentation = describeError(mine.error, "read");
     return (
       <View className="px-4 py-4">
+        <Button variant="ghost" onPress={() => router.replace(enquiryHref as never)}>
+          {t("proposal.screens.onsite.backToEnquiry")}
+        </Button>
         <ErrorState
           title={t("proposal.screens.onsite.checkFailed.title")}
           message={t("proposal.screens.onsite.checkFailed.message", { message: presentation.message })}

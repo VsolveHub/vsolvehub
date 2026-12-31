@@ -1,9 +1,22 @@
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { cn } from "./cn";
 import { Text } from "./text";
+
+// Allow for a two-button row and a useful scroll area. When text grows or
+// landscape reduces usable height, render the actions inside the scroll view.
+export function actionBarLayout(width: number, height: number, fontScale: number) {
+  const scale = Math.max(1, fontScale);
+  return { stack: width / scale < 340, sticky: height / scale >= 480 };
+}
+
+export function useActionBarLayout() {
+  const { width, height, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  return actionBarLayout(width - insets.left - insets.right, height - insets.top - insets.bottom, fontScale);
+}
 
 export interface ActionBarProps {
   /** A small label over the amount: "Amount to pay". */
@@ -39,7 +52,7 @@ export function ActionBar({ label, amount, children, caption, notice, className 
               <Text className="text-xs font-semibold text-text-secondary">{label}</Text>
             ) : null}
             {amount !== undefined ? (
-              <Text accessibilityLiveRegion="polite" className="text-2xl font-extrabold tabular-nums text-text">
+              <Text accessibilityLiveRegion="polite" className="text-2xl font-semibold tabular-nums text-text">
                 {amount}
               </Text>
             ) : null}

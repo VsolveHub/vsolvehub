@@ -1,9 +1,9 @@
 // Ported from frontend/apps/customer/features/access/view/visit-detail-screen.tsx
-import { COLOR_TOKENS, EmptyState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { Screen, COLOR_TOKENS, EmptyState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { requestHref } from "@/lib/routes";
 
@@ -107,17 +107,9 @@ function PageFrame({
   onRefresh?: () => void;
 }) {
   return (
-    <ScrollView
-      className="flex-1 bg-canvas"
-      contentContainerClassName="px-4 pb-28 pt-6"
-      refreshControl={
-        onRefresh === undefined ? undefined : (
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
-        )
-      }
-    >
+    <Screen scroll refreshing={refreshing} onRefresh={onRefresh} contentClassName="mx-auto w-full max-w-3xl px-4 pb-6 pt-2">
       {children}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -141,7 +133,7 @@ function VisitBreadcrumb({
           if (router.canGoBack()) router.back();
           else router.push(requestHref(requirementId) as never);
         }}
-        className="size-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface shadow-2xs active:scale-95 active:bg-surface-hover"
+        className="size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface shadow-2xs active:scale-95 active:bg-surface-hover"
       >
         <ChevronLeft size={20} strokeWidth={2.2} color={COLOR_TOKENS.text} />
       </Pressable>
@@ -158,7 +150,7 @@ function VisitBreadcrumb({
           </Pressable>
         </Link>
         <Text className="text-sm text-warm-400">/</Text>
-        <Text className="text-sm font-bold text-text">{`Visit ${position} of ${planSize}`}</Text>
+        <Text className="text-sm font-medium text-text">{`Visit ${position} of ${planSize}`}</Text>
       </View>
     </View>
   );

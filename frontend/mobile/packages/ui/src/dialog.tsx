@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -14,6 +15,7 @@ import { BlurView } from "expo-blur";
 
 import { cn } from "./cn";
 import { ErrorScrollScope, type ErrorScroll } from "./scroll-to-error";
+import { COLOR_TOKENS } from "./tokens";
 import { Text } from "./text";
 import { useKeyboardHeight } from "./use-keyboard-height";
 
@@ -90,10 +92,9 @@ function CloseButton({ onPress }: { onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel="Close"
       onPress={onPress}
-      hitSlop={12}
-      className="p-1 items-center justify-center rounded-full active:bg-surface-sunken"
+      className="min-h-11 min-w-11 items-center justify-center rounded-full active:bg-surface-sunken"
     >
-      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#1E293B" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={COLOR_TOKENS.text} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
         <Line x1={18} y1={6} x2={6} y2={18} />
         <Line x1={6} y1={6} x2={18} y2={18} />
       </Svg>
@@ -117,7 +118,7 @@ export function Dialog({
       {title || description || dismissable ? (
         <View className="flex-row items-start justify-between gap-3 shrink-0">
           <View className="min-w-0 flex-1">
-            {title ? <Text className="text-xl font-bold text-text">{title}</Text> : null}
+            {title ? <Text className="text-xl font-semibold text-text">{title}</Text> : null}
             {description ? (
               <Text className="mt-1.5 text-sm text-text-secondary leading-snug">
                 {description}
@@ -183,16 +184,29 @@ export function Dialog({
  * the button under it stay in view.
  */
 /** `errorScroll` lets a form in the sheet scroll to its first error; see `useScrollToError`. */
-export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?: () => void }) {
+export function Sheet(props: BaseProps & {
+  errorScroll?: ErrorScroll;
+  onDismiss?: () => void;
+  /** Use the modal's measured viewport when Android may already have resized it. */
+  measureKeyboardOverlap?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const keyboardHeight = useKeyboardHeight();
   const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true, side = "bottom", portal = false, webParity = false, errorScroll } = props;
   const atEnd = side === "end" && windowWidth >= 1024;
-  const maxSheetHeight = Math.min(
-    webParity ? windowHeight - keyboardHeight - insets.top : windowHeight - keyboardHeight - Math.max(insets.top, 24) - 24,
-    Math.floor(windowHeight * (portal || webParity ? 0.96 : 0.85)),
-  );
+  const measure = props.measureKeyboardOverlap && Platform.OS === "android";
+  const [modalHeight, setModalHeight] = useState(0);
+  const viewport = measure && modalHeight > 0 ? modalHeight : windowHeight;
+  // Android's non-translucent modal starts below the status bar. Some hosts
+  // resize it for the IME and some draw behind it. Pad only the covered part.
+  const keyboardTop = measure && keyboardHeight > 0 ? Keyboard.metrics()?.screenY : undefined;
+  const overlap = keyboardTop === undefined ? keyboardHeight :
+    Math.max(0, Math.min(keyboardHeight, viewport + insets.top - keyboardTop));
+  const availableHeight = Math.max(0, viewport - overlap - (measure ? 0 : insets.top));
+  const maxSheetHeight = Math.min(availableHeight, Math.floor(viewport * (measure && keyboardHeight > 0 ? 1 : portal || webParity ? 0.96 : 0.85)));
+  const scrollFooter = !atEnd && !webParity && !portal && maxSheetHeight < 320;
+  const actions = footer ? <View className={cn("mt-3 shrink-0 border-t border-line/40", portal ? "px-4 pt-3" : "pt-2")}>{footer}</View> : null;
 
   return (
     <Modal
@@ -204,7 +218,10 @@ export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?
         if (dismissable) onOpenChange(false);
       }}
     >
-      <View className="flex-1 justify-end">
+      <View
+        className="flex-1 justify-end"
+        onLayout={measure ? (event) => setModalHeight(event.nativeEvent.layout.height) : undefined}
+      >
         {backdrop ? (
           <BlurBackdrop
             onPress={dismissable ? () => onOpenChange(false) : undefined}
@@ -217,7 +234,7 @@ export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?
             style={StyleSheet.absoluteFill}
           />
         ) : null}
-        <View className={cn("justify-end", atEnd && "flex-1 items-end")} style={{ paddingBottom: keyboardHeight }} pointerEvents="box-none">
+        <View className={cn("justify-end", atEnd && "flex-1 items-end")} style={{ paddingBottom: overlap }} pointerEvents="box-none">
           <View
             className={cn("bg-surface flex-col", portal ? "w-full self-center max-w-2xl pt-0" : webParity ? "px-4 pt-0" : "px-5 pt-3", atEnd ? "h-full w-full max-w-xl border-l border-line" : "rounded-t-card", !backdrop && "border-t border-line shadow-2xl", className)}
             style={{
@@ -229,7 +246,7 @@ export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?
             {!atEnd && !portal && !webParity && <View className="mb-2 h-1.5 w-12 self-center rounded-full bg-line-strong/60" />}
             <View className={cn("flex-row items-center justify-between border-b border-line/40", portal ? "p-4" : webParity ? "py-2" : "pb-2")}>
               <View className="min-w-0 flex-1 mr-2">
-                <Text className={cn("font-bold text-navy-900", webParity ? "text-base" : "text-lg")}>{title}</Text>
+                <Text className={cn("font-semibold text-navy-900", webParity ? "text-base" : "text-lg")}>{title}</Text>
                 {description ? <Text className="mt-0.5 text-xs text-text-secondary leading-snug">{description}</Text> : null}
               </View>
               {dismissable ? <CloseButton onPress={() => onOpenChange(false)} /> : null}
@@ -246,9 +263,10 @@ export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?
                 showsVerticalScrollIndicator={false}
               >
                 <ErrorScrollScope scroll={errorScroll ?? null}>{children}</ErrorScrollScope>
+                {scrollFooter ? actions : null}
               </ScrollView>
             ) : null}
-            {footer ? <View className={cn("mt-3 shrink-0 border-t border-line/40", portal ? "px-4 pt-3" : "pt-2")}>{footer}</View> : null}
+            {scrollFooter && children ? null : actions}
           </View>
         </View>
       </View>

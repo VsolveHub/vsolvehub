@@ -11,12 +11,14 @@ import {
   type PaymentReference,
 } from "@vsolve/query/native";
 import { getApiClient, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { COLOR_TOKENS, Badge, Button, Dialog, EmptyState, ErrorState, Sheet, Skeleton, Text, Timeline, TimelineEvent, buttonStyles, formatMoney } from "@vsolve/mobile-ui";
+import { AppHeader, Disclosure, COLOR_TOKENS, Badge, Button, Dialog, EmptyState, ErrorState, Sheet, Skeleton, Text, Timeline, TimelineEvent, buttonStyles, formatMoney } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useCustomerQuotes } from "@/features/quotes/queries";
+import { ChatAction } from "@/features/quotes/view/chat-controls";
 import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
 import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
@@ -58,30 +60,20 @@ import { BookingSupport } from "@/features/support/view/booking-support";
 import { DayChips } from "./day-chips";
 import { ProblemSheet } from "./problem-sheet";
 import { Receipt } from "./receipt";
-import { REQUESTS_HREF, bookCrewHref, engagementListHref, receiptHref, requestHref, stageHref } from "@/lib/routes";
+import { estimateQuestionsHref, REQUESTS_HREF, bookCrewHref, engagementListHref, receiptHref, requestHref, stageHref } from "@/lib/routes";
 
-function BackToBookingsButton() {
+function ProjectChat({ requirementId }: { requirementId: string }) {
   const router = useRouter();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Back to Bookings"
-      onPress={() => {
-        if (router.canGoBack()) {
-          router.back();
-        } else {
-          router.push("/activity");
-        }
-      }}
-      className="mb-4 flex-row items-center gap-1.5 self-start rounded-full border border-line bg-surface px-3 py-1.5 shadow-2xs active:bg-surface-hover"
-    >
-      <ChevronLeft size={16} color={COLOR_TOKENS.text} />
-      <Text className="text-xs font-bold text-navy-900">Back to Bookings</Text>
-    </Pressable>
-  );
+  const query = useCustomerQuotes(requirementId);
+  const quote = query.data?.quotes.find((item) => item.status === "ACCEPTED")
+    ?? query.data?.quotes.find((item) => item.status === "SELECTED");
+  if (!quote) return null;
+  return <ChatAction waiting={quote.questions.filter((item) => item.asked_by_role === "VENDOR" && !item.answer).length}
+    onPress={() => router.push(estimateQuestionsHref(requirementId, quote.id) as never)} />;
 }
 
 export function EngagementScreen({ engagementId }: { engagementId: string }) {
+  const router = useRouter();
   const engagementQuery = useEngagement(engagementId);
   const amendmentsQuery = useEngagementAmendments(engagementId);
   const fund = useFundStage();
@@ -113,8 +105,17 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
   const nouns = nounsFor(view?.mode ?? "unknown");
   const fundingStage = view?.stages.find((stage) => stage.stageId === fundingStageId) ?? null;
 
+  const frame = (body: ReactNode) => (
+    <SafeAreaView style={{ flex: 1 }} className="bg-canvas">
+      <AppHeader title={nouns.engagementTitle} backLabel="Back to Bookings"
+        onBack={() => router.canGoBack() ? router.back() : router.replace("/activity")}
+        actions={isProject && view ? <ProjectChat requirementId={view.requirementId} /> : null} />
+      {body}
+    </SafeAreaView>
+  );
+
   if (engagementQuery.isPending) {
-    return (
+    return frame(
       <View className="px-4 pb-16 pt-6">
         <Text className="sr-only">Loading your agreement</Text>
         <Skeleton className="h-64 w-full" />
@@ -124,8 +125,8 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
 
   if (view === null) {
     const presentation = describeError(engagementQuery.error, "read");
-    return (
-      <View className="gap-4 px-4 pb-16 pt-6">
+    return frame(
+      <ScrollView contentContainerClassName="gap-4 px-4 pb-16 pt-6">
         <ErrorState
           title={presentation.title}
           message={presentation.message}
@@ -134,17 +135,12 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
           onAction={() => void engagementQuery.refetch()}
           reference={presentation.reference}
         />
-        <Link href={requestLink} asChild>
-          <Pressable className={buttonStyles({ variant: "ghost" })}>
-            <Text className="text-sm font-semibold text-text-link">Back to this request</Text>
-          </Pressable>
-        </Link>
-      </View>
+      </ScrollView>
     );
   }
 
   if (view.mode === "lead_only") {
-    return (
+    return frame(
       <ScrollView
         className="flex-1"
         contentContainerClassName="gap-4 px-4 pb-16 pt-6"
@@ -152,22 +148,22 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
           <RefreshControl refreshing={refreshing} onRefresh={refetchAll} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
         }
       >
-        <BackToBookingsButton />
+
         <LeadOnlyHub view={view} onRefresh={refetchAll} />
       </ScrollView>
     );
   }
 
-  return (
+  return frame(
     <ScrollView
       ref={scrollRef}
       className="flex-1"
-      contentContainerClassName="px-4 pb-16 pt-6"
+      contentContainerClassName="mx-auto w-full max-w-3xl px-4 pb-8 pt-2"
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refetchAll} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
       }
     >
-      <BackToBookingsButton />
+
       {isProject ? (
         <ProjectHero
           view={view}
@@ -184,7 +180,7 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
         <View>
           <View className="flex-row flex-wrap items-start justify-between gap-2">
             <View className="min-w-0">
-              <Text className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted">{nouns.engagementTitle}</Text>
+              <Text className="text-xs font-medium uppercase tracking-[0.12em] text-text-muted">{nouns.engagementTitle}</Text>
               <Text className="mt-0.5 text-xl font-semibold text-text">{view.serviceName ?? nouns.engagementTitle}</Text>
             </View>
             <View className="flex-row flex-wrap items-center gap-2">
@@ -198,9 +194,10 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
 
       {isProject ? null : <ModePanel view={view} />}
       {isProject ? null : <ProgressPanel view={view} nouns={nouns} />}
+      {isProject ? <StageList view={view} nouns={nouns} onFund={setFundingStageId} isFunding={fund.isPending} /> : null}
       <AgreedWorkPanel engagement={view} nouns={nouns} quotesHref={`${requestLink}/quotes`} />
       {isProject ? <ProjectMoneyFlow view={view} /> : <Totals view={view} />}
-      <StageList view={view} nouns={nouns} onFund={setFundingStageId} isFunding={fund.isPending} />
+      {!isProject ? <StageList view={view} nouns={nouns} onFund={setFundingStageId} isFunding={fund.isPending} /> : null}
       {fundingStage === null ? null : (
         <FundStageDialog engagementId={engagementId} stage={fundingStage} nouns={nouns} onClose={() => setFundingStageId(null)} />
       )}
@@ -383,7 +380,7 @@ function RecordDisclosure({
       >
         <RecordIcon kind={icon} />
         <View className="min-w-0 flex-1">
-          <Text className="text-sm font-extrabold text-text">{title}</Text>
+          <Text className="text-sm font-semibold text-text">{title}</Text>
           <Text className="text-xs font-medium text-text-secondary">{hint}</Text>
         </View>
         <Svg
@@ -485,7 +482,7 @@ function LeadOnlyHub({ view, onRefresh }: { view: EngagementView; onRefresh: () 
         <DoneCard view={view} />
       ) : activeDay !== null ? (
         <View>
-          <Text className="mb-1 text-xs font-bold uppercase tracking-[0.08em] text-text-muted">{activeHeading}</Text>
+          <Text className="mb-1 text-xs font-medium uppercase tracking-[0.08em] text-text-muted">{activeHeading}</Text>
           <TodayCard
             engagementId={view.engagementId}
             requirementId={view.requirementId}
@@ -771,7 +768,7 @@ function Totals({ view }: { view: EngagementView }) {
 
 function MoneyRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <View className="flex-row items-baseline justify-between gap-3 border-b border-line p-4 last:border-0">
+    <View className="flex-row flex-wrap items-baseline justify-between gap-3 border-b border-line p-4 last:border-0">
       <Text className="text-sm text-text-secondary">{label}</Text>
       <Text className={strong ? "text-lg font-semibold text-text" : "text-text"}>{value}</Text>
     </View>
@@ -799,49 +796,23 @@ function ProjectHero({
   const [protectionOpen, setProtectionOpen] = useState(false);
 
   return (
-    <View className="overflow-hidden rounded-card border border-navy-700 bg-surface">
-      <View className="bg-navy-900 px-5 py-5">
-        <View className="flex-row flex-wrap items-start justify-between gap-3">
-          <View className="min-w-0">
-            <Text className="text-sm font-semibold text-navy-100">Your project</Text>
-            <Text accessibilityRole="header" className="mt-1 text-3xl font-extrabold leading-tight text-white">
-              {view.serviceName ?? focus?.label ?? "Project journey"}
-            </Text>
-            {view.serviceName !== null && focus !== null ? (
-              <Text className="mt-1 text-sm font-semibold text-navy-100">{focus.label}</Text>
-            ) : null}
-            {view.createdAt !== null ? (
-              <Text className="mt-2 text-sm font-medium text-navy-100">Agreed {view.createdAt}</Text>
-            ) : null}
-          </View>
-          <View className="flex-row flex-wrap items-center gap-2">
-            {view.isDisputed ? <Badge tone="danger">Problem raised</Badge> : null}
-            <EngagementStatusBadge status={view.status} />
-          </View>
-        </View>
-
-        <ProjectStageMap view={view} />
+    <View className="gap-3">
+      <View className="gap-1">
+        <Text accessibilityRole="header" className="text-xl font-semibold text-text">
+          {view.serviceName ?? focus?.label ?? "Project"}
+        </Text>
+        {view.createdAt ? <Text className="text-sm text-text-secondary">Agreed {view.createdAt}</Text> : null}
       </View>
-
-      <View className="gap-5 px-5 py-5">
-        <View className="min-w-0 flex-row items-start gap-3">
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            className="size-11 shrink-0 items-center justify-center rounded-full border border-action-line bg-action-surface"
-          >
-            <ActionGlyph action={view.nextAction} />
-          </View>
-          <View className="min-w-0 flex-1">
-            <Text className="text-xs font-bold uppercase text-text-muted">What happens next</Text>
-            <Text className="mt-1 text-lg font-extrabold leading-snug text-text">
-              {nextActionCopy(view.nextAction, nouns, actionStageKind(view))}
-            </Text>
-            {focus?.scheduledOn !== null && focus?.scheduledOn !== undefined ? (
-              <Text className="mt-1 text-sm font-medium text-text-secondary">{focus.scheduledOn}</Text>
-            ) : null}
-          </View>
+      <View className="gap-3 rounded-card border border-line bg-surface p-4">
+        <View className="flex-row flex-wrap items-center gap-2">
+          {view.isDisputed ? <Badge tone="danger">Problem raised</Badge> : null}
+          <EngagementStatusBadge status={view.status} />
         </View>
+        <Text className="text-base font-medium text-text">
+          {view.nextAction === "fund_stage" && nextFundable?.kind === "work" && nextFundable === view.stages[0]
+            ? "Fund the first stage" : nextActionCopy(view.nextAction, nouns, actionStageKind(view))}
+        </Text>
+        {focus?.scheduledOn ? <Text className="text-sm text-text-secondary">{focus.scheduledOn}</Text> : null}
         <ProjectHeroAction
           view={view}
           reviewStage={reviewStage}
@@ -859,7 +830,7 @@ function ProjectHero({
           onPress={() => setProtectionOpen((current) => !current)}
           className="min-h-14 flex-row items-center gap-3 px-5 py-3 active:bg-surface-hover"
         >
-          <Text className="flex-1 text-sm font-extrabold text-text">How stage payments protect you</Text>
+          <Text className="flex-1 text-sm font-semibold text-text">How stage payments protect you</Text>
           <Chevron open={protectionOpen} />
         </Pressable>
         {protectionOpen ? (
@@ -872,69 +843,6 @@ function ProjectHero({
           </View>
         ) : null}
       </View>
-    </View>
-  );
-}
-
-/** Stage circle colours, from the web's border / background / text classes per status. */
-const MAP_STAGE_CLASS: Record<string, { circle: string; ink: string }> = {
-  PENDING: { circle: "border-navy-500 bg-navy-800", ink: "#b0c2e8" },
-  IN_PROGRESS: { circle: "border-action-line bg-action", ink: COLOR_TOKENS.text },
-  CORRECTION_REQUESTED: { circle: "border-action-line bg-action", ink: COLOR_TOKENS.text },
-  AWAITING_REVIEW: { circle: "border-white bg-white", ink: COLOR_TOKENS.text },
-  APPROVED: { circle: "border-success-line bg-success-surface", ink: COLOR_TOKENS.success },
-  RELEASED: { circle: "border-success-line bg-success-surface", ink: COLOR_TOKENS.success },
-  DISPUTED: { circle: "border-danger-line bg-danger-surface", ink: COLOR_TOKENS.danger },
-  CANCELLED: { circle: "border-navy-600 bg-navy-800", ink: "#7d9ad6" },
-};
-
-function ProjectStageMap({ view }: { view: EngagementView }) {
-  if (view.stages.length === 0) {
-    return <Text className="mt-6 text-sm font-medium text-navy-100">Stages will appear here once agreed.</Text>;
-  }
-
-  return (
-    <View accessibilityLabel="Project stages" className="mt-7 flex-row">
-      {view.stages.map((stage, index) => {
-        const tone = MAP_STAGE_CLASS[stage.status] ?? MAP_STAGE_CLASS.PENDING;
-        const isFirst = index === 0;
-        const isLast = index === view.stages.length - 1;
-        const body = (
-          <>
-            {/* The ring-4 ring-navy-900 around each circle, which masks the connector behind it. */}
-            <View className="-m-1 rounded-full bg-navy-900 p-1">
-              <View className={`size-10 items-center justify-center rounded-full border-2 ${tone.circle}`}>
-                <StageGlyph status={stage.status} color={tone.ink} />
-              </View>
-            </View>
-            <Text className="mt-2 text-center text-xs font-bold leading-4 text-white">
-              {stage.label}
-            </Text>
-          </>
-        );
-
-        return (
-          <View key={stage.stageId} className="relative min-w-0 flex-1 items-center px-1">
-            <View
-              className="absolute top-5 h-0.5 bg-navy-600"
-              style={{ left: isFirst ? "50%" : 0, right: isLast ? "50%" : 0 }}
-            />
-            {stage.status === "PENDING" ? (
-              <View className="min-w-0 items-center">{body}</View>
-            ) : (
-              <Link href={stageHref(view.engagementId, stage.stageId) as never} asChild>
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={`Open ${stage.label}`}
-                  className="min-w-0 items-center rounded-control"
-                >
-                  {body}
-                </Pressable>
-              </Link>
-            )}
-          </View>
-        );
-      })}
     </View>
   );
 }
@@ -966,31 +874,6 @@ function StageGlyph({ status, color }: { status: StageView["status"]; color: str
   return <View className="size-2 rounded-full" style={{ backgroundColor: color }} />;
 }
 
-function ActionGlyph({ action }: { action: EngagementView["nextAction"] }) {
-  const ink = COLOR_TOKENS.actionActive;
-  if (action === "review_stage" || action === "accept_completion") {
-    return (
-      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-        <Path d="m5 12 4 4 10-10" stroke={ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-      </Svg>
-    );
-  }
-  if (action === "fund_stage") {
-    return (
-      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-        <Rect x={3} y={6} width={18} height={13} rx={2} stroke={ink} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-        <Path d="M3 10h18m-5 5h2" stroke={ink} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-      </Svg>
-    );
-  }
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Circle cx={12} cy={12} r={8} stroke={ink} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M12 8v4m0 4h.01" stroke={ink} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
 function ProjectHeroAction({
   view,
   reviewStage,
@@ -1015,7 +898,7 @@ function ProjectHeroAction({
       </Link>
     );
   }
-  if (view.nextAction === "fund_stage" && nextFundable !== null) {
+  if (view.nextAction === "fund_stage" && nextFundable && nextFundable.kind !== "unknown" && !nextFundable.isFundingPending && nextFundable.fundingState !== "FUNDED") {
     return (
       <Button
         size="lg"
@@ -1024,7 +907,7 @@ function ProjectHeroAction({
         loadingLabel="Opening payment"
         className="w-full"
       >
-        {`Fund ${nextFundable.amountLabel}`}
+        {`${nextFundable.kind === "material_advance" ? "Pay for materials" : "Fund"} ${nextFundable.amountLabel}`}
       </Button>
     );
   }
@@ -1051,19 +934,11 @@ function PaymentProtectionFlow() {
   ] as const;
 
   return (
-    <View accessibilityLabel="How stage payments move" className="flex-row">
-      {steps.map(([icon, label], index) => (
-        <View key={label} className="relative min-w-0 flex-1 items-center px-1">
-          <View
-            className="absolute top-4 h-px bg-line"
-            style={{ left: index === 0 ? "50%" : 0, right: index === steps.length - 1 ? "50%" : 0 }}
-          />
-          <View className="-m-1 rounded-full bg-canvas p-1">
-            <View className="size-8 items-center justify-center rounded-full bg-surface">
-              <MoneyGlyph kind={icon} />
-            </View>
-          </View>
-          <Text className="mt-2 text-center text-xs font-bold leading-4 text-text-secondary">{label}</Text>
+    <View accessibilityLabel="How stage payments move" className="gap-2">
+      {steps.map(([icon, label]) => (
+        <View key={label} className="flex-row items-center gap-3">
+          <MoneyGlyph kind={icon} />
+          <Text className="flex-1 text-sm text-text-secondary">{label}</Text>
         </View>
       ))}
     </View>
@@ -1071,69 +946,23 @@ function PaymentProtectionFlow() {
 }
 
 function ProjectMoneyFlow({ view }: { view: EngagementView }) {
-  const steps = [
-    ["Agreed", view.stagedTotalLabel, "wallet"],
-    ["Funded", view.fundedTotalLabel, "lock"],
-    ["Approved", view.approvedTotalLabel, "check"],
-    ["Paid out", view.releasedTotalLabel, "payout"],
-  ] as const;
-  const [open, setOpen] = useState(false);
-
   return (
-    <View className="mt-6">
-      <View className="flex-row items-center justify-between gap-3">
-        <View>
-          <Text className="text-xs font-bold uppercase text-text-muted">Project money</Text>
-          <Text accessibilityRole="header" className="mt-1 text-xl font-extrabold text-text">
-            Follow every rupee
-          </Text>
-        </View>
-        {view.returned.length > 0 ? <Badge tone="info">Refund recorded</Badge> : null}
-      </View>
-      <View className="mt-3 overflow-hidden rounded-card border border-line bg-surface">
-        <View accessibilityLabel="Project money flow" className="flex-row bg-canvas px-2 py-5">
-          {steps.map(([label, value, icon], index) => (
-            <View key={label} className="relative min-w-0 flex-1 items-center px-1">
-              <View
-                className="absolute top-5 h-0.5 bg-line"
-                style={{ left: index === 0 ? "50%" : 0, right: index === steps.length - 1 ? "50%" : 0 }}
-              />
-              <View className="-m-1 rounded-full bg-canvas p-1">
-                <View className="size-10 items-center justify-center rounded-full bg-surface">
-                  <MoneyGlyph kind={icon} />
-                </View>
-              </View>
-              <Text className="mt-2 text-xs font-bold text-text-secondary">{label}</Text>
-              <Text className="mt-0.5 text-center text-sm font-extrabold text-text">{value}</Text>
-            </View>
-          ))}
-        </View>
-        <View className="border-t border-line">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen((current) => !current)}
-            className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
-          >
-            <Text className="flex-1 text-sm font-extrabold text-text">Full money breakdown</Text>
-            <Chevron open={open} />
-          </Pressable>
-          {open ? (
-            <View className="border-t border-line bg-canvas">
-              <MoneyRow label="Originally agreed" value={view.totalLabel} />
-              {view.amendmentDeltaPaise !== 0 ? (
-                <MoneyRow label={view.amendmentDeltaPaise < 0 ? "Changes took off" : "Changes added"} value={view.amendmentDeltaLabel} />
-              ) : null}
-              <MoneyRow label="Tax" value={view.taxLabel} />
-              {view.returned.map((row) => (
-                <MoneyRow key={row.key} label={row.label} value={row.value} />
-              ))}
-              {view.commissionTreatment !== null ? <MoneyRow label="Commission" value={view.commissionTreatment} /> : null}
-            </View>
-          ) : null}
-        </View>
-      </View>
-    </View>
+    <Disclosure className="mt-4 rounded-card border border-line bg-surface px-4 py-1"
+      summary="Payment summary" hint={view.returned.length > 0 ? "Refund recorded" : view.stagedTotalLabel}>
+      <MoneyRow label="Agreed" value={view.stagedTotalLabel} />
+      <MoneyRow label="Funded" value={view.fundedTotalLabel} />
+      <MoneyRow label="Approved" value={view.approvedTotalLabel} />
+      <MoneyRow label="Paid out" value={view.releasedTotalLabel} />
+      <MoneyRow label="Originally agreed" value={view.totalLabel} />
+      {view.amendmentDeltaPaise !== 0 ? (
+        <MoneyRow label={view.amendmentDeltaPaise < 0 ? "Changes took off" : "Changes added"} value={view.amendmentDeltaLabel} />
+      ) : null}
+      <MoneyRow label="Tax" value={view.taxLabel} />
+      {view.returned.map((row) => (
+        <MoneyRow key={row.key} label={row.label} value={row.value} />
+      ))}
+      {view.commissionTreatment !== null ? <MoneyRow label="Commission" value={view.commissionTreatment} /> : null}
+    </Disclosure>
   );
 }
 
@@ -1185,9 +1014,8 @@ function StageList({
 
   return (
     <View className="mt-6">
-      <Text className="text-xs font-bold uppercase text-text-muted">Project plan</Text>
-      <Text accessibilityRole="header" className="mt-1 text-xl font-extrabold text-text">
-        {nouns.stagesHeading}
+      <Text accessibilityRole="header" className="text-base font-semibold text-text">
+        {view.mode === "managed" ? "Payment stages" : nouns.stagesHeading}
       </Text>
       <View className="mt-4 gap-3">
         {view.stages.map((stage, index) => (
@@ -1199,6 +1027,7 @@ function StageList({
             reviewHref={stageHref(view.engagementId, stage.stageId)}
             onFund={onFund}
             isFunding={isFunding}
+            primaryFunding={view.nextAction === "fund_stage" && stage.stageId === view.nextFundableStageId}
             isLast={index === view.stages.length - 1}
           />
         ))}
@@ -1226,6 +1055,7 @@ function StageRow({
   onFund,
   isFunding,
   isLast,
+  primaryFunding,
 }: {
   stage: StageView;
   mode: EngagementView["mode"];
@@ -1234,6 +1064,7 @@ function StageRow({
   onFund: (stageId: string) => void;
   isFunding: boolean;
   isLast: boolean;
+  primaryFunding: boolean;
 }) {
   const kindCopy = stageKindCopy(stage.kind, nouns);
   const isMaterial = stage.kind === "material_advance";
@@ -1254,9 +1085,9 @@ function StageRow({
       </View>
       <View className="overflow-hidden rounded-card border border-line bg-surface">
         <View className="p-4">
-          <View className="flex-row items-start justify-between gap-3">
-            <View className="min-w-0 flex-1">
-              <Text className="font-extrabold text-text">{stage.label}</Text>
+          <View className="flex-row flex-wrap items-start gap-2">
+            <View className="max-w-full grow basis-36">
+              <Text className="text-base font-medium text-text">{stage.label}</Text>
               {stage.scheduledOn !== null ? (
                 <Text className="mt-0.5 text-sm text-text-secondary">{stage.scheduledOn}</Text>
               ) : null}
@@ -1265,7 +1096,7 @@ function StageRow({
                 <StageKindBadge kind={stage.kind} nouns={nouns} />
               </View>
             </View>
-            <Text className="shrink-0 text-lg font-extrabold text-text">{stage.amountLabel}</Text>
+            <Text className="max-w-full text-base font-medium tabular-nums text-text">{stage.amountLabel}</Text>
           </View>
 
           {stage.status !== "PENDING" ? (
@@ -1319,6 +1150,8 @@ function StageRow({
           ) : stage.isNextToFund && stage.kind === "unknown" ? (
             // Fail closed: this app cannot name what the money is for, so it does not collect it.
             <StageMoneyDetails summary="Why payment is unavailable" detail={kindCopy.fundingPurpose} />
+          ) : primaryFunding ? (
+            <StageMoneyDetails summary="What this payment covers" detail={kindCopy.fundingPurpose} />
           ) : stage.isNextToFund ? (
             <View className="mt-3">
               <Button
@@ -1353,7 +1186,7 @@ function StageMoneyDetails({ summary, detail }: { summary: string; detail: strin
         onPress={() => setOpen((current) => !current)}
         className="min-h-11 flex-row items-center gap-2 py-2"
       >
-        <Text className="text-sm font-bold text-text">{summary}</Text>
+        <Text className="shrink text-sm font-medium text-text">{summary}</Text>
         <Chevron open={open} />
       </Pressable>
       {open ? <Text className="pb-2 text-sm font-medium leading-6 text-text-secondary">{detail}</Text> : null}

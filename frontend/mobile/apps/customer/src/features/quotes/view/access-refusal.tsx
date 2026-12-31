@@ -10,6 +10,7 @@ export interface AccessRefusalProps {
   supportAction?: ReactNode;
   onRetry?: () => void;
   inline?: boolean;
+  operation?: "mutation" | "financial";
 }
 
 export function AccessRefusal({
@@ -18,10 +19,11 @@ export function AccessRefusal({
   supportAction,
   onRetry,
   inline = true,
+  operation = "financial",
 }: AccessRefusalProps) {
   if (error === null || error === undefined) return null;
 
-  const presentation = describeError(error, "financial");
+  const presentation = describeError(error, operation);
   const isSupportOnly = presentation.action?.intent === "contact_support";
 
   return (

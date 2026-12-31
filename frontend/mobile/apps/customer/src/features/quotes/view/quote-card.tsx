@@ -101,7 +101,7 @@ export function QuoteCard({
           <VendorMark name={card.vendorName} />
           <View className="min-w-0 flex-1">
             <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
-              <Text nativeID={headingId} className="text-base font-bold leading-tight text-text">
+              <Text nativeID={headingId} className="text-base font-medium leading-tight text-text">
                 {card.vendorName ?? `Estimate ${index + 1}`}
               </Text>
               {card.isVerified ? <Badge tone="success">Verified</Badge> : null}
@@ -122,7 +122,7 @@ export function QuoteCard({
                 isPicked ? "bg-selected" : "border-2 border-warm-300",
               )}
             >
-              {isPicked ? <Text className="text-xs font-bold text-text-inverse">✓</Text> : null}
+              {isPicked ? <Text className="text-xs font-medium text-text-inverse">✓</Text> : null}
             </View>
           ) : null}
         </View>
@@ -143,11 +143,11 @@ export function QuoteCard({
 
         {card.discountPaise > 0 ? (
           <View className="mt-3 rounded-[12px] border border-success-line bg-success-surface px-3 py-2.5">
-            <View className="flex-row items-baseline justify-between gap-3">
+            <View className="flex-row flex-wrap items-baseline justify-between gap-3">
               <Text className="text-sm text-text-secondary">
                 Previously <Text className="text-sm text-text-secondary line-through">{card.discountBaseLabel}</Text>
               </Text>
-              <Text className="text-sm font-extrabold text-success-text">You save {card.discountLabel}</Text>
+              <Text className="text-sm font-semibold text-success-text">You save {card.discountLabel}</Text>
             </View>
           </View>
         ) : null}
@@ -163,7 +163,7 @@ export function QuoteCard({
         ) : null}
 
         {superlative !== null ? (
-          <Text className="mt-3 self-start rounded-full bg-success-surface px-2.5 py-1 text-xs font-extrabold text-success-text">
+          <Text className="mt-3 self-start rounded-full bg-success-surface px-2.5 py-1 text-xs font-semibold text-success-text">
             {superlative.label}
           </Text>
         ) : null}
@@ -172,7 +172,7 @@ export function QuoteCard({
           <View className="mt-3 flex-row gap-2.5 rounded-[12px] border border-success-line bg-success-surface p-3">
             <Text className="text-success-text">✓</Text>
             <View className="min-w-0 flex-1">
-              <Text className="text-sm font-bold text-success-text">Materials, setup & removal included</Text>
+              <Text className="text-sm font-medium text-success-text">Materials, setup & removal included</Text>
               <Text className="mt-0.5 text-xs leading-5 text-text-secondary">
                 The decorator handles the full supply. You only approve and pay the estimate.
               </Text>
@@ -197,7 +197,7 @@ export function QuoteCard({
 
         {scopeGaps.length > 0 ? (
           <Text className="mt-3 rounded-[10px] border border-warning-line bg-warning-surface px-3 py-2 text-sm leading-5 text-text">
-            <Text className="text-sm font-bold text-text">Leaves out:</Text> {scopeGaps.slice(0, 3).join(", ")}
+            <Text className="text-sm font-medium text-text">Leaves out:</Text> {scopeGaps.slice(0, 3).join(", ")}
             {scopeGaps.length > 3 ? ` and ${scopeGaps.length - 3} more` : ""}
             <Text className="text-sm text-text-secondary"> — the other estimates include these.</Text>
           </Text>
@@ -230,13 +230,13 @@ export function QuoteCard({
         </View>
       ) : null}
 
-      <View className="flex-row items-center gap-2 border-t border-line px-4 py-3">
+      <View className="flex-row flex-wrap items-center gap-2 border-t border-line px-4 py-3">
         <Link href={detailHref as never} asChild>
           <Pressable
             accessibilityRole="button"
             className="min-h-10 flex-row items-center rounded-control border border-line-strong bg-surface px-3.5"
           >
-            <Text className="text-sm font-bold text-text">Read in full ›</Text>
+            <Text className="text-sm font-medium text-text">Read in full ›</Text>
           </Pressable>
         </Link>
 
@@ -308,7 +308,7 @@ function CardOverflow({
               <Text className="text-left text-sm font-semibold text-text">Ask a question</Text>
             </Pressable>
           </Link>
-          {priceAskable ? (
+          {priceAskable && !revisable ? (
             <Pressable
               accessibilityRole="button"
               className="px-3.5 py-2.5"
@@ -317,7 +317,7 @@ function CardOverflow({
                 onAskAboutPrice(card.proposalId);
               }}
             >
-              <Text className="text-sm font-semibold text-text">Any negotiations?</Text>
+              <Text className="text-sm font-semibold text-text">Ask for a change</Text>
             </Pressable>
           ) : null}
           {revisable ? (
@@ -364,12 +364,12 @@ function Fact({
   urgent?: boolean;
 }) {
   return (
-    <View className="w-[48%] min-w-0">
-      <Text className="text-xs font-bold uppercase tracking-[0.07em] text-text-muted">{label}</Text>
+    <View className="max-w-full grow basis-32">
+      <Text className="text-xs font-medium uppercase tracking-[0.07em] text-text-muted">{label}</Text>
       <Text
         className={cn(
-          "mt-0.5 font-extrabold leading-tight",
-          emphasis ? "text-2xl" : "text-sm",
+          "mt-0.5 font-semibold leading-tight",
+          emphasis ? "text-xl" : "text-sm",
           urgent ? "text-warning-text" : "text-text",
         )}
       >
@@ -387,7 +387,7 @@ function Fact({
 function ScopeLine({ included, children }: { included: boolean; children: string }) {
   return (
     <View className="flex-row items-start gap-1.5">
-      <Text className={cn("mt-0.5 shrink-0 text-sm font-bold", included ? "text-success-text" : "text-warm-400")}>
+      <Text className={cn("mt-0.5 shrink-0 text-sm font-medium", included ? "text-success-text" : "text-warm-400")}>
         {included ? "✓" : "✗"}
       </Text>
       <Text className="min-w-0 flex-1 text-sm leading-5 text-text-secondary">

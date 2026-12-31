@@ -1,9 +1,9 @@
 // Ported from frontend/apps/customer/features/quotes/view/question-thread-screen.tsx
 import { describeError } from "@vsolve/query/native";
-import { COLOR_TOKENS, ErrorState, Skeleton, Text, Textarea, cn } from "@vsolve/mobile-ui";
-import { Link, useRouter } from "expo-router";
+import { AppHeader, COLOR_TOKENS, ErrorState, Skeleton, Text, cn } from "@vsolve/mobile-ui";
+import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
@@ -12,7 +12,8 @@ import { requestEstimateHref, requestQuotesHref } from "@/lib/routes";
 import type { QuestionView } from "../adapters";
 import { useAnswerQuestion, useAskVendorQuestion, useEntitledQuoteList } from "../queries";
 import { AccessRefusal } from "./access-refusal";
-import { VendorMark, VendorTrustLine } from "./vendor-trust-line";
+import { useEstimateRevision } from "./use-estimate-revision";
+import { ChatComposer } from "./chat-controls";
 
 const MAX_OPEN_QUESTIONS = 3;
 
@@ -26,10 +27,11 @@ function formatAt(iso: string): string {
 
 export function QuestionThread({ requirementId, proposalId }: { requirementId: string; proposalId: string }) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const access = useEntitledQuoteList(requirementId);
   const answer = useAnswerQuestion();
   const ask = useAskVendorQuestion();
-  const card = access.list?.cards.find((entry) => entry.proposalId === proposalId) ?? null;
+  const { card } = useEstimateRevision(access.list?.cards ?? [], proposalId);
   const supportAction = (
     <TalkToUs
       variant="outline"
@@ -39,55 +41,31 @@ export function QuestionThread({ requirementId, proposalId }: { requirementId: s
   );
 
   return (
-    <View className="mx-auto min-h-full w-full max-w-2xl flex-1 bg-canvas px-4 pt-3">
-      <View className="flex-row items-center gap-3 border-b border-line pb-3">
-        <Link href={requestEstimateHref(requirementId, proposalId) as never} asChild>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back to estimate"
-            className="size-10 items-center justify-center rounded-full"
-          >
-            <Text className="text-lg text-text-secondary">←</Text>
-          </Pressable>
-        </Link>
-        {card ? (
-          <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
-            <VendorMark name={card.vendorName} />
-            <View className="min-w-0 flex-1">
-              <Text className="text-base font-bold leading-tight text-navy-900">
-                {card.vendorName ?? "This professional"}
-              </Text>
-              <VendorTrustLine trust={card.trust} />
-            </View>
-          </View>
-        ) : (
-          <Text className="text-sm font-semibold text-text">Questions</Text>
-        )}
-      </View>
-
-      <View className="-mx-4 flex-row items-center justify-center gap-1.5 border-b border-line/60 bg-navy-900/5 px-4 py-2">
-        <Text className="text-center text-xs text-text-secondary">
-          Keep details to the work. Phone numbers unlock once booked.
-        </Text>
-      </View>
-
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} className="flex-1 bg-canvas"
+      style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+      <AppHeader title={card?.vendorName ?? "Questions"} backLabel="Back to estimate" onBack={() => {
+        if (router.canGoBack()) router.back();
+        else router.replace(requestEstimateHref(requirementId, card?.proposalId ?? proposalId, card?.siteVisitId) as never);
+      }} />
       {access.isPending ? (
         <View accessibilityState={{ busy: true }} className="py-6">
           <Text className="sr-only">Loading</Text>
           <Skeleton className="h-40 w-full" />
         </View>
+      ) : card === null && access.error ? (
+        <AccessRefusal error={access.error} attempting="load questions" supportAction={supportAction} onRetry={() => void access.refetch()} />
       ) : card === null ? (
         <View className="py-6">
           <ErrorState
-            title="We could not find this estimate"
-            message="It may have been withdrawn, or the link is out of date."
+            title="This version is no longer available"
+            message="Check the latest estimates for this request."
             severity="warning"
             actionLabel="See all estimates"
             onAction={() => router.replace(requestQuotesHref(requirementId) as never)}
           />
         </View>
       ) : (
-        <View className="flex-1">
+        <View className="mx-auto w-full max-w-2xl flex-1">
           <AccessRefusal error={answer.error} attempting="send that answer" supportAction={supportAction} />
           {ask.error && !answer.error ? (
             <ErrorState
@@ -103,13 +81,13 @@ export function QuestionThread({ requirementId, proposalId }: { requirementId: s
             canAsk={access.entitled}
             isAnswering={answer.isPending}
             isAsking={ask.isPending}
-            onRefresh={() => void access.refetch()}
-            onAnswer={(questionId, text) => answer.mutate({ requirementId, questionId, answer: text })}
-            onAsk={(question) => ask.mutate({ requirementId, proposalId, question })}
+            onRefresh={async () => { await access.refetch(); }}
+            onAnswer={(questionId, text, onSuccess) => answer.mutate({ requirementId, questionId, answer: text }, { onSuccess })}
+            onAsk={(question, onSuccess) => ask.mutate({ requirementId, proposalId: card.proposalId, question }, { onSuccess })}
           />
         </View>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -125,9 +103,9 @@ function ThreadBody({
 }: {
   questions: readonly QuestionView[];
   vendorName: string | null;
-  onAnswer: (questionId: string, answer: string) => void;
-  onAsk?: (question: string) => void;
-  onRefresh?: () => void;
+  onAnswer: (questionId: string, answer: string, onSuccess: () => void) => void;
+  onAsk?: (question: string, onSuccess: () => void) => void;
+  onRefresh?: () => Promise<void>;
   isAnswering: boolean;
   isAsking: boolean;
   canAsk: boolean;
@@ -155,11 +133,9 @@ function ThreadBody({
   function handleSubmit() {
     if (draft.trim() === "" || isAnswering || isAsking) return;
     if (pendingVendorQuestion) {
-      onAnswer(pendingVendorQuestion.id, draft.trim());
-      setDraft("");
+      onAnswer(pendingVendorQuestion.id, draft.trim(), () => setDraft(""));
     } else if (onAsk && canAsk && left > 0) {
-      onAsk(draft.trim());
-      setDraft("");
+      onAsk(draft.trim(), () => setDraft(""));
     }
   }
 
@@ -167,7 +143,8 @@ function ThreadBody({
     <View className="flex-1 justify-between">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-4 py-3"
+        keyboardShouldPersistTaps="handled"
+        contentContainerClassName="mx-auto w-full max-w-2xl gap-4 p-4"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -177,6 +154,7 @@ function ThreadBody({
           />
         }
       >
+        <Text className="text-center text-xs text-text-muted">Keep details to the work. Phone numbers unlock once booked.</Text>
         {questions.length === 0 ? (
           <View className="rounded-card border border-line bg-surface-sunken p-6">
             <Text className="text-center text-sm font-semibold text-text">No questions asked yet</Text>
@@ -215,51 +193,11 @@ function ThreadBody({
         )}
       </ScrollView>
 
-      <View
-        className="-mx-4 border-t border-line bg-white px-4 pt-3 shadow-lg"
-        style={{ paddingBottom: Math.max(20, insets.bottom + 12) }}
-      >
-        <View className="mb-1.5 flex-row items-center justify-between px-1">
-          <Text className="text-xs font-medium text-text-muted">
-            {pendingVendorQuestion ? `Replying to ${who}` : `Message ${who}`}
-          </Text>
-          {canAsk && pendingVendorQuestion === undefined ? (
-            <Text className="text-xs font-medium text-text-muted">
-              {left} {left === 1 ? "question" : "questions"} left
-            </Text>
-          ) : null}
-        </View>
-        <View className="flex-row items-center gap-2">
-          <View className="flex-1">
-            <Textarea
-              maxLength={2000}
-              placeholder={
-                pendingVendorQuestion
-                  ? `Type your answer to ${who}…`
-                  : canAsk && left > 0
-                    ? `Ask ${who} a question…`
-                    : "Wait for a reply before asking another…"
-              }
-              value={draft}
-              onChangeText={setDraft}
-              editable={!blocked}
-              className="min-h-[44px] rounded-[22px] border border-line bg-canvas px-4 py-2.5 text-sm leading-5 text-navy-900"
-            />
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Send message"
-            disabled={draft.trim() === "" || blocked}
-            onPress={handleSubmit}
-            className={cn(
-              "size-11 items-center justify-center rounded-full bg-navy-900",
-              draft.trim() === "" || blocked ? "opacity-40" : "",
-            )}
-          >
-            <Text className="text-xs font-bold text-white">{isAnswering || isAsking ? "…" : "Send"}</Text>
-          </Pressable>
-        </View>
-      </View>
+      {canAsk && !pendingVendorQuestion ? (
+        <Text className="px-4 py-1 text-right text-xs text-text-muted">{left} {left === 1 ? "question" : "questions"} left</Text>
+      ) : null}
+      <ChatComposer draft={draft} onChange={setDraft} disabled={blocked} bottom={insets.bottom} onSend={handleSubmit}
+        placeholder={pendingVendorQuestion ? "Type your answer…" : left > 0 ? "Ask a question…" : "Wait for a reply…"} />
     </View>
   );
 }

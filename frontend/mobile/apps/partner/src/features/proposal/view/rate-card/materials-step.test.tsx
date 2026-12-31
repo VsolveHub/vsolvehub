@@ -75,13 +75,26 @@ describe("MaterialsStep", () => {
 });
 
 describe("MaterialSheet", () => {
+  it("preserves the material while choosing a custom unit", async () => {
+    const onAdd = jest.fn();
+    const screen = await wrap(<MaterialSheet onAdd={onAdd} onClose={jest.fn()} />);
+    await fireEvent.changeText(screen.getByTestId("material-title"), "Wire");
+    await fireEvent.press(screen.getByLabelText("Choose unit"));
+    await fireEvent.press(screen.getByText("Other"));
+    await fireEvent.changeText(screen.getByTestId("material-unit"), " spools ");
+    await fireEvent.press(screen.getByText("Add"));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ title: "Wire", unit: "spools" }));
+  });
+
   it("needs a name, then adds the row", async () => {
     const onAdd = jest.fn();
     const screen = await wrap(<MaterialSheet onAdd={onAdd} onClose={jest.fn()} />);
     await fireEvent.press(screen.getByText("Add"));
     expect(onAdd).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByTestId("material-title"), " Pipe ");
-    await fireEvent.changeText(screen.getByTestId("material-unit"), "m");
+    await fireEvent.press(screen.getByLabelText("Choose unit"));
+    await fireEvent.press(screen.getByText("Metres"));
+    expect(screen.queryByTestId("material-unit")).toBeNull();
     await fireEvent.press(screen.getByText("Add"));
     expect(onAdd).toHaveBeenCalledWith({ title: "Pipe", spec: "", unit: "m", quantity: "1", note: "" });
   });

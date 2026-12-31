@@ -1,19 +1,7 @@
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 
-/**
- * Hands a downloaded PDF to the phone: the website's "Download PDF", on a phone.
- *
- * The website fetches the document with its session cookie and saves the blob through an
- * `<a download>`. A phone has neither: the documents are authenticated downloads, so opening the
- * URL in a browser is refused (the browser holds no session), and sharing the URL hands the
- * recipient a link they cannot open either. So the caller fetches the bytes through the app's own
- * API client, and this writes them to the app's cache and opens the system share sheet with the
- * file — where the Customer saves it to Files or Drive, opens it in a PDF reader, or sends it.
- *
- * The cache copy is overwritten on the next download of the same document and the operating
- * system clears the cache under storage pressure, so nothing piles up.
- */
+/** Shared copies live in the cache. Downloads go to a folder the user chooses. */
 
 /** The phone has no share sheet to hand the file to (it can happen on some Android profiles). */
 export class SharingUnavailableError extends Error {
@@ -27,6 +15,28 @@ export class SharingUnavailableError extends Error {
 export function safePdfName(name: string): string {
   const base = name.replace(/\.pdf$/i, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
   return `${base === "" ? "document" : base}.pdf`;
+}
+
+/** Return false when the user backs out of the native folder picker. */
+export async function savePdf(bytes: ArrayBuffer, fileName: string): Promise<boolean> {
+  let folder: Directory;
+  try {
+    folder = await Directory.pickDirectoryAsync();
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    if (code === "ERR_PICKER_CANCELLED" || code === "ERR_FILE_PICKING_CANCELLED") return false;
+    throw error;
+  }
+  // Avoid overwriting a previously saved copy, including on iOS.
+  const name = safePdfName(fileName).replace(/\.pdf$/, `-${Date.now()}.pdf`);
+  const file = folder.createFile(name, "application/pdf");
+  try {
+    await file.write(bytes);
+  } catch (error) {
+    try { file.delete(); } catch { /* The provider may already have removed the partial file. */ }
+    throw error;
+  }
+  return true;
 }
 
 export async function sharePdf(bytes: ArrayBuffer, fileName: string, dialogTitle: string): Promise<void> {

@@ -62,6 +62,7 @@ const catalog = {
   "proposal.ratecard.previewAsCustomer": "Preview as customer",
   "proposal.ratecard.blocked.mode": "Choose how you price",
   "proposal.ratecard.blocked.lines": "Add at least one line",
+  "proposal.ratecard.previousStep": "Previous estimate step",
   "common.continue": "Continue",
 };
 
@@ -133,6 +134,14 @@ describe("RateCardEstimateComposer", () => {
     const { view } = await open(jest.fn(), null);
     await waitFor(() => expect(view.getByText("step-mode")).toBeTruthy());
     expect(view.getByText("Choose how you price")).toBeTruthy();
+  });
+
+  it("goes back one estimate step without leaving the draft", async () => {
+    const { view } = await open();
+    await waitFor(() => expect(view.getByText("step-items")).toBeTruthy());
+    await fireEvent.press(view.getByRole("button", { name: "Previous estimate step" }));
+    expect(view.getByText("step-mode")).toBeTruthy();
+    expect(view.queryByText("step-items")).toBeNull();
   });
 
   it("restores the saved draft onto the work step", async () => {

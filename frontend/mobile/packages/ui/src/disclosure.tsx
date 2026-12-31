@@ -2,6 +2,8 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import Svg, { Path } from "react-native-svg";
+import { COLOR_TOKENS } from "./tokens";
 import { cn } from "./cn";
 import { Text } from "./text";
 
@@ -21,11 +23,15 @@ export function Disclosure({ summary, hint, children, defaultOpen = false, class
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((current) => !current)}
-        className="min-h-11 flex-row items-center gap-1.5 rounded-control py-1"
+        className="min-h-12 flex-row flex-wrap items-center gap-x-2 gap-y-1 rounded-control py-1"
       >
-        <Text className="text-sm text-text-link">{open ? "▾" : "▸"}</Text>
-        <Text className="flex-1 text-sm font-medium text-text-link">{summary}</Text>
-        {hint ? <Text className="text-xs font-medium text-text-muted">{hint}</Text> : null}
+        <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-x-2 gap-y-1">
+          <Text className="max-w-full grow basis-40 text-sm font-medium text-text">{summary}</Text>
+          {hint ? <Text className="max-w-full text-xs text-text-muted">{hint}</Text> : null}
+        </View>
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" pointerEvents="none">
+          <Path d={open ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} stroke={COLOR_TOKENS.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
       </Pressable>
       {open ? (
         isPlainText(children) ? (

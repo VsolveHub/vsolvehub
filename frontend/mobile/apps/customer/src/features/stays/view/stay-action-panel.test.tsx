@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
+import { fetchVisitSlots } from "../queries";
 import { StayActionSheet } from "./stay-action-panel";
 import { mockProperty } from "./stay-test-data";
 
@@ -18,7 +19,7 @@ jest.mock("@/features/session/customer-login-sheet", () => ({ CustomerLoginSheet
 jest.mock("../queries", () => ({
   fetchStayQuote: () => Promise.resolve({ nightly_rate_paise: 900_000, total_quote_paise: 900_000 }),
   createStayEnquiry: jest.fn(),
-  fetchVisitSlots: () => Promise.resolve([]),
+  fetchVisitSlots: jest.fn(() => Promise.resolve([])),
   createStayVisit: jest.fn(),
 }));
 
@@ -56,6 +57,11 @@ describe("StayActionSheet", () => {
   });
 
   it("keeps Enquire and Visit in one sheet when the owner offers visits", async () => {
+    // Hold the response until the loading state has actually been observed.
+    let finish!: () => void;
+    jest.mocked(fetchVisitSlots).mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve([]);
+    }));
     await renderSheet(true);
     expect(screen.getByLabelText("How to get in touch")).toBeTruthy();
     expect(screen.getByText("Send enquiry")).toBeTruthy();
@@ -63,6 +69,8 @@ describe("StayActionSheet", () => {
     await fireEvent.press(screen.getByRole("tab", { name: "Visit" }));
     expect(screen.queryByText("Send enquiry")).toBeNull();
     expect(await screen.findByText("Loading visiting times…")).toBeTruthy();
+    finish();
+    expect(await screen.findByText(/The owner has no visiting times/)).toBeTruthy();
     // The title says how the sheet was opened; switching tabs does not rename it.
     expect(screen.queryByText("Book a visit")).toBeNull();
   });

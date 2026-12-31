@@ -47,19 +47,19 @@ export function QuantityStepper({
     <View className={cn("gap-1.5", className)}>
       <View
         className={cn(
-          "flex-row items-center",
+          "flex-row flex-wrap items-center",
           hideLabel ? "justify-end" : "justify-between gap-3",
         )}
       >
         {!hideLabel && label ? (
-          <Text nativeID={labelId} className="flex-1 text-sm font-semibold text-text">
+          <Text nativeID={labelId} className="max-w-full grow basis-24 text-sm font-medium text-text">
             {label}
           </Text>
         ) : null}
         <View
           accessibilityRole="none"
           accessibilityLabel={label}
-          className={cn("flex-row items-center", roundedButtons ? "gap-3" : "gap-1")}
+          className={cn("max-w-full flex-row items-center", roundedButtons ? "gap-3" : "gap-1")}
         >
           <Pressable
             accessibilityRole="button"
@@ -78,7 +78,7 @@ export function QuantityStepper({
           <Text
             accessibilityLiveRegion="polite"
             className={cn(
-              "text-center font-bold tabular-nums text-text",
+              "shrink text-center font-semibold tabular-nums text-text",
               roundedButtons ? "min-w-4 text-sm" : isSm ? "min-w-8 text-sm" : "min-w-9 text-base",
             )}
           >

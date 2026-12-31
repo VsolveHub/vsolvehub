@@ -6,7 +6,7 @@ export { Screen } from "./screen";
 export type { ScreenProps } from "./screen";
 export { AppHeader, HeaderAction } from "./header";
 export type { AppHeaderProps } from "./header";
-export { ActionBar } from "./action-bar";
+export { ActionBar, useActionBarLayout } from "./action-bar";
 export type { ActionBarProps } from "./action-bar";
 export { ListCard, ListCardMedia } from "./list-card";
 export type { ListCardProps } from "./list-card";

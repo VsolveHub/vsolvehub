@@ -1,6 +1,7 @@
 // Ported from frontend/apps/partner/features/proposal/view/rate-card-estimate-composer.tsx (ItemsStep, ItemRow, iconForGroup, CustomItemSheet)
 import { describeError } from "@vsolve/query/native";
 import {
+  Button,
   COLOR_TOKENS,
   ErrorState,
   Field,
@@ -165,7 +166,7 @@ export function ItemsStep({
                 ) : (
                   <LayoutGrid size={16} color={COLOR_TOKENS.infoText} />
                 )}
-                <Text className={cn("shrink text-sm font-bold", selected ? "text-action-secondary-text" : "text-info-text")}>
+                <Text className={cn("shrink text-sm font-medium", selected ? "text-action-secondary-text" : "text-info-text")}>
                   {bundleLabel(key)}
                 </Text>
               </Pressable>
@@ -197,15 +198,20 @@ export function ItemsStep({
                   on ? "border-action-secondary bg-selected-surface" : "border-line bg-surface",
                 )}
               >
-                <Text className={cn("text-sm font-bold", on ? "text-text" : "text-text-secondary")}>{label}</Text>
+                <Text className={cn("text-sm font-medium", on ? "text-text" : "text-text-secondary")}>{label}</Text>
               </Pressable>
             );
           })}
         </ScrollView>
       ) : null}
 
-      {items.length === 0 ? (
-        <Text className="text-sm leading-6 text-text-secondary">{t("proposal.ratecard.noCatalogueItems")}</Text>
+      {items.length === 0 && custom.length === 0 ? (
+        <View className="items-center gap-3 py-6">
+          <Wrench color={COLOR_TOKENS.text} size={32} />
+          <Text className="text-center text-lg font-semibold text-text">{t("proposal.ratecard.firstItem")}</Text>
+          <Text className="text-center text-sm text-text-secondary">{t("proposal.ratecard.noCatalogueItems")}</Text>
+          <Button size="xl" block onPress={onAddCustom}>{t("proposal.ratecard.addWork")}</Button>
+        </View>
       ) : null}
 
       <View className="gap-2">
@@ -252,7 +258,7 @@ export function ItemsStep({
 
       {custom.length > 0 ? (
         <View className="gap-2">
-          <Text accessibilityRole="header" className="text-xs font-extrabold uppercase tracking-wider text-text-muted">
+          <Text accessibilityRole="header" className="text-xs font-medium uppercase tracking-wider text-text-muted">
             {t("proposal.ratecard.notInCatalogue")}
           </Text>
           {custom.map((line) => {
@@ -282,7 +288,9 @@ export function ItemsStep({
         </View>
       ) : null}
 
-      <AddRow label={t("proposal.ratecard.somethingNotListed")} onClick={onAddCustom} />
+      {items.length > 0 || custom.length > 0 ? (
+        <AddRow label={t("proposal.ratecard.somethingNotListed")} onClick={onAddCustom} />
+      ) : null}
     </View>
   );
 }
@@ -337,10 +345,10 @@ export function ItemRow({
           </View>
           <View className="min-w-0 flex-1">
             <View className="flex-row flex-wrap items-center gap-1.5">
-              <Text className="shrink text-sm font-bold text-text">{name}</Text>
+              <Text className="shrink text-sm font-medium text-text">{name}</Text>
               {chip ? (
                 <View className="rounded-full bg-surface-sunken px-2 py-0.5">
-                  <Text className="text-xs font-bold uppercase text-text-muted">{chip}</Text>
+                  <Text className="text-xs font-medium uppercase text-text-muted">{chip}</Text>
                 </View>
               ) : null}
             </View>
@@ -365,9 +373,9 @@ export function ItemRow({
         />
       </View>
       {bundleHint || amount !== null ? (
-        <View className="flex-row items-baseline justify-between gap-2">
+        <View className="flex-row flex-wrap items-baseline justify-between gap-2">
           <Text className="min-w-0 flex-1 text-xs text-text-muted">{bundleHint}</Text>
-          {amount !== null ? <Text className="shrink-0 text-xs font-bold text-text">{formatMoney(amount)}</Text> : null}
+          {amount !== null ? <Text className="max-w-full text-sm font-medium text-text">{formatMoney(amount)}</Text> : null}
         </View>
       ) : null}
       {rateWarning && !error ? <Text className="text-xs text-danger-text">{rateWarning}</Text> : null}

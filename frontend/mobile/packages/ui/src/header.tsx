@@ -87,13 +87,13 @@ export function AppHeader({
       )}
       <View className="min-w-0 flex-1 py-1">
         {eyebrow ? (
-          <Text className={cn("text-xs font-bold uppercase tracking-wide", navy ? "text-navy-200" : "text-text-muted")}>
+          <Text className={cn("text-xs font-medium uppercase tracking-wide", navy ? "text-navy-200" : "text-text-muted")}>
             {eyebrow}
           </Text>
         ) : null}
         <Text
           accessibilityRole="header"
-          className={cn("text-lg font-extrabold leading-snug", navy ? "text-text-inverse" : "text-text", titleClassName)}
+          className={cn("text-lg font-semibold leading-snug", navy ? "text-text-inverse" : "text-text", titleClassName)}
         >
           {title}
         </Text>

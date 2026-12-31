@@ -108,6 +108,8 @@ export function CommercialEstimateFlow({
         <ErrorState
           title={t("proposal.commercialFlow.notConfiguredTitle")}
           message={t("proposal.commercialFlow.notConfiguredMessage")}
+          actionLabel={t("proposal.commercialFlow.backToEnquiry")}
+          onAction={() => router.replace(enquiryHref as never)}
           severity="warning"
         />
       </ScrollView>
@@ -152,6 +154,7 @@ export function CommercialEstimateFlow({
   return (
     <>
       <RateCardEstimateComposer
+        onExit={() => router.replace(enquiryHref as never)}
         invitationId={enquiry.id}
         siteVisitId={visit.id}
         serviceName={enquiry.serviceName}

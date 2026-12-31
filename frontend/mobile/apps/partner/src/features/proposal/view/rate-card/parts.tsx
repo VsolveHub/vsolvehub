@@ -16,7 +16,6 @@ import {
   useT,
 } from "@vsolve/mobile-ui";
 
-import type { BriefLine } from "@/features/enquiry/model/wire";
 import type { PictogramName } from "@/features/work-stack/view/pictogram";
 
 import {
@@ -61,16 +60,10 @@ function Label({ children, className }: { children: ReactNode; className: string
 
 export function StepHeader({
   step,
-  serviceName,
-  brief,
-  visitCompleted,
   partnerTurnkey,
   onBack,
 }: {
   step: Step;
-  serviceName: string;
-  brief: readonly BriefLine[];
-  visitCompleted: boolean;
   partnerTurnkey: boolean;
   onBack: (() => void) | null;
 }) {
@@ -78,10 +71,6 @@ export function StepHeader({
   const titleFor = (index: Step) =>
     t(index === 3 && partnerTurnkey ? TURNKEY_MATERIALS_TITLE_KEY : STEP_TITLE_KEYS[index]);
   const title = titleFor(step);
-  const context = [
-    ...brief.filter((line) => line.value.trim() !== "").map((line) => line.value.trim()),
-    ...(visitCompleted ? [t("proposal.ratecard.visitDone")] : []),
-  ].join(" · ");
   return (
     <View className="gap-2">
       <View
@@ -103,22 +92,19 @@ export function StepHeader({
         {onBack ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t("proposal.ratecard.previousStep")}
+            accessibilityLabel={t(step === 1 ? "common.goBack" : "proposal.ratecard.previousStep")}
             onPress={onBack}
-            className="h-11 w-11 items-center justify-center rounded-control border border-line bg-surface active:bg-surface-sunken"
+            className="min-h-12 min-w-12 items-center justify-center rounded-full active:bg-surface-sunken"
           >
             <ArrowLeft size={20} color={COLOR_TOKENS.text} />
           </Pressable>
         ) : null}
         <View className="min-w-0 flex-1">
-          <Text accessibilityRole="header" className="text-lg font-extrabold text-text">
+          <Text accessibilityRole="header" className="text-lg font-semibold text-text">
             {title}
           </Text>
-          <Text className="text-xs text-text-secondary">
-            {serviceName}
-            {context ? ` · ${context}` : ""}
-          </Text>
         </View>
+        <Text className="text-sm text-text-muted">{step} / 5</Text>
       </View>
     </View>
   );
@@ -150,6 +136,7 @@ export function StepDock({
 }) {
   const t = useT();
   const lineCount = draft.mode === "LABOUR_WISE" ? draft.labourLines.length : draft.itemLines.length;
+  if (step === 2 && lineCount === 0) return null;
   const labour = selectedLineSubtotal(draft);
   // A disabled button with no reason is worse than one that lets you through: the vendor knows
   // something is wrong and not what. Naming it is the whole point of refusing.
@@ -184,7 +171,7 @@ export function StepDock({
       ) : (
         <View className="flex-row flex-wrap items-center gap-3">
           {step === 2 || step === 3 || step === 4 ? (
-            <Text className="min-w-0 flex-1 text-sm font-semibold text-text-secondary">
+            <Text className="max-w-full grow basis-36 text-sm font-medium text-text-secondary">
               {t("proposal.ratecard.dockSummary", {
                 count: lineCount,
                 amount: labour === null ? "—" : formatMoney(labour),
@@ -209,7 +196,7 @@ export function StepDock({
 export function TermGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View className="gap-2">
-      <Text accessibilityRole="header" className="text-xs font-extrabold uppercase text-text-muted">
+      <Text accessibilityRole="header" className="text-xs font-semibold uppercase text-text-muted">
         {title}
       </Text>
       {children}
@@ -263,7 +250,7 @@ export function Tile({
         on ? "border-2 border-action bg-action-surface" : "border-line bg-surface",
       )}
     >
-      <Label className={cn("text-center text-sm font-bold", on ? "text-action-active" : "text-text-secondary")}>
+      <Label className={cn("text-center text-sm font-semibold", on ? "text-action-active" : "text-text-secondary")}>
         {children}
       </Label>
     </Pressable>
@@ -278,7 +265,7 @@ export function AddRow({ label, onClick }: { label: string; onClick: () => void 
       className="min-h-12 flex-row items-center justify-center gap-2 rounded-card border-2 border-dashed border-line-strong px-3 py-2"
     >
       <Plus size={20} color={COLOR_TOKENS.textSecondary} />
-      <Text className="shrink text-center text-base font-bold text-text-secondary">{label}</Text>
+      <Text className="shrink text-center text-base font-semibold text-text-secondary">{label}</Text>
     </Pressable>
   );
 }
@@ -401,7 +388,7 @@ export function InlineQuantityControl({
           editing.current = false;
           setDraft(String(value));
         }}
-        className="h-11 w-14 rounded-control border border-line-strong bg-surface px-1 text-center text-base font-bold text-text"
+        className="h-11 w-14 rounded-control border border-line-strong bg-surface px-1 text-center text-base font-semibold text-text"
       />
 
       <Pressable
@@ -480,7 +467,7 @@ export function DecimalStepper({
         <Text className={cn("text-lg", numeric <= 1 ? "text-warm-400" : "text-text")}>−</Text>
       </Pressable>
 
-      <View className="items-center">
+      <View className="shrink items-center">
         <TextInput
           accessibilityLabel={
             unit
@@ -505,7 +492,7 @@ export function DecimalStepper({
           }}
           onBlur={commit}
           onSubmitEditing={commit}
-          className="h-11 w-16 rounded-control border border-line-strong bg-surface px-1 text-center text-base font-bold text-text"
+          className="min-h-11 w-20 rounded-control border border-line-strong bg-surface px-1 text-center text-base font-semibold text-text"
         />
         {unit ? <Text className="mt-0.5 text-xs font-semibold text-text-muted">{unit}</Text> : null}
       </View>
@@ -571,7 +558,7 @@ export function MoneyPad({ title, amountPaise, onChange, onDone, children }: Mon
   return (
     <View accessibilityLabel={title} className="gap-2">
       <View className="rounded-card border-2 border-action bg-surface px-3 py-2">
-        <Text accessibilityLiveRegion="polite" className="text-center text-2xl font-extrabold text-text">
+        <Text accessibilityLiveRegion="polite" className="text-center text-2xl font-semibold text-text">
           {formatMoney(rupees * 100)}
         </Text>
       </View>
@@ -586,7 +573,7 @@ export function MoneyPad({ title, amountPaise, onChange, onDone, children }: Mon
             onPress={() => commit(rupees + amount)}
             className="min-h-11 flex-1 items-center justify-center rounded-full border border-info-line bg-info-surface active:bg-surface-sunken"
           >
-            <Text className="text-sm font-bold text-info-text">+{amount.toLocaleString("en-IN")}</Text>
+            <Text className="text-sm font-semibold text-info-text">+{amount.toLocaleString("en-IN")}</Text>
           </Pressable>
         ))}
       </View>
@@ -638,7 +625,7 @@ function PadKey({
       onPress={onPress}
       className="min-h-11 flex-1 items-center justify-center rounded-control border border-line bg-surface active:bg-surface-sunken"
     >
-      <Text className="text-lg font-bold text-text">{label}</Text>
+      <Text className="text-lg font-semibold text-text">{label}</Text>
     </Pressable>
   );
 }

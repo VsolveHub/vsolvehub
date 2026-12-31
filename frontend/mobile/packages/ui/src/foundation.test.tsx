@@ -1,7 +1,7 @@
 import { act, render, userEvent } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { ActionBar } from "./action-bar";
+import { ActionBar, actionBarLayout } from "./action-bar";
 import { Badge } from "./badge";
 import { Button } from "./button";
 import { ConfirmProvider, useConfirm } from "./confirm";
@@ -52,6 +52,19 @@ describe("isCompactLayout", () => {
     expect(isCompactLayout(393, 1)).toBe(true);
     expect(isCompactLayout(412, 1)).toBe(false);
     expect(isCompactLayout(412, 1.3)).toBe(true);
+  });
+});
+
+describe("Action bar layout", () => {
+  it.each([
+    [320, 528, 1, true, true],
+    [360, 756, 1, false, true],
+    [393, 762, 1.2, true, true],
+    [412, 820, 1.8, true, false],
+    [720, 320, 1, false, false],
+    [768, 980, 1.3, false, true],
+  ] as const)("fits %i × %i at %f scale", (width, height, fontScale, stack, sticky) => {
+    expect(actionBarLayout(width, height, fontScale)).toEqual({ stack, sticky });
   });
 });
 

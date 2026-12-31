@@ -39,6 +39,7 @@ jest.mock("./parts", () => {
 });
 
 const catalog = {
+  "proposal.ratecard.addWork": "Add work item",
   "proposal.ratecard.setRate": "Set rate",
   "proposal.ratecard.oneMore": "One more {name}",
   "proposal.ratecard.somethingNotListed": "Something not listed",
@@ -90,6 +91,14 @@ function wrap(node: React.ReactNode) {
 }
 
 describe("ItemsStep", () => {
+  it("offers a single direct add action when the catalogue and draft are empty", async () => {
+    const p = props({ entries: [] });
+    const screen = await render(wrap(<ItemsStep {...p} />));
+    expect(screen.queryByText("Something not listed")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Add work item" }));
+    expect(p.onAddCustom).toHaveBeenCalledTimes(1);
+  });
+
   it("shows the first group's items and switches group on tap", async () => {
     const screen = await render(wrap(<ItemsStep {...props()} />));
     expect(screen.getByText("Light point")).toBeTruthy();

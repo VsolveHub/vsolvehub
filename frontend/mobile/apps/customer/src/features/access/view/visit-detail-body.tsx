@@ -60,11 +60,41 @@ export function VisitDetailPrimary({
   const mayReadEstimates = planQuery.data !== undefined && canReadFullEstimates(planQuery.data);
   const estimatesQuery = useCustomerQuotes(requirementId, mayReadEstimates);
   const estimate =
-    estimatesQuery.data === undefined
+    !mayReadEstimates || row.visitId === null || estimatesQuery.data === undefined
       ? null
       : (toQuoteListView(estimatesQuery.data).cards.find(
           (card) => card.siteVisitId === row.visitId,
         ) ?? null);
+
+  if (row.state === "completed") {
+    return (
+      <View className="gap-3">
+        {estimate ? (
+          <VisitEstimateSummary estimate={estimate} href={requestEstimateHref(requirementId, estimate.proposalId, estimate.siteVisitId)} />
+        ) : mayReadEstimates && estimatesQuery.isPending ? (
+          <Skeleton className="h-40 w-full" />
+        ) : mayReadEstimates && estimatesQuery.error ? (
+          <AccessRefusal error={estimatesQuery.error} attempting="read the estimate from this visit"
+            supportAction={supportAction} onRetry={() => void estimatesQuery.refetch()} inline={false} />
+        ) : null}
+        <Disclosure key={estimate ? "received" : "waiting"} summary="Site visit" hint="Completed" defaultOpen={!estimate}
+          className="rounded-card border border-line bg-surface px-4 py-1">
+          <View className="gap-3 pb-3">
+            {row.vendor ? <VendorIdentity vendor={row.vendor} size="lg" /> : null}
+            {estimate ? (
+              <Timeline label="Site visit">
+                <TimelineEvent title="Visit confirmed" timestamp={formatVisitSlot(row.scheduledFor, row.timeZone) ?? ""} tone="success" />
+                <TimelineEvent title="Site visit completed" timestamp="" tone="success" />
+                <TimelineEvent title="Estimate received" timestamp={`Revision ${estimate.revision}`} tone="success" />
+              </Timeline>
+            ) : <VisitProgress row={row} requirementId={requirementId} />}
+            <Text className="text-sm text-text-secondary">{slotMoneySummary(row)}</Text>
+            <SlotMoneyLine row={row} />
+          </View>
+        </Disclosure>
+      </View>
+    );
+  }
 
   return (
     <View className="min-w-0 gap-4">
@@ -85,25 +115,9 @@ export function VisitDetailPrimary({
 
       <VisitProgress row={row} requirementId={requirementId} />
 
-      {estimate !== null ? (
-        <VisitEstimateSummary
-          estimate={estimate}
-          href={requestEstimateHref(requirementId, estimate.proposalId)}
-        />
-      ) : mayReadEstimates && estimatesQuery.isPending && row.state === "completed" ? (
-        <View accessibilityLabel="Loading the estimate from this visit">
-          <Skeleton className="h-40 w-full" />
-        </View>
-      ) : estimatesQuery.error !== null && row.state === "completed" ? (
-        <AccessRefusal
-          error={estimatesQuery.error}
-          attempting="read the estimate from this visit"
-          supportAction={supportAction}
-          onRetry={() => void estimatesQuery.refetch()}
-          inline={false}
-        />
+      {estimate ? (
+        <VisitEstimateSummary estimate={estimate} href={requestEstimateHref(requirementId, estimate.proposalId, estimate.siteVisitId)} />
       ) : null}
-
       <VisitMoneyCard row={row} />
     </View>
   );
@@ -158,28 +172,21 @@ export function VisitDetailAside({ row, requirementId, supportAction }: VisitDet
 /** The estimate produced by this visit, matched through `proposal.site_visit.id`. */
 function VisitEstimateSummary({ estimate, href }: { estimate: QuoteCardView; href: string }) {
   return (
-    <View className="rounded-card border border-success-line bg-success-surface p-4">
-      <View className="flex-row flex-wrap items-start justify-between gap-3">
-        <View className="min-w-0 flex-1">
-          <Text className="text-xs font-bold uppercase tracking-[0.4px] text-success-text">
-            Estimate ready
-          </Text>
-          <Text accessibilityRole="header" className="mt-1 text-lg font-extrabold text-text">
-            {estimate.vendorName ?? "This professional"}
-          </Text>
-          <Text className="mt-1 text-sm text-text-secondary">
-            {`${estimate.revision > 1 ? `Revision ${estimate.revision} · ` : ""}Written after this visit`}
-          </Text>
-        </View>
-        <View className="shrink-0 items-end gap-1">
-          {estimate.isVerified ? <Badge tone="success">Verified</Badge> : null}
-          <Text className="text-xl font-extrabold tabular-nums text-text">{estimate.payableLabel}</Text>
-        </View>
+    <View className="gap-2 rounded-card border border-line bg-surface p-4">
+      <Text className="text-sm font-medium text-success-text">Estimate ready</Text>
+      <View className="flex-row flex-wrap items-center gap-2">
+        <Text accessibilityRole="header" className="max-w-full text-base font-medium text-text">
+          {estimate.vendorName ?? "This professional"}
+        </Text>
+        {estimate.isVerified ? <Badge tone="success">Verified</Badge> : null}
       </View>
-
+      <Text className="text-2xl font-semibold tabular-nums text-text">{estimate.payableLabel}</Text>
+      {estimate.completionDays !== null ? (
+        <Text className="text-sm text-text-secondary">{estimate.completionDays} working {estimate.completionDays === 1 ? "day" : "days"}</Text>
+      ) : null}
       <Link href={href as never} asChild>
-        <Pressable accessibilityRole="button" className={`mt-4 ${buttonStyles({ variant: "outline" })}`}>
-          <Text className="text-sm font-semibold text-text">Read this estimate in full</Text>
+        <Pressable accessibilityRole="button" className={buttonStyles({ variant: "primary", className: "mt-2" })}>
+          <Text className="shrink text-center text-sm font-medium text-action-text">View estimate</Text>
         </Pressable>
       </Link>
     </View>
@@ -216,23 +223,23 @@ function VisitHeader({
   const day = calendarDay(row.scheduledFor, row.timeZone);
 
   return (
-    <View className="flex-row items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-sm">
+    <View className="flex-row flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-sm">
       {day === null ? null : (
-        <View className="size-14 shrink-0 items-center justify-center rounded-control bg-action-secondary">
-          <Text className="text-xs font-bold uppercase tracking-[1px] text-action-secondary-text opacity-75">
+        <View className="min-h-14 min-w-14 max-w-full px-1 py-1 items-center justify-center rounded-control bg-action-secondary">
+          <Text className="text-xs font-medium uppercase tracking-[1px] text-action-secondary-text opacity-75">
             {day.weekday}
           </Text>
-          <Text className="text-2xl font-extrabold leading-none text-action-secondary-text">
+          <Text className="text-2xl font-semibold leading-none text-action-secondary-text">
             {day.dayOfMonth}
           </Text>
-          <Text className="text-xs font-bold uppercase tracking-[0.6px] text-action-secondary-text opacity-75">
+          <Text className="text-xs font-medium uppercase tracking-[0.6px] text-action-secondary-text opacity-75">
             {day.month}
           </Text>
         </View>
       )}
 
-      <View className="min-w-0 flex-1 gap-1">
-        <Text accessibilityRole="header" className="text-lg font-extrabold tracking-tight text-text">
+      <View className="min-w-0 grow basis-36 gap-1">
+        <Text accessibilityRole="header" className="text-lg font-semibold tracking-tight text-text">
           {when ?? "No time confirmed yet"}
         </Text>
         <View className="flex-row flex-wrap items-center gap-2">
@@ -244,13 +251,13 @@ function VisitHeader({
       </View>
 
       {chargeSummary !== null ? (
-        <View className="shrink-0 items-end">
-          <View className="flex-row items-center gap-2">
+        <View className="max-w-full gap-1">
+          <View className="flex-row flex-wrap items-center gap-2">
             <Text className="text-xs font-medium text-text-secondary">Status</Text>
             <Badge tone="success">Paid</Badge>
           </View>
           <Text className="mt-1 text-sm text-text-secondary">
-            Amount <Text className="font-extrabold text-text">{chargeSummary.amountLabel}</Text>
+            Amount <Text className="font-semibold text-text">{chargeSummary.amountLabel}</Text>
           </Text>
         </View>
       ) : (
@@ -351,10 +358,10 @@ function VisitMoneyCard({ row }: { row: VisitSlotRow }) {
     <View className="gap-3 rounded-card border border-line bg-surface p-4 shadow-sm">
       <View className="relative self-start overflow-hidden rounded-plate border border-line bg-canvas py-3 pl-5 pr-4">
         <View className="absolute bottom-0 left-0 top-0 w-1 bg-line-strong" />
-        <Text className="text-xs font-bold uppercase tracking-[0.9px] text-text-secondary">
+        <Text className="text-xs font-medium uppercase tracking-[0.9px] text-text-secondary">
           Held for this visit
         </Text>
-        <Text className="mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-text">
+        <Text className="mt-0.5 text-2xl font-semibold leading-none tabular-nums text-text">
           {row.money.amountLabel}
         </Text>
       </View>

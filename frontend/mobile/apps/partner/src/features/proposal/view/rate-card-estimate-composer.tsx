@@ -2,7 +2,7 @@
 // (the shell: state, autosave, the server preview, Send's gate, the sheets). The five steps are
 // in ./rate-card/, the shared controls in ./rate-card/parts.tsx.
 import { ApiRequestError } from "@vsolve/api-client";
-import { Spinner, useT } from "@vsolve/mobile-ui";
+import { Spinner, Text, useActionBarLayout, useT } from "@vsolve/mobile-ui";
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { BackHandler, ScrollView, View } from "react-native";
 
@@ -86,6 +86,7 @@ export interface RateCardEstimateComposerProps {
   /** The last refusal from Send, for the line-level codes. */
   readonly submitError: unknown;
   readonly onSend: (request: ProposalRequest) => void;
+  readonly onExit?: () => void;
   readonly notice?: ReactNode;
 }
 
@@ -120,8 +121,10 @@ export function RateCardEstimateComposer({
   submitError,
   onSend,
   notice,
+  onExit,
 }: RateCardEstimateComposerProps) {
   const t = useT();
+  const { sticky } = useActionBarLayout();
   const partnerTurnkey = materialFulfilmentMode === "PARTNER_TURNKEY";
   const [draft, setDraft] = useState<CommercialEstimateDraft>(() =>
     withTemplateInstallments(initialDraft ?? EMPTY_COMMERCIAL_ESTIMATE),
@@ -252,24 +255,39 @@ export function RateCardEstimateComposer({
     );
   }
 
+  const dock = (
+    <StepDock
+      step={step}
+      canContinue={canContinue}
+      blockers={blockers}
+      draft={draft}
+      previewIsCurrent={previewIsCurrent}
+      blocked={hasCommercialEstimateErrors(errors)}
+      isSubmitting={isSubmitting}
+      onContinue={() => setStep((step + 1) as Step)}
+      onPreview={() => setPreviewing(true)}
+      onSend={send}
+    />
+  );
   return (
-    <View className="flex-1">
+    <View className="mx-auto w-full max-w-3xl flex-1">
+      <View className="bg-surface px-4 py-2">
+        <StepHeader
+          step={step}
+          partnerTurnkey={partnerTurnkey}
+          onBack={step === 1 ? onExit ?? null : () => setStep((step - 1) as Step)}
+        />
+      </View>
       <ScrollView
         ref={scroller}
         className="flex-1"
         contentContainerClassName="gap-4 px-4 pb-6 pt-2"
         keyboardShouldPersistTaps="handled"
       >
+        <Text className="text-sm text-text-secondary">
+          {[serviceName, ...brief.map((line) => line.value.trim()), visitCompleted ? t("proposal.ratecard.visitDone") : ""].filter(Boolean).join(" · ")}
+        </Text>
         {notice}
-
-        <StepHeader
-          step={step}
-          serviceName={serviceName}
-          brief={brief}
-          visitCompleted={visitCompleted}
-          partnerTurnkey={partnerTurnkey}
-          onBack={step === 1 ? null : () => setStep((step - 1) as Step)}
-        />
 
         {step === 1 ? (
           <ModeStep
@@ -388,20 +406,9 @@ export function RateCardEstimateComposer({
             onFix={(target) => setStep(target)}
           />
         ) : null}
+        {!sticky ? dock : null}
       </ScrollView>
-
-      <StepDock
-        step={step}
-        canContinue={canContinue}
-        blockers={blockers}
-        draft={draft}
-        previewIsCurrent={previewIsCurrent}
-        blocked={hasCommercialEstimateErrors(errors)}
-        isSubmitting={isSubmitting}
-        onContinue={() => setStep((step + 1) as Step)}
-        onPreview={() => setPreviewing(true)}
-        onSend={send}
-      />
+      {sticky ? dock : null}
 
       <EstimatePreviewSheet
         open={previewing}

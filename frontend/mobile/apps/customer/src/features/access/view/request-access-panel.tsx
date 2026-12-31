@@ -379,7 +379,7 @@ function A5Access({
           proposalId: card.proposalId,
           vendorName: card.vendorName,
           priceLabel: card.payableLabel,
-          href: requestEstimateHref(requirementId, card.proposalId),
+          href: requestEstimateHref(requirementId, card.proposalId, card.siteVisitId),
           trust: card.trust,
           startLabel: firstStageOf(card)?.amountLabel ?? null,
           timelineLabel: timelineLabel(card),

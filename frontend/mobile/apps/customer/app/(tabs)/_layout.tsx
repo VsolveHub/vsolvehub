@@ -206,6 +206,7 @@ export default function TabsLayout() {
   );
 
   if (
+    /^\/(jobs|engagements)\/[^/]+\/?$/.test(pathname) ||
     pathname.startsWith("/bookings/") ||
     pathname.startsWith("/requests") ||
     pathname.startsWith("/book/")

@@ -54,8 +54,9 @@ export function requestQuotesHref(requirementId: string): string {
 }
 
 /** One professional's estimate, read in full on its own page. */
-export function requestEstimateHref(requirementId: string, proposalId: string): string {
-  return `${requestQuotesHref(requirementId)}/${proposalId}`;
+export function requestEstimateHref(requirementId: string, proposalId: string, visitId?: string | null): string {
+  const visit = visitId ? `?visitId=${encodeURIComponent(visitId)}` : "";
+  return `${requestQuotesHref(requirementId)}/${proposalId}${visit}`;
 }
 
 /** The clarification thread with one professional, on that estimate. */

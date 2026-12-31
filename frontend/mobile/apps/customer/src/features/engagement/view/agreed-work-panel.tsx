@@ -5,6 +5,7 @@ import { Link } from "expo-router";
 import { Linking, Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
+import { requestEstimateHref } from "@/lib/routes";
 import { useCustomerQuotes } from "@/features/quotes/queries";
 import type { EngagementView } from "../adapters";
 import type { ModeNouns } from "./engagement-status";
@@ -37,8 +38,8 @@ function CrewPartnerPanel({ engagement }: { engagement: EngagementView }) {
 
   return (
     <View className="mt-6">
-      <Text className="text-xs font-bold uppercase text-text-muted">Your crew</Text>
-      <Text accessibilityRole="header" className="mt-1 text-xl font-extrabold text-text">
+      <Text className="text-xs font-medium uppercase text-text-muted">Your crew</Text>
+      <Text accessibilityRole="header" className="mt-1 text-xl font-medium text-text">
         Who is coming
       </Text>
 
@@ -46,7 +47,7 @@ function CrewPartnerPanel({ engagement }: { engagement: EngagementView }) {
         <View className="flex-row items-center gap-4 p-4">
           <VendorMark name={contact?.name ?? null} />
           <View className="min-w-0 flex-1">
-            <Text className="text-lg font-extrabold text-text">{contact?.name ?? "Supervisor"}</Text>
+            <Text className="text-lg font-medium text-text">{contact?.name ?? "Supervisor"}</Text>
             <Text className="mt-0.5 text-sm font-medium text-text-secondary">
               {contact === null
                 ? engagement.contactReleasedAt === null
@@ -70,7 +71,7 @@ function CrewPartnerPanel({ engagement }: { engagement: EngagementView }) {
           <View className="flex-row items-center gap-3 border-t border-line px-4 py-3">
             <PanelIcon kind="team" />
             <Text className="min-w-0 flex-1 text-sm font-medium text-text-secondary">
-              <Text className="font-extrabold text-text">
+              <Text className="font-medium text-text">
                 {terms.headcount} {terms.headcount === 1 ? "person" : "people"}
               </Text>{" "}
               · {terms.days} {terms.days === 1 ? "day" : "days"} · {terms.perWorkerDayLabel}
@@ -103,10 +104,7 @@ function QuotedProfessionalPanel({ engagement, nouns, quotesHref }: AgreedWorkPa
 
   return (
     <View className="mt-6">
-      <Text className="text-xs font-bold uppercase text-text-muted">Your professional</Text>
-      <Text accessibilityRole="header" className="mt-1 text-xl font-extrabold text-text">
-        Who is doing the work
-      </Text>
+      <Text accessibilityRole="header" className="text-base font-semibold text-text">Your professional</Text>
 
       {query.isPending ? (
         <View className="mt-3">
@@ -116,7 +114,7 @@ function QuotedProfessionalPanel({ engagement, nouns, quotesHref }: AgreedWorkPa
         <View className="mt-3 gap-3 rounded-card border border-line bg-surface p-4">
           <VendorMark name={null} />
           <View className="min-w-0">
-            <Text className="text-sm font-extrabold text-text">Professional details unavailable</Text>
+            <Text className="text-sm font-medium text-text">Professional details unavailable</Text>
             <Text className="mt-0.5 text-xs font-medium text-text-secondary">
               {`The accepted quote remains available for this ${nouns.engagement}.`}
             </Text>
@@ -138,22 +136,22 @@ function QuotedProfessionalPanel({ engagement, nouns, quotesHref }: AgreedWorkPa
               <PanelIcon kind="contact" />
               <View className="min-w-0 flex-1">
                 <Text className="text-xs font-semibold text-text-muted">Contact</Text>
-                <Text className="mt-0.5 text-sm font-bold text-text">
+                <Text className="mt-0.5 text-sm font-medium text-text">
                   {engagement.contactReleasedAt !== null
                     ? `Available from ${engagement.contactReleasedAt}`
                     : "Not released yet"}
                 </Text>
               </View>
             </View>
-            <Link href={quotesHref as never} asChild>
+            <Link href={requestEstimateHref(engagement.requirementId, quote.id, quote.site_visit?.id) as never} asChild>
               <Pressable
                 accessibilityRole="link"
                 className="min-h-16 flex-row items-center gap-3 border-t border-line px-4 py-3 active:bg-surface-hover"
               >
                 <PanelIcon kind="quote" />
                 <View className="min-w-0 flex-1">
-                  <Text className="text-xs font-semibold text-text-muted">Accepted quote</Text>
-                  <Text className="mt-0.5 text-sm font-bold text-text">Scope and milestone terms</Text>
+                  <Text className="text-xs font-semibold text-text-muted">Agreed estimate</Text>
+                  <Text className="mt-0.5 text-sm font-medium text-text">Scope and milestone terms</Text>
                 </View>
                 <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
                   <Path d="m9 18 6-6-6-6" stroke={COLOR_TOKENS.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
@@ -175,7 +173,7 @@ function Identity({ vendor }: { vendor: unknown }) {
     <>
       <VendorMark name={identity.displayName} />
       <View className="min-w-0 flex-1">
-        <Text className="text-lg font-extrabold text-text">{name}</Text>
+        <Text className="text-lg font-medium text-text">{name}</Text>
         <View className="mt-1.5 flex-row flex-wrap items-center gap-2">
           {identity.vendorType !== null ? <Badge tone="neutral">{friendlyVendorType(identity.vendorType)}</Badge> : null}
           {identity.isVerified ? <Badge tone="success">Verified</Badge> : null}
@@ -199,7 +197,7 @@ function VendorMark({ name }: { name: string | null }) {
       importantForAccessibility="no-hide-descendants"
       className="size-12 shrink-0 items-center justify-center rounded-full border border-action-line bg-selected-surface"
     >
-      <Text className="text-sm font-extrabold text-action-active">{initials}</Text>
+      <Text className="text-sm font-medium text-action-active">{initials}</Text>
     </View>
   );
 }

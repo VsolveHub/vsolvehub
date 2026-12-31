@@ -27,7 +27,7 @@ function viewAbove(node: TreeNode): TreeNode {
 }
 
 test("the status badge sits straight in the title row, not in a box of its own", async () => {
-  // The kit's Badge caps itself at 60% of its parent. In a box sized by the badge, that cap shrank
+  // The kit formerly capped badges at 60% of its parent. In a box sized by the badge, that cap shrank
   // the badge below its own label and broke "Completed" into "Com / plete / d" on phones.
   const view = await render(<SelectionStatus selection={withdrawn} vendorName={null} reconfirmRemaining={null} />);
   const titleRow = viewAbove(view.getByText("You took this choice back"));

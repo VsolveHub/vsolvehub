@@ -38,9 +38,8 @@ export function Badge({ tone = "neutral", dot = false, children, className }: Ba
   return (
     <View
       className={cn(
-        // At most 60% of the row: beside a title, the title keeps the rest and wraps between words
-        // instead of being squeezed into "Custo / m fur…". A long label wraps inside the badge.
-        "max-w-[60%] flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1",
+        // Fit the label even inside a content-sized wrapper. Rows with siblings can wrap.
+        "max-w-full shrink flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1",
         tones[tone],
         className,
       )}

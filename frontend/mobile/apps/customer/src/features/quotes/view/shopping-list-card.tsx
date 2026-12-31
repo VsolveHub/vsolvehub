@@ -1,14 +1,14 @@
 // Ported from frontend/apps/customer/features/quotes/view/shopping-list-card.tsx
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import { Button, Dialog, Text, cn } from "@vsolve/mobile-ui";
+import { Button, Disclosure, Sheet, Text, cn } from "@vsolve/mobile-ui";
 import { useState } from "react";
-import { Share, View } from "react-native";
+import { View } from "react-native";
 
-import { sharePdf } from "@/lib/pdf-document";
+import { savePdf, sharePdf } from "@/lib/pdf-document";
 
 import type { QuoteMaterialListRowView } from "../adapters";
-import { MaterialListRows, materialListText } from "./material-list-rows";
+import { MaterialListRows } from "./material-list-rows";
 
 export function ShoppingListCard({
   requirementId,
@@ -28,16 +28,16 @@ export function ShoppingListCard({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [pdf, setPdf] = useState<"idle" | "loading" | "failed">("idle");
+  const [busy, setBusy] = useState<"share" | "download" | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const count = rows.length;
   if (count === 0) return null;
 
-  const pdfName = `what-to-buy-${(vendorName ?? "estimate").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.pdf`;
-  const shareText = materialListText({ serviceName, rows, brandTierLabel });
-
-  // Fetched on the tap, as the website does: the tap is the moment the Customer asked for it.
-  async function downloadPdf() {
-    setPdf("loading");
+  const pdfName = `materials-${serviceName}-${proposalId.slice(0, 8)}.pdf`;
+  async function handlePdf(action: "share" | "download") {
+    if (busy) return;
+    setBusy(action);
+    setNotice(null);
     try {
       const bytes = await request(() =>
         getApiClient().GET("/api/v1/requirements/{requirement_id}/quotes/{proposal_id}/shopping-list/download/", {
@@ -45,72 +45,64 @@ export function ShoppingListCard({
           parseAs: "arrayBuffer",
         }),
       );
-      await sharePdf(bytes, pdfName, "What to buy");
-      setPdf("idle");
+      if (action === "share") {
+        await sharePdf(bytes, pdfName, "Share materials list");
+      } else if (await savePdf(bytes, pdfName)) {
+        setNotice("PDF saved to the selected folder.");
+      }
     } catch {
-      setPdf("failed");
+      setNotice(action === "share" ? "Could not share the PDF. Try again." : "Could not save the PDF. Try another folder.");
+    } finally {
+      setBusy(null);
     }
   }
 
   return (
     <>
-      <View className={cn("rounded-[14px] border border-line bg-surface p-4 shadow-sm", className)}>
-        <View className="flex-row items-start gap-3">
-          <View className="size-11 shrink-0 items-center justify-center rounded-[12px] bg-action-surface">
-            <Text className="text-lg text-signal-700">▣</Text>
-          </View>
-          <View className="min-w-0 flex-1">
-            <Text className="text-xs font-extrabold uppercase tracking-[0.14em] text-text-muted">
-              Materials you buy
-            </Text>
-            <Text className="mt-0.5 text-base font-extrabold leading-tight text-text">What you need to buy</Text>
-            <Text className="mt-0.5 text-sm text-text-secondary">
-              {count} {count === 1 ? "item" : "items"}
-              {brandTierLabel !== null ? ` · ${brandTierLabel}` : ""}
-            </Text>
-          </View>
+      <Disclosure summary="Materials you buy" hint={`${count} ${count === 1 ? "item" : "items"}`}
+        className={cn("rounded-card border border-line bg-surface px-4 py-1", className)}>
+        <View className="gap-2 pb-3">
+          {brandTierLabel ? <Text className="text-sm text-text">{brandTierLabel}</Text> : null}
+          <Text className="text-sm text-text-secondary">Buy these separately. The estimate excludes their cost.</Text>
+          <Button variant="outline" block onPress={() => { setNotice(null); setOpen(true); }}>View list (PDF)</Button>
         </View>
-        <Button variant="primary" className="mt-3 w-full" onPress={() => setOpen(true)}>
-          View the list (PDF)
-        </Button>
-        <Text className="mt-2 text-xs leading-4 text-text-muted">
-          Quantities and specs only — not inside the estimate total.
-        </Text>
-      </View>
+      </Disclosure>
 
-      <Dialog
+      <Sheet
         open={open}
         onOpenChange={setOpen}
+        dismissable={!busy}
         title="What you need to buy"
-        description={vendorName === null ? "Prepared on your estimate." : `Prepared by ${vendorName}.`}
+        description={vendorName ? `Prepared by ${vendorName}` : serviceName}
         footer={
-          <View className="w-full flex-row flex-wrap justify-end gap-2">
-            <Button
-              variant="outline"
-              onPress={() => {
-                void Share.share({ title: "What to buy", message: shareText });
-              }}
-            >
-              Share
-            </Button>
-            <Button
-              variant="primary"
-              onPress={() => void downloadPdf()}
-              loading={pdf === "loading"}
-              loadingLabel="Preparing your list…"
-            >
-              Download
-            </Button>
+          <View className="gap-2">
+            {notice ? <Text accessibilityLiveRegion="polite" className="text-sm text-text">{notice}</Text> : null}
+            <View className="flex-row flex-wrap gap-2">
+              <Button
+                variant="outline"
+                className="grow basis-28"
+                onPress={() => void handlePdf("share")}
+                disabled={busy !== null}
+                loading={busy === "share"}
+                loadingLabel="Preparing"
+              >
+                Share PDF
+              </Button>
+              <Button
+                className="grow basis-32"
+                onPress={() => void handlePdf("download")}
+                disabled={busy !== null}
+                loading={busy === "download"}
+                loadingLabel="Saving"
+              >
+                Download
+              </Button>
+            </View>
           </View>
         }
       >
-        <MaterialListRows rows={rows} />
-        {pdf === "failed" ? (
-          <Text accessibilityRole="alert" className="mt-3 text-sm font-semibold text-text">
-            We could not load the PDF.
-          </Text>
-        ) : null}
-      </Dialog>
+        <MaterialListRows rows={rows} className="pb-2" />
+      </Sheet>
     </>
   );
 }

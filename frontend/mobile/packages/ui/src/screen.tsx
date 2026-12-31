@@ -76,7 +76,7 @@ export function Screen({
   );
 
   return (
-    <View className={cn("flex-1 bg-canvas", className)} style={{ paddingTop: insets.top }}>
+    <View className={cn("flex-1 bg-canvas", className)} style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
       {keyboard ? (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           {frame}

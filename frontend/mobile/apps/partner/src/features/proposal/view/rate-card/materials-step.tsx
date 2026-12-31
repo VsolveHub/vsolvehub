@@ -1,8 +1,8 @@
 // Ported from frontend/apps/partner/features/proposal/view/rate-card-estimate-composer.tsx
 // (MaterialsStep, MaterialSheet). Modelled on ../commercial-estimate-composer.tsx.
 import { useState } from "react";
-import { Pressable, View } from "react-native";
-import { PackageCheck, Trash2 } from "lucide-react-native";
+import { Keyboard, Pressable, View } from "react-native";
+import { Check, ChevronDown, PackageCheck, Trash2 } from "lucide-react-native";
 import {
   Button,
   Field,
@@ -70,7 +70,7 @@ export function MaterialsStep({
           </Text>
         </View>
       ) : (
-        <View accessibilityRole="radiogroup" accessibilityLabel={t("proposal.ratecard.materials.brandTier")} className="flex-row gap-2">
+        <View accessibilityRole="radiogroup" accessibilityLabel={t("proposal.ratecard.materials.brandTier")} className="flex-row flex-wrap gap-2">
           {tiers.map(([value, label]) => {
             const on = tier === value;
             return (
@@ -81,11 +81,11 @@ export function MaterialsStep({
                 accessibilityLabel={t(label)}
                 onPress={() => onTier(on ? "" : value)}
                 className={cn(
-                  "min-h-12 flex-1 items-center justify-center rounded-card border px-2",
+                  "min-h-12 grow basis-32 items-center justify-center rounded-card border px-2 py-2",
                   on ? "border-2 border-action bg-action-surface" : "border-line bg-surface",
                 )}
               >
-                <Text className={cn("text-center text-sm font-bold", on ? "text-action-active" : "text-text-secondary")}>
+                <Text className={cn("text-center text-sm font-medium", on ? "text-action-active" : "text-text-secondary")}>
                   {t(label)}
                 </Text>
               </Pressable>
@@ -123,7 +123,7 @@ export function MaterialsStep({
           <View key={materialKey(row)} className="gap-2 rounded-card border border-line bg-surface p-3">
             <View className="flex-row items-center gap-3">
               <View className="min-w-0 flex-1">
-                <Text className="text-sm font-bold text-text">{row.title}</Text>
+                <Text className="text-sm font-medium text-text">{row.title}</Text>
                 {row.spec ? <Text className="text-xs text-text-muted">{row.spec}</Text> : null}
               </View>
               <Pressable
@@ -157,6 +157,24 @@ export function MaterialsStep({
   );
 }
 
+// Keep wire units independent of the device language.
+const MATERIAL_UNITS = [
+  ["pieces", "proposal.ratecard.pieces"],
+  ["coils", "proposal.presets.unit.coils"],
+  ["boxes", "proposal.presets.unit.boxes"],
+  ["bags", "proposal.presets.unit.bags"],
+  ["rolls", "proposal.ratecard.rolls"],
+  ["m", "proposal.ratecard.metres"],
+  ["sq ft", "proposal.ratecard.sqft"],
+  ["L", "proposal.ratecard.litres"],
+  ["kg", "proposal.ratecard.kilograms"],
+  ["cans", "proposal.presets.unit.cans"],
+  ["sheets", "proposal.presets.unit.sheets"],
+  ["sets", "proposal.presets.unit.sets"],
+  ["other", "proposal.ratecard.otherUnit"],
+  ["", "proposal.ratecard.noUnit"],
+] as const;
+
 export function MaterialSheet({
   onAdd,
   onClose,
@@ -167,18 +185,42 @@ export function MaterialSheet({
   const t = useT();
   const [title, setTitle] = useState("");
   const [unit, setUnit] = useState("");
+  const [choosing, setChoosing] = useState(false);
+  const [customUnit, setCustomUnit] = useState("");
+  const selected = MATERIAL_UNITS.find(([value]) => value === unit);
   const [quantity, setQuantity] = useState(1);
   const [tried, setTried] = useState(false);
+
+  // Switch content in the same native modal so Android back returns to the draft.
+  if (choosing) {
+    return (
+      <Sheet open measureKeyboardOverlap title={t("proposal.ratecard.chooseUnit")} onOpenChange={setChoosing}>
+        {MATERIAL_UNITS.map(([value, key]) => (
+          <Pressable
+            key={key}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: unit === value }}
+            onPress={() => { setUnit(value); setChoosing(false); }}
+            className={cn("min-h-12 flex-row items-center gap-2 border-b border-line px-3 py-2", unit === value && "bg-action-surface")}
+          >
+            <Text className="flex-1 text-base text-text">{t(key)}</Text>
+            {unit === value ? <Check size={18} color={COLOR_TOKENS.text} /> : null}
+          </Pressable>
+        ))}
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet
       open
+      measureKeyboardOverlap
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
       title={t("proposal.ratecard.materials.add")}
       footer={
-        <View className="flex-row justify-end gap-2">
+        <View className="flex-row flex-wrap justify-end gap-2">
           <Button variant="ghost" onPress={onClose}>
             {t("common.cancel")}
           </Button>
@@ -186,7 +228,7 @@ export function MaterialSheet({
             onPress={() => {
               setTried(true);
               if (title.trim() === "") return;
-              onAdd({ title: title.trim(), spec: "", unit: unit.trim(), quantity: String(quantity), note: "" });
+              onAdd({ title: title.trim(), spec: "", unit: unit === "other" ? customUnit.trim() : unit, quantity: String(quantity), note: "" });
             }}
           >
             {t("proposal.ratecard.sheet.add")}
@@ -196,17 +238,26 @@ export function MaterialSheet({
     >
       <View className="gap-3">
         <Field
-          label={t("proposal.ratecard.sheet.material")}
+          required label={t("proposal.ratecard.sheet.material")}
           error={tried && title.trim() === "" ? t("proposal.ratecard.sheet.nameMaterial") : undefined}
         >
           <Input testID="material-title" value={title} maxLength={120} onChangeText={setTitle} />
         </Field>
-        <Field
-          label={t("proposal.ratecard.sheet.unit")}
-          description={t("proposal.ratecard.sheet.unitDescription")}
-        >
-          <Input testID="material-unit" value={unit} maxLength={32} onChangeText={setUnit} />
+        <Field label={t("proposal.ratecard.sheet.unit")}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("proposal.ratecard.chooseUnit")}
+            accessibilityValue={{ text: selected && unit ? t(selected[1]) : t("proposal.ratecard.noUnit") }}
+            onPress={() => { Keyboard.dismiss(); setChoosing(true); }}
+            className="min-h-12 flex-row items-center gap-2 rounded-control border border-line-strong px-3 py-2"
+          >
+            <Text className="flex-1 text-base text-text">{selected && unit ? t(selected[1]) : t("proposal.ratecard.chooseUnit")}</Text>
+            <ChevronDown size={18} color={COLOR_TOKENS.text} />
+          </Pressable>
         </Field>
+        {unit === "other" ? (
+          <Input testID="material-unit" accessibilityLabel={t("proposal.ratecard.otherUnit")} value={customUnit} maxLength={32} onChangeText={setCustomUnit} />
+        ) : null}
         <QuantityStepper
           label={t("proposal.ratecard.sheet.howMany")}
           value={quantity}

@@ -4,6 +4,7 @@ import { AppHeader,
   COLOR_TOKENS,
   Badge,
   Button,
+  Disclosure,
   EmptyState,
   ErrorState,
   Readout,
@@ -164,8 +165,11 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
       visualLifecycle={draft !== null && draft.status !== "DRAFT" && toArchetype(draft) === "A5_CUSTOM_PROJECT"}
       railRecords={<BookingRecords requirementId={requirementId} />}
       request={request}
+      chat={draft !== null && !isFreelyEditable(draft.status) ? (
+        <QuestionInbox requirementId={requirementId} supportAction={support} />
+      ) : null}
       headerAction={
-        (teasersQuery.data?.teasers.length ?? 0) > 0 ? (
+        (teasersQuery.data?.teasers.length ?? 0) > (draft && toArchetype(draft) === "A5_CUSTOM_PROJECT" ? 1 : 0) ? (
           <Link href={requestQuotesHref(requirementId)} asChild>
             <Pressable className={buttonStyles({ variant: "outline", className: "w-full" })}>
               <Text className="text-sm font-semibold text-text">Compare Quotes</Text>
@@ -191,15 +195,10 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
       events={timelineEvents}
       isTimelinePending={timelineQuery.isPending}
       timelineError={timelineQuery.error}
-      onRetryRequest={() => void requirementQuery.refetch()}
-      onRetryTimeline={() => void timelineQuery.refetch()}
+      onRetryRequest={() => requirementQuery.refetch()}
+      onRetryTimeline={() => timelineQuery.refetch()}
       supportAction={support}
     >
-      {/* A professional's question, with somewhere to answer it, above the money surface —
-          the one thing here only the Customer can move. */}
-      {draft !== null && !isFreelyEditable(draft.status) ? (
-        <QuestionInbox requirementId={requirementId} supportAction={support} />
-      ) : null}
       {draft !== null ? (
         // The A3 crew panel or its quote fallback, or the A5 visit tracker, chosen from the
         // server's inferred archetype — the website's money surface.
@@ -274,6 +273,7 @@ function RequestDetailLayout({
   subtitle,
   facts,
   headerAction,
+  chat,
   events,
   isTimelinePending,
   timelineError,
@@ -291,6 +291,7 @@ function RequestDetailLayout({
   subtitle: string | null;
   facts: readonly { label: string; value: string }[];
   headerAction?: ReactNode;
+  chat?: ReactNode;
   events: readonly TimelineEventView[];
   isTimelinePending: boolean;
   timelineError: unknown;
@@ -320,15 +321,18 @@ function RequestDetailLayout({
 
   const onRefresh = async () => {
     setRefreshing(true);
-    onRetryRequest();
-    onRetryTimeline();
-    setRefreshing(false);
+    try {
+      await Promise.all([onRetryRequest(), onRetryTimeline()]);
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   return (
-    <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
       <AppHeader
         title="Your request"
+        actions={chat}
         backLabel="Go back"
         onBack={() => {
           if (router.canGoBack()) {
@@ -345,7 +349,7 @@ function RequestDetailLayout({
           paddingBottom: Math.max(insets.bottom + 24, 40),
           paddingHorizontal: 16,
         }}
-        contentContainerClassName="gap-4"
+        contentContainerClassName="mx-auto w-full max-w-3xl gap-3"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
         }
@@ -361,14 +365,14 @@ function RequestDetailLayout({
         ) : (
           <>
             <View className="gap-1">
-              <Text className="text-2xl font-extrabold leading-tight text-text">{request.title}</Text>
+              <Text className="text-xl font-semibold leading-snug text-text">{request.title}</Text>
               {subtitle !== null ? <Text className="text-sm font-medium text-text-secondary">{subtitle}</Text> : null}
               {headerAction}
             </View>
             {hideStateSummary ? null : (
               <View className="gap-2 rounded-card border border-line bg-surface p-4">
                 <Badge tone={copy.tone}>{copy.label}</Badge>
-                <Text className="text-base font-bold leading-snug text-text">
+                <Text className="text-base font-medium leading-snug text-text">
                   {headlineForRequest(request, state, splitLede(copy.explanation).lede)}
                 </Text>
                 {splitLede(copy.explanation).rest ? (
@@ -393,7 +397,7 @@ function RequestDetailLayout({
               className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-surface-sunken"
             >
               <View className="min-w-0 flex-1">
-                <Text className="text-sm font-extrabold text-text">Request details</Text>
+                <Text className="text-sm font-semibold text-text">Request details</Text>
                 <Text className="text-xs font-medium text-text-secondary">Address, timing and budget</Text>
               </View>
               {/* Two icons, not one rotated: lucide passes `style` to the paths too, which
@@ -411,8 +415,8 @@ function RequestDetailLayout({
                     key={fact.label}
                     className={index < facts.length - 1 ? "border-b border-line px-4 py-3" : "px-4 py-3"}
                   >
-                    <Text className="text-xs font-bold uppercase text-text-muted">{fact.label}</Text>
-                    <Text className="mt-0.5 text-sm font-bold text-text">{fact.value}</Text>
+                    <Text className="text-xs font-medium uppercase text-text-muted">{fact.label}</Text>
+                    <Text className="mt-0.5 text-sm font-medium text-text">{fact.value}</Text>
                   </View>
                 ))}
               </View>
@@ -423,8 +427,7 @@ function RequestDetailLayout({
         {railRecords}
         {attachments}
   
-        <View className="rounded-card border border-line bg-surface px-4 py-4">
-          <Text className="text-base font-bold text-text">What has happened</Text>
+        <Disclosure summary="Activity" defaultOpen={!visualLifecycle} className="rounded-card border border-line bg-surface px-4 py-1">
           <View className="mt-3">
             <RequestTimeline events={shownEvents} isPending={isTimelinePending} error={timelineError} onRetry={onRetryTimeline} />
           </View>
@@ -433,7 +436,7 @@ function RequestDetailLayout({
               {showAllEvents ? "Show less" : `Show ${hiddenCount} earlier update${hiddenCount === 1 ? "" : "s"}`}
             </Button>
           ) : null}
-        </View>
+        </Disclosure>
       </ScrollView>
     </View>
   );

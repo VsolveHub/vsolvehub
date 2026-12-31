@@ -244,10 +244,10 @@ export function useEntitledQuoteList(requirementId: string) {
   return {
     entitled,
     isA5,
-    isPending: (unlockQuery.isPending && planQuery.isPending) || (entitled && quotesQuery.isPending),
-    error: quotesQuery.error,
-    list: quotesQuery.data === undefined ? null : toQuoteListView(quotesQuery.data),
-    refetch: () => void quotesQuery.refetch(),
+    isPending: entitled ? quotesQuery.isPending : unlockQuery.isPending || planQuery.isPending,
+    error: entitled ? quotesQuery.error : planQuery.error ?? unlockQuery.error,
+    list: !entitled || quotesQuery.data === undefined ? null : toQuoteListView(quotesQuery.data),
+    refetch: () => entitled ? quotesQuery.refetch() : Promise.all([unlockQuery.refetch(), planQuery.refetch()]),
   };
 }
 

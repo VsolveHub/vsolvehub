@@ -1,3 +1,6 @@
+## Customer estimate revisions (30 Dec 2026)
+
+- `/requests/[requirementId]/quotes/[proposalId]` in `frontend/apps/customer/features/quotes/view/estimate-detail-screen.tsx` looks up only the proposal ID. A partner revision replaces that ID in the active list. An open web detail page can show a missing estimate after refresh. Mobile now follows a unique replacement from the same visit and requires confirmation of the current proposal.
 
 ## Found during the mobile bug-fix pass (26 Nov 2026)
 

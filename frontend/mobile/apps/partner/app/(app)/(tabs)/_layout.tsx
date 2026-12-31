@@ -53,11 +53,11 @@ export default function TabsLayout() {
     if (isCaptain && pathname === "/home") router.replace("/rides");
   }, [isCaptain, pathname, router]);
 
-  // The job pages (post a job, a job's applicants) carry their own back control and title, so they
+  // The estimate composer and job pages carry their own back control and title, so they
   // get no bar of their own, only room for the status bar.
-  if (chrome === "focused" && pathname.startsWith("/listings/")) {
+  if (chrome === "focused" && (pathname.startsWith("/listings/") || /^\/work\/enquiries\/[^/]+\/estimate\/?$/.test(pathname))) {
     return (
-      <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
+      <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
         <Slot />
       </View>
     );

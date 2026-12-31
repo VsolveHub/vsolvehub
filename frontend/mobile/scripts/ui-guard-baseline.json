@@ -105,9 +105,6 @@
   "apps/customer/src/features/crew/view/work-picker-screen.tsx": {
     "hex-colour": 1
   },
-  "apps/customer/src/features/engagement/view/engagement-screen.tsx": {
-    "hex-colour": 2
-  },
   "apps/customer/src/features/listings/theme-colors.ts": {
     "hex-colour": 12
   },
@@ -574,9 +571,6 @@
   },
   "packages/ui/src/button.tsx": {
     "hex-colour": 3
-  },
-  "packages/ui/src/dialog.tsx": {
-    "hex-colour": 1
   },
   "packages/ui/src/input.tsx": {
     "hex-colour": 2

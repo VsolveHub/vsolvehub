@@ -8,7 +8,7 @@ import {
   useServerCountdown,
   type RejectionReason,
 } from "@vsolve/query/native";
-import { COLOR_TOKENS, Button, EmptyState, ErrorState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { AppHeader, COLOR_TOKENS, Button, EmptyState, ErrorState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -49,45 +49,6 @@ import { canAskAboutPrice } from "../adapters";
 export interface QuotesScreenProps {
   requirementId: string;
   requestHref?: string;
-}
-
-function QuoteBreadcrumb({ requestLabel, requestHref: href }: { requestLabel: string; requestHref: string }) {
-  const router = useRouter();
-  return (
-    <View className="mb-4 flex-row items-center gap-3">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-        onPress={() => {
-          if (router.canGoBack()) {
-            router.back();
-          } else {
-            router.replace("/activity" as never);
-          }
-        }}
-        className="size-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface shadow-sm active:scale-95"
-      >
-        <Text className="text-lg text-text">‹</Text>
-      </Pressable>
-      <View accessibilityLabel="Breadcrumb" className="flex-1 flex-row flex-wrap items-center gap-2">
-        <Link href="/activity" asChild>
-          <Pressable accessibilityRole="link">
-            <Text className="text-sm font-semibold text-text-muted">Bookings</Text>
-          </Pressable>
-        </Link>
-        <Text className="text-sm text-warm-400">›</Text>
-        <Link href={href as never} asChild>
-          <Pressable accessibilityRole="link">
-            <Text className="text-sm font-semibold text-text-muted">{requestLabel}</Text>
-          </Pressable>
-        </Link>
-        <Text className="text-sm text-warm-400">›</Text>
-        <Text accessibilityRole="header" className="text-sm font-extrabold text-text">
-          Estimates
-        </Text>
-      </View>
-    </View>
-  );
 }
 
 function countWord(count: number): string {
@@ -144,7 +105,7 @@ export function QuotesScreen({ requirementId, requestHref: requestHrefProp }: Qu
   const selectedCard =
     selection === null ? null : (list?.cards.find((card) => card.proposalId === selection.proposalId) ?? null);
 
-  const canChoose = !blocksNewSelection(selectionQuery.data ?? null);
+  const canChoose = selectionQuery.isSuccess && !access.error && !blocksNewSelection(selectionQuery.data ?? null);
   const defaultPicked =
     canChoose && list !== null
       ? (list.cards.find((card) => card.isSelectable && !card.isExpired)?.proposalId ?? null)
@@ -171,7 +132,9 @@ export function QuotesScreen({ requirementId, requestHref: requestHrefProp }: Qu
 
   return (
     <View className="flex-1 bg-canvas">
-      <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
+      <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+        <AppHeader title="Estimates" onBack={() => router.canGoBack() ? router.back() : router.replace(backHref as never)}
+          actions={<QuestionInbox requirementId={requirementId} supportAction={supportAction} open={chatOpen} onOpenChange={setChatOpen} />} />
         <ScrollView
           className="flex-1"
           contentContainerStyle={{
@@ -184,16 +147,15 @@ export function QuotesScreen({ requirementId, requestHref: requestHrefProp }: Qu
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
           }
         >
-          <QuoteBreadcrumb requestLabel={requestLabel} requestHref={backHref} />
   
           <View>
-            <Text className="text-3xl font-extrabold leading-tight text-text">
+            <Text className="text-xl font-semibold leading-snug text-text">
               {arrived === 0
                 ? `No ${noun}s yet.`
                 : `${countWord(arrived)} ${arrived === 1 ? noun : `${noun}s`} in.`}
             </Text>
             {spread !== null ? (
-              <Text className="mt-1 text-sm font-bold text-text-secondary">
+              <Text className="mt-1 text-sm font-medium text-text-secondary">
                 {spread.lowLabel} — {spread.highLabel}
                 <Text className="text-sm font-semibold text-text-muted"> · spread {spread.spreadPercent}%</Text>
               </Text>
@@ -212,7 +174,7 @@ export function QuotesScreen({ requirementId, requestHref: requestHrefProp }: Qu
   
           {waiting.length > 0 ? (
             <View className="rounded-[14px] border border-warning-line bg-warning-surface px-4 py-3">
-              <Text className="text-sm font-bold text-text">
+              <Text className="text-sm font-medium text-text">
                 {waiting.length === 1
                   ? `${waiting[0]!.card.vendorName ?? "A professional"} asked you a question`
                   : `${waiting.length} questions are waiting on you`}
@@ -230,7 +192,6 @@ export function QuotesScreen({ requirementId, requestHref: requestHrefProp }: Qu
   
           <AccessRefusal error={reject.error} attempting="turn this estimate down" supportAction={supportAction} />
           <AccessRefusal error={revalidate.error} attempting="ask for a fresh price" supportAction={supportAction} />
-          <AccessRefusal error={revision.error} attempting="ask about this estimate" supportAction={supportAction} />
   
           <QuoteBody
             requirementId={requirementId}
@@ -247,7 +208,7 @@ export function QuotesScreen({ requirementId, requestHref: requestHrefProp }: Qu
             onPick={setPicked}
             isRevalidating={revalidate.isPending}
             onReject={setRejecting}
-            onAskAboutPrice={setAsking}
+            onAskAboutPrice={(id) => { revision.reset(); setAsking(id); }}
             onRevalidate={(proposalId) => revalidate.mutate({ requirementId, proposalId })}
             requestHref={backHref}
           />
@@ -264,9 +225,9 @@ export function QuotesScreen({ requirementId, requestHref: requestHrefProp }: Qu
       </View>
 
       {pickedCard !== null && canChoose ? (
-        <View className="gap-3 border-t border-line bg-surface px-4 py-3 shadow-lg">
+        <View className="gap-3 border-t border-line bg-surface px-4 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
           <View>
-            <Text className="text-sm font-extrabold text-text">
+            <Text className="text-sm font-semibold text-text">
               {pickedCard.vendorName ?? "This professional"} · {pickedCard.payableLabel}
             </Text>
             <Text className="mt-0.5 text-xs font-medium leading-5 text-text-secondary">
@@ -296,27 +257,19 @@ export function QuotesScreen({ requirementId, requestHref: requestHrefProp }: Qu
         }}
       />
       <PriceAskSheet
-        open={asking !== null}
+        open={canChoose && askingCard !== null && askingCard.isSelectable && !askingCard.isExpired && askingCard.revisionRequest?.status !== "OPEN"}
         onOpenChange={(open) => setAsking(open ? asking : null)}
         card={askingCard}
         isPending={revision.isPending}
-        onAccept={(proposalId) => {
-          setAsking(null);
-          router.push(estimateConfirmHref(requirementId, proposalId) as never);
-        }}
+        error={revision.error}
+        supportAction={supportAction}
         onSend={(input) => {
           const proposalId = asking;
           if (proposalId === null) return;
           revision.mutate({ requirementId, proposalId, ...input }, { onSuccess: () => setAsking(null) });
         }}
       />
-      <QuestionInbox
-        requirementId={requirementId}
-        supportAction={supportAction}
-        open={chatOpen}
-        onOpenChange={setChatOpen}
-        showFab={false}
-      />
+
     </View>
   );
 }
@@ -437,7 +390,7 @@ function QuoteBody({
           key={card.proposalId}
           card={card}
           index={index}
-          detailHref={requestEstimateHref(requirementId, card.proposalId)}
+          detailHref={requestEstimateHref(requirementId, card.proposalId, card.siteVisitId)}
           questionsHref={estimateQuestionsHref(requirementId, card.proposalId)}
           scopeGaps={scopeGaps(card, cards)}
           siblings={cards}
@@ -474,14 +427,7 @@ function QuoteBody({
               serviceName={serviceName}
             />
           ) : null}
-          <View className="rounded-[14px] border border-line bg-surface p-5 shadow-sm">
-            <Text className="text-xs font-extrabold uppercase tracking-[0.14em] text-text-muted">
-              Before you decide
-            </Text>
-            <Text className="mt-2 text-lg font-extrabold leading-tight text-text">Nothing to compare it against yet.</Text>
-            <Text className="mt-2 text-sm font-medium leading-6 text-text-secondary">
-              One {isA5 ? "estimate" : "quote"} tells you a price. Two tell you whether it is a good one.
-            </Text>
+          <View>
             {canChoose && only.isSelectable ? (
               <View className="mt-4 gap-2">
                 <Button variant="outline" onPress={() => onReject(only.proposalId)}>
@@ -489,15 +435,10 @@ function QuoteBody({
                 </Button>
                 {canAskAboutPrice(only) ? (
                   <Button variant="outline" onPress={() => onAskAboutPrice(only.proposalId)}>
-                    Any negotiations?
+                    Ask for a change
                   </Button>
                 ) : null}
               </View>
-            ) : null}
-            {canChoose && only.isSelectable ? (
-              <Text className="mt-3 text-xs leading-5 text-text-muted">
-                Both keep this {isA5 ? "estimate" : "quote"} live. Nothing is charged either way.
-              </Text>
             ) : null}
           </View>
         </View>
@@ -512,7 +453,7 @@ function QuoteBody({
         <QuoteComparison
           cards={cards}
           isComparableOnOneBasis={list.isComparableOnOneBasis}
-          detailHrefFor={(proposalId) => requestEstimateHref(requirementId, proposalId)}
+          detailHrefFor={(proposalId) => requestEstimateHref(requirementId, proposalId, cards.find((entry) => entry.proposalId === proposalId)?.siteVisitId)}
           confirmHrefFor={(proposalId) => estimateConfirmHref(requirementId, proposalId)}
           pickedId={picked}
           chosenId={chosenId}

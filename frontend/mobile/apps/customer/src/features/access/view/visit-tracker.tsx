@@ -184,11 +184,25 @@ export function VisitTracker({
           supportAction={supportAction}
           chargeSummary={tracker.isCharged ? { amountLabel: bookedAlone.money.amountLabel } : null}
         />
-        <Disclosure summary="How these visits work">
-          <PlanStatement phase={phase} tracker={tracker} />
-          {invitedNote}
-        </Disclosure>
-        {planRail}
+        {bookedAlone.state === "completed" && tracker.isCharged ? (
+          <Disclosure summary="Visit fee" hint={`${tracker.paidLabel ?? tracker.priceLabel} paid`}
+            className="rounded-card border border-line bg-surface px-4 py-1">
+            <View className="gap-3 pb-3">
+              <PlanStatement phase={phase} tracker={tracker} />
+              <Text className="text-sm text-text-secondary">The visit fee covers travel, the visit and the estimate. It is separate from the project price.</Text>
+              {planSwitcher}
+              {brief}
+            </View>
+          </Disclosure>
+        ) : (
+          <>
+            <Disclosure summary="How these visits work">
+              <PlanStatement phase={phase} tracker={tracker} />
+              {invitedNote}
+            </Disclosure>
+            {planRail}
+          </>
+        )}
         <View className="gap-4">
           <VisitDetailAside row={bookedAlone} requirementId={requirementId} supportAction={supportAction} />
         </View>
@@ -201,10 +215,10 @@ export function VisitTracker({
       <View className="border-b border-line bg-canvas px-4 py-4">
         <View className="flex-row items-center justify-between gap-3">
           <View className="min-w-0 flex-1">
-            <Text className="text-xs font-extrabold uppercase text-text-muted">
+            <Text className="text-xs font-semibold uppercase text-text-muted">
               On-site estimate journey
             </Text>
-            <Text accessibilityRole="header" className="mt-1 text-xl font-extrabold leading-tight text-text">
+            <Text accessibilityRole="header" className="mt-1 text-xl font-semibold leading-tight text-text">
               See every visit at a glance
             </Text>
           </View>
@@ -246,7 +260,7 @@ export function VisitTracker({
 
         {estimates.length > 0 ? (
           <View className="mt-5 rounded-[10px] border border-line bg-canvas p-3">
-            <Text accessibilityRole="header" className="text-xs font-bold uppercase text-text-secondary">
+            <Text accessibilityRole="header" className="text-xs font-medium uppercase text-text-secondary">
               {estimates.length === 1 ? "The estimate so far" : "The estimates so far"}
             </Text>
             <View className="mt-2 gap-1.5">
@@ -273,7 +287,7 @@ export function VisitTracker({
                         </Text>
                       ) : null}
                     </View>
-                    <Text className="shrink-0 text-sm font-extrabold tabular-nums text-text">
+                    <Text className="shrink-0 text-sm font-semibold tabular-nums text-text">
                       {estimate.priceLabel}
                     </Text>
                     <Chevron color={COLOR.warm400} size={14} />
@@ -346,8 +360,8 @@ function VendorSearchPanel({ tracker }: { tracker: VisitTrackerView }) {
         </View>
 
         <View className="min-w-0">
-          <Text className="text-xs font-extrabold uppercase text-text-muted">Matching in progress</Text>
-          <Text accessibilityRole="header" className="mt-2 text-2xl font-extrabold leading-tight text-text">
+          <Text className="text-xs font-semibold uppercase text-text-muted">Matching in progress</Text>
+          <Text accessibilityRole="header" className="mt-2 text-2xl font-semibold leading-tight text-text">
             Finding the best professionals for this job
           </Text>
           <Text className="mt-3 text-sm font-medium leading-6 text-text-secondary">
@@ -364,7 +378,7 @@ function VendorSearchPanel({ tracker }: { tracker: VisitTrackerView }) {
               { label: `Finding ${slots}`, state: "active" },
               { label: "Time confirmed", state: "next" },
             ]}
-            labelClassName="mt-2 text-xs font-bold leading-4 text-text-secondary"
+            labelClassName="mt-2 text-xs font-medium leading-4 text-text-secondary"
             doneTone="soft"
           />
         </View>
@@ -501,8 +515,8 @@ function VisitPlanRail({
         embedded ? "border-t border-line pt-5" : "rounded-[10px] border border-line bg-surface p-4 shadow-sm"
       }`}
     >
-      <View className="flex-row items-start justify-between gap-3">
-        <View className="min-w-0 flex-1 flex-row items-center gap-3">
+      <View className="flex-row flex-wrap items-start justify-between gap-3">
+        <View className="min-w-0 grow basis-44 flex-row items-center gap-3">
           <View className="size-11 shrink-0 items-center justify-center rounded-full bg-navy-900">
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
               <Path
@@ -515,14 +529,14 @@ function VisitPlanRail({
             </Svg>
           </View>
           {/* The plan as it now stands, not as it was bought. */}
-          <View className="min-w-0">
-            <Text className="text-xs font-extrabold uppercase text-text-muted">
+          <View className="min-w-0 flex-1">
+            <Text className="text-xs font-medium uppercase text-text-muted">
               {tracker.liveSlots === 1 ? "1 visit" : `${tracker.liveSlots} visits`}
               {tracker.droppedSlots > 0 ? (
-                <Text className="font-bold text-text-muted">{` · ${tracker.droppedSlots} dropped`}</Text>
+                <Text className="font-medium text-text-muted">{` · ${tracker.droppedSlots} dropped`}</Text>
               ) : null}
             </Text>
-            <Text className="mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-text">
+            <Text className="mt-0.5 text-2xl font-semibold leading-none tabular-nums text-text">
               {paid && tracker.paidLabel !== null ? tracker.paidLabel : (checkoutPriceLabel ?? tracker.priceLabel)}
             </Text>
           </View>
@@ -544,7 +558,7 @@ function VisitPlanRail({
           },
           { label: "Visits lock", state: paid ? "done" : "next" },
         ]}
-        labelClassName="mt-2 text-xs font-bold leading-4 text-text-secondary"
+        labelClassName="mt-2 text-xs font-medium leading-4 text-text-secondary"
         doneTone="solid"
       />
 
@@ -715,8 +729,8 @@ function VisitJourney({
             >
               <VisitStateGlyph state={row.state} color={tint.color} />
             </View>
-            <Text className="mt-2 text-xs font-bold text-text-secondary">{`Visit ${row.position}`}</Text>
-            <Text className="mt-0.5 text-center text-xs font-extrabold leading-4 text-text">
+            <Text className="mt-2 text-xs font-medium text-text-secondary">{`Visit ${row.position}`}</Text>
+            <Text className="mt-0.5 text-center text-xs font-semibold leading-4 text-text">
               {journeyLabel(row)}
             </Text>
           </>
@@ -917,12 +931,12 @@ function SlotWhen({
     <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
       {day === null ? null : (
         <View
-          className={`size-9 shrink-0 items-center justify-center rounded-plate ${
+          className={`min-h-9 min-w-9 max-w-full p-1 items-center justify-center rounded-plate ${
             onAction ? "bg-navy-900/10" : "bg-surface"
           }`}
         >
-          <Text className="text-xs font-bold uppercase leading-none text-text opacity-70">{day.weekday}</Text>
-          <Text className="text-sm font-extrabold leading-none text-text">{day.dayOfMonth}</Text>
+          <Text className="text-xs font-medium uppercase leading-none text-text opacity-70">{day.weekday}</Text>
+          <Text className="text-sm font-semibold leading-none text-text">{day.dayOfMonth}</Text>
         </View>
       )}
       <Text className="min-w-0 flex-1 text-sm font-semibold text-text">
@@ -950,11 +964,11 @@ function AwaitingVisitRow({ row, planSize }: { row: VisitSlotRow; planSize: numb
             <Badge tone="info" dot>
               Matching now
             </Badge>
-            <Text className="text-xs font-bold uppercase text-text-secondary">
+            <Text className="text-xs font-medium uppercase text-text-secondary">
               {`Visit ${row.position} of ${planSize}`}
             </Text>
           </View>
-          <Text accessibilityRole="header" className="mt-3 text-center text-xl font-extrabold leading-tight text-text">
+          <Text accessibilityRole="header" className="mt-3 text-center text-xl font-semibold leading-tight text-text">
             Finding your next professional
           </Text>
           <Text className="mt-1 text-center text-sm font-medium leading-6 text-text-secondary">
@@ -1002,18 +1016,18 @@ function UnmatchedVisitRow({
         <View className="min-w-0">
           <View className="flex-row flex-wrap items-center gap-2">
             <Badge tone="warning">No professional found</Badge>
-            <Text className="text-xs font-bold uppercase text-text-secondary">
+            <Text className="text-xs font-medium uppercase text-text-secondary">
               {`Visit ${row.position} of ${planSize}`}
             </Text>
           </View>
-          <Text accessibilityRole="header" className="mt-3 text-xl font-extrabold leading-tight text-text">
+          <Text accessibilityRole="header" className="mt-3 text-xl font-semibold leading-tight text-text">
             Nobody could take this visit
           </Text>
           <Text className="mt-1 text-sm font-medium leading-6 text-text-secondary">
             {`We asked every verified professional who covers your area, and none of them could make this time. Your other ${planSize === 2 ? "visit is" : "visits are"} unaffected.`}
           </Text>
           {shareAmountLabel !== null && !isCharged ? (
-            <Text className="mt-2 text-sm font-bold text-text">You have not been charged for this visit.</Text>
+            <Text className="mt-2 text-sm font-medium text-text">You have not been charged for this visit.</Text>
           ) : null}
         </View>
 
@@ -1080,7 +1094,7 @@ function UnmatchedVisitRow({
           </View>
         ) : confirming ? (
           <View className="rounded-[10px] border border-line bg-surface p-3">
-            <Text className="text-sm font-bold text-text">
+            <Text className="text-sm font-medium text-text">
               {`Drop this visit${shareAmountLabel === null ? "" : ` and take ${shareAmountLabel} off the plan`}?`}
             </Text>
             <Text className="mt-1 text-sm leading-6 text-text-secondary">
@@ -1122,7 +1136,7 @@ function DroppedVisitRow({ row, planSize }: { row: VisitSlotRow; planSize: numbe
     <View className="rounded-[10px] border border-line bg-surface-sunken p-4">
       <View className="flex-row flex-wrap items-center gap-2">
         <Badge tone="neutral">Dropped</Badge>
-        <Text className="text-xs font-bold uppercase text-text-secondary">{`Visit ${row.position} of ${planSize}`}</Text>
+        <Text className="text-xs font-medium uppercase text-text-secondary">{`Visit ${row.position} of ${planSize}`}</Text>
       </View>
       <Text className="mt-2 text-sm leading-6 text-text-secondary">
         {`You chose to do without this visit after nobody could take it.${
