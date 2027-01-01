@@ -1,7 +1,8 @@
 "use client";
 
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Badge, Button, Dialog, EmptyState, ErrorState, Field, Input, Select, Spinner } from "@vsolve/ui";
+import { Button, Dialog, EmptyState, ErrorState, Field, Input, Select, Spinner } from "@vsolve/ui";
+import { Copy, Pencil, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import {
@@ -29,7 +30,7 @@ import {
 } from "../model";
 import { useRateCards, useSaveRateCard, type RideRateCard } from "../queries";
 import { CopyRateCardsDialog } from "./copy-rate-cards";
-import { FilterGroup, Stacked, Table, Td, Th, Toolbar, vehicleLabel } from "./layout";
+import { FilterGroup, Table, Td, Th, Toolbar, vehicleLabel } from "./layout";
 
 const SHOW_OPTIONS = [
   { key: "active", label: "Active" },
@@ -172,6 +173,7 @@ function RateCardDialog({
   return (
     <Dialog
       open
+      closeButtonOnly
       onOpenChange={(next) => {
         if (!next && !save.isPending) onClose();
       }}
@@ -188,14 +190,9 @@ function RateCardDialog({
             : "Riders here can book this vehicle as soon as it is saved."
       }
       footer={
-        <>
-          <Button variant="outline" disabled={save.isPending} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button loading={save.isPending} loadingLabel="Saving" onClick={submit}>
-            {card ? "Save new version" : "Add card"}
-          </Button>
-        </>
+        <Button loading={save.isPending} loadingLabel="Saving" onClick={submit}>
+          {card ? "Save new version" : "Add card"}
+        </Button>
       }
     >
       <div className="flex flex-col gap-5">
@@ -336,6 +333,26 @@ function SwitchOff({ card, onClose }: { card: RideRateCard; onClose: () => void 
   );
 }
 
+/** On for the card in use. Switching off is one way: a fare comes back only as a new card. */
+function ActiveSwitch({ label, on, onSwitchOff }: { label: string; on: boolean; onSwitchOff: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      title={on ? "Switch off" : "Switched off. Add a new card to bring it back."}
+      disabled={!on}
+      onClick={onSwitchOff}
+      className="inline-flex h-9 w-11 shrink-0 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed"
+    >
+      <span className={`flex h-6 w-11 rounded-full p-0.5 transition-colors ${on ? "justify-end bg-action" : "bg-line-strong"}`}>
+        <span className="size-5 rounded-full bg-surface shadow" />
+      </span>
+    </button>
+  );
+}
+
 /** Fares per area and vehicle. An edit is a new version, so past quotes and rides keep theirs. */
 export function RateCards() {
   const cards = useRateCards();
@@ -379,10 +396,10 @@ export function RateCards() {
         action={
           areas.length > 0 ? (
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => setCopying(true)}>
+              <Button size="sm" variant="outline" icon={<Copy className="size-4" aria-hidden />} onClick={() => setCopying(true)}>
                 Copy to areas
               </Button>
-              <Button size="sm" onClick={() => setEditing({ card: null })}>
+              <Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing({ card: null })}>
                 Add rate card
               </Button>
             </div>
@@ -401,43 +418,53 @@ export function RateCards() {
             <>
               <Th>Area</Th>
               <Th>Vehicle</Th>
-              <Th>Type</Th>
               <Th>Fare</Th>
-              <Th>Status</Th>
+              <Th>Active</Th>
               <Th>
                 <span className="sr-only">Actions</span>
               </Th>
             </>
           }
         >
-          {shown.map((card) => (
-            <tr key={card.id} className="hover:bg-surface-sunken">
-              <Td className="font-semibold">{card.service_area_name}</Td>
-              <Td>
-                <Stacked main={vehicleLabel(card.vehicle_type)} sub={card.kind === "PARCEL" ? limitsText(card) : undefined} />
-              </Td>
-              <Td className="whitespace-nowrap">{kindLabel(card.kind)}</Td>
-              <Td className="text-text">{fareText(card)}</Td>
-              <Td>
-                <Stacked
-                  main={card.is_active ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Retired</Badge>}
-                  sub={`Version ${card.version}`}
-                />
-              </Td>
-              <Td>
-                {card.is_active ? (
-                  <div className="flex justify-end gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setEditing({ card })}>
-                      Edit
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => setSwitching(card)}>
-                      Switch off
-                    </Button>
+          {shown.map((card) => {
+            const name = `${vehicleLabel(card.vehicle_type)} ${kindLabel(card.kind)} in ${card.service_area_name}`;
+            // The last part of every fare is the waiting charge: it goes on its own, quieter line.
+            const fare = fareText(card).split(" · ");
+            const waiting = fare.pop();
+            return (
+              <tr key={card.id} className="hover:bg-surface-sunken">
+                <Td className="whitespace-nowrap font-medium text-text">
+                  <div className="flex min-h-9 items-center">{card.service_area_name}</div>
+                </Td>
+                <Td className="whitespace-nowrap">
+                  <div className="font-semibold text-text">{vehicleLabel(card.vehicle_type)}</div>
+                  <div className="text-xs text-text-secondary">{kindLabel(card.kind)}</div>
+                  {card.kind === "PARCEL" ? <div className="text-xs text-text-muted">{limitsText(card)}</div> : null}
+                </Td>
+                <Td className="w-full">
+                  <div className="text-text">{fare.join(" · ")}</div>
+                  <div className="mt-0.5 text-xs text-text-secondary">{waiting}</div>
+                </Td>
+                <Td>
+                  <div className="flex min-h-9 items-center gap-2">
+                    <ActiveSwitch label={`${name} active`} on={card.is_active} onSwitchOff={() => setSwitching(card)} />
+                    <span className="text-xs tabular-nums text-text-muted" title={`Version ${card.version}`}>
+                      v{card.version}
+                    </span>
                   </div>
-                ) : null}
-              </Td>
-            </tr>
-          ))}
+                </Td>
+                <Td>
+                  {card.is_active ? (
+                    <div className="flex justify-end">
+                      <Button size="sm" variant="ghost" aria-label="Edit" title="Edit" onClick={() => setEditing({ card })}>
+                        <Pencil className="size-4" aria-hidden />
+                      </Button>
+                    </div>
+                  ) : null}
+                </Td>
+              </tr>
+            );
+          })}
         </Table>
       )}
 

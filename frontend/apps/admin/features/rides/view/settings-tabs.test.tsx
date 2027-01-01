@@ -71,8 +71,8 @@ describe("rate cards", () => {
     client.PATCH.mockResolvedValue(ok({ ...CARD, is_active: false }));
     render(<RateCards />, { wrapper });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Switch off" }));
-    fireEvent.click(screen.getAllByRole("button", { name: "Switch off" }).at(-1)!);
+    fireEvent.click(await screen.findByRole("switch", { name: /active$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Switch off" }));
 
     await waitFor(() => expect(client.PATCH).toHaveBeenCalledTimes(1));
     expect(client.PATCH.mock.calls[0]![1].body).toEqual({ is_active: false });

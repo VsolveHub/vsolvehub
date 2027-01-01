@@ -404,7 +404,7 @@ describe("parcel rate cards (§7.3)", () => {
     client.GET.mockResolvedValue(ok([PARCEL_CARD]));
     client.PATCH.mockResolvedValue(ok({ ...PARCEL_CARD, is_active: false }));
     render(<RateCards />, { wrapper });
-    fireEvent.click(await screen.findByRole("button", { name: "Switch off" }));
+    fireEvent.click(await screen.findByRole("switch", { name: /active$/ }));
 
     expect(screen.getByText(/Customers here stop seeing Pick up & Drop for this vehicle/)).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Switch off" }));
