@@ -75,10 +75,10 @@ describe("going on duty", () => {
     expect(paths()).toEqual(["/api/v1/partner/rides/duty/start/", "/api/v1/partner/rides/duty/stop/"]);
   });
 
-  it("does not start GPS when the server refuses (no pass, not approved)", async () => {
-    mockRequest.mockRejectedValue(new Error("pass_required"));
+  it("does not start GPS when the server refuses (fee due, not approved)", async () => {
+    mockRequest.mockRejectedValue(new Error("fee_due"));
 
-    await expect(goOnDuty()).rejects.toThrow("pass_required");
+    await expect(goOnDuty()).rejects.toThrow("fee_due");
     expect(mockStart).not.toHaveBeenCalled();
   });
 });

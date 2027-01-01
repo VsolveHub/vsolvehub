@@ -47,6 +47,7 @@ describe("the steps before duty", () => {
 describe("telling the captain why duty ended", () => {
   it("explains what the server did, and says nothing when they went off themselves", () => {
     expect(offDutyMessage("PASS_EXPIRED")).toBe("You went off duty: your pass ended.");
+    expect(offDutyMessage("FEE_DUE")).toBe("You went off duty: you have a daily fee to pay.");
     expect(offDutyMessage("LOCATION_STALE")).toBe("You went off duty: we lost your location for 2 minutes.");
     expect(offDutyMessage("OPERATIONS")).toBe("VSolve support took you off duty.");
     expect(offDutyMessage("CAPTAIN_OFF")).toBeNull();

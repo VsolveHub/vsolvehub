@@ -38,7 +38,7 @@ import type { CaptainStatus } from "../model/shell";
 import type { VehicleType } from "../model/vehicle";
 import { captainStatusKey, useCaptainStatus, useCurrentRide, type CaptainRide } from "../queries";
 import { readSetup } from "../setup-state";
-import { dutyLength, minutesOnDuty, weekdayTime, whenText } from "../when";
+import { dayText, dutyLength, isYesterday, minutesOnDuty, weekdayTime, whenText } from "../when";
 import { BatteryHelpSheet } from "./battery-help";
 import { Disk, FailLine, GroupedPanel, NightPanel, Note, Places, Row, Tag, vehicleLabel } from "./captain-kit";
 import { Skyline, StreetPlan } from "./home-art";
@@ -73,16 +73,32 @@ const BLOCKED_KEY: Record<string, string> = {
   suspended: "rides.blocked.suspended",
   not_approved: "rides.blocked.not_approved",
   vehicle_missing: "rides.blocked.vehicle_missing",
-  pass_required: "rides.blocked.pass_required",
+  fee_due: "rides.blocked.fee_due",
 };
 
 /** Why the server ended the last duty, when Home should say so. */
 const OFF_DUTY_KEY: Record<string, string> = {
   LOCATION_STALE: "rides.offDuty.location",
   PASS_EXPIRED: "rides.offDuty.pass",
+  FEE_DUE: "rides.offDuty.fee",
   SUSPENDED: "rides.offDuty.support",
   OPERATIONS: "rides.offDuty.support",
 };
+
+/** What the captain owes and why: one day's earnings and its fee, or the total for several days. */
+function useFeeText() {
+  const t = useT();
+  const { locale } = useTranslator();
+  return (due: NonNullable<CaptainStatus["fee_due"]>, now: Date): string => {
+    const amount = formatMoney(due.total_paise);
+    const [day] = due.days;
+    if (!day || due.days.length > 1) return t("rides.home.feeDays", { count: due.days.length, amount });
+    const earned = formatMoney(day.earned_paise);
+    return isYesterday(day.day, now)
+      ? t("rides.home.feeYesterday", { earned, amount })
+      : t("rides.home.feeOn", { earned, amount, date: dayText(day.day, locale) });
+  };
+}
 
 /** What the captain does next on the current job, for the job card's tag. */
 function stepKey(ride: CaptainRide): string {
@@ -259,10 +275,11 @@ function TodayCard({ earnings, onOpen }: { earnings: ReturnType<typeof useTodayE
   );
 }
 
-/** The captain's Home: their job, where they stand, what blocks duty, today's money, pass and vehicle. */
+/** The captain's Home: their job, where they stand, what blocks duty, today's money, daily fee and vehicle. */
 export function CaptainHome() {
   const t = useT();
   const { locale } = useTranslator();
+  const feeText = useFeeText();
   const status = useCaptainStatus();
   const earnings = useTodayEarnings();
   const router = useRouter();
@@ -335,9 +352,15 @@ export function CaptainHome() {
     }
   };
 
-  const blocked = data.blocked_reasons.map((reason) => t(BLOCKED_KEY[reason] ?? "rides.blocked.other"));
-  const passMissing = data.blocked_reasons.includes("pass_required");
-  const endedKey = !data.on_duty ? OFF_DUTY_KEY[data.last_duty_end?.reason ?? ""] : undefined;
+  const now = data.server_now ? new Date(data.server_now) : new Date();
+  const feeDue = data.fee_due;
+  const blocked = data.blocked_reasons.map((reason) =>
+    reason === "fee_due" && feeDue ? feeText(feeDue, now) : t(BLOCKED_KEY[reason] ?? "rides.blocked.other"),
+  );
+  const feeBlocks = data.blocked_reasons.includes("fee_due");
+  const endReason = data.last_duty_end?.reason ?? "";
+  // Once the fee is paid, why duty ended last night no longer matters.
+  const endedKey = data.on_duty || (endReason === "FEE_DUE" && !feeDue) ? undefined : OFF_DUTY_KEY[endReason];
   const gpsNote =
     data.on_duty && locationOff ? (
       <Note
@@ -362,7 +385,7 @@ export function CaptainHome() {
       : t("rides.home.ready");
   const vehicle = data.vehicle;
   const pass = data.active_pass;
-  const now = data.server_now ? new Date(data.server_now) : new Date();
+  const queuedPass = data.queued_pass;
 
   return (
     <ScrollView
@@ -398,8 +421,8 @@ export function CaptainHome() {
             {blocked.length > 0 ? (
               <Note
                 tone="warning"
-                action={passMissing ? t("rides.home.openWallet") : undefined}
-                onAction={passMissing ? () => router.push("/rides/wallet") : undefined}
+                action={feeBlocks ? t("rides.home.openWallet") : undefined}
+                onAction={feeBlocks ? () => router.push("/rides/wallet") : undefined}
               >
                 <View className="gap-1.5">
                   {blocked.map((line) => (
@@ -457,24 +480,35 @@ export function CaptainHome() {
         <TodayCard earnings={earnings} onOpen={() => router.push("/rides/wallet")} />
 
         <GroupedPanel>
-          <Row
-            lead={<Disk icon={Ticket} tone="warning" />}
-            title={t("rides.home.pass")}
-            subtitle={
-              <View className="gap-0.5">
-                <Text className="text-sm text-text-muted">
-                  {pass?.ends_at
-                    ? t("rides.home.passEnds", { plan: pass.plan.name, when: whenText(pass.ends_at, now, t, locale) })
-                    : t("rides.home.noPass")}
-                </Text>
-                {data.queued_pass ? (
-                  <Text className="text-sm text-text-muted">{t("rides.home.nextPass", { plan: data.queued_pass.plan.name })}</Text>
-                ) : null}
-              </View>
-            }
-            end={pass ? undefined : <Tag label={t("rides.home.buyPass")} tone="warning" />}
-            onPress={() => router.push("/rides/wallet")}
-          />
+          {/* A pass bought before the daily fee still runs, and nothing falls due until it ends. */}
+          {pass || queuedPass ? (
+            <Row
+              lead={<Disk icon={Ticket} tone="warning" />}
+              title={t("rides.home.pass")}
+              subtitle={
+                <View className="gap-0.5">
+                  {pass?.ends_at ? (
+                    <Text className="text-sm text-text-muted">
+                      {t("rides.home.passEnds", { plan: pass.plan.name, when: whenText(pass.ends_at, now, t, locale) })}
+                    </Text>
+                  ) : null}
+                  {queuedPass ? (
+                    <Text className="text-sm text-text-muted">{t("rides.home.nextPass", { plan: queuedPass.plan.name })}</Text>
+                  ) : null}
+                </View>
+              }
+              onPress={() => router.push("/rides/wallet")}
+            />
+          ) : null}
+          {feeDue || !(pass || queuedPass) ? (
+            <Row
+              lead={<Disk icon={Wallet} tone="warning" />}
+              title={t("rides.home.fee")}
+              subtitle={feeDue ? t("rides.home.feeToPay", { amount: formatMoney(feeDue.total_paise) }) : t("rides.wallet.noFee")}
+              end={feeDue ? <Tag label={t("rides.home.payFee")} tone="warning" /> : undefined}
+              onPress={() => router.push("/rides/wallet")}
+            />
+          ) : null}
           {vehicle ? (
             <Row
               lead={

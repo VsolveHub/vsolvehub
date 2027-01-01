@@ -3,7 +3,7 @@ import type { Schemas } from "@vsolve/api-client";
 import { VEHICLE_TYPES } from "./vehicle";
 
 export type CaptainStatus = Schemas["CaptainStatus"];
-export type BlockedReason = "suspended" | "not_approved" | "vehicle_missing" | "pass_required";
+export type BlockedReason = "suspended" | "not_approved" | "vehicle_missing" | "fee_due";
 
 /**
  * Rides on every platform, so its screens can be tried in a browser or in Expo Go on an iPhone
@@ -41,7 +41,7 @@ const BLOCKED_TEXT: Record<BlockedReason, string> = {
   suspended: "Your captain account is suspended. Contact support.",
   not_approved: "You can go on duty once your captain application is approved.",
   vehicle_missing: "Your vehicle details are missing. Contact support to add them.",
-  pass_required: "Buy a pass in Wallet to go on duty.",
+  fee_due: "Pay your daily fee in Wallet to go on duty.",
 };
 
 /** Why the captain cannot go on duty, in the order the server gives, as plain sentences. */

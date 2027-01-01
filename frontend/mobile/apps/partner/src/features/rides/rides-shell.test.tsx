@@ -223,9 +223,9 @@ describe("the Rides routes", () => {
   });
 
   it("explain in plain words why duty is blocked", () => {
-    expect(blockedReasonTexts(["not_approved", "pass_required"])).toEqual([
+    expect(blockedReasonTexts(["not_approved", "fee_due"])).toEqual([
       "You can go on duty once your captain application is approved.",
-      "Buy a pass in Wallet to go on duty.",
+      "Pay your daily fee in Wallet to go on duty.",
     ]);
     expect(blockedReasonTexts(["something_new"])).toEqual(["You can't go on duty yet."]);
   });

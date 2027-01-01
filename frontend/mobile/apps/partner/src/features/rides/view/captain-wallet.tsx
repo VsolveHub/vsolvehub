@@ -8,35 +8,32 @@ import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import {
-  buyPass,
   captainStatusKey,
-  passesKey,
+  feesKey,
+  payFees,
   useCaptainStatus,
   useEarnings,
-  useMyPasses,
-  usePassPlans,
-  type CaptainPass,
+  useMyFees,
+  type DailyFee,
   type EarningsPeriod,
-  type PassPlan,
 } from "../queries";
-import { whenText } from "../when";
+import { dayText, whenText } from "../when";
 import { Disk, FailLine, NightPanel, Note, Panel, Tag, type Tone } from "./captain-kit";
 
-type Outcome = "active" | "submitted" | "preparing";
+type Outcome = "submitted" | "closed" | "preparing";
 
-const OUTCOME: Record<Outcome, { key: string; tone: Tone; action: string }> = {
-  active: { key: "rides.wallet.outcome.active", tone: "positive", action: "rides.wallet.backHome" },
-  submitted: { key: "rides.wallet.outcome.submitted", tone: "info", action: "rides.wallet.checkPayment" },
-  preparing: { key: "rides.wallet.outcome.preparing", tone: "info", action: "common.tryAgain" },
+const OUTCOME: Record<Outcome, { key: string; action: string }> = {
+  submitted: { key: "rides.wallet.outcome.submitted", action: "rides.wallet.checkPayment" },
+  closed: { key: "rides.wallet.outcome.closed", action: "rides.wallet.checkPayment" },
+  preparing: { key: "rides.wallet.outcome.preparing", action: "common.tryAgain" },
 };
 
-const STATUS: Record<string, { key: string; tone: Tone }> = {
-  PENDING_ACTIVATION: { key: "rides.pass.PENDING_ACTIVATION", tone: "warning" },
-  QUEUED: { key: "rides.pass.QUEUED", tone: "info" },
-  ACTIVE: { key: "rides.pass.ACTIVE", tone: "positive" },
-  EXPIRED: { key: "rides.pass.EXPIRED", tone: "muted" },
-  CANCELLED: { key: "rides.pass.CANCELLED", tone: "negative" },
-};
+function feeStatus(fee: DailyFee): { key: string; tone: Tone } {
+  if (fee.fee_paise === 0) return { key: "rides.wallet.feeNone", tone: "muted" };
+  return fee.paid_at
+    ? { key: "rides.wallet.feePaid", tone: "positive" }
+    : { key: "rides.wallet.feeDue", tone: "warning" };
+}
 
 function Heading({ children }: { children: string }) {
   return (
@@ -48,11 +45,6 @@ function Heading({ children }: { children: string }) {
 
 function Divider({ night = false }: { night?: boolean }) {
   return <View className={cn("h-px", night ? "bg-white/20" : "bg-line")} />;
-}
-
-function usePrice() {
-  const t = useT();
-  return (paise: number) => (paise === 0 ? t("rides.wallet.free") : formatMoney(paise));
 }
 
 /** Today's or this week's money on the navy card, with the switch above it. */
@@ -116,7 +108,7 @@ function Earnings() {
   );
 }
 
-function PassLine({ lead, title, subtitle, end }: { lead: ReactNode; title: string; subtitle: string; end?: ReactNode }) {
+function Line({ lead, title, subtitle, end }: { lead?: ReactNode; title: string; subtitle: string; end?: ReactNode }) {
   return (
     <View className="flex-row items-center gap-3">
       {lead}
@@ -129,55 +121,47 @@ function PassLine({ lead, title, subtitle, end }: { lead: ReactNode; title: stri
   );
 }
 
-function HistoryRow({ pass, last }: { pass: CaptainPass; last: boolean }) {
+function HistoryRow({ fee, last }: { fee: DailyFee; last: boolean }) {
   const t = useT();
   const { locale } = useTranslator();
-  const price = usePrice();
-  const now = new Date();
-  const status = STATUS[pass.status];
-  const span =
-    pass.starts_at && pass.ends_at
-      ? `${whenText(pass.starts_at, now, t, locale)} – ${whenText(pass.ends_at, now, t, locale)}`
-      : t("rides.wallet.bought", { when: whenText(pass.created_at, now, t, locale) });
+  const status = feeStatus(fee);
   return (
     <View className={cn("gap-1.5 py-3.5", !last && "border-b border-line")}>
-      <View className="flex-row items-center justify-between gap-3">
-        <Text className="min-w-0 flex-1 text-base font-bold text-text">{pass.plan.name}</Text>
-        <Text className="text-base font-extrabold text-text">{price(pass.plan.price_paise)}</Text>
-      </View>
-      <Text className="text-sm text-text-muted">{span}</Text>
-      <Tag label={status ? t(status.key) : pass.status} tone={status?.tone ?? "muted"} />
+      <Line
+        title={dayText(fee.day, locale)}
+        subtitle={t("rides.wallet.earnedThatDay", { amount: formatMoney(fee.earned_paise) })}
+        end={<Text className="text-base font-extrabold text-text">{formatMoney(fee.fee_paise)}</Text>}
+      />
+      <Tag label={t(status.key)} tone={status.tone} />
     </View>
   );
 }
 
-/** The captain's Wallet: earnings, the pass that lets them drive, buying the next one, and past passes. */
+/** The captain's Wallet: earnings, the daily fee to pay, a pass still running, and past fees. */
 export function CaptainWallet() {
   const t = useT();
   const { locale } = useTranslator();
   const router = useRouter();
-  const price = usePrice();
   const status = useCaptainStatus();
-  const plans = usePassPlans();
-  const passes = useMyPasses();
+  const fees = useMyFees();
   const queryClient = useQueryClient();
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
-  const refreshPasses = () => {
+  const refreshFees = () => {
     void queryClient.invalidateQueries({ queryKey: captainStatusKey });
-    void queryClient.invalidateQueries({ queryKey: passesKey });
+    void queryClient.invalidateQueries({ queryKey: feesKey });
   };
-  const buy = useMutation({
-    mutationFn: async (plan: PassPlan): Promise<Outcome> => {
-      const bought = await buyPass(plan.id);
-      if (!bought.payment_attempt_id) return "active";
-      const result = await completeOrOpenCheckout(String(bought.payment_attempt_id));
-      return result.mode === "pending" ? "preparing" : "submitted";
+  const pay = useMutation({
+    mutationFn: async (newestDay: string): Promise<Outcome> => {
+      const payment = await payFees(newestDay);
+      const result = await completeOrOpenCheckout(payment.payment_attempt_id);
+      if (result.mode === "pending") return "preparing";
+      return result.ended === "paid" ? "submitted" : "closed";
     },
     onMutate: () => setOutcome(null),
     onSuccess: (result) => setOutcome(result),
-    onSettled: refreshPasses,
+    onSettled: refreshFees,
   });
 
   if (status.isPending) {
@@ -199,13 +183,11 @@ export function CaptainWallet() {
     );
   }
 
-  const { active_pass: active, queued_pass: queued } = status.data;
+  const { active_pass: active, queued_pass: queued, fee_due: due } = status.data;
   const now = status.data.server_now ? new Date(status.data.server_now) : new Date();
-  const result = outcome ? OUTCOME[outcome] : null;
-  const onOutcome = () => {
-    if (outcome === "active") router.push("/rides");
-    else if (outcome === "submitted") refreshPasses();
-    else if (buy.variables) buy.mutate(buy.variables);
+  const newestDay = due?.days.at(-1)?.day;
+  const payDue = () => {
+    if (newestDay) pay.mutate(newestDay);
   };
   return (
     <ScrollView
@@ -216,8 +198,7 @@ export function CaptainWallet() {
           refreshing={status.isRefetching}
           onRefresh={() => {
             void status.refetch();
-            void plans.refetch();
-            void passes.refetch();
+            void fees.refetch();
             void queryClient.invalidateQueries({ queryKey: ["rides", "earnings"] });
           }}
         />
@@ -225,92 +206,80 @@ export function CaptainWallet() {
     >
       <Earnings />
 
-      {result ? (
-        <Note tone={result.tone} action={t(result.action)} onAction={onOutcome}>
-          {t(result.key)}
+      {/* Only the server says a fee is paid: after a payment, that is when nothing is due any more. */}
+      {outcome && !due ? (
+        <Note tone="positive" action={t("rides.wallet.backHome")} onAction={() => router.push("/rides")}>
+          {t("rides.wallet.outcome.paid")}
+        </Note>
+      ) : outcome ? (
+        <Note action={t(OUTCOME[outcome].action)} onAction={outcome === "preparing" ? payDue : refreshFees}>
+          {t(OUTCOME[outcome].key)}
         </Note>
       ) : null}
-      {buy.isError ? <FailLine>{describeError(buy.error, "mutation").message}</FailLine> : null}
+      {pay.isError ? <FailLine>{describeError(pay.error, "mutation").message}</FailLine> : null}
 
-      <Heading>{t("rides.wallet.yourPass")}</Heading>
+      <Heading>{t("rides.home.fee")}</Heading>
       <Panel className="gap-3.5">
-        <PassLine
-          lead={<Disk icon={Ticket} tone="warning" />}
-          title={active ? active.plan.name : t("rides.wallet.noPass")}
-          subtitle={
-            active?.ends_at
-              ? t("rides.wallet.ends", { when: whenText(active.ends_at, now, t, locale) })
-              : t("rides.wallet.needPass")
-          }
-          end={active ? <Tag label={t("rides.pass.ACTIVE")} tone="positive" /> : undefined}
-        />
-        {queued ? (
+        {due ? (
           <>
-            <Divider />
-            <PassLine
-              lead={<Disk icon={CalendarClock} />}
-              title={t("rides.home.nextPass", { plan: queued.plan.name })}
-              subtitle={t("rides.wallet.startsAfter")}
-            />
+            {due.days.map((fee) => (
+              <Line
+                key={fee.id}
+                lead={<Disk icon={CalendarClock} tone="warning" />}
+                title={dayText(fee.day, locale)}
+                subtitle={t("rides.wallet.earnedThatDay", { amount: formatMoney(fee.earned_paise) })}
+                end={<Text className="text-lg font-extrabold text-text">{formatMoney(fee.fee_paise)}</Text>}
+              />
+            ))}
+            <Button size="lg" block loading={pay.isPending} loadingLabel={t("rides.wallet.paying")} onPress={payDue}>
+              {t("rides.wallet.pay", { amount: formatMoney(due.total_paise) })}
+            </Button>
           </>
-        ) : null}
+        ) : (
+          <Line
+            lead={<Disk icon={Banknote} tone="positive" />}
+            title={t("rides.wallet.noFee")}
+            subtitle={active ? t("rides.wallet.passCovers") : t("rides.wallet.feeHint")}
+          />
+        )}
       </Panel>
 
-      <Heading>{t("rides.wallet.buy")}</Heading>
-      {active ? (
-        <Panel>
-          <PassLine
-            lead={<Disk icon={CalendarClock} />}
-            title={t("rides.wallet.oneAtATime")}
-            subtitle={t("rides.wallet.buyLater")}
-          />
-        </Panel>
-      ) : plans.isPending ? (
-        <ActivityIndicator color={PALETTE.navy[700]} className="py-4" />
-      ) : plans.isError ? (
-        <FailLine>{t("rides.wallet.plansFailed")}</FailLine>
-      ) : plans.data.length === 0 ? (
-        <Note>{t("rides.wallet.noneOnSale")}</Note>
-      ) : (
-        plans.data.map((plan) => (
-          <Panel key={plan.id} className="flex-row items-center gap-3">
-            <View className="min-w-0 flex-1 gap-1">
-              <View className="flex-row items-center justify-between gap-3">
-                <Text className="min-w-0 flex-1 text-base font-extrabold text-text">{plan.name}</Text>
-                <Text className="text-lg font-extrabold text-text">{price(plan.price_paise)}</Text>
-              </View>
-              <Text className="text-sm text-text-muted">
-                {plan.max_trips != null
-                  ? t("rides.wallet.limits", { hours: plan.duration_hours, trips: plan.max_trips })
-                  : t("rides.wallet.hours", { hours: plan.duration_hours })}
-              </Text>
-            </View>
-            <Button
-              size="lg"
-              accessibilityLabel={buy.isPending ? undefined : t("rides.wallet.buyNamed", { plan: plan.name })}
-              loading={buy.isPending && buy.variables?.id === plan.id}
-              loadingLabel={t("rides.wallet.buying")}
-              disabled={buy.isPending}
-              onPress={() => buy.mutate(plan)}
-            >
-              {t("rides.wallet.buyShort")}
-            </Button>
+      {active || queued ? (
+        <>
+          <Heading>{t("rides.wallet.yourPass")}</Heading>
+          <Panel className="gap-3.5">
+            {active?.ends_at ? (
+              <Line
+                lead={<Disk icon={Ticket} tone="warning" />}
+                title={active.plan.name}
+                subtitle={t("rides.wallet.ends", { when: whenText(active.ends_at, now, t, locale) })}
+                end={<Tag label={t("rides.pass.ACTIVE")} tone="positive" />}
+              />
+            ) : null}
+            {active && queued ? <Divider /> : null}
+            {queued ? (
+              <Line
+                lead={<Disk icon={CalendarClock} />}
+                title={t("rides.home.nextPass", { plan: queued.plan.name })}
+                subtitle={t("rides.wallet.startsAfter")}
+              />
+            ) : null}
           </Panel>
-        ))
-      )}
+        </>
+      ) : null}
 
       <Heading>{t("rides.wallet.history")}</Heading>
       <Panel className="py-0">
-        {passes.data && passes.data.length > 0 ? (
-          passes.data.map((pass, index) => (
-            <HistoryRow key={pass.id} pass={pass} last={index === passes.data.length - 1} />
+        {fees.data && fees.data.results.length > 0 ? (
+          fees.data.results.map((fee, index) => (
+            <HistoryRow key={fee.id} fee={fee} last={index === fees.data.results.length - 1} />
           ))
-        ) : passes.isError ? (
+        ) : fees.isError ? (
           <View className="py-4">
-            <FailLine>{t("rides.wallet.passesFailed")}</FailLine>
+            <FailLine>{t("rides.wallet.feesFailed")}</FailLine>
           </View>
-        ) : passes.data ? (
-          <Text className="py-5 text-center text-sm text-text-muted">{t("rides.wallet.noPasses")}</Text>
+        ) : fees.data ? (
+          <Text className="py-5 text-center text-sm text-text-muted">{t("rides.wallet.noFees")}</Text>
         ) : (
           <ActivityIndicator color={PALETTE.navy[700]} className="py-5" />
         )}
