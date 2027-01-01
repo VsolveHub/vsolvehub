@@ -4,12 +4,12 @@
  * Rides is one consumer of the app's shared location service (`features/location/tracking`),
  * which defines the task at module top level; this file is imported once from `app/_layout.tsx`,
  * so its consumer is registered even when Android starts the app's JavaScript without a screen.
- * It runs without React: no hooks, no queries, no navigation. It never restarts itself (Android
+ * It runs without React: no hooks, no navigation. It never restarts itself (Android
  * forbids starting a location service from the background); the screens start it, and stop it on
  * the answers below.
  */
 import { isApiRequestError, request } from "@vsolve/api-client";
-import { getApiClient } from "@vsolve/mobile-core";
+import { getApiClient, getMobileQueryClient } from "@vsolve/mobile-core";
 import * as Location from "expo-location";
 
 import { clockOffset, inServerTime, saveClockOffset } from "@/features/location/clock";
@@ -22,6 +22,7 @@ import {
   signedIn,
   stopAllLocationTracking,
 } from "@/features/location/tracking";
+import { captainStatusKey } from "./queries";
 
 /** The shared service's task: the Rides V1 name, so a phone on duty keeps it across updates. */
 export const RIDES_LOCATION_TASK = LOCATION_TASK;
@@ -102,8 +103,12 @@ export async function sendNewestPing(locations: readonly Location.LocationObject
   } catch (error) {
     if (!isApiRequestError(error)) return "dropped"; // no signal: the next ping comes in 5 s
     if (error.code === "not_on_duty" || error.code === "not_authenticated" || error.code === "session_expired" || error.status === 401) {
-      // The server ended duty (pass, no pings, Operations), or the session really ended.
+      // The server ended duty (daily fee, no pings, Operations), or the session really ended.
       await stopLocationTask();
+      // An open Home would go on saying "on duty": nothing else reads the status again.
+      if (error.code === "not_on_duty") {
+        void getMobileQueryClient().invalidateQueries({ queryKey: captainStatusKey });
+      }
       return "stopped";
     }
     if (error.code === "location_stale") {

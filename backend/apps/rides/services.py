@@ -19,7 +19,7 @@ from apps.locations.models import ServiceArea, ServiceAreaPostalCode
 from apps.locations.pauses import paused_area_slugs
 from apps.locations.services import check_serviceability
 from apps.partners.models import PartnerApplication, PartnerProfile
-from apps.rides import location, selectors
+from apps.rides import location, notify, selectors
 from apps.rides.exceptions import (
     AreaNotServedError,
     BookAheadNotAllowedError,
@@ -776,13 +776,13 @@ def settle_daily_fees() -> int:
     )
     owes = selectors.due_fees().filter(partner_id=models.OuterRef("partner_id"))
     with transaction.atomic():
-        ended = _end_duty(
-            CaptainDutySession.objects.filter(models.Exists(owes), ended_at__isnull=True).exclude(
-                models.Exists(on_a_ride)
-            ),
-            reason=CaptainDutySession.EndReason.FEE_DUE,
-            now=now,
-        )
+        sessions = CaptainDutySession.objects.filter(
+            models.Exists(owes), ended_at__isnull=True
+        ).exclude(models.Exists(on_a_ride))
+        ending = list(sessions.values_list("id", "partner__user_id"))
+        ended = _end_duty(sessions, reason=CaptainDutySession.EndReason.FEE_DUE, now=now)
+        for session_id, user_id in ending:
+            notify.duty_ended_for_fee(session_id=session_id, captain_user_id=user_id)
     if settled or ended:
         logger.info("ride_daily_fees_settled", extra={"days_settled": settled, "duty_ended": ended})
     return settled

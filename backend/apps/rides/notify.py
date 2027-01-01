@@ -22,6 +22,7 @@ __all__ = [
     "captain_arrived",
     "captain_assigned",
     "captain_cancelled",
+    "duty_ended_for_fee",
     "new_offer",
     "no_captain_found",
     "parcel_delivered",
@@ -222,6 +223,17 @@ def ride_cancelled(ride: Ride, *, captain_user_id: UUID | None) -> None:
             key=f"{ride.id}:rider",
             context=context,
         )
+
+
+def duty_ended_for_fee(*, session_id: UUID, captain_user_id: Any) -> None:
+    """The captain was waiting for rides and a daily fee took them off duty."""
+    _send(
+        recipient_id=captain_user_id,
+        audience=_PARTNER,
+        template_code="rides_duty_ended_fee",
+        key=str(session_id),
+        context={"duty_session_id": str(session_id)},
+    )
 
 
 def sos_raised(sos: RideSosEvent, *, raised_by_kind: str) -> None:

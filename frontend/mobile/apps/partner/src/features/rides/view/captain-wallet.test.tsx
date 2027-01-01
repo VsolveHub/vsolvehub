@@ -50,11 +50,13 @@ async function renderWallet() {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false, gcTime: Infinity }, queries: { gcTime: Infinity } },
   });
-  return render(
+  const wallet = () => (
     <QueryClientProvider client={client}>
       <CaptainWallet />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = await render(wallet());
+  return { ...view, refresh: () => view.rerender(wallet()) };
 }
 
 beforeEach(() => {
@@ -89,6 +91,20 @@ test("says paid once the server has nothing due", async () => {
 
   await waitFor(() => expect(view.getByText("Your fee is paid. You can go on duty.")).toBeTruthy());
   expect(view.getByText("Nothing to pay")).toBeTruthy();
+});
+
+test("a new day's fee is not said to be paid by yesterday's payment", async () => {
+  mockCheckout.mockResolvedValue({ mode: "checkout", ended: "paid" });
+  const view = await renderWallet();
+  await fireEvent.press(view.getByText("Pay ₹9"));
+  await waitFor(() => expect(view.getByText(/Payment sent/)).toBeTruthy());
+
+  const next = { ...OWED, id: "f3", day: "2026-11-11", fee_paise: 1900 };
+  mockStatus = statusWith({ fee_due: { total_paise: 1900, days: [next] } });
+  await view.refresh();
+
+  expect(view.queryByText(/Payment sent/)).toBeNull();
+  expect(view.getByText("Pay ₹19")).toBeTruthy();
 });
 
 test("closing the payment screen is not called a payment", async () => {

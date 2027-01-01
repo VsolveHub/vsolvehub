@@ -25,6 +25,7 @@ from apps.notifications.services import request_notification
 SEND = "apps.notifications.onesignal.send_push_to_external_ids"
 RIDE_ID = "22222222-2222-2222-2222-222222222222"
 OFFER_ID = "33333333-3333-3333-3333-333333333333"
+DUTY_ID = "44444444-4444-4444-4444-444444444444"
 
 _NOTIFY = Path(__file__).resolve().parents[2] / "apps" / "rides" / "notify.py"
 #: Every code `notify.py` names, except the SOS notice, which is in-app for Operations only.
@@ -36,6 +37,7 @@ CAPTAIN_TARGETS = {
     "rides_offer_new": {"kind": "RIDE_OFFER", "id": OFFER_ID},
     "parcel_offer_new": {"kind": "RIDE_OFFER", "id": OFFER_ID},
     "rides_cancelled_captain": {"kind": "CAPTAIN_TRIP", "id": RIDE_ID},
+    "rides_duty_ended_fee": {"kind": "CAPTAIN_WALLET", "id": DUTY_ID},
 }
 
 
@@ -62,7 +64,13 @@ def _accepted(**_kwargs: Any) -> dict[str, Any]:
 
 
 def _context() -> dict[str, object]:
-    return {"ride_id": RIDE_ID, "offer_id": OFFER_ID, "partner_name": "Ravi", "amount": "₹74"}
+    return {
+        "ride_id": RIDE_ID,
+        "offer_id": OFFER_ID,
+        "duty_session_id": DUTY_ID,
+        "partner_name": "Ravi",
+        "amount": "₹74",
+    }
 
 
 def test_the_codes_were_read_from_notify() -> None:

@@ -72,11 +72,13 @@ _TEMPLATES: dict[str, _Template] = {
 _RIDER_RIDE = ("RIDE", "ride_id")
 _CAPTAIN_OFFER = ("RIDE_OFFER", "offer_id")
 _CAPTAIN_TRIP = ("CAPTAIN_TRIP", "ride_id")
+_CAPTAIN_WALLET = ("CAPTAIN_WALLET", "duty_session_id")
 
 _RIDES_TARGETS: dict[str, tuple[str, str]] = {
     "rides_offer_new": _CAPTAIN_OFFER,
     "parcel_offer_new": _CAPTAIN_OFFER,
     "rides_cancelled_captain": _CAPTAIN_TRIP,
+    "rides_duty_ended_fee": _CAPTAIN_WALLET,
     "rides_captain_assigned": _RIDER_RIDE,
     "rides_captain_arrived": _RIDER_RIDE,
     "rides_no_captain_found": _RIDER_RIDE,

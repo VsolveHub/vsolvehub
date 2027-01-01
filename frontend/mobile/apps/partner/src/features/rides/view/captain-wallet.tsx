@@ -186,6 +186,9 @@ export function CaptainWallet() {
   const { active_pass: active, queued_pass: queued, fee_due: due } = status.data;
   const now = status.data.server_now ? new Date(status.data.server_now) : new Date();
   const newestDay = due?.days.at(-1)?.day;
+  // What a payment said belongs to the days it covered, not to a fee that fell due after it.
+  const aboutThisFee = !due || pay.variables === newestDay;
+  const shown = aboutThisFee ? outcome : null;
   const payDue = () => {
     if (newestDay) pay.mutate(newestDay);
   };
@@ -207,16 +210,16 @@ export function CaptainWallet() {
       <Earnings />
 
       {/* Only the server says a fee is paid: after a payment, that is when nothing is due any more. */}
-      {outcome && !due ? (
+      {shown && !due ? (
         <Note tone="positive" action={t("rides.wallet.backHome")} onAction={() => router.push("/rides")}>
           {t("rides.wallet.outcome.paid")}
         </Note>
-      ) : outcome ? (
-        <Note action={t(OUTCOME[outcome].action)} onAction={outcome === "preparing" ? payDue : refreshFees}>
-          {t(OUTCOME[outcome].key)}
+      ) : shown ? (
+        <Note action={t(OUTCOME[shown].action)} onAction={shown === "preparing" ? payDue : refreshFees}>
+          {t(OUTCOME[shown].key)}
         </Note>
       ) : null}
-      {pay.isError ? <FailLine>{describeError(pay.error, "mutation").message}</FailLine> : null}
+      {pay.isError && aboutThisFee ? <FailLine>{describeError(pay.error, "mutation").message}</FailLine> : null}
 
       <Heading>{t("rides.home.fee")}</Heading>
       <Panel className="gap-3.5">

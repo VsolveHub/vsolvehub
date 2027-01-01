@@ -14,12 +14,13 @@ export type PushDestination =
   | { readonly type: "route"; readonly href: string }
   | { readonly type: "alerts" };
 
-/** A captain's ride push: the offer itself (with the button pressed on it), or its trip. */
+/** A captain's ride push: the offer itself (with the button pressed on it), its trip, or the fee to pay. */
 function rideHref(target: PushTarget | undefined, actionId: string | null = null): string | null {
   if (target?.kind === "RIDE_OFFER" && target.id) {
     const action = actionId === "accept" || actionId === "decline" ? `?action=${actionId}` : "";
     return `/rides/offer/${target.id}${action}`;
   }
+  if (target?.kind === "CAPTAIN_WALLET") return "/rides/wallet";
   return target?.kind === "CAPTAIN_TRIP" ? "/rides/trip" : null;
 }
 

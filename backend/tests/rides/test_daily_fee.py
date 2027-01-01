@@ -14,6 +14,7 @@ from pytest_django.fixtures import SettingsWrapper
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services.simulation import attempt_belongs_to, simulate_capture
 from apps.locations.models import ServiceArea
+from apps.notifications.models import NotificationIntent
 from apps.partners.models import PartnerProfile
 from apps.rides import engine, selectors
 from apps.rides.exceptions import NoFeeDueError
@@ -355,6 +356,10 @@ def test_a_fee_due_ends_duty_and_a_free_day_does_not(
     ended = CaptainDutySession.objects.get(partner=driver)
     assert (ended.end_reason, ended.ended_at) == ("FEE_DUE", NEXT_MORNING)
     assert selectors.open_duty_session(free) is not None
+    # Only the captain taken off duty hears about it, and only once.
+    settle(NEXT_MORNING + timedelta(minutes=1))
+    notice = NotificationIntent.objects.get(template_code="rides_duty_ended_fee")
+    assert (notice.recipient_id, notice.channel) == (driver.user_id, "PUSH")
 
 
 @pytest.mark.usefixtures("slabs")
