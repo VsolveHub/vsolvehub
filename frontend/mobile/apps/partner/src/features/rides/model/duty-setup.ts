@@ -41,7 +41,13 @@ export function nextSetupStep(state: SetupState): SetupStep {
   return "ready";
 }
 
-export type DutyEndReason = "CAPTAIN_OFF" | "LOCATION_STALE" | "PASS_EXPIRED" | "SUSPENDED" | "OPERATIONS";
+export type DutyEndReason =
+  | "CAPTAIN_OFF"
+  | "LOCATION_STALE"
+  | "PASS_EXPIRED"
+  | "FEE_DUE"
+  | "SUSPENDED"
+  | "OPERATIONS";
 
 /** Why the server ended duty, for Home. Nothing when the captain went off duty themselves. */
 export function offDutyMessage(reason: string | null | undefined): string | null {
@@ -50,6 +56,8 @@ export function offDutyMessage(reason: string | null | undefined): string | null
       return "You went off duty: we lost your location for 2 minutes.";
     case "PASS_EXPIRED":
       return "You went off duty: your pass ended.";
+    case "FEE_DUE":
+      return "You went off duty: you have a daily fee to pay.";
     case "SUSPENDED":
     case "OPERATIONS":
       return "VSolve support took you off duty.";

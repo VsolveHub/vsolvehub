@@ -19,8 +19,8 @@ from apps.locations.models import ServiceArea
 from apps.partners.models import PartnerApplication, PartnerProfile
 from apps.rides import engine, services
 from apps.rides.models import (
+    CaptainDailyFee,
     CaptainDutySession,
-    CaptainPass,
     CaptainVehicle,
     Ride,
     RideOffer,
@@ -218,8 +218,14 @@ def _off_duty(p: PartnerProfile) -> None:
     )
 
 
-def _no_pass(p: PartnerProfile) -> None:
-    CaptainPass.objects.filter(partner=p).update(status=CaptainPass.Status.EXPIRED)
+def _owes_a_fee(p: PartnerProfile) -> None:
+    CaptainDailyFee.objects.create(
+        partner=p,
+        day=timezone.localdate() - timedelta(days=1),
+        vehicle_type="BIKE",
+        earned_paise=8000,
+        fee_paise=900,
+    )
 
 
 def _suspended(p: PartnerProfile) -> None:
@@ -250,8 +256,8 @@ def _offer_elsewhere(p: PartnerProfile) -> None:
 
 @pytest.mark.parametrize(
     "exclude",
-    [_off_duty, _no_pass, _suspended, _other_vehicle, _on_a_ride, _offer_elsewhere],
-    ids=["off-duty", "no-pass", "suspended", "other-vehicle", "on-a-ride", "offer-elsewhere"],
+    [_off_duty, _owes_a_fee, _suspended, _other_vehicle, _on_a_ride, _offer_elsewhere],
+    ids=["off-duty", "owes-a-fee", "suspended", "other-vehicle", "on-a-ride", "offer-elsewhere"],
 )
 def test_ineligible_captains_get_no_offer(
     rider: User, area: ServiceArea, exclude: Callable[[PartnerProfile], None]

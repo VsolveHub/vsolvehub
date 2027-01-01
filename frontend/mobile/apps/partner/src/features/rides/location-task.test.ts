@@ -6,6 +6,7 @@ const mockRequest = jest.fn();
 const mockStop = jest.fn();
 const mockHasStarted = jest.fn();
 const mockHydrate = jest.fn();
+const mockInvalidate = jest.fn();
 let mockToken: string | null = "token";
 const mockStore: Record<string, string> = {};
 
@@ -29,6 +30,7 @@ jest.mock("@vsolve/api-client", () => ({
   isApiRequestError: (error: unknown) => error instanceof MockApiError,
 }));
 jest.mock("@vsolve/mobile-core", () => ({
+  getMobileQueryClient: () => ({ invalidateQueries: (...args: unknown[]) => mockInvalidate(...args) }),
   getApiClient: () => ({
     POST: (path: string, init: unknown) => ({ method: "POST", path, init }),
     GET: (path: string) => ({ method: "GET", path }),
@@ -73,6 +75,7 @@ beforeEach(() => {
   mockStop.mockReset();
   mockHasStarted.mockReset().mockResolvedValue(true);
   mockHydrate.mockReset();
+  mockInvalidate.mockReset();
   mockToken = "token";
   for (const key of Object.keys(mockStore)) delete mockStore[key];
   resetClockForTests();
@@ -137,6 +140,12 @@ describe("sending a ping", () => {
 
     expect(await sendNewestPing([reading(1)])).toBe("stopped");
     expect(mockStop).toHaveBeenCalledWith("rides-location");
+  });
+
+  it("refreshes the captain's status when the server ended duty, so Home stops saying on duty", async () => {
+    mockRequest.mockRejectedValue(new MockApiError(409, "not_on_duty"));
+    await sendNewestPing([reading(1)]);
+    expect(mockInvalidate).toHaveBeenCalledWith({ queryKey: ["rides", "me"] });
   });
 
   it("keeps going when Redis is down or there is no signal", async () => {

@@ -9,7 +9,6 @@ import {
   cancelReasonError,
   changedRates,
   distanceText,
-  durationText,
   fareText,
   fromInput,
   mapLink,
@@ -95,12 +94,6 @@ describe("rides model", () => {
       { id: "a", name: "Alappuzha" },
       { id: "b", name: "Kochi" },
     ]);
-  });
-
-  it("says pass lengths plainly", () => {
-    expect(durationText(24)).toBe("1 day");
-    expect(durationText(72)).toBe("3 days");
-    expect(durationText(12)).toBe("12 h");
   });
 });
 

@@ -33,6 +33,17 @@ export function whenText(iso: string, now: Date, t: Translate, locale: Locale): 
   return t("rides.when.date", { date: dayMonth(at, locale), time });
 }
 
+/** "31 Dec" for a calendar day from the server ("2026-12-31"). */
+export function dayText(day: string, locale: Locale): string {
+  return dayMonth(new Date(`${day}T00:00:00`), locale);
+}
+
+/** Whether a calendar day from the server is the day before now, in India, where fee days are counted. */
+export function isYesterday(day: string, now: Date): boolean {
+  const indiaYesterday = new Date(now.getTime() + (5.5 - 24) * 3_600_000);
+  return indiaYesterday.toISOString().slice(0, 10) === day;
+}
+
 /** "Sun 5:45 AM", for a ride booked for later. */
 export function weekdayTime(iso: string, locale: Locale): string {
   const at = new Date(iso);

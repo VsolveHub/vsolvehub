@@ -162,6 +162,7 @@ CHECKOUT_FREE_PURPOSES = (
     "A7_RENTAL_BOOKING",
     "A9_STAY_SUBSCRIPTION",
     "RIDE_CAPTAIN_PASS",
+    "RIDE_DAILY_FEE",
     "A9_STAY_CONTACT_PLAN",
     "A9_STAY_FEATURED_SLOT",
     "A7_RENTAL_CHARGE",
@@ -226,6 +227,8 @@ class PaymentAttempt(models.Model):
         A9_STAY_SUBSCRIPTION = "A9_STAY_SUBSCRIPTION", "A9 stay subscription"
         #: A ride captain's daily pass (VSolve Rides).
         RIDE_CAPTAIN_PASS = "RIDE_CAPTAIN_PASS", "Ride captain pass"
+        #: A ride captain's fee for the days they earned, paid before going on duty again.
+        RIDE_DAILY_FEE = "RIDE_DAILY_FEE", "Ride daily fee"
         #: A9: a customer's contact plan. Capture activates the pass and unlocks one property.
         A9_STAY_CONTACT_PLAN = "A9_STAY_CONTACT_PLAN", "A9 stay contact plan"
         #: A9: one paid featured slot for a host, valid on its own end date.

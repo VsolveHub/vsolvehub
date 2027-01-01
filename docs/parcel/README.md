@@ -89,7 +89,7 @@ receiver, no tracking web link, no phone masking.
 | D15 | **Cancelling:** the booker can cancel for free until the pickup code is entered. After pickup, the booker and the captain cannot cancel; only a return (D12) or an Operations cancel ends it. |
 | D16 | **Captain refusal at pickup:** "Can't take this item" when it does not follow the guidelines (too heavy or too big for the vehicle, not sealed, or prohibited). Allowed only at the pickup, before the code. The parcel ends cancelled with reason `ITEM_NOT_ALLOWED`, no charge to anyone, and it is **not** offered to another captain. |
 | D17 | **Captain opt-in:** "Take parcel orders" switch on the captain's Rides Home, **on by default**, Bike and Auto captains only. Parcels are offered only to captains with it on. |
-| D18 | **Daily Pass:** the captain's existing Daily Pass covers parcels. No new pass, no pass change. |
+| D18 | **Daily fee:** parcel earnings count towards the captain's daily fee, like rides (December 2026; before that, the Daily Pass covered parcels). |
 | D19 | **Proof:** the pickup code, the delivery PIN when it is on, the GPS track and the timestamps. **No photos.** |
 | D20 | **Contacts:** the captain sees both ends' details and phones (tap to call) only while the parcel is open. History never shows them. Operations always can. |
 | D21 | **One off switch:** the server's `GET /rides/availability/` decides. The Pick up & Drop tile shows only where a parcel rate card is active, and the Rides card shows only where a ride rate card is active. Operations switches either off per area by deactivating its rate cards. |

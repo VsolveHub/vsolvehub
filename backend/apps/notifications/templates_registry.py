@@ -913,6 +913,10 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "Ride cancelled",
         "This ride was cancelled. You can take new ride requests.",
     ),
+    "rides_duty_ended_fee": (
+        "You're off duty",
+        "Pay your daily fee in Wallet to go back on duty.",
+    ),
     "rides_cancelled_by_operations": (
         "Ride cancelled",
         "VSolve support cancelled your ride. Contact support if you need help.",

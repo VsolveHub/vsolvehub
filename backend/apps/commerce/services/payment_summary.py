@@ -57,6 +57,7 @@ PAYMENT_LABELS: dict[str, str] = {
     _P.A9_STAY_RESERVATION: "Stay",
     _P.A9_STAY_SUBSCRIPTION: "Subscription",
     _P.RIDE_CAPTAIN_PASS: "Captain pass",
+    _P.RIDE_DAILY_FEE: "Daily fee",
     _P.A9_STAY_CONTACT_PLAN: "Contact plan",
     _P.A9_STAY_FEATURED_SLOT: "Featured slot",
 }

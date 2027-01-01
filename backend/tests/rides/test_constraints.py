@@ -16,7 +16,9 @@ from apps.partners.models import PartnerProfile
 from apps.rides.models import (
     KIND_VEHICLE_TYPES,
     ActorKind,
+    CaptainDailyFee,
     CaptainDutySession,
+    CaptainFeeSlab,
     CaptainPass,
     CaptainPassPlan,
     FareQuote,
@@ -235,6 +237,52 @@ def test_an_active_pass_must_have_a_window() -> None:
         CaptainPass.objects.create(
             partner=make_captain(), plan=make_plan(), status=CaptainPass.Status.ACTIVE
         )
+
+
+# --- daily fee --------------------------------------------------------------------------------
+
+
+def test_daily_fee_is_a_checkout_free_payment_purpose() -> None:
+    assert PaymentAttempt.Purpose.RIDE_DAILY_FEE in PaymentAttempt.CHECKOUT_FREE_PURPOSES
+
+
+def test_a_fee_slab_start_cannot_repeat_for_one_vehicle() -> None:
+    slab = {"from_paise": 100, "fee_paise": 900}
+    CaptainFeeSlab.objects.create(vehicle_type=VehicleType.BIKE, **slab)
+    CaptainFeeSlab.objects.create(vehicle_type=VehicleType.AUTO, **slab)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        CaptainFeeSlab.objects.create(vehicle_type=VehicleType.BIKE, **slab)
+
+
+def test_a_slab_fee_is_free_or_at_least_a_rupee() -> None:
+    CaptainFeeSlab.objects.create(vehicle_type=VehicleType.BIKE, from_paise=100, fee_paise=0)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        CaptainFeeSlab.objects.create(vehicle_type=VehicleType.BIKE, from_paise=200, fee_paise=99)
+
+
+def make_daily_fee(captain: PartnerProfile, **overrides: Any) -> CaptainDailyFee:
+    fields: dict[str, Any] = {
+        "partner": captain,
+        "day": timezone.localdate(),
+        "vehicle_type": VehicleType.BIKE,
+        "earned_paise": 8000,
+        "fee_paise": 900,
+    }
+    fields.update(overrides)
+    return CaptainDailyFee.objects.create(**fields)
+
+
+def test_a_captain_has_one_fee_per_day() -> None:
+    captain = make_captain()
+    make_daily_fee(captain)
+    make_daily_fee(captain, day=timezone.localdate() - timedelta(days=1))
+    with pytest.raises(IntegrityError), transaction.atomic():
+        make_daily_fee(captain)
+
+
+def test_a_fee_cannot_be_paid_without_a_payment() -> None:
+    with pytest.raises(IntegrityError), transaction.atomic():
+        make_daily_fee(make_captain(), paid_at=timezone.now())
 
 
 # --- duty -------------------------------------------------------------------------------------

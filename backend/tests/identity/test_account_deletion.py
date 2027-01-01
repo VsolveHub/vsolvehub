@@ -1,7 +1,7 @@
 """Account deletion: closing, the grace period, holds, erasure and the Operations queue."""
 
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from http import HTTPStatus
 from typing import Any
@@ -23,7 +23,7 @@ from apps.identity.account_deletion import (
     release_deletion,
     request_account_deletion,
 )
-from apps.identity.models import PrivacyRequest, Role, User, UserRole, UserSession
+from apps.identity.models import AccountScope, PrivacyRequest, Role, User, UserRole, UserSession
 from apps.locations.models import Address
 from apps.notifications.models import NotificationIntent
 from apps.partners.capabilities import has_approved_application
@@ -35,8 +35,9 @@ from apps.partners.models import (
     PartnerProfile,
 )
 from apps.payouts.models import PartnerPayoutAccount
-from apps.rides.models import CaptainDutySession, CaptainVehicle, Ride, RideState
+from apps.rides.models import CaptainDailyFee, CaptainDutySession, CaptainVehicle, Ride, RideState
 from apps.rides.serializers import RideSerializer
+from apps.rides.services import complete_fee_payment, pay_fees
 from tests.fulfilment.conftest import create_booked_group
 from tests.helpers import force_role_client
 from tests.rides.ride_world import make_area, quote_for
@@ -331,6 +332,26 @@ def test_employer_erasure_blanks_personal_and_business_details_and_the_logo(
     assert business.business_proof_type == ""
     assert not business.logo
     assert not default_storage.exists(logo_name)
+
+
+def test_unpaid_daily_fees_hold_a_partner_deletion() -> None:
+    user = User.objects.create_user(phone_number=CANONICAL)
+    partner = PartnerProfile.objects.create(user=user, display_name="Ravi")
+    CaptainDailyFee.objects.create(
+        partner=partner,
+        day=date(2026, 11, 9),
+        vehicle_type="BIKE",
+        earned_paise=8000,
+        fee_paise=900,
+    )
+
+    (hold,) = account_deletion.deletion_holds(user, AccountScope.PARTNER)
+    assert hold.kind == account_deletion.HOLD_MONEY_OWED
+    assert "₹9" in hold.detail
+
+    payment = pay_fees(partner=partner, idempotency_key="k-1")
+    complete_fee_payment(payment_attempt_id=payment.id)
+    assert account_deletion.deletion_holds(user, AccountScope.PARTNER) == []
 
 
 def test_a_hold_moves_the_request_to_review_and_is_rechecked_every_run(

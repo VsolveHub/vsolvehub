@@ -52,7 +52,8 @@ export function ServiceTabs<K extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="flex min-w-0 gap-1 overflow-x-auto border-b border-line [scrollbar-width:thin]"
+      // Wraps instead of scrolling, so no tab is ever hidden off the edge.
+      className="flex min-w-0 flex-wrap border-b border-line"
     >
       {tabs.map((tab) => {
         const selected = active === tab.key;
@@ -65,7 +66,7 @@ export function ServiceTabs<K extends string>({
             aria-selected={selected}
             className={cn(
               // An underline, not a raised chip: the open tab must read at a glance on any background.
-              "min-h-11 shrink-0 whitespace-nowrap border-b-2 px-4 text-sm font-semibold transition-colors",
+              "min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2 text-sm font-semibold transition-colors",
               "focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring",
               selected
                 ? "border-action text-navy-900"

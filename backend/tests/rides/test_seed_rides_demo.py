@@ -15,8 +15,7 @@ from apps.partners.models import PartnerDocument, PartnerProfile
 from apps.rides.management.commands.seed_rides_demo import AREA_SLUG, TEST_CAPTAINS
 from apps.rides.models import (
     KIND_VEHICLE_TYPES,
-    CaptainPass,
-    CaptainPassPlan,
+    CaptainFeeSlab,
     CaptainVehicle,
     RideKind,
     RideRateCard,
@@ -164,37 +163,21 @@ def test_other_areas_are_untouched(settings: SettingsWrapper) -> None:
     assert not RideRateCard.objects.filter(service_area=other).exists()
 
 
-def test_creates_a_free_and_a_paid_pass_plan(settings: SettingsWrapper, area: ServiceArea) -> None:
+def test_every_vehicle_gets_fee_slabs_once(settings: SettingsWrapper, area: ServiceArea) -> None:
     del area
     settings.DEBUG = True
+    CaptainFeeSlab.objects.create(vehicle_type="CAB", from_paise=100, fee_paise=5900)
     seed()
-    plans = {
-        plan.code: (plan.price_paise, plan.duration_hours, plan.max_trips, plan.vehicle_type)
-        for plan in CaptainPassPlan.objects.all()
-    }
-    assert plans == {
-        "launch-pass": (0, 720, 100, None),
-        "day-pass-bike": (1900, 24, None, "BIKE"),
-        "day-pass-auto": (2900, 24, None, "AUTO"),
-        "day-pass-cab": (4900, 24, None, "CAB"),
-        "day-pass-ev_cab": (4900, 24, None, "EV_CAB"),
-        "day-pass-premium": (6900, 24, None, "PREMIUM"),
-        "day-pass-suv": (6900, 24, None, "SUV"),
-        "day-pass-innova": (7900, 24, None, "INNOVA"),
-        "day-pass-tempo": (9900, 24, None, "TEMPO"),
-    }
-
-
-def test_an_edited_pass_plan_is_never_overwritten(
-    settings: SettingsWrapper, area: ServiceArea
-) -> None:
-    del area
-    settings.DEBUG = True
-    CaptainPassPlan.objects.create(
-        code="day-pass-cab", name="Day pass", price_paise=5900, duration_hours=24
-    )
     seed()
-    assert CaptainPassPlan.objects.get(code="day-pass-cab").price_paise == 5900
+
+    slabs = CaptainFeeSlab.objects
+    assert list(slabs.filter(vehicle_type="BIKE").values_list("from_paise", "fee_paise")) == [
+        (100, 900),
+        (10_100, 1900),
+        (50_100, 2900),
+    ]
+    assert slabs.get(vehicle_type="CAB").fee_paise == 5900  # a price already set is left alone
+    assert set(slabs.values_list("vehicle_type", flat=True)) == set(VehicleType.values)
 
 
 def test_three_approved_test_captains_ready_for_duty(
@@ -203,13 +186,12 @@ def test_three_approved_test_captains_ready_for_duty(
     del area
     settings.DEBUG = True
     seed()
-    seed()  # twice: still one captain, one vehicle and one active pass each
+    seed()  # twice: still one captain, and one vehicle each
 
     for phone, _, vehicle_type, _ in TEST_CAPTAINS:
         partner = PartnerProfile.objects.get(user__phone_number=phone)
         assert captain_status(partner).blocked_reasons == []
         assert CaptainVehicle.objects.get(partner=partner).vehicle_type == vehicle_type
-        assert CaptainPass.objects.filter(partner=partner, status="ACTIVE").count() == 1
         assert UserRole.objects.filter(user=partner.user, role__code="partner").exists()
 
 

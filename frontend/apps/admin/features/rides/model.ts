@@ -142,7 +142,7 @@ export function mapLink(latitude: string | null, longitude: string | null): stri
   return `https://www.google.com/maps?q=${latitude},${longitude}`;
 }
 
-// --- rate cards and pass plans -------------------------------------------------------------
+// --- rate cards -------------------------------------------------------------
 
 export type RateKey =
   | "base_fare_paise"
@@ -416,10 +416,4 @@ export function changedParcelLimits(
 export function limitsText(card: { max_parcel_weight_grams: number | null; parcel_size_label: string }): string {
   if (card.max_parcel_weight_grams === null) return "";
   return `up to ${gramsToKg(card.max_parcel_weight_grams)} kg · ${card.parcel_size_label}`;
-}
-
-/** "24 h", or "3 days" when it is whole days. */
-export function durationText(hours: number): string {
-  if (hours >= 24 && hours % 24 === 0) return hours === 24 ? "1 day" : `${hours / 24} days`;
-  return `${hours} h`;
 }

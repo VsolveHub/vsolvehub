@@ -8,7 +8,7 @@ from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status as http_status
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -25,23 +25,20 @@ from apps.rides.fares import rental_fare_paise, rental_included_km
 from apps.rides.models import (
     RENTAL_HOURS,
     ActorKind,
-    CaptainPass,
-    CaptainPassPlan,
+    CaptainDailyFee,
+    CaptainFeeSlab,
     Ride,
     RideKind,
     RideRateCard,
     RideSosEvent,
     RideState,
+    VehicleType,
 )
 from apps.rides.serializers import (
     AvailabilityQuerySerializer,
     AvailabilitySerializer,
-    BuyPassSerializer,
     CaptainCancelSerializer,
     CaptainCurrentRideSerializer,
-    CaptainPassPlanOpsSerializer,
-    CaptainPassPlanSerializer,
-    CaptainPassSerializer,
     CaptainRideSerializer,
     CaptainStatusSerializer,
     CaptainTripSerializer,
@@ -50,12 +47,16 @@ from apps.rides.serializers import (
     CopyRateCardsResultSerializer,
     CopyRateCardsSerializer,
     CurrentOfferSerializer,
+    DailyFeeSerializer,
     DeliverParcelSerializer,
     DutyStatusSerializer,
     EarningsQuerySerializer,
     EarningsSerializer,
     FareQuoteListSerializer,
     FareQuoteRequestSerializer,
+    FeePaymentSerializer,
+    FeeSlabSerializer,
+    FeeSlabsReplaceSerializer,
     LocationPingSerializer,
     OperationsCancelSerializer,
     OpsCaptainSerializer,
@@ -99,11 +100,11 @@ __all__ = [
     "CaptainCancelView",
     "CaptainCurrentRideView",
     "CaptainEarningsView",
+    "CaptainFeePayView",
+    "CaptainFeesView",
     "CaptainHistoryView",
     "CaptainLocationView",
     "CaptainMeView",
-    "CaptainPassPlansView",
-    "CaptainPassesView",
     "CaptainRatingView",
     "CaptainSosView",
     "CaptainVehicleView",
@@ -115,8 +116,7 @@ __all__ = [
     "OfferAcceptView",
     "OfferDeclineView",
     "OpsCaptainsView",
-    "OpsPassPlanDetailView",
-    "OpsPassPlansView",
+    "OpsFeeSlabsView",
     "OpsRateCardDetailView",
     "OpsRateCardsCopyView",
     "OpsRateCardsView",
@@ -125,6 +125,7 @@ __all__ = [
     "OpsRidesView",
     "OpsSosResolveView",
     "OpsSosView",
+    "OpsVehicleFeeSlabsView",
     "ParcelPreferenceView",
     "PaymentNotReceivedView",
     "PaymentReceivedView",
@@ -212,57 +213,54 @@ def _required_idempotency_key(request: Any) -> str:
     return key
 
 
-class CaptainPassPlansView(APIView):
-    """The passes on sale."""
+class NewestDayFirstPagination(NewestFirstPagination):
+    """Days caught up together share a creation time, so these page by the day itself."""
+
+    ordering = ("-day", "-id")
+
+
+class CaptainFeesView(APIView):
+    """The captain's finished days and their fees, newest first."""
 
     permission_classes = (IsPartnerUser,)
 
     @extend_schema(
-        operation_id="partner_rides_pass_plans_list",
-        responses=CaptainPassPlanSerializer(many=True),
+        operation_id="partner_rides_fees_list",
+        parameters=[CURSOR_PARAMETER],
+        responses=page_serializer(DailyFeeSerializer, "PaginatedDailyFees"),
     )
     def get(self, request: Any) -> Response:
-        plans = selectors.pass_plans_for(_partner(request.user))
-        return Response(CaptainPassPlanSerializer(plans, many=True).data)
+        fees = CaptainDailyFee.objects.filter(partner=_partner(request.user))
+        return paginated(
+            request, self, fees, DailyFeeSerializer, pagination=NewestDayFirstPagination
+        )
 
 
-class CaptainPassesView(APIView):
-    """Buy a pass, and the captain's pass history."""
+class CaptainFeePayView(APIView):
+    """Start one payment for every fee the captain owes."""
 
     permission_classes = (IsPartnerUser,)
 
     @extend_schema(
-        operation_id="partner_rides_passes_list", responses=CaptainPassSerializer(many=True)
-    )
-    def get(self, request: Any) -> Response:
-        passes = CaptainPass.objects.filter(partner=_partner(request.user)).select_related("plan")
-        return Response(CaptainPassSerializer(passes, many=True).data)
-
-    @extend_schema(
-        operation_id="partner_rides_passes_create",
-        request=BuyPassSerializer,
+        operation_id="partner_rides_fees_pay",
+        request=None,
         parameters=[IDEMPOTENCY_KEY_HEADER],
-        responses={201: CaptainPassSerializer},
+        responses={201: FeePaymentSerializer},
     )
     def post(self, request: Any) -> Response:
         require_rides_open(request.user)
-        serializer = BuyPassSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
         key = _required_idempotency_key(request)
         partner = _partner(request.user)
-        plan = get_object_or_404(
-            CaptainPassPlan, id=serializer.validated_data["plan_id"], is_active=True
-        )
 
         def command() -> tuple[int, dict[str, Any]]:
-            captain_pass = services.buy_pass(partner=partner, plan=plan, idempotency_key=key)
-            return http_status.HTTP_201_CREATED, dict(CaptainPassSerializer(captain_pass).data)
+            attempt = services.pay_fees(partner=partner, idempotency_key=key)
+            return http_status.HTTP_201_CREATED, dict(FeePaymentSerializer(attempt).data)
 
         result = execute_idempotent(
             actor=request.user,
-            operation="rides.pass.buy",
+            operation="rides.fees.pay",
             key=key,
-            request_payload=serializer.validated_data,
+            request_payload={},
             command=command,
         )
         response = Response(result.body, status=result.status_code)
@@ -436,56 +434,46 @@ class OpsRateCardsCopyView(APIView):
         )
 
 
-class OpsPassPlansView(APIView):
-    """Every pass plan, and a new one."""
+class OpsFeeSlabsView(APIView):
+    """Every vehicle's daily fee slabs. A vehicle with none pays no fee."""
 
     permission_classes = (IsOperationsUser,)
 
     @extend_schema(
-        operation_id="operations_rides_pass_plans_list",
-        responses=CaptainPassPlanOpsSerializer(many=True),
+        operation_id="operations_rides_fee_slabs_list",
+        responses=FeeSlabSerializer(many=True),
     )
     def get(self, request: Any) -> Response:
         del request
-        plans = CaptainPassPlan.objects.order_by("-is_active", "price_paise", "code")
-        return Response(CaptainPassPlanOpsSerializer(plans, many=True).data)
-
-    @extend_schema(
-        operation_id="operations_rides_pass_plans_create",
-        request=CaptainPassPlanOpsSerializer,
-        responses={201: CaptainPassPlanOpsSerializer},
-    )
-    def post(self, request: Any) -> Response:
-        serializer = CaptainPassPlanOpsSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        plan = serializer.save()
-        logger.info(
-            "ride_pass_plan_created", extra={"plan": plan.code, "actor_id": str(request.user.pk)}
-        )
-        return Response(
-            CaptainPassPlanOpsSerializer(plan).data, status=http_status.HTTP_201_CREATED
-        )
+        return Response(FeeSlabSerializer(CaptainFeeSlab.objects.all(), many=True).data)
 
 
-class OpsPassPlanDetailView(APIView):
-    """Edit a plan. Passes already bought keep their own dates; only new purchases change."""
+class OpsVehicleFeeSlabsView(APIView):
+    """Replace one vehicle's slabs. Days already settled keep their fee."""
 
     permission_classes = (IsOperationsUser,)
 
     @extend_schema(
-        operation_id="operations_rides_pass_plans_partial_update",
-        request=CaptainPassPlanOpsSerializer,
-        responses=CaptainPassPlanOpsSerializer,
+        operation_id="operations_rides_fee_slabs_replace",
+        parameters=[
+            OpenApiParameter(
+                "vehicle_type", str, OpenApiParameter.PATH, enum=list(VehicleType.values)
+            )
+        ],
+        request=FeeSlabsReplaceSerializer,
+        responses=FeeSlabSerializer(many=True),
     )
-    def patch(self, request: Any, plan_id: Any) -> Response:
-        plan = get_object_or_404(CaptainPassPlan, id=plan_id)
-        serializer = CaptainPassPlanOpsSerializer(plan, data=request.data, partial=True)
+    def put(self, request: Any, vehicle_type: str) -> Response:
+        if vehicle_type not in VehicleType.values:
+            raise NotFound("We couldn't find this vehicle type.")
+        serializer = FeeSlabsReplaceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        plan = serializer.save()
-        logger.info(
-            "ride_pass_plan_updated", extra={"plan": plan.code, "actor_id": str(request.user.pk)}
+        slabs = services.replace_fee_slabs(
+            operator=request.user,
+            vehicle_type=vehicle_type,
+            slabs=serializer.validated_data["slabs"],
         )
-        return Response(CaptainPassPlanOpsSerializer(plan).data)
+        return Response(FeeSlabSerializer(slabs, many=True).data)
 
 
 class RidesView(APIView):
@@ -1265,7 +1253,7 @@ class OpsRideDetailView(APIView):
 
 
 class OpsCaptainsView(APIView):
-    """Captains with vehicle, approval, pass, duty, rating and cancel count, newest first."""
+    """Captains with vehicle, approval, fee due, duty, rating and cancel count, newest first."""
 
     permission_classes = (IsOperationsUser,)
 

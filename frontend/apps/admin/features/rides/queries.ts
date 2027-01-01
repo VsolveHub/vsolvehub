@@ -111,11 +111,11 @@ export type RideRateCard = Schemas["RideRateCard"];
 export type RateCardCreate = Schemas["RateCardCreateRequest"];
 export type RateCardUpdate = Schemas["PatchedRateCardUpdateRequest"];
 export type CopyRateCardsResult = Schemas["CopyRateCardsResult"];
-export type PassPlan = Schemas["CaptainPassPlanOps"];
-export type PassPlanWrite = Schemas["CaptainPassPlanOpsRequest"];
+export type FeeSlab = Schemas["FeeSlab"];
+export type FeeSlabWrite = Schemas["FeeSlabRequest"];
 
 export const rateCardsKey = ["ops", "rides", "rate-cards"] as const;
-export const passPlansKey = ["ops", "rides", "pass-plans"] as const;
+export const feeSlabsKey = ["ops", "rides", "fee-slabs"] as const;
 
 export function useRateCards() {
   return useQuery({
@@ -156,25 +156,25 @@ export function useCopyRateCards() {
   });
 }
 
-export function usePassPlans() {
+/** Every vehicle's daily fee slabs, lowest earnings first. */
+export function useFeeSlabs() {
   return useQuery({
-    queryKey: passPlansKey,
-    queryFn: () => request(() => getApiClient().GET("/api/v1/operations/rides/pass-plans/")),
+    queryKey: feeSlabsKey,
+    queryFn: () => request(() => getApiClient().GET("/api/v1/operations/rides/fee-slabs/")),
   });
 }
 
-export function useSavePassPlan() {
+/** Save one vehicle's whole slab table. An empty one means no fee. */
+export function useReplaceFeeSlabs() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (save: { planId: string; body: Partial<PassPlanWrite> } | { body: PassPlanWrite }) =>
-      "planId" in save
-        ? request(() =>
-            getApiClient().PATCH("/api/v1/operations/rides/pass-plans/{plan_id}/", {
-              params: { path: { plan_id: save.planId } },
-              body: save.body,
-            }),
-          )
-        : request(() => getApiClient().POST("/api/v1/operations/rides/pass-plans/", { body: save.body })),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: passPlansKey }),
+    mutationFn: ({ vehicleType, slabs }: { vehicleType: VehicleType; slabs: FeeSlabWrite[] }) =>
+      request(() =>
+        getApiClient().PUT("/api/v1/operations/rides/fee-slabs/{vehicle_type}/", {
+          params: { path: { vehicle_type: vehicleType } },
+          body: { slabs },
+        }),
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: feeSlabsKey }),
   });
 }

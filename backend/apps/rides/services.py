@@ -3,38 +3,35 @@
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
-from django.db import IntegrityError, models, transaction
+from django.db import IntegrityError, connection, models, transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
-from apps.identity.account_status import account_is_closing
 from apps.locations.geocoding import GeocodedAddress, GeocodingError, reverse_geocode
 from apps.locations.models import ServiceArea, ServiceAreaPostalCode
 from apps.locations.pauses import paused_area_slugs
 from apps.locations.services import check_serviceability
 from apps.partners.models import PartnerApplication, PartnerProfile
-from apps.rides import location, selectors
+from apps.rides import location, notify, selectors
 from apps.rides.exceptions import (
     AreaNotServedError,
     BookAheadNotAllowedError,
     CaptainNotApprovedError,
+    FeeDueError,
     InvalidPickupTimeError,
     InvalidReturnTimeError,
     LocationStaleError,
     LocationUnavailableError,
+    NoFeeDueError,
     NotOnDutyError,
     OutstationTooShortError,
-    PassAlreadyActiveError,
-    PassPurchasePendingError,
-    PassRequiredError,
-    PlanNotForVehicleError,
     RateCardExistsError,
     RateCardInactiveError,
     RegistrationAlreadyUsedError,
@@ -59,15 +56,17 @@ from apps.rides.models import (
     RATE_FIELDS,
     TAXI_RATE_FIELDS,
     TRACKED_RIDE_STATES,
+    CaptainDailyFee,
     CaptainDutySession,
+    CaptainFeeSlab,
     CaptainPass,
-    CaptainPassPlan,
     CaptainVehicle,
     FareQuote,
     RateCardCopy,
     Ride,
     RideKind,
     RideRateCard,
+    RideState,
     RideTrackPoint,
     VehicleType,
     normalise_registration_number,
@@ -81,14 +80,17 @@ __all__ = [
     "LocationPing",
     "TripPoint",
     "availability",
-    "buy_pass",
+    "complete_fee_payment",
     "complete_pass_payment",
     "create_quotes",
     "create_rate_card",
     "expire_passes",
+    "pay_fees",
     "record_location",
+    "replace_fee_slabs",
     "save_captain_vehicle",
     "set_parcel_preference",
+    "settle_daily_fees",
     "start_duty",
     "stop_duty",
     "sweep_stale_captains",
@@ -548,17 +550,10 @@ def _routed_quote(
 
 # --- Daily Pass (brief §5.8; the Stay subscription pattern) -----------------------------------
 
-#: A pending pass whose payment can still succeed. A retry returns it instead of charging again.
-_LIVE_PAYMENT_STATUSES = (
-    PaymentAttempt.Status.CREATED,
-    PaymentAttempt.Status.PROVIDER_PENDING,
-    PaymentAttempt.Status.AUTHORIZED,
-)
 
-
-def _purchase_window() -> timedelta:
-    """A pending purchase older than this stops blocking a new one (brief §5.8, Revision 2)."""
-    return timedelta(minutes=int(settings.RIDES_PASS_PURCHASE_WINDOW_MINUTES))
+def _payment_window() -> timedelta:
+    """How long a fee payment may wait for its Razorpay order before Pay starts a new one."""
+    return timedelta(minutes=int(settings.RIDES_FEE_PAYMENT_WINDOW_MINUTES))
 
 
 def _lock_partner(partner: PartnerProfile) -> None:
@@ -577,78 +572,6 @@ def _activate(captain_pass: CaptainPass, *, starts_at: Any) -> None:
     captain_pass.starts_at = starts_at
     captain_pass.ends_at = starts_at + timedelta(hours=captain_pass.plan.duration_hours)
     captain_pass.save(update_fields=("status", "starts_at", "ends_at", "updated_at"))
-
-
-@transaction.atomic
-def buy_pass(
-    *, partner: PartnerProfile, plan: CaptainPassPlan, idempotency_key: str
-) -> CaptainPass:
-    """Start buying a pass. A ₹0 plan is active at once; a paid plan waits for its payment.
-
-    Refused while the captain has an active pass. Only one purchase is in flight at a time:
-    buying the same plan again returns the pending purchase, and any other plan is refused until
-    that payment settles or is 30 minutes old.
-    """
-    _lock_partner(partner)
-    # A pass is only worth buying to drive: never take money from a partner who cannot.
-    if (
-        account_is_closing(partner.user_id)
-        or not PartnerApplication.objects.filter(
-            partner=partner,
-            track=PartnerApplication.Track.RIDE_CAPTAIN,
-            status=PartnerApplication.Status.APPROVED,
-        ).exists()
-    ):
-        raise CaptainNotApprovedError(
-            "You can buy a pass once your captain application is approved."
-        )
-    # Checked at purchase only: an approved captain's vehicle never changes (it is editable in
-    # VEHICLE_EDITABLE_STATUSES alone, and an approved application never goes back to them).
-    if plan.vehicle_type is not None and plan.vehicle_type != selectors.captain_vehicle_type(
-        partner
-    ):
-        raise PlanNotForVehicleError
-    now = timezone.now()
-    _expire_lapsed_passes(partner_id=partner.id, now=now)
-    # A queued pass is a paid pass waiting its turn. One in line is the most we can hold, so a
-    # second paid one would be captured with nowhere to go.
-    if (
-        selectors.active_pass(partner, now=now) is not None
-        or selectors.queued_pass(partner) is not None
-    ):
-        raise PassAlreadyActiveError
-
-    in_flight = CaptainPass.objects.filter(
-        partner=partner,
-        status=CaptainPass.Status.PENDING_ACTIVATION,
-        payment_attempt__status__in=_LIVE_PAYMENT_STATUSES,
-        created_at__gt=now - _purchase_window(),
-    )
-    same_plan = in_flight.filter(plan=plan).first()
-    if same_plan is not None:
-        return same_plan
-    if in_flight.exists():
-        raise PassPurchasePendingError
-
-    if plan.price_paise == 0:
-        captain_pass = CaptainPass.objects.create(
-            partner=partner, plan=plan, max_trips=plan.max_trips
-        )
-        _activate(captain_pass, starts_at=now)
-        logger.info(
-            "ride_pass_activated",
-            extra={"partner_id": str(partner.id), "plan": plan.code, "paid": False},
-        )
-        return captain_pass
-
-    attempt = initiate_standalone_payment_attempt(
-        purpose=PaymentAttempt.Purpose.RIDE_CAPTAIN_PASS,
-        amount_paise=plan.price_paise,
-        idempotency_key=f"ride-pass:{partner.id}:{idempotency_key}",
-    )
-    return CaptainPass.objects.create(
-        partner=partner, plan=plan, max_trips=plan.max_trips, payment_attempt=attempt
-    )
 
 
 @transaction.atomic
@@ -695,11 +618,10 @@ def complete_pass_payment(*, payment_attempt_id: Any) -> bool:
 
 @transaction.atomic
 def expire_passes() -> int:
-    """Run every minute. Ends lapsed passes, starts queued ones, then ends duty without a pass.
+    """Run every minute. Ends lapsed passes and starts queued ones.
 
     A queued pass starts exactly when the one before it ended, so no paid time is lost even if
-    this task runs late. A captain on an open ride stays on duty until the ride ends; the next run
-    after that takes them off (brief §5.8: a ride already in progress finishes).
+    this task runs late. Passes are no longer sold: this only runs out the ones captains hold.
     """
     now = timezone.now()
     lapsed = CaptainPass.objects.select_for_update().filter(
@@ -722,27 +644,213 @@ def expire_passes() -> int:
         _activate(queued, starts_at=ended_at.get(queued.partner_id, now))
         started += 1
 
-    has_pass = CaptainPass.objects.filter(
-        partner_id=models.OuterRef("partner_id"),
-        status=CaptainPass.Status.ACTIVE,
-        ends_at__gt=now,
+    if expired or started:
+        logger.info(
+            "ride_passes_expired", extra={"passes_expired": expired, "queued_started": started}
+        )
+    return expired
+
+
+# --- Daily fee --------------------------------------------------------------------------------
+
+#: A trip finished just before midnight may still be committing, so a day settles a little after.
+_DAY_SETTLES_AFTER = timedelta(minutes=1)
+
+
+@transaction.atomic
+def replace_fee_slabs(
+    *, operator: Any, vehicle_type: str, slabs: Sequence[dict[str, int]]
+) -> list[CaptainFeeSlab]:
+    """Set one vehicle's whole slab table. An empty one means no fee for that vehicle.
+
+    Finished days are settled first, so they keep the table they were worked under; the day in
+    progress is charged by the new one.
+    """
+    # Two operators at once take turns. The rows cannot be the lock: a new table has none.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))", [f"ride-fee-slabs:{vehicle_type}"]
+        )
+    _settle_days_before(timezone.localdate())
+    current = CaptainFeeSlab.objects.filter(vehicle_type=vehicle_type)
+    old = [(slab.from_paise, slab.fee_paise) for slab in current.select_for_update()]
+    current.delete()
+    saved = CaptainFeeSlab.objects.bulk_create(
+        CaptainFeeSlab(vehicle_type=vehicle_type, **slab)
+        for slab in sorted(slabs, key=lambda slab: slab["from_paise"])
     )
+    logger.info(
+        "ride_fee_slabs_replaced",
+        extra={
+            "actor_id": str(operator.pk),
+            "vehicle_type": vehicle_type,
+            "old_slabs": old,
+            "new_slabs": [(slab.from_paise, slab.fee_paise) for slab in saved],
+        },
+    )
+    return saved
+
+
+def _day_bounds(day: date) -> tuple[datetime, datetime]:
+    """Local midnight to the next one, in India time."""
+    start = timezone.make_aware(datetime.combine(day, time.min))
+    return start, start + timedelta(days=1)
+
+
+def _fee_for(*, vehicle_type: str, earned_paise: int) -> int:
+    """The fee of the highest slab these earnings reach; 0 when they reach none."""
+    if earned_paise <= 0:
+        return 0
+    fee = (
+        CaptainFeeSlab.objects.filter(vehicle_type=vehicle_type, from_paise__lte=earned_paise)
+        .order_by("-from_paise")
+        .values_list("fee_paise", flat=True)
+        .first()
+    )
+    return fee or 0
+
+
+def _settle_day(day: date) -> int:
+    """Fix the fee of every captain who finished a trip on `day` and has none yet."""
+    start, end = _day_bounds(day)
+    settled = CaptainDailyFee.objects.filter(partner_id=models.OuterRef("captain_id"), day=day)
+    # Two queries, not one OR across tables, so each can use its index.
+    trips = [
+        *Ride.objects.filter(
+            state=RideState.COMPLETED, completed_at__gte=start, completed_at__lt=end
+        )
+        .exclude(models.Exists(settled))
+        .select_related("captain"),
+        *Ride.objects.filter(
+            state=RideState.RETURNED,
+            parcel__returned_at__gte=start,
+            parcel__returned_at__lt=end,
+        )
+        .exclude(models.Exists(settled))
+        .select_related("captain"),
+    ]
+    # A trip always has its captain's own vehicle type.
+    vehicles = {ride.captain: ride.vehicle_type for ride in trips if ride.captain is not None}
+    created = 0
+    for partner, vehicle_type in vehicles.items():
+        earned = selectors.ride_earnings_between(partner, since=start, until=end)["chargeable"]
+        had_pass = CaptainPass.objects.filter(
+            partner=partner,
+            status__in=(CaptainPass.Status.ACTIVE, CaptainPass.Status.EXPIRED),
+            starts_at__lt=end,
+            ends_at__gt=start,
+        ).exists()
+        _, is_new = CaptainDailyFee.objects.get_or_create(
+            partner=partner,
+            day=day,
+            defaults={
+                "vehicle_type": vehicle_type,
+                "earned_paise": earned,
+                "fee_paise": 0
+                if had_pass
+                else _fee_for(vehicle_type=vehicle_type, earned_paise=earned),
+            },
+        )
+        created += is_new
+    return created
+
+
+def _settle_days_before(today: date) -> int:
+    """Settle every finished day in the lookback that is not settled yet."""
+    return sum(
+        _settle_day(today - timedelta(days=ago))
+        for ago in range(1, int(settings.RIDES_FEE_LOOKBACK_DAYS) + 1)
+    )
+
+
+def settle_daily_fees() -> int:
+    """Run every minute. Fixes the fees of finished days, then ends duty for captains who owe.
+
+    Running it twice changes nothing: a day is settled once. A captain on an open ride stays on
+    duty until the ride ends; the next run after that takes them off.
+    """
+    now = timezone.now()
+    settled = _settle_days_before(timezone.localdate(now - _DAY_SETTLES_AFTER))
     on_a_ride = Ride.objects.filter(
         captain_id=models.OuterRef("partner_id"), state__in=OPEN_RIDE_STATES
     )
-    ended = _end_duty(
-        CaptainDutySession.objects.filter(ended_at__isnull=True)
-        .exclude(models.Exists(has_pass))
-        .exclude(models.Exists(on_a_ride)),
-        reason=CaptainDutySession.EndReason.PASS_EXPIRED,
-        now=now,
+    owes = selectors.due_fees().filter(partner_id=models.OuterRef("partner_id"))
+    with transaction.atomic():
+        sessions = CaptainDutySession.objects.filter(
+            models.Exists(owes), ended_at__isnull=True
+        ).exclude(models.Exists(on_a_ride))
+        ending = list(sessions.values_list("id", "partner__user_id"))
+        ended = _end_duty(sessions, reason=CaptainDutySession.EndReason.FEE_DUE, now=now)
+        for session_id, user_id in ending:
+            notify.duty_ended_for_fee(session_id=session_id, captain_user_id=user_id)
+    if settled or ended:
+        logger.info("ride_daily_fees_settled", extra={"days_settled": settled, "duty_ended": ended})
+    return settled
+
+
+@transaction.atomic
+def pay_fees(*, partner: PartnerProfile, idempotency_key: str) -> PaymentAttempt:
+    """Start one payment for every fee this captain owes.
+
+    Tapping again while that payment can still succeed returns it, as long as it is for exactly
+    the days owed now, so a slow confirmation never leads to paying twice. If another day fell
+    due meanwhile a new payment covers them all, and the earlier one is refunded if it is captured
+    after all. Money the bank has already authorised is never replaced.
+    """
+    _lock_partner(partner)
+    fees = list(
+        selectors.due_fees()
+        .filter(partner=partner)
+        .select_related("payment_attempt")
+        .order_by("day")
     )
-    if expired or started or ended:
-        logger.info(
-            "ride_passes_expired",
-            extra={"passes_expired": expired, "queued_started": started, "duty_ended": ended},
+    if not fees:
+        raise NoFeeDueError
+    total_paise = sum(fee.fee_paise for fee in fees)
+    # The oldest day is part of every payment so far, so it points at the newest one.
+    last = fees[0].payment_attempt
+    if last is not None:
+        status = PaymentAttempt.Status
+        same_days = all(fee.payment_attempt_id == last.id for fee in fees)
+        # Without its Razorpay order a payment cannot be made: one stuck there is given up on.
+        order_coming = (
+            last.status == status.PROVIDER_PENDING
+            and last.created_at > timezone.now() - _payment_window()
         )
-    return expired
+        if last.status == status.AUTHORIZED or (
+            same_days and (last.status == status.CREATED or order_coming)
+        ):
+            return last
+    attempt = initiate_standalone_payment_attempt(
+        purpose=PaymentAttempt.Purpose.RIDE_DAILY_FEE,
+        amount_paise=total_paise,
+        idempotency_key=f"ride-fee:{partner.id}:{idempotency_key}",
+        retry_of=last,
+    )
+    CaptainDailyFee.objects.filter(id__in=[fee.id for fee in fees]).update(
+        payment_attempt=attempt, updated_at=timezone.now()
+    )
+    return attempt
+
+
+@transaction.atomic
+def complete_fee_payment(*, payment_attempt_id: Any) -> bool:
+    """Commerce calls this when a fee payment is captured. Running it twice changes nothing.
+
+    False when the payment covers no fee (a newer payment replaced it), and Commerce sends the
+    money back.
+    """
+    fees = CaptainDailyFee.objects.filter(payment_attempt_id=payment_attempt_id)
+    partner_id = fees.values_list("partner_id", flat=True).first()
+    if partner_id is None:
+        return False
+    # The same lock `pay_fees` takes, so a new payment cannot replace this one meanwhile.
+    PartnerProfile.objects.select_for_update().filter(pk=partner_id).first()
+    now = timezone.now()
+    paid = fees.filter(paid_at__isnull=True).update(paid_at=now, updated_at=now)
+    if paid:
+        logger.info("ride_daily_fees_paid", extra={"partner_id": str(partner_id), "days": paid})
+    return fees.exists()
 
 
 # --- Duty -------------------------------------------------------------------------------------
@@ -780,10 +888,10 @@ _NOT_APPROVED_MESSAGES = {
 
 
 def require_can_drive(partner: PartnerProfile) -> None:
-    """Approved, not suspended, with a vehicle and an active pass; else the honest refusal."""
+    """Approved, not suspended, with a vehicle and no daily fee due; else the honest refusal."""
     for reason in selectors.captain_status(partner).blocked_reasons:
-        if reason == "pass_required":
-            raise PassRequiredError
+        if reason == "fee_due":
+            raise FeeDueError
         raise CaptainNotApprovedError(_NOT_APPROVED_MESSAGES[reason])
 
 

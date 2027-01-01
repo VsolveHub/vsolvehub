@@ -63,24 +63,17 @@ export function useCaptainHistory() {
   });
 }
 
-export type PassPlan = Schemas["CaptainPassPlan"];
-export type CaptainPass = Schemas["CaptainPass"];
+export type DailyFee = Schemas["DailyFee"];
 export type Earnings = Schemas["Earnings"];
 export type EarningsPeriod = "today" | "week";
 
-export const passesKey = ["rides", "passes"] as const;
+export const feesKey = ["rides", "fees"] as const;
 
-export function usePassPlans() {
+/** The captain's finished days and their fees, newest first: the first page is plenty for Wallet. */
+export function useMyFees() {
   return useQuery({
-    queryKey: ["rides", "pass-plans"],
-    queryFn: () => request(() => getApiClient().GET("/api/v1/partner/rides/pass-plans/")),
-  });
-}
-
-export function useMyPasses() {
-  return useQuery({
-    queryKey: passesKey,
-    queryFn: () => request(() => getApiClient().GET("/api/v1/partner/rides/passes/")),
+    queryKey: feesKey,
+    queryFn: () => request(() => getApiClient().GET("/api/v1/partner/rides/fees/")),
   });
 }
 
@@ -92,26 +85,28 @@ export function useEarnings(period: EarningsPeriod) {
   });
 }
 
-/** One idempotency key per plan until the purchase settles, so a retry or double tap pays once. */
-export function passPurchaseScope(planId: string): string {
-  return `rides.pass.${planId}`;
+/**
+ * One idempotency key until the payment starts, so a retry or double tap pays once. It names the
+ * newest unpaid day: once another day falls due, paying is a new request for the new total.
+ */
+export function feePaymentScope(newestDay: string): string {
+  return `rides.fees.${newestDay}`;
 }
 
-/** Start buying a pass: active at once for a ₹0 plan, else a payment attempt to pay. */
-export async function buyPass(planId: string): Promise<CaptainPass> {
-  const scope = passPurchaseScope(planId);
+/** Start one payment for every fee the captain owes. The server works out the amount. */
+export async function payFees(newestDay: string): Promise<Schemas["FeePayment"]> {
+  const scope = feePaymentScope(newestDay);
   try {
-    const bought = await request(() =>
-      getApiClient().POST("/api/v1/partner/rides/passes/", {
-        body: { plan_id: planId },
+    const payment = await request(() =>
+      getApiClient().POST("/api/v1/partner/rides/fees/pay/", {
         params: { header: { "Idempotency-Key": getStableIdempotencyKey(scope) } },
       }),
     );
     clearIdempotencyKey(scope);
-    return bought;
+    return payment;
   } catch (error) {
-    // A refusal is final (already active, another payment in flight, not approved): the next
-    // tap is a new purchase. A network failure keeps the key, so a retry is the same purchase.
+    // A refusal is final (nothing to pay, Rides closed): the next tap is a new request. A network
+    // failure keeps the key, so a retry is the same payment.
     if (isApiRequestError(error) && !error.retryable) clearIdempotencyKey(scope);
     throw error;
   }

@@ -467,6 +467,8 @@ the outbox event id.
 - **The rider pays the captain directly**, in cash or by UPI to the captain's QR code. VSolve
   holds no rider money in V1. The rider app says "Pay ₹X to your captain", and the captain taps
   **Payment received**.
+- **Replaced in December 2026 by the captain's daily fee** (ADR-0014 item 12). The Daily Pass rules
+  in this brief are kept as the record of V1.
 - **VSolve earns from the Daily Pass.** The captain buys a pass (for example 1 day or 7 days,
   priced by Operations) through Razorpay, in test mode locally, using
   `initiate_standalone_payment_attempt(purpose=RIDE_CAPTAIN_PASS, …)`. This is the stay

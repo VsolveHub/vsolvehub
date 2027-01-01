@@ -93,7 +93,11 @@ beforeEach(() => {
   for (const fn of Object.values(mockApi)) fn.mockReset();
 });
 
+afterEach(() => jest.restoreAllMocks());
+
 test("a booked pickup shows the whole trip, then goes to the pickup", async () => {
+  // The year shows only when it is not this one, so the test says what today is.
+  jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-11T10:00:00Z"));
   mockRide = ride("CAPTAIN_ASSIGNED", { pickup_at: "2027-01-13T01:00:00Z" });
   mockApi.markArrived.mockResolvedValue(mockRide);
   const view = await renderTrip();

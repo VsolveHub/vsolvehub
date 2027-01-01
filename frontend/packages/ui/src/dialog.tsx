@@ -161,8 +161,12 @@ export function Dialog({
   children,
   footer,
   dismissable = true,
+  closeButtonOnly = false,
   className,
-}: BaseProps) {
+}: BaseProps & {
+  /** Only the close button dismisses it, so a stray click or Escape cannot lose what was typed. */
+  closeButtonOnly?: boolean;
+}) {
   const ref = useModalDialog(open, onOpenChange);
   const id = useId();
 
@@ -174,12 +178,12 @@ export function Dialog({
       onCancel={(event) => {
         // `cancel` fires on Escape. Preventing it is what makes a dialog
         // non-dismissable.
-        if (!dismissable) event.preventDefault();
+        if (!dismissable || closeButtonOnly) event.preventDefault();
       }}
       onClick={(event) => {
         // A click on the dialog element itself is a backdrop click: the content
         // sits in a child, so any click inside it targets that child instead.
-        if (dismissable && event.target === event.currentTarget) onOpenChange(false);
+        if (dismissable && !closeButtonOnly && event.target === event.currentTarget) onOpenChange(false);
       }}
       className={cn(
         "fixed inset-0 m-auto box-border w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] sm:max-h-[85dvh] overflow-hidden rounded-card p-0",

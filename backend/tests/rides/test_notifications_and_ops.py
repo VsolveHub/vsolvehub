@@ -2,6 +2,7 @@
 rides list and detail, captains, and the SOS queue."""
 
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -13,7 +14,7 @@ from apps.notifications.models import NotificationIntent
 from apps.notifications.templates_registry import render_notification, render_notification_leniently
 from apps.partners.models import PartnerProfile
 from apps.rides import engine, location
-from apps.rides.models import Ride, RideOffer, RideRating, RideSosEvent
+from apps.rides.models import CaptainDailyFee, Ride, RideOffer, RideRating, RideSosEvent
 from tests.rides.helpers import customer_client, make_user, operations_client, partner_client
 from tests.rides.ride_world import (
     PICKUP,
@@ -283,6 +284,14 @@ def test_captains_list_shows_duty_pass_rides_rating_and_cancels(
     engine.start_trip(partner=ravi, ride_id=ride.id, otp=engine.ride_otp(ride.id))
     engine.complete_trip(partner=ravi, ride_id=ride.id)
     RideRating.objects.create(ride=ride, rater_kind="RIDER", stars=4)
+    for days_ago, fee_paise in ((1, 900), (2, 1900)):
+        CaptainDailyFee.objects.create(
+            partner=ravi,
+            day=timezone.localdate() - timedelta(days=days_ago),
+            vehicle_type="BIKE",
+            earned_paise=8000,
+            fee_paise=fee_paise,
+        )
 
     [row] = [
         c for c in ops.get(f"{OPS}/captains/").json()["results"] if c["partner_id"] == str(ravi.id)
@@ -295,7 +304,7 @@ def test_captains_list_shows_duty_pass_rides_rating_and_cancels(
         1,
     )
     assert row["rating"] == 4.0
-    assert row["pass_ends_at"] is not None
+    assert row["fee_due_paise"] == 2800
     assert row["vehicle"]["vehicle_type"] == "BIKE"
 
 
@@ -303,6 +312,7 @@ def test_a_new_captain_has_zero_counts_and_no_rating(area: ServiceArea, ops: Any
     captain(area, km=1)
     [row] = ops.get(f"{OPS}/captains/").json()["results"]
     assert (row["rides_completed"], row["cancels"], row["rating"]) == (0, 0, None)
+    assert row["fee_due_paise"] == 0
 
 
 # --- Operations: the SOS queue ----------------------------------------------------------------

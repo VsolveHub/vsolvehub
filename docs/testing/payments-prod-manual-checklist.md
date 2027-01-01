@@ -165,7 +165,7 @@ item is activated only once on success, and released on expiry.
 | 7.4 | Stays free trial | W (Partner) | Works once per owner, no payment. A second try is refused | P1 |
 | 7.5 | **Stays contact package** (₹99 / ₹199 / ₹399) | W (Customer) | Charged **+ GST**. The owner's number shows at once. One unlock covers all of that owner's listings | P0 |
 | 7.6 | Stays featured listing (7 or 30 days) | W (Partner) | Charged **+ GST**. Ends after exactly 7 or 30 days | P0 |
-| 7.7 | Rides captain pass | M (Partner) | Only if Rides is open for testers | P1 |
+| 7.7 | Rides captain daily fee | M (Partner) | Only if Rides is open for testers | P1 |
 | 7.8 | Listings / jobs vendor plan or premium listing | W M (Partner) | Plan active once | P1 |
 | 7.9 | Project (M2): visit plan, stage payment, material advance, scope change | W M | Each stage is paid once. Partner sees the stage as funded | P0 |
 | 7.10 | Any plan purchase: pay twice for the same plan quickly | W M | One charge, one plan | P0 |

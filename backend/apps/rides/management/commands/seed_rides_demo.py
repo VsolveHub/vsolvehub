@@ -17,15 +17,13 @@ card; Premium, SUV and Innova are its money fields x 1.15, x 1.30 and x 1.50, ro
 rupee. The brief gives no pickup waiting for Rental and Outstation, so those cards copy the Cab
 ride card's (3 free minutes, then 2 rupees a minute): a placeholder like everything else here.
 
-It also writes PLACEHOLDER pass plans (a ₹0 launch offer for 30 days or 100 trips on any
-vehicle, and a 24-hour day pass per vehicle: bike ₹19, auto ₹29, cab and EV cab ₹49, premium and
-SUV ₹69, Innova ₹79, Tempo Traveller ₹99), and eight approved test captains, one per vehicle
-type, with an active launch pass on +91 90000 777 01-08. The five whose vehicle can go outstation
-also get an approved, dated commercial permit: without one no private trip request reaches them.
+It also writes PLACEHOLDER daily fee slabs per vehicle (a day earning from ₹1, ₹101 and ₹501), and
+eight approved test captains, one per vehicle type, on +91 90000 777 01-08. The five whose vehicle
+can go outstation also get an approved, dated commercial permit: without one no private trip
+request reaches them.
 
-A plan whose code already exists is left alone, like a rate card. A database seeded before
-26 November 2026 therefore keeps its old 24-hour `launch-pass` and its ₹49 `day-pass` for every
-vehicle: switch `day-pass` off and edit `launch-pass` in Operations, or seed a fresh database.
+A vehicle that already has fee slabs is left alone, like a rate card. A database seeded before
+January 2027 keeps its test captains' launch passes: they pay no fee until those end.
 """
 
 from datetime import timedelta
@@ -42,8 +40,7 @@ from apps.locations.models import ServiceArea
 from apps.partners.driving_papers import valid_paper_filter
 from apps.partners.models import PartnerApplication, PartnerDocument, PartnerProfile
 from apps.rides.models import (
-    CaptainPass,
-    CaptainPassPlan,
+    CaptainFeeSlab,
     CaptainVehicle,
     RideKind,
     RideRateCard,
@@ -75,37 +72,19 @@ TEST_VEHICLE_MODELS: dict[str, str] = {
     VehicleType.TEMPO: "Force Traveller",
 }
 
-#: PLACEHOLDER pass plans (Taxi brief A4): a launch offer for every vehicle and a day pass per
-#: vehicle. Operations sets real ones.
-PLACEHOLDER_PASS_PLANS: tuple[dict[str, object], ...] = (
-    {
-        "code": "launch-pass",
-        "name": "Launch offer",
-        "price_paise": 0,
-        "duration_hours": 720,
-        "max_trips": 100,
-        "vehicle_type": None,
-    },
-    *(
-        {
-            "code": f"day-pass-{vehicle_type.lower()}",
-            "name": "Day pass",
-            "price_paise": price_paise,
-            "duration_hours": 24,
-            "vehicle_type": vehicle_type,
-        }
-        for vehicle_type, price_paise in (
-            (VehicleType.BIKE, 1900),
-            (VehicleType.AUTO, 2900),
-            (VehicleType.CAB, 4900),
-            (VehicleType.EV_CAB, 4900),
-            (VehicleType.PREMIUM, 6900),
-            (VehicleType.SUV, 6900),
-            (VehicleType.INNOVA, 7900),
-            (VehicleType.TEMPO, 9900),
-        )
-    ),
-)
+#: PLACEHOLDER daily fees in paise, for a day earning from ₹1, ₹101 and ₹501. Operations sets real
+#: ones.
+PLACEHOLDER_FEE_STARTS = (100, 10_100, 50_100)
+PLACEHOLDER_FEES: dict[str, tuple[int, int, int]] = {
+    VehicleType.BIKE: (900, 1900, 2900),
+    VehicleType.AUTO: (900, 1900, 2900),
+    VehicleType.CAB: (1900, 2900, 4900),
+    VehicleType.EV_CAB: (1900, 2900, 4900),
+    VehicleType.PREMIUM: (1900, 4900, 6900),
+    VehicleType.SUV: (1900, 4900, 6900),
+    VehicleType.INNOVA: (1900, 4900, 7900),
+    VehicleType.TEMPO: (1900, 4900, 9900),
+}
 
 #: PLACEHOLDER rates in paise. Base, included metres, per km, per minute, minimum,
 #: free waiting minutes, waiting per minute.
@@ -231,7 +210,7 @@ PLACEHOLDER_PARCEL_LIMITS: dict[str, dict[str, Any]] = {
 class Command(BaseCommand):
     help = (
         "Load PLACEHOLDER Rides, Pick up & Drop, Rental and Outstation rate cards for "
-        "hyderabad-500032, pass plans and test captains. Development only."
+        "hyderabad-500032, daily fee slabs and test captains. Development only."
     )
 
     def add_arguments(self, parser: CommandParser) -> None:
@@ -279,17 +258,18 @@ class Command(BaseCommand):
                 )
                 self.stdout.write(f"{label}: PLACEHOLDER rate card created.")
 
-            for plan in PLACEHOLDER_PASS_PLANS:
-                code = str(plan["code"])
-                _, created = CaptainPassPlan.objects.get_or_create(
-                    code=code, defaults={k: v for k, v in plan.items() if k != "code"}
+            for vehicle_type, fees in PLACEHOLDER_FEES.items():
+                if CaptainFeeSlab.objects.filter(vehicle_type=vehicle_type).exists():
+                    self.stdout.write(f"{vehicle_type}: fee slabs already exist, left alone.")
+                    continue
+                CaptainFeeSlab.objects.bulk_create(
+                    CaptainFeeSlab(vehicle_type=vehicle_type, from_paise=start, fee_paise=fee)
+                    for start, fee in zip(PLACEHOLDER_FEE_STARTS, fees, strict=True)
                 )
-                state = "PLACEHOLDER pass plan created" if created else "already exists, left alone"
-                self.stdout.write(f"{code}: {state}.")
+                self.stdout.write(f"{vehicle_type}: PLACEHOLDER fee slabs created.")
 
-            launch = CaptainPassPlan.objects.get(code="launch-pass")
             for phone, name, vehicle_type, plate in TEST_CAPTAINS:
-                self._seed_captain(phone, name, vehicle_type, plate, launch)
+                self._seed_captain(phone, name, vehicle_type, plate)
 
         self.stdout.write(self.style.SUCCESS("Rides placeholder data is ready."))
 
@@ -307,10 +287,8 @@ class Command(BaseCommand):
         cards += [(RideKind.OUTSTATION, vt, r) for vt, r in PLACEHOLDER_OUTSTATION_RATES.items()]
         return cards
 
-    def _seed_captain(
-        self, phone: str, name: str, vehicle_type: str, plate: str, plan: CaptainPassPlan
-    ) -> None:
-        """An approved captain with a vehicle and an active pass, ready to go on duty.
+    def _seed_captain(self, phone: str, name: str, vehicle_type: str, plate: str) -> None:
+        """An approved captain with a vehicle, ready to go on duty.
 
         Written directly, as `seed_trade_partners` does, so the `partner` role is granted here:
         the onboarding path that normally grants it is skipped.
@@ -339,24 +317,9 @@ class Command(BaseCommand):
                 "colour": "White",
             },
         )
-        now = timezone.now()
         if vehicle_type in PLACEHOLDER_OUTSTATION_RATES:
             self._seed_permit(application)
-        if not CaptainPass.objects.filter(
-            partner=partner, status=CaptainPass.Status.ACTIVE, ends_at__gt=now
-        ).exists():
-            CaptainPass.objects.filter(partner=partner, status=CaptainPass.Status.ACTIVE).update(
-                status=CaptainPass.Status.EXPIRED, updated_at=now
-            )
-            CaptainPass.objects.create(
-                partner=partner,
-                plan=plan,
-                max_trips=plan.max_trips,
-                status=CaptainPass.Status.ACTIVE,
-                starts_at=now,
-                ends_at=now + timedelta(hours=plan.duration_hours),
-            )
-        self.stdout.write(f"{name} ({phone}): approved, {vehicle_type}, active pass.")
+        self.stdout.write(f"{name} ({phone}): approved, {vehicle_type}.")
 
     @staticmethod
     def _seed_permit(application: PartnerApplication) -> None:

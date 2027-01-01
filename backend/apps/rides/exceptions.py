@@ -36,37 +36,18 @@ class CaptainNotApprovedError(RidesApiError):
         super().__init__(code="captain_not_approved", message=message)
 
 
-class PassRequiredError(RidesApiError):
+class FeeDueError(RidesApiError):
     status_code = status.HTTP_403_FORBIDDEN
 
     def __init__(self) -> None:
-        super().__init__(code="pass_required", message="Buy a pass to go on duty.")
+        super().__init__(code="fee_due", message="Pay your daily fee to go on duty.")
 
 
-class PassAlreadyActiveError(RidesApiError):
+class NoFeeDueError(RidesApiError):
     status_code = status.HTTP_409_CONFLICT
 
     def __init__(self) -> None:
-        super().__init__(
-            code="pass_already_active",
-            message="You already have an active pass. Buy the next one when it ends.",
-        )
-
-
-class PassPurchasePendingError(RidesApiError):
-    status_code = status.HTTP_409_CONFLICT
-
-    def __init__(self) -> None:
-        super().__init__(
-            code="pass_purchase_pending", message="Your last pass payment is still going through."
-        )
-
-
-class PlanNotForVehicleError(RidesApiError):
-    status_code = status.HTTP_409_CONFLICT
-
-    def __init__(self) -> None:
-        super().__init__(code="plan_not_for_vehicle", message="This pass is not for your vehicle.")
+        super().__init__(code="no_fee_due", message="You have no fee to pay.")
 
 
 class AreaNotServedError(RidesApiError):

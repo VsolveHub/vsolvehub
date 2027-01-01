@@ -45,7 +45,7 @@ For every case I check all four places: **customer** (web, plus mobile where it 
 | A19 | Razorpay order creation times out, or 2 orders exist for one receipt | Recovered by receipt lookup. Ambiguity exception when 2 exist | P1 |
 | A20 | Cart or quote changed in another tab (stale checkout version) | Pay refused with a clear message | P1 |
 | A21 | Fully paid by wallet + coins (₹0 online) | Booked instantly with no Razorpay. Receipt shows the split | P0 |
-| A22 | Other purposes: rental booking + deposit, stay reservation, stay subscription / contact plan / featured slot, ride captain pass, vendor subscription / premium listing, M2 (visit plan, stage, material advance, scope amendment) | Each one: success, fail→retry, and expire, with the right domain record activated or released | P0 |
+| A22 | Other purposes: rental booking + deposit, stay reservation, stay subscription / contact plan / featured slot, ride captain daily fee, vendor subscription / premium listing, M2 (visit plan, stage, material advance, scope amendment) | Each one: success, fail→retry, and expire, with the right domain record activated or released | P0 |
 | A23 | Invoice / receipt PDF | GST split correct. Numbering sequential with no gaps or duplicates. Wallet / coin / online lines add up | P1 |
 | A24 | Admin Finance: failure reasons (your latest commit) | Shown for failed tries, cleared after success | P1 |
 

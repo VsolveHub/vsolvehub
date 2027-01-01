@@ -1,5 +1,20 @@
 # API Contract Changelog
 
+## 1.183.0 - Rides: a daily fee replaces the Daily Pass (1 January 2027)
+
+- **Added** `GET /partner/rides/fees/`: the captain's finished days, what each earned and its fee.
+- **Added** `POST /partner/rides/fees/pay/`: one payment for every fee due. 409 `no_fee_due` when
+  nothing is.
+- **Added** `GET /operations/rides/fee-slabs/` and `PUT /operations/rides/fee-slabs/{vehicle_type}/`:
+  the fee for a day's earnings, per vehicle.
+- **Added** `fee_due` to `GET /partner/rides/me/`. `active_pass` and `queued_pass` stay for passes
+  captains still hold.
+- **Changed** `blocked_reasons` and the go-on-duty refusal: `fee_due` in place of `pass_required`.
+  `last_duty_end.reason` can be `FEE_DUE`.
+- **Changed** Operations' captains list: `fee_due_paise` in place of `pass_ends_at`.
+- **Removed** `/partner/rides/pass-plans/`, `/partner/rides/passes/` and
+  `/operations/rides/pass-plans/` with its detail. The Partner app must update with this release.
+
 ## 1.182.0 - Self-drive: no approval of driving licences (30 December 2026)
 
 - **Changed** `POST /rentals/vehicles/licence`: a licence that passes the age, expiry and class

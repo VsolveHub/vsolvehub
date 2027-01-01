@@ -72,7 +72,11 @@ const APPROVED = {
   queued_pass: null,
   on_duty: false,
   duty_started_at: null,
-  blocked_reasons: ["pass_required"],
+  fee_due: {
+    total_paise: 900,
+    days: [{ id: "f1", day: "2026-11-10", earned_paise: 8000, fee_paise: 900, paid_at: null }],
+  },
+  blocked_reasons: ["fee_due"],
   server_now: "2026-11-11T10:00:00+05:30",
   last_duty_end: null,
 };
@@ -151,12 +155,49 @@ describe("CaptainHome", () => {
     const view = await render(<CaptainHome />);
 
     expect(view.getByText("You're off duty")).toBeTruthy();
-    expect(view.getByText("Buy a pass in Wallet to go on duty.")).toBeTruthy();
+    expect(view.getByText("You earned ₹80 yesterday. Pay ₹9 to go on duty.")).toBeTruthy();
     expect(view.getByText(/TS09AB1234/)).toBeTruthy();
     // Today's card: earned, rides and cash collected.
     expect(view.getByText("₹102")).toBeTruthy();
     expect(view.getByText("2")).toBeTruthy();
     expect(view.getByText("₹90")).toBeTruthy();
+  });
+
+  it("opens Wallet to pay the fee", async () => {
+    const view = await render(<CaptainHome />);
+
+    await fireEvent.press(view.getByText("Open Wallet"));
+
+    expect(mockPush).toHaveBeenCalledWith("/rides/wallet");
+  });
+
+  it("names the date for an older day, and gives the total for several", async () => {
+    const [day] = APPROVED.fee_due.days;
+    const older = { ...day, id: "f0", day: "2026-11-08" };
+    const withDue = (fee_due: unknown) => ({ isPending: false, isError: false, data: { ...APPROVED, fee_due } });
+    mockStatus = withDue({ total_paise: 900, days: [older] });
+    const view = await render(<CaptainHome />);
+    expect(view.getByText(/^You earned ₹80 on .*8.*\. Pay ₹9 to go on duty\.$/)).toBeTruthy();
+
+    mockStatus = withDue({ total_paise: 1800, days: [older, day] });
+    await view.rerender(<CaptainHome />);
+    expect(view.getByText("You have fees for 2 days. Pay ₹18 to go on duty.")).toBeTruthy();
+  });
+
+  it("says duty ended for the fee only until it is paid", async () => {
+    const last_duty_end = { reason: "FEE_DUE", ended_at: "2026-11-11T00:01:00+05:30" };
+    mockStatus = { isPending: false, isError: false, data: { ...APPROVED, last_duty_end } };
+    const view = await render(<CaptainHome />);
+    expect(view.getByText("You went off duty: you have a daily fee to pay.")).toBeTruthy();
+
+    mockStatus = {
+      isPending: false,
+      isError: false,
+      data: { ...APPROVED, last_duty_end, fee_due: null, blocked_reasons: [] },
+    };
+    await view.rerender(<CaptainHome />);
+    expect(view.queryByText("You went off duty: you have a daily fee to pay.")).toBeNull();
+    expect(view.getByText("Nothing to pay")).toBeTruthy();
   });
 
   it("shows an error with a retry", async () => {

@@ -56,7 +56,7 @@ from typing import Any, cast
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from apps.identity.account_archive import move_to_archive
@@ -258,6 +258,7 @@ def deletion_holds(user: User, scope: str = "") -> list[DeletionHold]:
 
     from apps.partners.models import PartnerProfile  # noqa: PLC0415
     from apps.payouts.services import partner_balance_paise  # noqa: PLC0415
+    from apps.rides.selectors import due_fees  # noqa: PLC0415
     from apps.wallet.models import WalletAccount  # noqa: PLC0415
 
     accounts = existing_accounts(user)
@@ -316,6 +317,17 @@ def deletion_holds(user: User, scope: str = "") -> list[DeletionHold]:
                 DeletionHold(
                     kind=HOLD_MONEY_OWED,
                     detail=f"This partner owes {_rupees(-owed)}. Settle or write it off first.",
+                )
+            )
+        fees_due = due_fees().filter(partner=partner).aggregate(total=Sum("fee_paise"))["total"]
+        if fees_due:
+            holds.append(
+                DeletionHold(
+                    kind=HOLD_MONEY_OWED,
+                    detail=(
+                        f"This captain owes {_rupees(fees_due)} in daily fees. They must be paid "
+                        "first."
+                    ),
                 )
             )
 

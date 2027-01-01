@@ -14,7 +14,7 @@ from apps.commerce.models import Order, PaymentAttempt
 from apps.commerce.providers import FakePaymentProvider
 
 from .base import PAYMENT_FINAL_STATES
-from .capture import apply_provider_payment
+from .capture import _latest_retry, apply_provider_payment
 
 
 def attempt_belongs_to(*, attempt: PaymentAttempt, customer_id: UUID) -> bool:
@@ -151,6 +151,13 @@ def _standalone_attempt_belongs_to(*, attempt: PaymentAttempt, customer_id: UUID
 
         owned = CaptainPass.objects.filter(
             payment_attempt=attempt, partner__user_id=customer_id
+        ).exists()
+    elif purpose == PaymentAttempt.Purpose.RIDE_DAILY_FEE:
+        from apps.rides.models import CaptainDailyFee  # noqa: PLC0415
+
+        # The fees point at the newest payment, so follow a replaced one to the one after it.
+        owned = CaptainDailyFee.objects.filter(
+            payment_attempt=_latest_retry(attempt) or attempt, partner__user_id=customer_id
         ).exists()
     return owned
 

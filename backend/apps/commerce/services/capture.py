@@ -421,6 +421,10 @@ def _apply_standalone_capture(*, attempt: PaymentAttempt) -> bool:  # noqa: PLR0
         from apps.rides.services import complete_pass_payment  # noqa: PLC0415
 
         return complete_pass_payment(payment_attempt_id=attempt.id)
+    if attempt.purpose == PaymentAttempt.Purpose.RIDE_DAILY_FEE:
+        from apps.rides.services import complete_fee_payment  # noqa: PLC0415
+
+        return complete_fee_payment(payment_attempt_id=attempt.id)
     return _apply_m2_capture(attempt=attempt)
 
 

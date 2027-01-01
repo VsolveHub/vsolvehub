@@ -135,6 +135,13 @@ describe("resolvePartnerPushData (OneSignal)", () => {
     });
   });
 
+  it("opens Wallet when a daily fee ended duty", () => {
+    expect(resolvePartnerPushData({ target: { kind: "CAPTAIN_WALLET", id: "duty-1" } })).toEqual({
+      type: "route",
+      href: "/rides/wallet",
+    });
+  });
+
   it("treats every kind of new-offer push as an offer", () => {
     expect(isOfferPush({ type: "DISPATCH_OFFER", offer_id: "o-1" })).toBe(true);
     expect(isOfferPush({ purpose: "partner.offer" })).toBe(true);

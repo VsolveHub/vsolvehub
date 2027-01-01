@@ -10,6 +10,7 @@ from freezegun import freeze_time
 
 from apps.partners.models import PartnerApplication
 from apps.rides.models import (
+    CaptainDailyFee,
     CaptainDutySession,
     CaptainPass,
     CaptainPassPlan,
@@ -80,16 +81,26 @@ def test_starting_twice_keeps_one_session() -> None:
     assert CaptainDutySession.objects.filter(partner__user=user).count() == 1
 
 
-def test_no_pass_means_no_duty() -> None:
-    assert error(ready_captain()[1].post(START))[:2] == (403, "pass_required")
+def test_a_new_captain_needs_no_pass() -> None:
+    assert ready_captain()[1].post(START).status_code == 200
 
 
-def test_an_expired_pass_means_no_duty() -> None:
+def owe_a_fee(user: Any) -> CaptainDailyFee:
+    return CaptainDailyFee.objects.create(
+        partner=user.partner_profile,
+        day=timezone.localdate() - timedelta(days=1),
+        vehicle_type="BIKE",
+        earned_paise=8000,
+        fee_paise=900,
+    )
+
+
+def test_a_fee_due_means_no_duty() -> None:
     user, client = ready_captain()
-    with freeze_time("2026-11-09 10:00:00"):
-        give_pass(user)
-    with freeze_time("2026-11-10 10:00:01"):
-        assert error(client.post(START))[:2] == (403, "pass_required")
+    owe_a_fee(user)
+
+    assert error(client.post(START))[:2] == (403, "fee_due")
+    assert not CaptainDutySession.objects.exists()
 
 
 @pytest.mark.parametrize(
@@ -211,22 +222,14 @@ def test_going_off_duty_during_a_ride_leaves_the_ride_alone() -> None:
     assert ride.state == RideState.IN_TRIP
 
 
-def test_a_pass_expiring_mid_ride_keeps_the_captain_on_duty_until_the_ride_ends() -> None:
+def test_a_pass_running_out_no_longer_ends_duty() -> None:
     user, client = ready_captain()
     with freeze_time("2026-11-09 10:00:00"):
         give_pass(user)
         client.post(START)
-        ride = open_ride_for(user)
     with freeze_time("2026-11-10 10:00:01"):
-        expire_passes()
-        assert CaptainDutySession.objects.get(partner__user=user).ended_at is None
-
-        Ride.objects.filter(id=ride.id).update(
-            state=RideState.COMPLETED, final_fare_paise=5000, completed_at=timezone.now()
-        )
-        expire_passes()
-        session = CaptainDutySession.objects.get(partner__user=user)
-        assert session.end_reason == CaptainDutySession.EndReason.PASS_EXPIRED
+        assert expire_passes() == 1
+    assert CaptainDutySession.objects.get(partner__user=user).ended_at is None
 
 
 # --- me ---------------------------------------------------------------------------------------
@@ -245,12 +248,17 @@ def test_me_shows_the_pass_and_duty() -> None:
     assert body["blocked_reasons"] == []
 
 
-def test_me_explains_a_missing_pass() -> None:
-    body = ready_captain()[1].get(ME).json()
+def test_me_explains_a_fee_due() -> None:
+    user, client = ready_captain()
+    owe_a_fee(user)
 
-    assert body["active_pass"] is None
+    body = client.get(ME).json()
+
     assert body["on_duty"] is False
-    assert body["blocked_reasons"] == ["pass_required"]
+    assert body["blocked_reasons"] == ["fee_due"]
+    assert body["fee_due"]["total_paise"] == 900
+    [day] = body["fee_due"]["days"]
+    assert (day["earned_paise"], day["fee_paise"], day["paid_at"]) == (8000, 900, None)
 
 
 def test_duty_answers_carry_the_server_clock() -> None:

@@ -46,8 +46,8 @@ catalog, checkout, browse, crew, equipment `rentals`, stories, test mocks).
    - Phone C: customer app.
 2. On the server the phones use, run `seed_rides_demo`. It creates:
    - the cards in `hyderabad-500032`;
-   - the pass plans;
-   - eight approved captains with an active launch pass.
+   - the daily fee slabs;
+   - eight approved captains.
 3. Captain logins:
 
    | Vehicle | Phone |
@@ -61,9 +61,9 @@ catalog, checkout, browse, crew, equipment `rentals`, stories, test mocks).
    | Innova | +91 90000 77707 |
    | Tempo Traveller | +91 90000 77708 |
 
-   An older database keeps its old passes. If so, switch `day-pass` off and edit `launch-pass`
-   in Operations (see the seed's notes).
-4. Operations console: Rides → Rate cards, Rides, Captains, Pass plans.
+   An older database keeps its old passes. A captain who still holds one pays no daily fee until it
+   ends.
+4. Operations console: Rides → Rate cards, Rides, Captains, Daily fee.
 
 ## 3. A6: Rides and Pick up & Drop on the phones
 
@@ -78,7 +78,7 @@ catalog, checkout, browse, crew, equipment `rentals`, stories, test mocks).
 | 5 | A declines → B gets it | | |
 | 6 | A times out → next gets it after 15 s | | |
 | 7 | A and B accept together → one wins | | |
-| 8 | No active pass → blocked | | |
+| 8 | Daily fee due → blocked, with a button to Wallet | | |
 | 9 | Not approved → can't go on duty | | |
 | 10 | Captain more than 6 km away → no offer | | |
 | 11 | Rider cancels while searching | | |
@@ -161,7 +161,7 @@ Phones:
 | 7 | Rental 2 h: the time and km line moves on both phones; ending past the package adds extra km and minutes on both bills | The road trip in §5 covers this. | | |
 | 8 | Outstation: under 40 km refused; one way and round trip prices match §2; the fare doesn't change at the end | Try a drop under 40 km, then one over 40 km. Compare the quotes with the seeded cards in Operations. | | |
 | 9 | Cancel is free while booked; after assignment, the V1 rules | Cancel one booked trip before it is offered, and one after A accepts. | | |
-| 10 | A captain sees only their vehicle's day passes; the launch offer ends after its 100th trip | Wallet on A and B. Operations → Pass plans → `launch-pass` → Max trips 2. Do 2 trips on A, then A can't go on duty without a new pass. Set it back to 100 after. | | |
+| 10 | A captain who earned yesterday must pay the daily fee before going on duty | Operations → Daily fee: check the slabs for A's vehicle. Do a trip on A and stay on duty past midnight: A goes off duty and Home shows the fee. Pay it in Wallet, then go on duty. | | |
 
 ## 5. Taxi road trips (`docs/taxi/README.md` §11.3), in 500032
 

@@ -438,6 +438,7 @@ PAYMENT_PURPOSE_LABELS = {
     "SHARED_TRIP": "Shared trip",
     "A9_STAY_SUBSCRIPTION": "Stay plan",
     "RIDE_CAPTAIN_PASS": "Ride captain pass",
+    "RIDE_DAILY_FEE": "Ride daily fee",
     "A9_STAY_CONTACT_PLAN": "Stay contact plan",
     "A9_STAY_FEATURED_SLOT": "Stay featured slot",
 }

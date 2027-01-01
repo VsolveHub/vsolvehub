@@ -1,14 +1,13 @@
 "use client";
 
 import { friendlyErrorMessage, usePagedList } from "@vsolve/query";
-import { Badge, Button, Dialog, EmptyState, ErrorState, Field, LoadMore, Select, Spinner } from "@vsolve/ui";
+import { Badge, Button, Dialog, EmptyState, ErrorState, Field, LoadMore, Select, Spinner, formatMoney } from "@vsolve/ui";
+import { Ban, Pencil, Star } from "lucide-react";
 import { useState } from "react";
 
 import { VEHICLE_TYPES, canChangeVehicleType } from "../model";
 import { captainsKey, fetchCaptainsPage, useSetVehicleType, type OpsCaptain, type VehicleType } from "../queries";
-import { Stacked, Table, Td, Th, approvalTone, codeText, vehicleLabel } from "./layout";
-
-const WHEN = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+import { Table, Td, Th, approvalTone, codeText, vehicleLabel } from "./layout";
 
 /** Operations corrects the vehicle type during the review (Taxi brief D4); the server refuses it after approval. */
 function ChangeVehicleType({ captain, onClose }: { captain: OpsCaptain; onClose: () => void }) {
@@ -18,25 +17,21 @@ function ChangeVehicleType({ captain, onClose }: { captain: OpsCaptain; onClose:
   return (
     <Dialog
       open
+      closeButtonOnly
       onOpenChange={(next) => {
         if (!next && !save.isPending) onClose();
       }}
       title={`Change ${captain.name}'s vehicle type?`}
       description="Only while the application is in review. Check the vehicle's papers match the new type."
       footer={
-        <>
-          <Button variant="outline" disabled={save.isPending} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            loading={save.isPending}
-            loadingLabel="Saving"
-            disabled={type === captain.vehicle?.vehicle_type}
-            onClick={() => save.mutate({ partnerId: captain.partner_id, vehicleType: type }, { onSuccess: onClose })}
-          >
-            Save type
-          </Button>
-        </>
+        <Button
+          loading={save.isPending}
+          loadingLabel="Saving"
+          disabled={type === captain.vehicle?.vehicle_type}
+          onClick={() => save.mutate({ partnerId: captain.partner_id, vehicleType: type }, { onSuccess: onClose })}
+        >
+          Save type
+        </Button>
       }
     >
       <div className="flex flex-col gap-3">
@@ -59,7 +54,7 @@ function ChangeVehicleType({ captain, onClose }: { captain: OpsCaptain; onClose:
   );
 }
 
-/** Captains with vehicle, approval, pass, duty, rating and cancels. Approval stays in Applications. */
+/** Captains with vehicle, approval, duty, daily fee due, rating and cancels. Approval stays in Applications. */
 export function CaptainsList() {
   const list = usePagedList(captainsKey, (cursor) => fetchCaptainsPage(cursor));
   const [changing, setChanging] = useState<OpsCaptain | null>(null);
@@ -88,51 +83,85 @@ export function CaptainsList() {
             <Th>Vehicle</Th>
             <Th>Application</Th>
             <Th>Duty</Th>
-            <Th>Pass ends</Th>
-            <Th numeric>Rides completed</Th>
+            <Th numeric>Fee due</Th>
+            <Th numeric>Rides</Th>
             <Th numeric>Rating</Th>
-            <Th numeric>Cancellations</Th>
+            <Th numeric>Cancels</Th>
           </>
         }
       >
         {list.items.map((captain) => (
           <tr key={captain.partner_id} className="hover:bg-surface-sunken">
             <Td>
-              <Stacked main={captain.name} sub={captain.phone_number} />
+              <div className="whitespace-nowrap font-semibold text-text">{captain.name}</div>
+              <div className="whitespace-nowrap text-xs text-text-secondary">{captain.phone_number}</div>
             </Td>
-            <Td>
+            <Td className="w-full">
               {captain.vehicle ? (
                 <>
-                  <Stacked
-                    main={`${vehicleLabel(captain.vehicle.vehicle_type)} · ${captain.vehicle.registration_number}`}
-                    sub={`${captain.vehicle.make_model}, ${captain.vehicle.colour}`}
-                  />
-                  {canChangeVehicleType(captain.approval) ? (
-                    <Button size="sm" variant="outline" className="mt-2" onClick={() => setChanging(captain)}>
-                      Change type
-                    </Button>
-                  ) : null}
+                  <div className="flex items-center gap-1">
+                    <span className="font-medium text-text">
+                      {`${vehicleLabel(captain.vehicle.vehicle_type)} · ${captain.vehicle.registration_number}`}
+                    </span>
+                    {canChangeVehicleType(captain.approval) ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="-my-2"
+                        aria-label="Change type"
+                        title="Change type"
+                        onClick={() => setChanging(captain)}
+                      >
+                        <Pencil className="size-4" aria-hidden />
+                      </Button>
+                    ) : null}
+                  </div>
+                  <div className="text-xs text-text-secondary">{`${captain.vehicle.make_model}, ${captain.vehicle.colour}`}</div>
                 </>
               ) : (
                 <span className="text-text-secondary">No vehicle added</span>
               )}
             </Td>
-            <Td>
+            <Td className="whitespace-nowrap">
               <Badge tone={approvalTone(captain.approval)}>{codeText(captain.approval)}</Badge>
             </Td>
-            <Td>
-              {captain.on_duty ? <Badge tone="success">On duty</Badge> : <Badge tone="neutral">Off duty</Badge>}
-            </Td>
             <Td className="whitespace-nowrap">
-              {captain.pass_ends_at ? (
-                WHEN.format(new Date(captain.pass_ends_at))
+              <span className="flex items-center gap-2 text-text-secondary">
+                <span
+                  aria-hidden
+                  className={`size-2 rounded-full ${captain.on_duty ? "bg-success-text" : "bg-line-strong"}`}
+                />
+                {captain.on_duty ? "On duty" : "Off duty"}
+              </span>
+            </Td>
+            <Td numeric>
+              {captain.fee_due_paise > 0 ? (
+                <span className="font-semibold text-danger-text">{formatMoney(captain.fee_due_paise)}</span>
               ) : (
-                <span className="text-text-secondary">No pass</span>
+                <span className="text-text-muted" title="Nothing due">
+                  —<span className="sr-only">Nothing due</span>
+                </span>
               )}
             </Td>
             <Td numeric>{captain.rides_completed}</Td>
-            <Td numeric>{captain.rating != null ? `★ ${captain.rating.toFixed(1)}` : "No ratings yet"}</Td>
-            <Td numeric>{captain.cancels}</Td>
+            <Td numeric>
+              {captain.rating != null ? (
+                <span className="inline-flex items-center gap-1">
+                  <Star className="size-3.5 fill-current text-action" aria-hidden />
+                  {captain.rating.toFixed(1)}
+                </span>
+              ) : (
+                <span className="text-text-muted" title="No ratings yet">
+                  —<span className="sr-only">No ratings yet</span>
+                </span>
+              )}
+            </Td>
+            <Td numeric>
+              <span className="inline-flex items-center gap-1">
+                <Ban className="size-3.5 text-text-muted" aria-hidden />
+                {captain.cancels}
+              </span>
+            </Td>
           </tr>
         ))}
       </Table>
