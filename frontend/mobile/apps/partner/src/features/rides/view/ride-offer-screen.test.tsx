@@ -218,7 +218,11 @@ test("a rental offer says what it is, and that there is no drop", async () => {
   expect(view.getByText("4 h · 40 km")).toBeTruthy();
 });
 
+afterEach(() => jest.restoreAllMocks());
+
 test("an outstation round trip booked for later says when", async () => {
+  // The year shows only when it is not this one, so the test says what today is.
+  jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-11T10:00:00Z"));
   mockOffer = {
     ...OFFER,
     vehicle_type: "CAB",
