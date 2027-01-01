@@ -88,14 +88,21 @@ the Partner app Rides workspace and the Operations console are the agreed design
     every 3 s; OneSignal push wakes a captain whose app is in the background. Every countdown is a
     server `expires_at` drawn with `useServerCountdown` (ADR-0005).
 12. **The rider pays the captain directly**, cash or UPI. VSolve holds no rider money in V1. VSolve
-    earns from the Captain Daily Pass, bought through Razorpay with
-    `PaymentAttempt.Purpose.RIDE_CAPTAIN_PASS`, following `StaySubscription`. A ₹0 plan activates
-    without a payment attempt. Without an active pass a captain cannot go on duty
-    (`403 pass_required`). **One purchase is in flight at a time:** while a paid purchase can still
-    succeed (and is under 30 minutes old), buying the same plan returns it and any other plan is
-    `409 pass_purchase_pending`. **A paid pass never shortens a running one:** a payment captured
-    while another pass is active makes the new pass `QUEUED`, and the every-minute expiry task starts
-    it at the exact moment the active one ends. At most one pass is queued per captain.
+    earns from the **captain's daily fee** (owner's decision, December 2026; it replaces the Daily
+    Pass). A captain works first and pays the next day, by what the finished day earned.
+    - **Slabs.** Operations sets them per vehicle type (`CaptainFeeSlab`: from this much earned, this
+      fee). The highest slab the day reached applies. No slabs, or a day that earned ₹0, means no fee,
+      so saving a vehicle's slabs is what switches the fee on.
+    - **The day** runs midnight to midnight in India. It counts completed rides and parcels, the same
+      total as the Earnings screen. Shared outstation seats are left out.
+    - **Settling.** An every-minute task writes one `CaptainDailyFee` per captain and day, and looks
+      back `RIDES_FEE_LOOKBACK_DAYS`. A settled day never changes, even when the slabs do.
+    - **Blocking.** While a fee is due the captain goes off duty, gets no offers and cannot go on duty
+      (`403 fee_due`). An open trip finishes first.
+    - **Paying.** One Razorpay payment covers every day due (`PaymentAttempt.Purpose.RIDE_DAILY_FEE`).
+      Only a captured payment clears it. A payment that a newer one replaced is refunded.
+    - **Old passes** are no longer sold, but run to their end. A day that a pass covered at any
+      moment is free. Their tables and tasks stay until the last pass has ended.
 13. **Safety.** Start OTP; SOS (`RideSosEvent`, notifies Operations, shows `RIDES_EMERGENCY_NUMBER`);
     share-trip through the phone share sheet; the rider sees the captain's photo and vehicle number
     before the trip starts.
@@ -224,7 +231,7 @@ the Partner app Rides workspace and the Operations console are the agreed design
 35. **The captain's rating is worked out on read.** `rating` on the rider's captain card is one
     indexed aggregate over `RideRating`, the same number the Operations captains list shows. No
     stored average to drift or migrate.
-36. **The console is one Rides page with tabs** (rides, SOS, captains, rate cards, pass plans),
+36. **The console is one Rides page with tabs** (rides, SOS, captains, rate cards, daily fee),
     the pattern Rentals and Stays use, plus a ride detail page. Live rides and the SOS queue ask
     again every 10 seconds, so an SOS shows within the 10 s the device checklist asks for. Rate
     cards can be added only for areas that already have one: areas come from the seed command in
@@ -303,7 +310,8 @@ Redis GEO uses the existing Redis client and the OTP HMAC uses the standard libr
 - `docs/rapido/README.md`: the owner's brief, revision 2.
 - ADR-0002 (outbox and Celery), ADR-0004 (fail-closed provider), ADR-0005 (server clock),
   ADR-0006 (outbox recovery sweep), ADR-0009 (rate-card instant dispatch, the closest design).
-- `backend/apps/stay/models.py` and `services.py` (`StaySubscription`): the Daily Pass pattern.
+- `backend/apps/stay/models.py` and `services.py` (`StaySubscription`): the Daily Pass pattern
+  (the pass was later replaced, see item 12).
 - `backend/apps/partners/models/onboarding.py` and `services/`: the `EMPLOYER` track, copied for
   `RIDE_CAPTAIN`.
 - `backend/apps/mobile/`: the layout copied for `apps/rides`.

@@ -111,6 +111,10 @@ which skips them; local and staging break.)
 
 ### A4. Daily Pass per vehicle, and the launch offer
 
+> **Replaced in December 2026 by the captain's daily fee** (D17 and ADR-0014 item 12). Passes are no
+> longer sold and the pass plans screen is gone. The text below is kept as the record of what was
+> built; passes already held still follow it until they end.
+
 Today any captain can buy any active pass plan. The sheet's Rides tab asks for a price per vehicle
 and a launch offer, editable by Operations without code changes.
 
@@ -183,8 +187,8 @@ Pick up & Drop for later, no stops on the Ride tab, no toll calculation.
 | D14 | **Round trip return time:** required, after the pickup time, at most 7 days after it. |
 | D15 | **Tolls, parking, state permits and airport entry** are never in our fare: the rider pays them on the way. Every Ride and Outstation price list shows: "Tolls, parking and airport entry are paid by you." |
 | D16 | **Airport has no special rule.** It is a normal destination on the Ride tab, Now or Later. |
-| D17 | **Payment:** cash or UPI to the captain, as in Rides. **Revenue:** the captain's Daily Pass only. A pass that expires during an open trip never stops it (already true in V1). |
-| D18 | **Day pass prices for the new vehicles** (PLACEHOLDER in the seed; Operations sets the real ones): EV Cab ₹49, Premium ₹69, SUV ₹69, Innova ₹79, Tempo Traveller ₹99. |
+| D17 | **Payment:** cash or UPI to the captain, as in Rides. **Revenue:** the captain's daily fee only (owner, December 2026; it replaced the Daily Pass). The fee depends on what the finished day earned, in slabs that Operations sets per vehicle type, and is paid before the captain next goes on duty. A fee that falls due during an open trip never stops it. |
+| D18 | **Daily fee slabs for every vehicle** are PLACEHOLDER amounts in the seed; Operations sets the real ones. (This was the day pass prices before D17 changed.) |
 | D19 | **The tabs follow availability:** Rental shows only where the area has an active rental card, Outstation only where it has an active outstation card. Ride shows as in V1. |
 | D20 | **Corporate Taxi and Wedding Guest Transportation have no screen of their own:** they are any tab booked Later, and Rental with an Innova or Tempo Traveller. |
 
@@ -318,7 +322,7 @@ Captain:
 | offers, `GET /partner/rides/current/` | add `kind`, `pickup_at`, `rental_hours`, `round_trip`, `return_at`; the drop is empty for a rental; the `rental` block and `fare_lines` as above. |
 | `POST /partner/rides/{id}/complete/` | for a rental, computes the extras (§4.3). |
 | Vehicle step and `CaptainStatus` | the new vehicle types. |
-| pass plans | only plans for the captain's vehicle type or for every vehicle (A4). |
+| `GET /partner/rides/fees/`, `POST /partner/rides/fees/pay/` | the captain's daily fees, and one payment for all that are due (D17). |
 
 Operations:
 
@@ -485,7 +489,7 @@ All inside `src/features/rides/` and the existing rides routes.
 3. **Current trip card**: "Pickup at {time}" for a booked trip.
 4. **Trip screen**: for a rental, "{used} of {hours} h · {used_km} of {included_km} km"; End trip
    shows `fare_lines` and the total to collect.
-5. **Wallet**: only the pass plans for the captain's vehicle (A4).
+5. **Wallet**: the daily fee to pay, and past fees (D17).
 
 ```
 ┌──────────────────────────────────────┐
@@ -510,9 +514,9 @@ Under `frontend/apps/admin/features/rides/` and the existing Rides routes.
 3. **Ride detail** (`view/ride-detail.tsx`): pickup time, package, round trip and return, rental
    usage, `fare_lines`.
 4. **Captains**: change the vehicle type before approval.
-5. **Pass plans** (`view/pass-plans.tsx`): vehicle type and max trips (A4).
+5. **Daily fee** (`view/daily-fee.tsx`): the slabs of each vehicle type (D17).
 6. **`seed_rides_demo`**: the §2 PLACEHOLDER cards for every vehicle and kind in `hyderabad-500032`,
-   the D18 day passes, and one demo captain for each new vehicle type.
+   the D18 daily fee slabs, and one demo captain for each new vehicle type.
 
 ---
 

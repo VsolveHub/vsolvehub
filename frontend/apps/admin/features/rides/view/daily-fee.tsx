@@ -132,6 +132,12 @@ function SlabsDialog({
   );
 }
 
+/** "₹100 to ₹200", or "₹200 and above" for the last slab: each one runs until the next starts. */
+function rangeText(slab: FeeSlab, next: FeeSlab | undefined): string {
+  const from = formatMoney(slab.from_paise);
+  return next ? `${from} to ${formatMoney(next.from_paise)}` : `${from} and above`;
+}
+
 /** What captains pay for each day they earn, by vehicle. A vehicle with no slabs pays nothing. */
 export function DailyFee() {
   const slabs = useFeeSlabs();
@@ -155,8 +161,9 @@ export function DailyFee() {
     <div className="flex flex-col gap-4">
       <Toolbar>
         <p className="text-sm text-text-secondary">
-          Captains pay for each day they earn, and must pay before they next go on duty. The highest slab the day
-          reached applies. Once a vehicle has slabs, its captains are charged.
+          Captains pay for each day they earn, and must pay before they next go on duty. Each slab runs until
+          the next one starts, and a day that earned exactly that amount is in the next one. Once a vehicle has slabs,
+          its captains are charged.
         </p>
       </Toolbar>
       <Table
@@ -180,9 +187,9 @@ export function DailyFee() {
                   <span className="text-text-secondary">No fee</span>
                 ) : (
                   <ul className="flex flex-col gap-1">
-                    {own.map((slab) => (
+                    {own.map((slab, index) => (
                       <li key={slab.from_paise}>
-                        {`From ${formatMoney(slab.from_paise)}: ${slab.fee_paise === 0 ? "no fee" : formatMoney(slab.fee_paise)}`}
+                        {`${rangeText(slab, own[index + 1])}: ${slab.fee_paise === 0 ? "no fee" : formatMoney(slab.fee_paise)}`}
                       </li>
                     ))}
                   </ul>

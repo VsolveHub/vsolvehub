@@ -85,9 +85,9 @@ describe("daily fee", () => {
     render(<DailyFee />, { wrapper });
 
     const bike = (await screen.findByText("Bike")).closest("tr")!;
-    expect(within(bike).getByText("From ₹1: ₹9")).toBeInTheDocument();
-    expect(within(bike).getByText("From ₹101: ₹19")).toBeInTheDocument();
-    expect(within(bike).queryByText("From ₹1: ₹29")).not.toBeInTheDocument();
+    expect(within(bike).getByText("₹1 to ₹101: ₹9")).toBeInTheDocument();
+    expect(within(bike).getByText("₹101 and above: ₹19")).toBeInTheDocument();
+    expect(within(bike).queryByText("₹1 and above: ₹29")).not.toBeInTheDocument();
     expect(within(screen.getByText("Auto").closest("tr")!).getByText("No fee")).toBeInTheDocument();
   });
 
