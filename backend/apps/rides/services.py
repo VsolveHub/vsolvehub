@@ -30,6 +30,7 @@ from apps.rides.exceptions import (
     InvalidReturnTimeError,
     LocationStaleError,
     LocationUnavailableError,
+    NoFeeDueError,
     NotOnDutyError,
     OutstationTooShortError,
     PassAlreadyActiveError,
@@ -85,10 +86,12 @@ __all__ = [
     "TripPoint",
     "availability",
     "buy_pass",
+    "complete_fee_payment",
     "complete_pass_payment",
     "create_quotes",
     "create_rate_card",
     "expire_passes",
+    "pay_fees",
     "record_location",
     "save_captain_vehicle",
     "set_parcel_preference",
@@ -831,6 +834,63 @@ def settle_daily_fees() -> int:
     if settled or ended:
         logger.info("ride_daily_fees_settled", extra={"days_settled": settled, "duty_ended": ended})
     return settled
+
+
+@transaction.atomic
+def pay_fees(*, partner: PartnerProfile, idempotency_key: str) -> PaymentAttempt:
+    """Start one payment for every fee this captain owes.
+
+    Tapping again while that payment can still succeed returns it, as long as it is for exactly
+    the days owed now. If another day fell due meanwhile a new payment covers them all, and the
+    earlier one is refunded if it is captured after all.
+    """
+    _lock_partner(partner)
+    fees = list(
+        selectors.due_fees()
+        .filter(partner=partner)
+        .select_related("payment_attempt")
+        .order_by("day")
+    )
+    if not fees:
+        raise NoFeeDueError
+    total_paise = sum(fee.fee_paise for fee in fees)
+    last = fees[0].payment_attempt
+    if (
+        last is not None
+        and all(fee.payment_attempt_id == last.id for fee in fees)
+        and last.status in _LIVE_PAYMENT_STATUSES
+        and last.created_at > timezone.now() - _purchase_window()
+    ):
+        return last
+    attempt = initiate_standalone_payment_attempt(
+        purpose=PaymentAttempt.Purpose.RIDE_DAILY_FEE,
+        amount_paise=total_paise,
+        idempotency_key=f"ride-fee:{partner.id}:{idempotency_key}",
+    )
+    CaptainDailyFee.objects.filter(id__in=[fee.id for fee in fees]).update(
+        payment_attempt=attempt, updated_at=timezone.now()
+    )
+    return attempt
+
+
+@transaction.atomic
+def complete_fee_payment(*, payment_attempt_id: Any) -> bool:
+    """Commerce calls this when a fee payment is captured. Running it twice changes nothing.
+
+    False when the payment covers no fee (a newer payment replaced it), and Commerce sends the
+    money back.
+    """
+    fees = CaptainDailyFee.objects.filter(payment_attempt_id=payment_attempt_id)
+    partner_id = fees.values_list("partner_id", flat=True).first()
+    if partner_id is None:
+        return False
+    # The same lock `pay_fees` takes, so a new payment cannot replace this one meanwhile.
+    PartnerProfile.objects.select_for_update().filter(pk=partner_id).first()
+    now = timezone.now()
+    paid = fees.filter(paid_at__isnull=True).update(paid_at=now, updated_at=now)
+    if paid:
+        logger.info("ride_daily_fees_paid", extra={"partner_id": str(partner_id), "days": paid})
+    return fees.exists()
 
 
 # --- Duty -------------------------------------------------------------------------------------

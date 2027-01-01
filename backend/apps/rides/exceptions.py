@@ -43,6 +43,13 @@ class FeeDueError(RidesApiError):
         super().__init__(code="fee_due", message="Pay your daily fee to go on duty.")
 
 
+class NoFeeDueError(RidesApiError):
+    status_code = status.HTTP_409_CONFLICT
+
+    def __init__(self) -> None:
+        super().__init__(code="no_fee_due", message="You have no fee to pay.")
+
+
 class PassAlreadyActiveError(RidesApiError):
     status_code = status.HTTP_409_CONFLICT
 

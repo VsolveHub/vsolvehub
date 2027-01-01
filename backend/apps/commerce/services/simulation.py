@@ -152,6 +152,12 @@ def _standalone_attempt_belongs_to(*, attempt: PaymentAttempt, customer_id: UUID
         owned = CaptainPass.objects.filter(
             payment_attempt=attempt, partner__user_id=customer_id
         ).exists()
+    elif purpose == PaymentAttempt.Purpose.RIDE_DAILY_FEE:
+        from apps.rides.models import CaptainDailyFee  # noqa: PLC0415
+
+        owned = CaptainDailyFee.objects.filter(
+            payment_attempt=attempt, partner__user_id=customer_id
+        ).exists()
     return owned
 
 

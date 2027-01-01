@@ -8,9 +8,12 @@ import pytest
 from freezegun import freeze_time
 from pytest_django.fixtures import SettingsWrapper
 
+from apps.commerce.models import PaymentAttempt
+from apps.commerce.services.simulation import attempt_belongs_to, simulate_capture
 from apps.locations.models import ServiceArea
 from apps.partners.models import PartnerProfile
 from apps.rides import engine, selectors
+from apps.rides.exceptions import NoFeeDueError
 from apps.rides.models import (
     CaptainDailyFee,
     CaptainDutySession,
@@ -20,7 +23,12 @@ from apps.rides.models import (
     Ride,
     RideState,
 )
-from apps.rides.services import settle_daily_fees
+from apps.rides.services import (
+    complete_fee_payment,
+    pay_fees,
+    settle_daily_fees,
+    start_duty,
+)
 from tests.rides.helpers import make_user, ready_captain
 from tests.rides.parcel_world import at_drop, deliver
 from tests.rides.ride_world import make_area, quote_for
@@ -294,3 +302,107 @@ def test_a_ride_in_progress_finishes_before_duty_ends(
     )
     settle(NEXT_MORNING + timedelta(minutes=1))
     assert selectors.open_duty_session(driver) is None
+
+
+# --- paying -----------------------------------------------------------------------------------
+
+
+def owe(driver: PartnerProfile, day: date = DAY, fee_paise: int = 900) -> CaptainDailyFee:
+    return CaptainDailyFee.objects.create(
+        partner=driver, day=day, vehicle_type="BIKE", earned_paise=8000, fee_paise=fee_paise
+    )
+
+
+def test_paying_covers_every_day_owed_and_opens_duty(driver: PartnerProfile) -> None:
+    owe(driver)
+    owe(driver, DAY - timedelta(days=1), 1900)
+    owe(driver, DAY - timedelta(days=2), 0)  # a free day is not part of the payment
+
+    attempt = pay_fees(partner=driver, idempotency_key="k-1")
+
+    assert (attempt.purpose, attempt.amount_paise) == ("RIDE_DAILY_FEE", 2800)
+    assert selectors.due_fees().count() == 2  # starting a payment is not paying
+
+    simulate_capture(attempt_id=attempt.id, customer_id=driver.user_id)
+
+    attempt.refresh_from_db()
+    assert attempt.status == PaymentAttempt.Status.CAPTURED
+    assert not attempt.refunds.exists()
+    assert not selectors.due_fees().exists()
+    assert start_duty(partner=driver).ended_at is None
+
+
+def test_nothing_due_is_refused(driver: PartnerProfile) -> None:
+    owe(driver, fee_paise=0)
+
+    with pytest.raises(NoFeeDueError):
+        pay_fees(partner=driver, idempotency_key="k-1")
+    assert not PaymentAttempt.objects.exists()
+
+
+def test_tapping_again_returns_the_same_payment(driver: PartnerProfile) -> None:
+    owe(driver)
+
+    first = pay_fees(partner=driver, idempotency_key="tap-1")
+    second = pay_fees(partner=driver, idempotency_key="tap-2")
+
+    assert second.id == first.id
+
+
+@pytest.mark.parametrize("status", ["FAILED", "EXPIRED"])
+def test_a_payment_that_failed_can_be_tried_again(driver: PartnerProfile, status: str) -> None:
+    owe(driver)
+    first = pay_fees(partner=driver, idempotency_key="k-1")
+    PaymentAttempt.objects.filter(pk=first.pk).update(status=status)
+
+    second = pay_fees(partner=driver, idempotency_key="k-2")
+
+    assert second.id != first.id
+    assert complete_fee_payment(payment_attempt_id=second.id)
+
+
+def test_a_replaced_payment_is_sent_back(driver: PartnerProfile) -> None:
+    """Another day falls due while the first payment hangs: the new payment covers both."""
+    owe(driver, DAY - timedelta(days=1))
+    old = pay_fees(partner=driver, idempotency_key="k-1")
+    owe(driver)
+    new = pay_fees(partner=driver, idempotency_key="k-2")
+
+    assert new.amount_paise == 1800
+    assert complete_fee_payment(payment_attempt_id=old.id) is False  # Commerce refunds it
+    assert selectors.due_fees().count() == 2
+    assert complete_fee_payment(payment_attempt_id=new.id) is True
+    assert not selectors.due_fees().exists()
+
+
+def test_completing_twice_keeps_the_first_time(driver: PartnerProfile) -> None:
+    fee = owe(driver)
+    attempt = pay_fees(partner=driver, idempotency_key="k-1")
+
+    assert complete_fee_payment(payment_attempt_id=attempt.id) is True
+    fee.refresh_from_db()
+    first_paid_at = fee.paid_at
+    assert complete_fee_payment(payment_attempt_id=attempt.id) is True
+
+    fee.refresh_from_db()
+    assert fee.paid_at == first_paid_at
+
+
+def test_only_the_captain_owns_the_payment(driver: PartnerProfile) -> None:
+    owe(driver)
+    attempt = pay_fees(partner=driver, idempotency_key="k-1")
+
+    assert attempt_belongs_to(attempt=attempt, customer_id=driver.user_id)
+    assert not attempt_belongs_to(attempt=attempt, customer_id=make_user("Other").id)
+
+
+def test_one_captain_never_pays_for_another(driver: PartnerProfile) -> None:
+    other = PartnerProfile.objects.get(user=ready_captain("Other Captain")[0])
+    owe(driver)
+    owe(other)
+
+    attempt = pay_fees(partner=driver, idempotency_key="k-1")
+    complete_fee_payment(payment_attempt_id=attempt.id)
+
+    assert attempt.amount_paise == 900
+    assert list(selectors.due_fees().values_list("partner_id", flat=True)) == [other.id]
