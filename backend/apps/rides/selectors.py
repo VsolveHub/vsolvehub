@@ -247,7 +247,12 @@ FARE_KINDS = (RideKind.RIDE, RideKind.RENTAL, RideKind.OUTSTATION)
 def ride_earnings_between(
     partner: PartnerProfile, *, since: datetime, until: datetime | None = None
 ) -> dict[str, int]:
-    """Rides finished from `since` up to (not including) `until`: count, earned and collected."""
+    """Rides finished from `since` up to (not including) `until`.
+
+    `count`, `earned` and `collected` are what the Earnings screen shows. `chargeable` is what the
+    daily fee is worked out from: it also counts parcel money the captain has not marked as
+    received yet, so marking it late never avoids the fee. Money marked "Not paid" is left out.
+    """
     # A ride counts when completed; a parcel also when handed back (it still earned the return leg).
     completed = Q(state=RideState.COMPLETED, completed_at__gte=since)
     handed_back = Q(state=RideState.RETURNED, parcel__returned_at__gte=since)
@@ -256,23 +261,34 @@ def ride_earnings_between(
         handed_back &= Q(parcel__returned_at__lt=until)
     rides = Ride.objects.filter(captain=partner).filter(completed | handed_back)
     collected = Ride.PaymentStatus.COLLECTED
+
     # A parcel counts only the money actually collected: the fare (with pickup waiting) and the
     # return leg, each only once marked as received.
-    parcel_collected = Case(
-        When(payment_status=collected, then=F("fare_paise") + F("waiting_paise")),
-        default=Value(0),
-        output_field=BigIntegerField(),
-    ) + Case(
-        When(parcel__return_payment_status=collected, then=F("parcel__return_fare_paise")),
-        default=Value(0),
-        output_field=BigIntegerField(),
-    )
+    def parcel_money(*statuses: str) -> Any:
+        return Case(
+            When(payment_status__in=statuses, then=F("fare_paise") + F("waiting_paise")),
+            default=Value(0),
+            output_field=BigIntegerField(),
+        ) + Case(
+            When(parcel__return_payment_status__in=statuses, then=F("parcel__return_fare_paise")),
+            default=Value(0),
+            output_field=BigIntegerField(),
+        )
+
+    parcel_collected = parcel_money(collected)
     totals = rides.aggregate(
         count=Count("id"),
         earned=Sum(
             Case(
                 When(kind__in=FARE_KINDS, then=F("final_fare_paise")),
                 default=parcel_collected,
+                output_field=BigIntegerField(),
+            )
+        ),
+        chargeable=Sum(
+            Case(
+                When(kind__in=FARE_KINDS, then=F("final_fare_paise")),
+                default=parcel_money(collected, Ride.PaymentStatus.DUE),
                 output_field=BigIntegerField(),
             )
         ),

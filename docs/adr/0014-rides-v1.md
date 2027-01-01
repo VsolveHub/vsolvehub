@@ -93,14 +93,17 @@ the Partner app Rides workspace and the Operations console are the agreed design
     - **Slabs.** Operations sets them per vehicle type (`CaptainFeeSlab`: from this much earned, this
       fee). The highest slab the day reached applies. No slabs, or a day that earned ₹0, means no fee,
       so saving a vehicle's slabs is what switches the fee on.
-    - **The day** runs midnight to midnight in India. It counts completed rides and parcels, the same
-      total as the Earnings screen. Shared outstation seats are left out.
+    - **The day** runs midnight to midnight in India. It counts completed rides and parcels.
+      Parcel money counts even before the captain marks it received, unless it is marked "Not paid",
+      so it can be more than the Earnings screen shows. Shared outstation seats are left out.
     - **Settling.** An every-minute task writes one `CaptainDailyFee` per captain and day, and looks
-      back `RIDES_FEE_LOOKBACK_DAYS`. A settled day never changes, even when the slabs do.
+      back `RIDES_FEE_LOOKBACK_DAYS`. A settled day never changes. Saving new slabs
+      settles the finished days first, so they keep the slabs they were worked under.
     - **Blocking.** While a fee is due the captain goes off duty, gets no offers and cannot go on duty
       (`403 fee_due`). An open trip finishes first.
     - **Paying.** One Razorpay payment covers every day due (`PaymentAttempt.Purpose.RIDE_DAILY_FEE`).
-      Only a captured payment clears it. A payment that a newer one replaced is refunded.
+      Only a captured payment clears it. A payment that a newer one replaced is refunded;
+      money the bank has already authorised is never replaced.
     - **Old passes** are no longer sold, but run to their end. A day that a pass covered at any
       moment is free. Their tables and tasks stay until the last pass has ended.
 13. **Safety.** Start OTP; SOS (`RideSosEvent`, notifies Operations, shows `RIDES_EMERGENCY_NUMBER`);

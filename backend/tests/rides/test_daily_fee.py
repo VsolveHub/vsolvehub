@@ -1,10 +1,13 @@
 """The daily fee: slabs, which day a trip belongs to, settling once, and ending duty."""
 
+import threading
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.db import connection
+from django.utils import timezone
 from freezegun import freeze_time
 from pytest_django.fixtures import SettingsWrapper
 
@@ -26,6 +29,7 @@ from apps.rides.models import (
 from apps.rides.services import (
     complete_fee_payment,
     pay_fees,
+    replace_fee_slabs,
     settle_daily_fees,
     start_duty,
 )
@@ -172,6 +176,27 @@ def test_a_delivered_parcel_counts(area: ServiceArea, settings: SettingsWrapper)
     assert (row.earned_paise, row.fee_paise) == (ride.fare_paise + ride.waiting_paise, 900)
 
 
+@pytest.mark.usefixtures("slabs", "ride_redis")
+@pytest.mark.parametrize(("status", "charged"), [("DUE", True), ("UNPAID", False)])
+def test_parcel_money_not_marked_received_still_counts(
+    *, area: ServiceArea, settings: SettingsWrapper, status: str, charged: bool
+) -> None:
+    """Marking it received after midnight must not avoid the fee; "Not paid" is left out."""
+    settings.RIDES_ROUTING_PROVIDER = "fake"
+    with freeze_time(at(9, 12)):
+        ride, parcel_driver = at_drop(make_user("Priya Rider"), area)
+        assert deliver(parcel_driver, ride, engine.parcel_delivery_pin(ride.id)).status_code == 200
+        Ride.objects.filter(pk=ride.pk).update(payment_status=status)
+        assert selectors.captain_earnings(parcel_driver, period="today").earned_paise == 0
+    CaptainPass.objects.all().delete()  # the builder's captain holds a pass
+
+    settle()
+
+    row = CaptainDailyFee.objects.get(partner=parcel_driver)
+    expected = (ride.fare_paise + ride.waiting_paise, 900) if charged else (0, 0)
+    assert (row.earned_paise, row.fee_paise) == expected
+
+
 # --- which day --------------------------------------------------------------------------------
 
 
@@ -223,6 +248,59 @@ def test_a_settled_day_never_changes(driver: PartnerProfile, area: ServiceArea) 
 
     assert settle() == 0
     assert CaptainDailyFee.objects.get().fee_paise == 0
+
+
+@pytest.mark.usefixtures("slabs")
+def test_new_slabs_never_reach_back_to_finished_days(
+    driver: PartnerProfile, area: ServiceArea
+) -> None:
+    """Saved before yesterday was settled: yesterday pays by the slabs it was worked under."""
+    trip(driver, area, paise=8000)
+    trip(driver, area, paise=8000, when=at(10, 0, 0, 10))
+
+    with freeze_time(at(10, 0, 0, 30)):
+        replace_fee_slabs(
+            operator=driver.user,
+            vehicle_type="BIKE",
+            slabs=[{"from_paise": 100, "fee_paise": 5000}],
+        )
+    settle(at(11, 8))
+
+    assert dict(CaptainDailyFee.objects.values_list("day", "fee_paise")) == {
+        DAY: 900,
+        DAY + timedelta(days=1): 5000,
+    }
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_operators_saving_at_once_take_turns() -> None:
+    """The first slabs of a vehicle: no rows to lock, yet one whole table wins."""
+    operator = make_user("Ops Person")
+    tables = [[(100, 900), (500, 1900)], [(100, 2900), (700, 3900)]]
+    start = threading.Barrier(2)
+    errors: list[Exception] = []
+
+    def save(table: list[tuple[int, int]]) -> None:
+        try:
+            start.wait()
+            replace_fee_slabs(
+                operator=operator,
+                vehicle_type="CAB",
+                slabs=[{"from_paise": a, "fee_paise": b} for a, b in table],
+            )
+        except Exception as error:
+            errors.append(error)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=save, args=(table,)) for table in tables]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert errors == []
+    assert list(CaptainFeeSlab.objects.values_list("from_paise", "fee_paise")) in tables
 
 
 # --- captains who still hold a pass -----------------------------------------------------------
@@ -373,6 +451,58 @@ def test_a_replaced_payment_is_sent_back(driver: PartnerProfile) -> None:
     assert selectors.due_fees().count() == 2
     assert complete_fee_payment(payment_attempt_id=new.id) is True
     assert not selectors.due_fees().exists()
+
+
+def test_a_slow_payment_is_not_replaced(driver: PartnerProfile) -> None:
+    """Confirmed after the 30 minute window: the same order stays, so it cannot be paid twice."""
+    owe(driver)
+    first = pay_fees(partner=driver, idempotency_key="k-1")
+    PaymentAttempt.objects.filter(pk=first.pk).update(
+        status="CREATED", created_at=timezone.now() - timedelta(hours=2)
+    )
+
+    assert pay_fees(partner=driver, idempotency_key="k-2").id == first.id
+    assert complete_fee_payment(payment_attempt_id=first.id) is True
+
+
+def test_an_authorised_payment_is_kept_when_another_day_falls_due(driver: PartnerProfile) -> None:
+    owe(driver, DAY - timedelta(days=1))
+    first = pay_fees(partner=driver, idempotency_key="k-1")
+    PaymentAttempt.objects.filter(pk=first.pk).update(status="AUTHORIZED")
+    owe(driver)
+
+    assert pay_fees(partner=driver, idempotency_key="k-2").id == first.id
+    assert complete_fee_payment(payment_attempt_id=first.id) is True
+    assert selectors.due_fees().get().day == DAY  # only the new day is left
+    assert pay_fees(partner=driver, idempotency_key="k-3").amount_paise == 900
+
+
+def test_a_payment_stuck_without_an_order_is_given_up_on(driver: PartnerProfile) -> None:
+    owe(driver)
+    first = pay_fees(partner=driver, idempotency_key="k-1")
+    PaymentAttempt.objects.filter(pk=first.pk).update(
+        status="PROVIDER_PENDING", created_at=timezone.now() - timedelta(hours=2)
+    )
+
+    assert pay_fees(partner=driver, idempotency_key="k-2").id != first.id
+
+
+def test_a_replaced_payment_stays_linked_to_its_captain(driver: PartnerProfile) -> None:
+    owe(driver, DAY - timedelta(days=1))
+    old = pay_fees(partner=driver, idempotency_key="k-1")
+    owe(driver)
+    new = pay_fees(partner=driver, idempotency_key="k-2")
+
+    assert new.retry_of_id == old.id
+    assert attempt_belongs_to(attempt=old, customer_id=driver.user_id)
+    assert not attempt_belongs_to(attempt=old, customer_id=make_user("Other").id)
+
+    for attempt in (new, old):
+        simulate_capture(attempt_id=attempt.id, customer_id=driver.user_id)
+    old.refresh_from_db()
+    assert old.duplicate_of_id == new.id
+    assert old.refunds.get().amount_paise == old.amount_paise
+    assert not new.refunds.exists()
 
 
 def test_completing_twice_keeps_the_first_time(driver: PartnerProfile) -> None:

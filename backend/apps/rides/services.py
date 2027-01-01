@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
-from django.db import IntegrityError, models, transaction
+from django.db import IntegrityError, connection, models, transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -550,16 +550,9 @@ def _routed_quote(
 
 # --- Daily Pass (brief §5.8; the Stay subscription pattern) -----------------------------------
 
-#: A pending pass whose payment can still succeed. A retry returns it instead of charging again.
-_LIVE_PAYMENT_STATUSES = (
-    PaymentAttempt.Status.CREATED,
-    PaymentAttempt.Status.PROVIDER_PENDING,
-    PaymentAttempt.Status.AUTHORIZED,
-)
-
 
 def _payment_window() -> timedelta:
-    """A fee payment older than this is not handed back; tapping Pay starts a new one."""
+    """How long a fee payment may wait for its Razorpay order before Pay starts a new one."""
     return timedelta(minutes=int(settings.RIDES_FEE_PAYMENT_WINDOW_MINUTES))
 
 
@@ -670,8 +663,15 @@ def replace_fee_slabs(
 ) -> list[CaptainFeeSlab]:
     """Set one vehicle's whole slab table. An empty one means no fee for that vehicle.
 
-    Days already settled keep their fee; the day in progress is charged by the new table.
+    Finished days are settled first, so they keep the table they were worked under; the day in
+    progress is charged by the new one.
     """
+    # Two operators at once take turns. The rows cannot be the lock: a new table has none.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))", [f"ride-fee-slabs:{vehicle_type}"]
+        )
+    _settle_days_before(timezone.localdate())
     current = CaptainFeeSlab.objects.filter(vehicle_type=vehicle_type)
     old = [(slab.from_paise, slab.fee_paise) for slab in current.select_for_update()]
     current.delete()
@@ -733,9 +733,7 @@ def _settle_day(day: date) -> int:
     vehicles = {ride.captain: ride.vehicle_type for ride in trips if ride.captain is not None}
     created = 0
     for partner, vehicle_type in vehicles.items():
-        # shortcut: parcel money marked received after the day settles is never charged; settle
-        # those trips again if captains start marking them late to avoid the fee.
-        earned = selectors.ride_earnings_between(partner, since=start, until=end)["earned"]
+        earned = selectors.ride_earnings_between(partner, since=start, until=end)["chargeable"]
         had_pass = CaptainPass.objects.filter(
             partner=partner,
             status__in=(CaptainPass.Status.ACTIVE, CaptainPass.Status.EXPIRED),
@@ -757,6 +755,14 @@ def _settle_day(day: date) -> int:
     return created
 
 
+def _settle_days_before(today: date) -> int:
+    """Settle every finished day in the lookback that is not settled yet."""
+    return sum(
+        _settle_day(today - timedelta(days=ago))
+        for ago in range(1, int(settings.RIDES_FEE_LOOKBACK_DAYS) + 1)
+    )
+
+
 def settle_daily_fees() -> int:
     """Run every minute. Fixes the fees of finished days, then ends duty for captains who owe.
 
@@ -764,11 +770,7 @@ def settle_daily_fees() -> int:
     duty until the ride ends; the next run after that takes them off.
     """
     now = timezone.now()
-    today = timezone.localdate(now - _DAY_SETTLES_AFTER)
-    settled = sum(
-        _settle_day(today - timedelta(days=ago))
-        for ago in range(1, int(settings.RIDES_FEE_LOOKBACK_DAYS) + 1)
-    )
+    settled = _settle_days_before(timezone.localdate(now - _DAY_SETTLES_AFTER))
     on_a_ride = Ride.objects.filter(
         captain_id=models.OuterRef("partner_id"), state__in=OPEN_RIDE_STATES
     )
@@ -791,8 +793,9 @@ def pay_fees(*, partner: PartnerProfile, idempotency_key: str) -> PaymentAttempt
     """Start one payment for every fee this captain owes.
 
     Tapping again while that payment can still succeed returns it, as long as it is for exactly
-    the days owed now. If another day fell due meanwhile a new payment covers them all, and the
-    earlier one is refunded if it is captured after all.
+    the days owed now, so a slow confirmation never leads to paying twice. If another day fell
+    due meanwhile a new payment covers them all, and the earlier one is refunded if it is captured
+    after all. Money the bank has already authorised is never replaced.
     """
     _lock_partner(partner)
     fees = list(
@@ -804,18 +807,25 @@ def pay_fees(*, partner: PartnerProfile, idempotency_key: str) -> PaymentAttempt
     if not fees:
         raise NoFeeDueError
     total_paise = sum(fee.fee_paise for fee in fees)
+    # The oldest day is part of every payment so far, so it points at the newest one.
     last = fees[0].payment_attempt
-    if (
-        last is not None
-        and all(fee.payment_attempt_id == last.id for fee in fees)
-        and last.status in _LIVE_PAYMENT_STATUSES
-        and last.created_at > timezone.now() - _payment_window()
-    ):
-        return last
+    if last is not None:
+        status = PaymentAttempt.Status
+        same_days = all(fee.payment_attempt_id == last.id for fee in fees)
+        # Without its Razorpay order a payment cannot be made: one stuck there is given up on.
+        order_coming = (
+            last.status == status.PROVIDER_PENDING
+            and last.created_at > timezone.now() - _payment_window()
+        )
+        if last.status == status.AUTHORIZED or (
+            same_days and (last.status == status.CREATED or order_coming)
+        ):
+            return last
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.RIDE_DAILY_FEE,
         amount_paise=total_paise,
         idempotency_key=f"ride-fee:{partner.id}:{idempotency_key}",
+        retry_of=last,
     )
     CaptainDailyFee.objects.filter(id__in=[fee.id for fee in fees]).update(
         payment_attempt=attempt, updated_at=timezone.now()
