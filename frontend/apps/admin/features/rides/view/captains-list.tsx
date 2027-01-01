@@ -1,14 +1,12 @@
 "use client";
 
 import { friendlyErrorMessage, usePagedList } from "@vsolve/query";
-import { Badge, Button, Dialog, EmptyState, ErrorState, Field, LoadMore, Select, Spinner } from "@vsolve/ui";
+import { Badge, Button, Dialog, EmptyState, ErrorState, Field, LoadMore, Select, Spinner, formatMoney } from "@vsolve/ui";
 import { useState } from "react";
 
 import { VEHICLE_TYPES, canChangeVehicleType } from "../model";
 import { captainsKey, fetchCaptainsPage, useSetVehicleType, type OpsCaptain, type VehicleType } from "../queries";
 import { Stacked, Table, Td, Th, approvalTone, codeText, vehicleLabel } from "./layout";
-
-const WHEN = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
 /** Operations corrects the vehicle type during the review (Taxi brief D4); the server refuses it after approval. */
 function ChangeVehicleType({ captain, onClose }: { captain: OpsCaptain; onClose: () => void }) {
@@ -59,7 +57,7 @@ function ChangeVehicleType({ captain, onClose }: { captain: OpsCaptain; onClose:
   );
 }
 
-/** Captains with vehicle, approval, pass, duty, rating and cancels. Approval stays in Applications. */
+/** Captains with vehicle, approval, duty, daily fee due, rating and cancels. Approval stays in Applications. */
 export function CaptainsList() {
   const list = usePagedList(captainsKey, (cursor) => fetchCaptainsPage(cursor));
   const [changing, setChanging] = useState<OpsCaptain | null>(null);
@@ -88,7 +86,7 @@ export function CaptainsList() {
             <Th>Vehicle</Th>
             <Th>Application</Th>
             <Th>Duty</Th>
-            <Th>Pass ends</Th>
+            <Th numeric>Fee due</Th>
             <Th numeric>Rides completed</Th>
             <Th numeric>Rating</Th>
             <Th numeric>Cancellations</Th>
@@ -123,11 +121,11 @@ export function CaptainsList() {
             <Td>
               {captain.on_duty ? <Badge tone="success">On duty</Badge> : <Badge tone="neutral">Off duty</Badge>}
             </Td>
-            <Td className="whitespace-nowrap">
-              {captain.pass_ends_at ? (
-                WHEN.format(new Date(captain.pass_ends_at))
+            <Td numeric>
+              {captain.fee_due_paise > 0 ? (
+                formatMoney(captain.fee_due_paise)
               ) : (
-                <span className="text-text-secondary">No pass</span>
+                <span className="text-text-secondary">Nothing due</span>
               )}
             </Td>
             <Td numeric>{captain.rides_completed}</Td>

@@ -100,7 +100,7 @@ function captain(approval: string) {
     phone_number: "+919000077701",
     approval,
     vehicle: { vehicle_type: "CAB", registration_number: "TS09AB1234", make_model: "Dzire", colour: "White" },
-    pass_ends_at: null,
+    fee_due_paise: 900,
     on_duty: false,
     rides_completed: 0,
     rating: null,
@@ -273,6 +273,7 @@ describe("a captain's vehicle type (§7.4, D4)", () => {
     render(<CaptainsList />, { wrapper });
 
     expect(await screen.findByText("Ravi")).toBeInTheDocument();
+    expect(screen.getByText("₹9")).toBeInTheDocument(); // the daily fee still to pay
     expect(screen.queryByRole("button", { name: "Change type" })).not.toBeInTheDocument();
   });
 });

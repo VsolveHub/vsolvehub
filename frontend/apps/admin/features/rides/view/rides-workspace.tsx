@@ -12,7 +12,7 @@ import { SosTab } from "@/features/shared-rides/view/sos";
 import { SharedTripList } from "@/features/shared-rides/view/trip-list";
 
 import { CaptainsList } from "./captains-list";
-import { PassPlans } from "./pass-plans";
+import { DailyFee } from "./daily-fee";
 import { RateCards } from "./rate-cards";
 import { RideList } from "./ride-list";
 
@@ -26,7 +26,7 @@ const TABS = [
   { key: "rate-cards", label: "Rate cards" },
   { key: "routes", label: "Routes & fares" },
   { key: "shared-rules", label: "Shared rules" },
-  { key: "pass-plans", label: "Pass plans" },
+  { key: "daily-fee", label: "Daily fee" },
 ] as const;
 
 /** Operations › Rides: live and past rides, the SOS queue and the captains (brief §5.11). */
@@ -57,7 +57,7 @@ export function RidesWorkspace() {
       {tab === "routes" ? <RoutesTab /> : null}
       {tab === "shared-rules" ? <SharedRules /> : null}
       {tab === "rate-cards" ? <RateCards /> : null}
-      {tab === "pass-plans" ? <PassPlans /> : null}
+      {tab === "daily-fee" ? <DailyFee /> : null}
     </div>
   );
 }
