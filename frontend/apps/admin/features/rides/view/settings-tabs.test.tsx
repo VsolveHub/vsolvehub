@@ -85,9 +85,10 @@ describe("daily fee", () => {
     render(<DailyFee />, { wrapper });
 
     const bike = (await screen.findByText("Bike")).closest("tr")!;
-    expect(within(bike).getByText("₹1 to ₹101: ₹9")).toBeInTheDocument();
-    expect(within(bike).getByText("₹101 and above: ₹19")).toBeInTheDocument();
-    expect(within(bike).queryByText("₹1 and above: ₹29")).not.toBeInTheDocument();
+    expect(within(bike).getAllByRole("listitem").map((slab) => slab.textContent)).toEqual([
+      "₹1 to ₹101: ₹9",
+      "₹101 and above: ₹19",
+    ]);
     expect(within(screen.getByText("Auto").closest("tr")!).getByText("No fee")).toBeInTheDocument();
   });
 
@@ -146,6 +147,20 @@ describe("daily fee", () => {
 
     await waitFor(() => expect(client.PUT).toHaveBeenCalledTimes(1));
     expect(client.PUT.mock.calls[0]![1].body).toEqual({ slabs: [] });
+  });
+
+  it("closes from the close button only, and saves nothing", async () => {
+    client.GET.mockResolvedValue(ok(SLABS));
+    render(<DailyFee />, { wrapper });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Cab" }));
+    fireEvent.click(screen.getByRole("dialog"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(client.PUT).not.toHaveBeenCalled();
   });
 
   it("keeps the dialog open with the server's refusal", async () => {
