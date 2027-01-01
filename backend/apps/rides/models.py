@@ -26,7 +26,9 @@ __all__ = [
     "TAXI_RATE_FIELDS",
     "TRACKED_RIDE_STATES",
     "ActorKind",
+    "CaptainDailyFee",
     "CaptainDutySession",
+    "CaptainFeeSlab",
     "CaptainPass",
     "CaptainPassPlan",
     "CaptainVehicle",
@@ -572,6 +574,87 @@ class CaptainPass(models.Model):
         return f"{self.partner_id}:{self.plan_id}:{self.status}"
 
 
+class CaptainFeeSlab(models.Model):
+    """What a captain pays for a day that earned at least `from_paise`, set by Operations.
+
+    The slab with the highest `from_paise` the day reached applies, so slabs never overlap.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    vehicle_type = models.CharField(max_length=8, choices=VehicleType.choices)
+    from_paise = models.PositiveBigIntegerField()
+    fee_paise = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("vehicle_type", "from_paise")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("vehicle_type", "from_paise"), name="rides_one_fee_slab_per_start"
+            ),
+            # Razorpay cannot collect less than ₹1.
+            models.CheckConstraint(
+                condition=Q(fee_paise=0) | Q(fee_paise__gte=100),
+                name="rides_fee_slab_free_or_a_rupee_or_more",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.vehicle_type}:{self.from_paise}p:{self.fee_paise}p"
+
+
+class CaptainDailyFee(models.Model):
+    """One captain's finished day: what it earned and the fee for it, fixed once written.
+
+    Due while `fee_paise` is above zero and `paid_at` is null. A day with no fee is kept too, so
+    a later change to the slabs never charges it.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    partner = models.ForeignKey(
+        "partners.PartnerProfile", on_delete=models.PROTECT, related_name="ride_daily_fees"
+    )
+    #: The day in India time.
+    day = models.DateField()
+    vehicle_type = models.CharField(max_length=8, choices=VehicleType.choices)
+    earned_paise = models.PositiveBigIntegerField()
+    fee_paise = models.PositiveBigIntegerField()
+    #: The latest payment started for this day. One payment can cover several days.
+    payment_attempt = models.ForeignKey(
+        "commerce.PaymentAttempt",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="ride_daily_fees",
+    )
+    paid_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-day", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("partner", "day"), name="rides_one_daily_fee_per_captain_day"
+            ),
+            models.CheckConstraint(
+                condition=Q(paid_at__isnull=True)
+                | Q(payment_attempt__isnull=False, fee_paise__gt=0),
+                name="rides_paid_daily_fee_has_a_payment",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=("partner",),
+                condition=Q(fee_paise__gt=0, paid_at__isnull=True),
+                name="rides_daily_fee_due",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.partner_id}:{self.day}:{self.fee_paise}p"
+
+
 class CaptainDutySession(models.Model):
     """One stretch of a captain being on duty. Open while `ended_at` is null."""
 
@@ -579,6 +662,7 @@ class CaptainDutySession(models.Model):
         CAPTAIN_OFF = "CAPTAIN_OFF", "Captain went off duty"
         LOCATION_STALE = "LOCATION_STALE", "Location stopped arriving"
         PASS_EXPIRED = "PASS_EXPIRED", "Pass expired"
+        FEE_DUE = "FEE_DUE", "Daily fee due"
         SUSPENDED = "SUSPENDED", "Captain suspended"
         OPERATIONS = "OPERATIONS", "Operations"
 
@@ -850,6 +934,8 @@ class Ride(models.Model):
         indexes = [
             models.Index(fields=("state", "-created_at"), name="rides_ride_state_recent"),
             models.Index(fields=("rider", "-created_at"), name="rides_ride_rider_recent"),
+            # Finds the trips of a finished day when its fees are worked out.
+            models.Index(fields=("completed_at",), name="rides_ride_completed_at"),
         ]
 
     def __str__(self) -> str:

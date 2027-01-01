@@ -4,7 +4,9 @@ from django.contrib import admin
 from django.http import HttpRequest
 
 from apps.rides.models import (
+    CaptainDailyFee,
     CaptainDutySession,
+    CaptainFeeSlab,
     CaptainPass,
     CaptainPassPlan,
     CaptainVehicle,
@@ -62,6 +64,17 @@ class CaptainPassPlanAdmin(ReadOnlyAdmin):
 class CaptainPassAdmin(ReadOnlyAdmin):
     list_display = ("partner", "plan", "status", "starts_at", "ends_at")
     list_filter = ("status",)
+
+
+@admin.register(CaptainFeeSlab)
+class CaptainFeeSlabAdmin(ReadOnlyAdmin):
+    list_display = ("vehicle_type", "from_paise", "fee_paise")
+    list_filter = ("vehicle_type",)
+
+
+@admin.register(CaptainDailyFee)
+class CaptainDailyFeeAdmin(ReadOnlyAdmin):
+    list_display = ("partner", "day", "earned_paise", "fee_paise", "paid_at")
 
 
 @admin.register(CaptainDutySession)
