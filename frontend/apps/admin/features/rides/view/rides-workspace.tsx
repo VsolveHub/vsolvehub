@@ -35,7 +35,8 @@ export function RidesWorkspace() {
   const counts = useSharedCounts().data;
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6">
+    // The console already pads the page, and Operations asked for Rides to read larger.
+    <div className="flex w-full flex-col gap-6 [zoom:1.1]">
       <div>
         <div className="flex items-center gap-2">
           <Car className="size-6 text-brand-600" aria-hidden />
