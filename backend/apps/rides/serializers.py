@@ -39,7 +39,9 @@ from apps.rides.models import (
     RENTAL_PACKAGE_FIELDS,
     TAXI_RATE_FIELDS,
     ActorKind,
+    CaptainDailyFee,
     CaptainDutySession,
+    CaptainFeeSlab,
     CaptainPass,
     CaptainPassPlan,
     CaptainVehicle,
@@ -67,10 +69,8 @@ from apps.rides.selectors import (
 __all__ = [
     "AvailabilityQuerySerializer",
     "AvailabilitySerializer",
-    "BuyPassSerializer",
     "CaptainCancelSerializer",
     "CaptainCurrentRideSerializer",
-    "CaptainPassPlanOpsSerializer",
     "CaptainPassPlanSerializer",
     "CaptainPassSerializer",
     "CaptainPositionSerializer",
@@ -83,12 +83,16 @@ __all__ = [
     "CopyRateCardsResultSerializer",
     "CopyRateCardsSerializer",
     "CurrentOfferSerializer",
+    "DailyFeeSerializer",
     "DutyStatusSerializer",
     "EarningsQuerySerializer",
     "EarningsSerializer",
     "FareQuoteListSerializer",
     "FareQuoteRequestSerializer",
     "FareQuoteSerializer",
+    "FeePaymentSerializer",
+    "FeeSlabSerializer",
+    "FeeSlabsReplaceSerializer",
     "LastDutyEndSerializer",
     "LocationPingSerializer",
     "OperationsCancelSerializer",
@@ -192,9 +196,30 @@ class CaptainPassSerializer(serializers.ModelSerializer[CaptainPass]):
         read_only_fields = fields
 
 
-class BuyPassSerializer(serializers.Serializer[Any]):
-    plan_id = serializers.UUIDField()
+class DailyFeeSerializer(serializers.ModelSerializer[CaptainDailyFee]):
+    """One finished day: what it earned and its fee. A `fee_paise` of 0 is a free day."""
 
+    class Meta:
+        model = CaptainDailyFee
+        fields = ("id", "day", "earned_paise", "fee_paise", "paid_at")
+        read_only_fields = fields
+
+
+class FeeDueSerializer(serializers.Serializer[Any]):
+    total_paise = serializers.IntegerField()
+    days = DailyFeeSerializer(many=True, help_text="The unpaid days, oldest first.")
+
+
+class FeePaymentSerializer(serializers.Serializer[Any]):
+    payment_attempt_id = serializers.UUIDField(
+        source="id",
+        help_text="Read GET /payment-attempts/{id}/ for the Razorpay order and pay it.",
+    )
+    amount_paise = serializers.IntegerField()
+
+
+#: Razorpay cannot collect less than ₹1.
+MIN_FEE_PAISE = 100
 
 SERVER_NOW_HELP = (
     "The server's clock. The app keeps its offset from the phone's clock and sends location "
@@ -219,7 +244,7 @@ class DutyStatusSerializer(serializers.Serializer[Any]):
 class LastDutyEndSerializer(serializers.Serializer[Any]):
     reason = serializers.CharField(
         source="end_reason",
-        help_text="CAPTAIN_OFF, LOCATION_STALE, PASS_EXPIRED, SUSPENDED or OPERATIONS.",
+        help_text="CAPTAIN_OFF, LOCATION_STALE, PASS_EXPIRED, FEE_DUE, SUSPENDED or OPERATIONS.",
     )
     ended_at = serializers.DateTimeField()
 
@@ -256,6 +281,16 @@ class CaptainStatusSerializer(serializers.Serializer[CaptainStatus]):
             "vehicle_missing, fee_due. Empty when the captain can go on duty."
         ),
     )
+    fee_due = serializers.SerializerMethodField(
+        help_text="The daily fees to pay before going on duty; null when nothing is due."
+    )
+
+    @extend_schema_field(FeeDueSerializer(allow_null=True))
+    def get_fee_due(self, obj: CaptainStatus) -> dict[str, Any] | None:
+        if not obj.fees_due:
+            return None
+        total = sum(fee.fee_paise for fee in obj.fees_due)
+        return dict(FeeDueSerializer({"total_paise": total, "days": obj.fees_due}).data)
 
     @extend_schema_field(CaptainVehicleSerializer(allow_null=True))
     def get_vehicle(self, obj: CaptainStatus) -> dict[str, Any] | None:
@@ -1492,8 +1527,8 @@ class OpsCaptainSerializer(serializers.Serializer[Any]):
     phone_number = serializers.CharField(source="user.phone_number")
     approval = serializers.CharField(help_text="The captain application's status.")
     vehicle = CaptainVehicleSerializer(source="ride_vehicle", allow_null=True, default=None)
-    pass_ends_at = serializers.DateTimeField(
-        allow_null=True, help_text="When the active pass ends; null without one."
+    fee_due_paise = serializers.IntegerField(
+        default=0, help_text="Daily fees this captain still has to pay; 0 when none."
     )
     on_duty = serializers.BooleanField()
     rides_completed = serializers.IntegerField(allow_null=True, default=0)
@@ -1521,6 +1556,7 @@ class OpsCaptainSerializer(serializers.Serializer[Any]):
         data = dict(super().to_representation(instance))
         data["rides_completed"] = data["rides_completed"] or 0
         data["cancels"] = data["cancels"] or 0
+        data["fee_due_paise"] = data["fee_due_paise"] or 0
         if data["rating"] is not None:
             data["rating"] = round(float(data["rating"]), 2)
         return data
@@ -1857,42 +1893,28 @@ class RateCardUpdateSerializer(serializers.Serializer[Any]):
         return attrs
 
 
-class CaptainPassPlanOpsSerializer(serializers.ModelSerializer[CaptainPassPlan]):
-    """Operations' view of a plan. `code` is fixed once created."""
-
-    #: Null for every vehicle type. Declared so a blank value is refused, not stored as a type.
-    vehicle_type = serializers.ChoiceField(
-        choices=VehicleType.choices, allow_null=True, required=False
-    )
+class FeeSlabSerializer(serializers.ModelSerializer[CaptainFeeSlab]):
+    """A day that earned at least `from_paise` pays `fee_paise`: 0, or 100 and above."""
 
     class Meta:
-        model = CaptainPassPlan
-        fields = (
-            "id",
-            "code",
-            "name",
-            "price_paise",
-            "duration_hours",
-            "vehicle_type",
-            "max_trips",
-            "is_active",
-            "created_at",
-        )
-        read_only_fields = ("id", "created_at")
+        model = CaptainFeeSlab
+        fields = ("vehicle_type", "from_paise", "fee_paise")
+        read_only_fields = ("vehicle_type",)
 
-    def validate_duration_hours(self, value: int) -> int:
-        if value < 1:
-            raise serializers.ValidationError("A pass lasts at least an hour.")
+    def validate_fee_paise(self, value: int) -> int:
+        if 0 < value < MIN_FEE_PAISE:
+            raise serializers.ValidationError("A fee is ₹0 or at least ₹1.")
         return value
 
-    def validate_max_trips(self, value: int | None) -> int | None:
-        if value is not None and value < 1:
-            raise serializers.ValidationError("A trip limit is at least 1 trip.")
-        return value
 
-    def validate_code(self, value: str) -> str:
-        if self.instance is not None and value != self.instance.code:
-            raise serializers.ValidationError("A plan's code can't change.")
+class FeeSlabsReplaceSerializer(serializers.Serializer[Any]):
+    """One vehicle's whole table. An empty list means no fee for that vehicle."""
+
+    slabs = serializers.ListField(child=FeeSlabSerializer(), max_length=50)
+
+    def validate_slabs(self, value: list[dict[str, int]]) -> list[dict[str, int]]:
+        if len({slab["from_paise"] for slab in value}) != len(value):
+            raise serializers.ValidationError("Two slabs start at the same amount.")
         return value
 
 

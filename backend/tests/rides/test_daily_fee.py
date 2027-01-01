@@ -29,7 +29,7 @@ from apps.rides.services import (
     settle_daily_fees,
     start_duty,
 )
-from tests.rides.helpers import make_user, ready_captain
+from tests.rides.helpers import make_user, partner_client, ready_captain
 from tests.rides.parcel_world import at_drop, deliver
 from tests.rides.ride_world import make_area, quote_for
 
@@ -406,3 +406,48 @@ def test_one_captain_never_pays_for_another(driver: PartnerProfile) -> None:
 
     assert attempt.amount_paise == 900
     assert list(selectors.due_fees().values_list("partner_id", flat=True)) == [other.id]
+
+
+# --- the captain's API ------------------------------------------------------------------------
+
+FEES = "/api/v1/partner/rides/fees/"
+PAY = f"{FEES}pay/"
+
+
+def test_the_fee_list_is_mine_newest_day_first(driver: PartnerProfile) -> None:
+    owe(PartnerProfile.objects.get(user=ready_captain("Other Captain")[0]))
+    owe(driver)
+    owe(driver, DAY - timedelta(days=1), 0)
+
+    rows = partner_client(driver.user).get(FEES).json()["results"]
+
+    assert [(row["day"], row["fee_paise"], row["paid_at"]) for row in rows] == [
+        ("2026-11-09", 900, None),
+        ("2026-11-08", 0, None),
+    ]
+
+
+def test_pay_starts_a_payment_and_a_retry_replays_it(driver: PartnerProfile) -> None:
+    owe(driver)
+    client = partner_client(driver.user)
+
+    first = client.post(PAY, HTTP_IDEMPOTENCY_KEY="same")
+    second = client.post(PAY, HTTP_IDEMPOTENCY_KEY="same")
+
+    attempt = PaymentAttempt.objects.get()
+    assert first.status_code == 201
+    assert first.json() == {"payment_attempt_id": str(attempt.id), "amount_paise": 900}
+    assert second.json() == first.json()
+    assert second["Idempotent-Replay"] == "true"
+
+
+def test_pay_refuses_without_a_key_or_a_fee(driver: PartnerProfile) -> None:
+    client = partner_client(driver.user)
+
+    nothing = client.post(PAY, HTTP_IDEMPOTENCY_KEY="k-1")
+    owe(driver)
+    no_key = client.post(PAY)
+
+    assert (nothing.status_code, nothing.json()["error"]["code"]) == (409, "no_fee_due")
+    assert no_key.status_code == 400
+    assert not PaymentAttempt.objects.exists()

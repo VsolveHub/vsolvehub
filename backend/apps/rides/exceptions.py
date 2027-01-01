@@ -50,32 +50,6 @@ class NoFeeDueError(RidesApiError):
         super().__init__(code="no_fee_due", message="You have no fee to pay.")
 
 
-class PassAlreadyActiveError(RidesApiError):
-    status_code = status.HTTP_409_CONFLICT
-
-    def __init__(self) -> None:
-        super().__init__(
-            code="pass_already_active",
-            message="You already have an active pass. Buy the next one when it ends.",
-        )
-
-
-class PassPurchasePendingError(RidesApiError):
-    status_code = status.HTTP_409_CONFLICT
-
-    def __init__(self) -> None:
-        super().__init__(
-            code="pass_purchase_pending", message="Your last pass payment is still going through."
-        )
-
-
-class PlanNotForVehicleError(RidesApiError):
-    status_code = status.HTTP_409_CONFLICT
-
-    def __init__(self) -> None:
-        super().__init__(code="plan_not_for_vehicle", message="This pass is not for your vehicle.")
-
-
 class AreaNotServedError(RidesApiError):
     status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
 

@@ -1,4 +1,4 @@
-"""Daily Pass per vehicle and the trip limit (Taxi brief A4)."""
+"""The trip limit on Daily Passes captains still hold (Taxi brief A4)."""
 
 from datetime import timedelta
 from typing import Any
@@ -20,15 +20,11 @@ from apps.rides.models import (
     RideState,
 )
 from apps.rides.services import expire_passes
-from tests.rides.helpers import make_user, operations_client, ready_captain
+from tests.rides.helpers import make_user
 from tests.rides.parcel_world import at_drop, deliver, ping_at, returned
-from tests.rides.ride_world import PICKUP, captain, dispatch, error_code, make_area, new_ride
+from tests.rides.ride_world import PICKUP, captain, dispatch, make_area, new_ride
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("ride_redis")]
-
-PLANS_URL = "/api/v1/partner/rides/pass-plans/"
-PASSES_URL = "/api/v1/partner/rides/passes/"
-OPS_PLANS_URL = "/api/v1/operations/rides/pass-plans/"
 
 
 @pytest.fixture(autouse=True)
@@ -62,12 +58,6 @@ def launch_pass_with(max_trips: int | None) -> None:
     plan("launch-pass", max_trips=max_trips)
 
 
-def buy(client: Any, plan_id: Any) -> Any:
-    return client.post(
-        PASSES_URL, {"plan_id": str(plan_id)}, format="json", HTTP_IDEMPOTENCY_KEY="key-1"
-    )
-
-
 def complete_a_ride(driver: PartnerProfile, rider: User, area: ServiceArea) -> Ride:
     """`driver` takes the ride, arrives, starts and completes it."""
     ride = dispatch(new_ride(rider, area))
@@ -80,38 +70,6 @@ def complete_a_ride(driver: PartnerProfile, rider: User, area: ServiceArea) -> R
 
 def pass_of(driver: PartnerProfile) -> CaptainPass:
     return CaptainPass.objects.get(partner=driver, plan__code="launch-pass")
-
-
-# --- which plans a captain sees and buys ------------------------------------------------------
-
-
-def test_a_captain_sees_their_vehicles_plans_and_the_every_vehicle_ones() -> None:
-    plan("bike-day", vehicle_type="BIKE")
-    plan("cab-day", vehicle_type="CAB")
-    plan("launch")
-
-    body = ready_captain()[1].get(PLANS_URL).json()  # a Bike captain
-
-    assert sorted(p["code"] for p in body) == ["bike-day", "launch"]
-
-
-def test_a_plan_for_another_vehicle_is_refused() -> None:
-    cab_day = plan("cab-day", vehicle_type="CAB")
-
-    response = buy(ready_captain()[1], cab_day.id)
-
-    assert (response.status_code, error_code(response)) == (409, "plan_not_for_vehicle")
-    assert not CaptainPass.objects.exists()
-
-
-def test_a_plan_for_the_captains_own_vehicle_can_be_bought() -> None:
-    bike_day = plan("bike-day", vehicle_type="BIKE", max_trips=10)
-
-    response = buy(ready_captain()[1], bike_day.id)
-
-    assert response.status_code == 201
-    assert response.json()["plan"]["max_trips"] == 10
-    assert CaptainPass.objects.get().max_trips == 10  # copied onto the pass at purchase
 
 
 # --- the trip limit ---------------------------------------------------------------------------
@@ -217,28 +175,6 @@ def test_completing_a_ride_runs_in_its_own_transaction(rider: User, area: Servic
 
 
 # --- Operations and the database --------------------------------------------------------------
-
-
-def test_operations_sets_a_vehicle_and_a_trip_limit() -> None:
-    ops = operations_client(make_user("Ops Person"))
-    body = {"code": "cab-launch", "name": "Cab launch", "price_paise": 0, "duration_hours": 720}
-
-    created = ops.post(
-        OPS_PLANS_URL, {**body, "vehicle_type": "CAB", "max_trips": 100}, format="json"
-    )
-
-    assert created.status_code == 201
-    assert (created.json()["vehicle_type"], created.json()["max_trips"]) == ("CAB", 100)
-    assert (
-        ops.post(OPS_PLANS_URL, {**body, "code": "a", "max_trips": 0}, format="json").status_code
-        == 400
-    )
-    assert (
-        ops.post(
-            OPS_PLANS_URL, {**body, "code": "b", "vehicle_type": ""}, format="json"
-        ).status_code
-        == 400
-    )
 
 
 def test_the_database_refuses_a_limit_of_zero_trips() -> None:

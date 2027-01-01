@@ -4,7 +4,6 @@ Rides ships in `main` before its launch. Until then only listed testers may see 
 as a captain, buy a pass or go on duty; everyone else sees exactly what they saw before Rides.
 """
 
-import uuid
 from typing import Any
 
 import pytest
@@ -123,8 +122,8 @@ class TestCommandsAreRefused:
 
         assert error_code(response) == (403, "rides_not_open")
 
-    @pytest.mark.parametrize("path", ["/passes/", "/duty/start/"])
-    def test_a_captain_cannot_buy_a_pass_or_go_on_duty(
+    @pytest.mark.parametrize("path", ["/fees/pay/", "/duty/start/"])
+    def test_a_captain_cannot_pay_a_fee_or_go_on_duty(
         self, settings: SettingsWrapper, path: str
     ) -> None:
         _, client = ready_captain()
@@ -132,7 +131,7 @@ class TestCommandsAreRefused:
 
         response = client.post(
             f"{CAPTAIN}{path}",
-            {"plan_id": str(uuid.uuid4())},
+            {},
             format="json",
             HTTP_IDEMPOTENCY_KEY="k-1",
         )

@@ -192,6 +192,8 @@ CAPTAIN_URLS: list[Url] = [
     ("get", f"{CAPTAIN}/earnings/?period=today", None),
     ("get", f"{CAPTAIN}/offers/current/", None),
     ("post", f"{CAPTAIN}/duty/start/", None),
+    ("get", f"{CAPTAIN}/fees/", None),
+    ("post", f"{CAPTAIN}/fees/pay/", None),
     *CAPTAIN_RIDE_URLS,
 ]
 OPS_URLS: list[Url] = [
@@ -201,7 +203,7 @@ OPS_URLS: list[Url] = [
     ("get", f"{OPS}/captains/", None),
     ("get", f"{OPS}/sos/", None),
     ("get", f"{OPS}/rate-cards/", None),
-    ("get", f"{OPS}/pass-plans/", None),
+    ("get", f"{OPS}/fee-slabs/", None),
 ]
 
 

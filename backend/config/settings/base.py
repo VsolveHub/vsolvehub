@@ -507,7 +507,7 @@ BOOKING_FEE_GST_BASIS_POINTS = 1_800
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.182.0",
+    "VERSION": "1.183.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -1066,8 +1066,8 @@ RIDES_EMERGENCY_NUMBER = env("RIDES_EMERGENCY_NUMBER", default="112")
 RIDES_PING_MAX_AGE_SECONDS = env.int("RIDES_PING_MAX_AGE_SECONDS", default=30)
 # Matching ignores positions less accurate than this (brief §5.6).
 RIDES_MATCHING_MAX_ACCURACY_M = env.int("RIDES_MATCHING_MAX_ACCURACY_M", default=100)
-# A pass purchase still waiting for payment blocks another one for this long (Revision 2).
-RIDES_PASS_PURCHASE_WINDOW_MINUTES = env.int("RIDES_PASS_PURCHASE_WINDOW_MINUTES", default=30)
+# Tapping Pay again within this long returns the same daily fee payment.
+RIDES_FEE_PAYMENT_WINDOW_MINUTES = env.int("RIDES_FEE_PAYMENT_WINDOW_MINUTES", default=30)
 # Finished days still checked for a captain's daily fee, so a task that was down catches up.
 RIDES_FEE_LOOKBACK_DAYS = env.int("RIDES_FEE_LOOKBACK_DAYS", default=7)
 # Pick up & Drop (docs/parcel/README.md D4, D23): the value cap shown to customers (₹5,000) and the

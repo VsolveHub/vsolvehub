@@ -32,6 +32,7 @@ def test_a_partner_who_has_not_applied_as_a_captain() -> None:
         "is_approved": False,
         "vehicle": None,
         "active_pass": None,
+        "fee_due": None,
         "queued_pass": None,
         "takes_parcels": False,  # no vehicle, so nothing to take parcels with
         "permit": None,  # no vehicle, so no permit either

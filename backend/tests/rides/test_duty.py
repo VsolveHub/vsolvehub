@@ -256,6 +256,9 @@ def test_me_explains_a_fee_due() -> None:
 
     assert body["on_duty"] is False
     assert body["blocked_reasons"] == ["fee_due"]
+    assert body["fee_due"]["total_paise"] == 900
+    [day] = body["fee_due"]["days"]
+    assert (day["earned_paise"], day["fee_paise"], day["paid_at"]) == (8000, 900, None)
 
 
 def test_duty_answers_carry_the_server_clock() -> None:

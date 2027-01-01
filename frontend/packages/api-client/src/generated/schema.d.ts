@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.182.0)
- * Checksum: 3c5ae3d6d96b4413
+ * Source:   contracts/openapi/v1.yaml (version 1.183.0)
+ * Checksum: e1be5041f584c782
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -5669,7 +5669,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Captains with vehicle, approval, pass, duty, rating and cancel count, newest first. */
+        /** @description Captains with vehicle, approval, fee due, duty, rating and cancel count, newest first. */
         get: operations["operations_rides_captains_list"];
         put?: never;
         post?: never;
@@ -5696,25 +5696,24 @@ export interface paths {
         patch: operations["operations_rides_captain_vehicle_partial_update"];
         trace?: never;
     };
-    "/api/v1/operations/rides/pass-plans/": {
+    "/api/v1/operations/rides/fee-slabs/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @description Every pass plan, and a new one. */
-        get: operations["operations_rides_pass_plans_list"];
+        /** @description Every vehicle's daily fee slabs. A vehicle with none pays no fee. */
+        get: operations["operations_rides_fee_slabs_list"];
         put?: never;
-        /** @description Every pass plan, and a new one. */
-        post: operations["operations_rides_pass_plans_create"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/operations/rides/pass-plans/{plan_id}/": {
+    "/api/v1/operations/rides/fee-slabs/{vehicle_type}/": {
         parameters: {
             query?: never;
             header?: never;
@@ -5722,13 +5721,13 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** @description Replace one vehicle's slabs. Days already settled keep their fee. */
+        put: operations["operations_rides_fee_slabs_replace"];
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Edit a plan. Passes already bought keep their own dates; only new purchases change. */
-        patch: operations["operations_rides_pass_plans_partial_update"];
+        patch?: never;
         trace?: never;
     };
     "/api/v1/operations/rides/rate-cards/": {
@@ -10748,6 +10747,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/partner/rides/fees/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The captain's finished days and their fees, newest first. */
+        get: operations["partner_rides_fees_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/rides/fees/pay/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Start one payment for every fee the captain owes. */
+        post: operations["partner_rides_fees_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/partner/rides/history/": {
         parameters: {
             query?: never;
@@ -10861,41 +10894,6 @@ export interface paths {
         /** @description The "Take parcel orders" switch. Bike and Auto captains only. */
         put: operations["partner_rides_parcel_preference_update"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/partner/rides/pass-plans/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description The passes on sale. */
-        get: operations["partner_rides_pass_plans_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/partner/rides/passes/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Buy a pass, and the captain's pass history. */
-        get: operations["partner_rides_passes_list"];
-        put?: never;
-        /** @description Buy a pass, and the captain's pass history. */
-        post: operations["partner_rides_passes_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15234,10 +15232,6 @@ export interface components {
             readonly label: string;
             readonly consequence: string;
         };
-        BuyPassRequest: {
-            /** Format: uuid */
-            plan_id: string;
-        };
         CancellationBand: {
             readonly code: string;
             readonly condition_text: string;
@@ -15435,32 +15429,6 @@ export interface components {
             readonly duration_hours: number;
             readonly max_trips: number | null;
         };
-        /** @description Operations' view of a plan. `code` is fixed once created. */
-        CaptainPassPlanOps: {
-            /** Format: uuid */
-            readonly id: string;
-            code: string;
-            name: string;
-            /** Format: int64 */
-            price_paise: number;
-            duration_hours: number;
-            vehicle_type?: (components["schemas"]["VehicleTypeEnum"] | components["schemas"]["NullEnum"]) | null;
-            max_trips?: number | null;
-            is_active?: boolean;
-            /** Format: date-time */
-            readonly created_at: string;
-        };
-        /** @description Operations' view of a plan. `code` is fixed once created. */
-        CaptainPassPlanOpsRequest: {
-            code: string;
-            name: string;
-            /** Format: int64 */
-            price_paise: number;
-            duration_hours: number;
-            vehicle_type?: (components["schemas"]["VehicleTypeEnum"] | components["schemas"]["NullEnum"]) | null;
-            max_trips?: number | null;
-            is_active?: boolean;
-        };
         CaptainPosition: {
             /** Format: double */
             latitude: number;
@@ -15555,8 +15523,10 @@ export interface components {
             on_duty: boolean;
             /** Format: date-time */
             duty_started_at: string | null;
-            /** @description Why duty cannot start, in display order: suspended or not_approved, vehicle_missing, pass_required. Empty when the captain can go on duty. */
+            /** @description Why duty cannot start, in display order: suspended or not_approved, vehicle_missing, fee_due. Empty when the captain can go on duty. */
             blocked_reasons: string[];
+            /** @description The daily fees to pay before going on duty; null when nothing is due. */
+            readonly fee_due: components["schemas"]["FeeDue"] | null;
             /** @description The Take parcel orders switch. Always false for a cab or with no vehicle. */
             readonly takes_parcels: boolean;
             readonly queued_pass: components["schemas"]["CaptainPass"] | null;
@@ -17529,6 +17499,17 @@ export interface components {
         CustomerVisitSlotReplaceRequest: {
             slot_id: string;
         };
+        /** @description One finished day: what it earned and its fee. A `fee_paise` of 0 is a free day. */
+        DailyFee: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly day: string;
+            readonly earned_paise: number;
+            readonly fee_paise: number;
+            /** Format: date-time */
+            readonly paid_at: string | null;
+        };
         /**
          * @description The evening dual tap, and the exact published amount behind it (`M2-BE-536`, `537`).
          *
@@ -18537,6 +18518,38 @@ export interface components {
          * @enum {string}
          */
         FeaturesEnum: "AIR_CONDITIONING" | "BLUETOOTH" | "AIRBAGS";
+        FeeDue: {
+            total_paise: number;
+            /** @description The unpaid days, oldest first. */
+            days: components["schemas"]["DailyFee"][];
+        };
+        FeePayment: {
+            /**
+             * Format: uuid
+             * @description Read GET /payment-attempts/{id}/ for the Razorpay order and pay it.
+             */
+            payment_attempt_id: string;
+            amount_paise: number;
+        };
+        /** @description A day that earned at least `from_paise` pays `fee_paise`: 0, or 100 and above. */
+        FeeSlab: {
+            readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            /** Format: int64 */
+            from_paise: number;
+            /** Format: int64 */
+            fee_paise: number;
+        };
+        /** @description A day that earned at least `from_paise` pays `fee_paise`: 0, or 100 and above. */
+        FeeSlabRequest: {
+            /** Format: int64 */
+            from_paise: number;
+            /** Format: int64 */
+            fee_paise: number;
+        };
+        /** @description One vehicle's whole table. An empty list means no fee for that vehicle. */
+        FeeSlabsReplaceRequest: {
+            slabs: components["schemas"]["FeeSlabRequest"][];
+        };
         FinancialAlert: {
             /** Format: uuid */
             readonly id: string;
@@ -19362,7 +19375,7 @@ export interface components {
          */
         KindB9cEnum: "RIDE" | "PARCEL" | "RENTAL" | "OUTSTATION";
         LastDutyEnd: {
-            /** @description CAPTAIN_OFF, LOCATION_STALE, PASS_EXPIRED, SUSPENDED or OPERATIONS. */
+            /** @description CAPTAIN_OFF, LOCATION_STALE, PASS_EXPIRED, FEE_DUE, SUSPENDED or OPERATIONS. */
             reason: string;
             /** Format: date-time */
             ended_at: string;
@@ -21583,10 +21596,10 @@ export interface components {
             approval: string;
             vehicle?: components["schemas"]["CaptainVehicle"] | null;
             /**
-             * Format: date-time
-             * @description When the active pass ends; null without one.
+             * @description Daily fees this captain still has to pay; 0 when none.
+             * @default 0
              */
-            pass_ends_at: string | null;
+            fee_due_paise: number;
             on_duty: boolean;
             /** @default 0 */
             rides_completed: number | null;
@@ -23268,6 +23281,13 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["CaptainTrip"][];
         };
+        PaginatedDailyFees: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["DailyFee"][];
+        };
         PaginatedDriverSharedRides: {
             /** Format: uri */
             next: string | null;
@@ -23387,11 +23407,12 @@ export interface components {
          *     * `SHARED_TRIP` - Shared trip
          *     * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
          *     * `RIDE_CAPTAIN_PASS` - Ride captain pass
+         *     * `RIDE_DAILY_FEE` - Ride daily fee
          *     * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
          *     * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
          * @enum {string}
          */
-        PaidForEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A7_RENTAL_CHARGE" | "A7_RENTAL_EXTENSION" | "SHARED_TRIP" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS" | "A9_STAY_CONTACT_PLAN" | "A9_STAY_FEATURED_SLOT";
+        PaidForEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A7_RENTAL_CHARGE" | "A7_RENTAL_EXTENSION" | "SHARED_TRIP" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS" | "RIDE_DAILY_FEE" | "A9_STAY_CONTACT_PLAN" | "A9_STAY_FEATURED_SLOT";
         /** @description Where one driving paper stands today (`apps.partners.driving_papers`). */
         PaperState: {
             kind: string;
@@ -25306,17 +25327,6 @@ export interface components {
             longitude?: string;
             source?: components["schemas"]["AddressSourceEnum"];
             is_default?: boolean;
-        };
-        /** @description Operations' view of a plan. `code` is fixed once created. */
-        PatchedCaptainPassPlanOpsRequest: {
-            code?: string;
-            name?: string;
-            /** Format: int64 */
-            price_paise?: number;
-            duration_hours?: number;
-            vehicle_type?: (components["schemas"]["VehicleTypeEnum"] | components["schemas"]["NullEnum"]) | null;
-            max_trips?: number | null;
-            is_active?: boolean;
         };
         PatchedCartItemUpdateRequest: {
             expected_cart_version?: number;
@@ -27661,11 +27671,12 @@ export interface components {
          *     * `SHARED_TRIP` - Shared trip
          *     * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
          *     * `RIDE_CAPTAIN_PASS` - Ride captain pass
+         *     * `RIDE_DAILY_FEE` - Ride daily fee
          *     * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
          *     * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
          * @enum {string}
          */
-        PurposeEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A7_RENTAL_CHARGE" | "A7_RENTAL_EXTENSION" | "SHARED_TRIP" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS" | "A9_STAY_CONTACT_PLAN" | "A9_STAY_FEATURED_SLOT";
+        PurposeEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A7_RENTAL_CHARGE" | "A7_RENTAL_EXTENSION" | "SHARED_TRIP" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS" | "RIDE_DAILY_FEE" | "A9_STAY_CONTACT_PLAN" | "A9_STAY_FEATURED_SLOT";
         PushDevice: {
             /** Format: uuid */
             readonly id: string;
@@ -28356,6 +28367,7 @@ export interface components {
              *     * `SHARED_TRIP` - Shared trip
              *     * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
              *     * `RIDE_CAPTAIN_PASS` - Ride captain pass
+             *     * `RIDE_DAILY_FEE` - Ride daily fee
              *     * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
              *     * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
              */
@@ -46832,7 +46844,7 @@ export interface operations {
             };
         };
     };
-    operations_rides_pass_plans_list: {
+    operations_rides_fee_slabs_list: {
         parameters: {
             query?: never;
             header?: never;
@@ -46846,50 +46858,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CaptainPassPlanOps"][];
+                    "application/json": components["schemas"]["FeeSlab"][];
                 };
             };
         };
     };
-    operations_rides_pass_plans_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CaptainPassPlanOpsRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["CaptainPassPlanOpsRequest"];
-                "multipart/form-data": components["schemas"]["CaptainPassPlanOpsRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptainPassPlanOps"];
-                };
-            };
-        };
-    };
-    operations_rides_pass_plans_partial_update: {
+    operations_rides_fee_slabs_replace: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                plan_id: string;
+                vehicle_type: "AUTO" | "BIKE" | "CAB" | "EV_CAB" | "INNOVA" | "PREMIUM" | "SUV" | "TEMPO";
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["PatchedCaptainPassPlanOpsRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedCaptainPassPlanOpsRequest"];
-                "multipart/form-data": components["schemas"]["PatchedCaptainPassPlanOpsRequest"];
+                "application/json": components["schemas"]["FeeSlabsReplaceRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FeeSlabsReplaceRequest"];
+                "multipart/form-data": components["schemas"]["FeeSlabsReplaceRequest"];
             };
         };
         responses: {
@@ -46898,7 +46885,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CaptainPassPlanOps"];
+                    "application/json": components["schemas"]["FeeSlab"][];
                 };
             };
         };
@@ -57553,6 +57540,50 @@ export interface operations {
             };
         };
     };
+    partner_rides_fees_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDailyFees"];
+                };
+            };
+        };
+    };
+    partner_rides_fees_pay: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeePayment"];
+                };
+            };
+        };
+    };
     partner_rides_history_list: {
         parameters: {
             query?: {
@@ -57702,72 +57733,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParcelPreference"];
-                };
-            };
-        };
-    };
-    partner_rides_pass_plans_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptainPassPlan"][];
-                };
-            };
-        };
-    };
-    partner_rides_passes_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptainPass"][];
-                };
-            };
-        };
-    };
-    partner_rides_passes_create: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BuyPassRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["BuyPassRequest"];
-                "multipart/form-data": components["schemas"]["BuyPassRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CaptainPass"];
                 };
             };
         };

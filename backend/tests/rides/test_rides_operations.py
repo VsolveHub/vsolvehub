@@ -1,4 +1,4 @@
-"""Operations APIs: rate cards (an edit is a new version) and pass plans."""
+"""Operations APIs: rate cards (an edit is a new version) and daily fee slabs."""
 
 import uuid
 from typing import Any
@@ -6,13 +6,13 @@ from typing import Any
 import pytest
 
 from apps.locations.models import ServiceArea
-from apps.rides.models import CaptainPassPlan, RideRateCard
+from apps.rides.models import CaptainFeeSlab, RideRateCard
 from tests.rides.helpers import customer_client, make_user, operations_client, ready_captain
 
 pytestmark = pytest.mark.django_db
 
 CARDS = "/api/v1/operations/rides/rate-cards/"
-PLANS = "/api/v1/operations/rides/pass-plans/"
+SLABS = "/api/v1/operations/rides/fee-slabs/"
 
 RATES: dict[str, int] = {
     "base_fare_paise": 1500,
@@ -148,48 +148,62 @@ def test_only_operations_can_touch_rate_cards(area: ServiceArea) -> None:
         assert client.post(CARDS, body, format="json").status_code == 403
 
 
-# --- pass plans -------------------------------------------------------------------------------
+# --- daily fee slabs --------------------------------------------------------------------------
 
 
-PLAN = {"code": "week-pass", "name": "Week pass", "price_paise": 24900, "duration_hours": 168}
+BIKE_SLABS = [{"from_paise": 100, "fee_paise": 900}, {"from_paise": 10_100, "fee_paise": 1900}]
 
 
-def test_create_and_list_plans(ops: Any) -> None:
-    assert ops.post(PLANS, PLAN, format="json").status_code == 201
-    assert [p["code"] for p in ops.get(PLANS).json()] == ["week-pass"]
+def put_slabs(client: Any, slabs: Any, vehicle: str = "BIKE") -> Any:
+    return client.put(f"{SLABS}{vehicle}/", {"slabs": slabs}, format="json")
 
 
-def test_a_plan_code_is_unique(ops: Any) -> None:
-    ops.post(PLANS, PLAN, format="json")
-    assert ops.post(PLANS, PLAN, format="json").status_code == 400
+def test_slabs_are_set_listed_and_replaced_per_vehicle(ops: Any) -> None:
+    put_slabs(ops, [{"from_paise": 100, "fee_paise": 2900}], "CAB")
+    response = put_slabs(ops, BIKE_SLABS[::-1])  # any order in, lowest first out
+
+    assert response.status_code == 200
+    assert response.json() == [{"vehicle_type": "BIKE", **slab} for slab in BIKE_SLABS]
+
+    put_slabs(ops, [{"from_paise": 100, "fee_paise": 0}])
+
+    assert ops.get(SLABS).json() == [
+        {"vehicle_type": "BIKE", "from_paise": 100, "fee_paise": 0},
+        {"vehicle_type": "CAB", "from_paise": 100, "fee_paise": 2900},
+    ]
+
+
+def test_an_empty_table_removes_the_fee(ops: Any) -> None:
+    put_slabs(ops, BIKE_SLABS)
+
+    assert put_slabs(ops, []).json() == []
+    assert not CaptainFeeSlab.objects.exists()
 
 
 @pytest.mark.parametrize(
-    "bad", [{"price_paise": -1}, {"duration_hours": 0}, {"code": "Not A Slug"}]
+    "bad",
+    [
+        [BIKE_SLABS[0], BIKE_SLABS[0]],
+        [{"from_paise": 100, "fee_paise": 99}],
+        [{"from_paise": -1, "fee_paise": 900}],
+        [{"from_paise": 100, "fee_paise": 10**20}],
+        [{"from_paise": 100}],
+        None,
+    ],
+    ids=["same-start", "under-a-rupee", "negative", "too-big", "no-fee", "no-list"],
 )
-def test_bad_plans_are_rejected(ops: Any, bad: dict[str, Any]) -> None:
-    assert ops.post(PLANS, {**PLAN, **bad}, format="json").status_code == 400
+def test_bad_slabs_change_nothing(ops: Any, bad: Any) -> None:
+    put_slabs(ops, BIKE_SLABS)
+
+    assert put_slabs(ops, bad).status_code == 400
+    assert CaptainFeeSlab.objects.count() == 2
 
 
-def test_edit_a_plan_but_never_its_code(ops: Any) -> None:
-    plan = ops.post(PLANS, PLAN, format="json").json()
-    url = f"{PLANS}{plan['id']}/"
-
-    assert ops.patch(url, {"price_paise": 19900}, format="json").json()["price_paise"] == 19900
-    assert ops.patch(url, {"code": "other"}, format="json").status_code == 400
+def test_an_unknown_vehicle_is_not_found(ops: Any) -> None:
+    assert put_slabs(ops, BIKE_SLABS, "ROCKET").status_code == 404
 
 
-def test_a_switched_off_plan_leaves_the_captains_shop(ops: Any) -> None:
-    plan = ops.post(PLANS, PLAN, format="json").json()
-    ops.patch(f"{PLANS}{plan['id']}/", {"is_active": False}, format="json")
-
-    shop = ready_captain()[1].get("/api/v1/partner/rides/pass-plans/").json()
-
-    assert shop == []
-    assert CaptainPassPlan.objects.get().is_active is False
-
-
-def test_only_operations_can_touch_pass_plans() -> None:
+def test_only_operations_can_touch_fee_slabs() -> None:
     client = ready_captain()[1]
-    assert client.get(PLANS).status_code == 403
-    assert client.post(PLANS, PLAN, format="json").status_code == 403
+    assert client.get(SLABS).status_code == 403
+    assert put_slabs(client, BIKE_SLABS).status_code == 403

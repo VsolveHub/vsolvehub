@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.182.0
+  version: 1.183.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -13841,7 +13841,7 @@ paths:
   /api/v1/operations/rides/captains/:
     get:
       operationId: operations_rides_captains_list
-      description: Captains with vehicle, approval, pass, duty, rating and cancel
+      description: Captains with vehicle, approval, fee due, duty, rating and cancel
         count, newest first.
       parameters:
       - in: query
@@ -13894,10 +13894,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/CaptainVehicle'
           description: ''
-  /api/v1/operations/rides/pass-plans/:
+  /api/v1/operations/rides/fee-slabs/:
     get:
-      operationId: operations_rides_pass_plans_list
-      description: Every pass plan, and a new one.
+      operationId: operations_rides_fee_slabs_list
+      description: Every vehicle's daily fee slabs. A vehicle with none pays no fee.
       tags:
       - operations
       security:
@@ -13909,45 +13909,26 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/CaptainPassPlanOps'
+                  $ref: '#/components/schemas/FeeSlab'
           description: ''
-    post:
-      operationId: operations_rides_pass_plans_create
-      description: Every pass plan, and a new one.
-      tags:
-      - operations
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CaptainPassPlanOpsRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/CaptainPassPlanOpsRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/CaptainPassPlanOpsRequest'
-        required: true
-      security:
-      - cookieAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CaptainPassPlanOps'
-          description: ''
-  /api/v1/operations/rides/pass-plans/{plan_id}/:
-    patch:
-      operationId: operations_rides_pass_plans_partial_update
-      description: Edit a plan. Passes already bought keep their own dates; only new
-        purchases change.
+  /api/v1/operations/rides/fee-slabs/{vehicle_type}/:
+    put:
+      operationId: operations_rides_fee_slabs_replace
+      description: Replace one vehicle's slabs. Days already settled keep their fee.
       parameters:
       - in: path
-        name: plan_id
+        name: vehicle_type
         schema:
           type: string
-          format: uuid
+          enum:
+          - AUTO
+          - BIKE
+          - CAB
+          - EV_CAB
+          - INNOVA
+          - PREMIUM
+          - SUV
+          - TEMPO
         required: true
       tags:
       - operations
@@ -13955,13 +13936,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedCaptainPassPlanOpsRequest'
+              $ref: '#/components/schemas/FeeSlabsReplaceRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedCaptainPassPlanOpsRequest'
+              $ref: '#/components/schemas/FeeSlabsReplaceRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedCaptainPassPlanOpsRequest'
+              $ref: '#/components/schemas/FeeSlabsReplaceRequest'
+        required: true
       security:
       - cookieAuth: []
       responses:
@@ -13969,7 +13951,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CaptainPassPlanOps'
+                type: array
+                items:
+                  $ref: '#/components/schemas/FeeSlab'
           description: ''
   /api/v1/operations/rides/rate-cards/:
     get:
@@ -25203,6 +25187,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/Earnings'
           description: ''
+  /api/v1/partner/rides/fees/:
+    get:
+      operationId: partner_rides_fees_list
+      description: The captain's finished days and their fees, newest first.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      tags:
+      - partner
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDailyFees'
+          description: ''
+  /api/v1/partner/rides/fees/pay/:
+    post:
+      operationId: partner_rides_fees_pay
+      description: Start one payment for every fee the captain owes.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Stable opaque key for this logical command. Reuse it only when
+          retrying the identical request; using it with a different payload returns
+          409.
+        required: true
+      tags:
+      - partner
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeePayment'
+          description: ''
   /api/v1/partner/rides/history/:
     get:
       operationId: partner_rides_history_list
@@ -25354,75 +25383,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ParcelPreference'
-          description: ''
-  /api/v1/partner/rides/pass-plans/:
-    get:
-      operationId: partner_rides_pass_plans_list
-      description: The passes on sale.
-      tags:
-      - partner
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CaptainPassPlan'
-          description: ''
-  /api/v1/partner/rides/passes/:
-    get:
-      operationId: partner_rides_passes_list
-      description: Buy a pass, and the captain's pass history.
-      tags:
-      - partner
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/CaptainPass'
-          description: ''
-    post:
-      operationId: partner_rides_passes_create
-      description: Buy a pass, and the captain's pass history.
-      parameters:
-      - in: header
-        name: Idempotency-Key
-        schema:
-          type: string
-        description: Stable opaque key for this logical command. Reuse it only when
-          retrying the identical request; using it with a different payload returns
-          409.
-        required: true
-      tags:
-      - partner
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/BuyPassRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/BuyPassRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/BuyPassRequest'
-        required: true
-      security:
-      - cookieAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CaptainPass'
           description: ''
   /api/v1/partner/rides/vehicle/:
     put:
@@ -35783,14 +35743,6 @@ components:
       - consequence
       - label
       - value
-    BuyPassRequest:
-      type: object
-      properties:
-        plan_id:
-          type: string
-          format: uuid
-      required:
-      - plan_id
     CancellationBand:
       type: object
       properties:
@@ -36279,92 +36231,6 @@ components:
       - max_trips
       - name
       - price_paise
-    CaptainPassPlanOps:
-      type: object
-      description: Operations' view of a plan. `code` is fixed once created.
-      properties:
-        id:
-          type: string
-          format: uuid
-          readOnly: true
-        code:
-          type: string
-          maxLength: 80
-          pattern: ^[-a-zA-Z0-9_]+$
-        name:
-          type: string
-          maxLength: 120
-        price_paise:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        duration_hours:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        vehicle_type:
-          nullable: true
-          oneOf:
-          - $ref: '#/components/schemas/VehicleTypeEnum'
-          - $ref: '#/components/schemas/NullEnum'
-        max_trips:
-          type: integer
-          maximum: 32767
-          minimum: 0
-          nullable: true
-        is_active:
-          type: boolean
-        created_at:
-          type: string
-          format: date-time
-          readOnly: true
-      required:
-      - code
-      - created_at
-      - duration_hours
-      - id
-      - name
-      - price_paise
-    CaptainPassPlanOpsRequest:
-      type: object
-      description: Operations' view of a plan. `code` is fixed once created.
-      properties:
-        code:
-          type: string
-          minLength: 1
-          maxLength: 80
-          pattern: ^[-a-zA-Z0-9_]+$
-        name:
-          type: string
-          minLength: 1
-          maxLength: 120
-        price_paise:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        duration_hours:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        vehicle_type:
-          nullable: true
-          oneOf:
-          - $ref: '#/components/schemas/VehicleTypeEnum'
-          - $ref: '#/components/schemas/NullEnum'
-        max_trips:
-          type: integer
-          maximum: 32767
-          minimum: 0
-          nullable: true
-        is_active:
-          type: boolean
-      required:
-      - code
-      - duration_hours
-      - name
-      - price_paise
     CaptainPosition:
       type: object
       properties:
@@ -36652,7 +36518,14 @@ components:
           items:
             type: string
           description: 'Why duty cannot start, in display order: suspended or not_approved,
-            vehicle_missing, pass_required. Empty when the captain can go on duty.'
+            vehicle_missing, fee_due. Empty when the captain can go on duty.'
+        fee_due:
+          allOf:
+          - $ref: '#/components/schemas/FeeDue'
+          nullable: true
+          readOnly: true
+          description: The daily fees to pay before going on duty; null when nothing
+            is due.
         takes_parcels:
           type: boolean
           readOnly: true
@@ -36686,6 +36559,7 @@ components:
       - approval
       - blocked_reasons
       - duty_started_at
+      - fee_due
       - is_approved
       - last_duty_end
       - on_duty
@@ -41584,6 +41458,36 @@ components:
           maxLength: 2000
       required:
       - slot_id
+    DailyFee:
+      type: object
+      description: 'One finished day: what it earned and its fee. A `fee_paise` of
+        0 is a free day.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        day:
+          type: string
+          format: date
+          readOnly: true
+        earned_paise:
+          type: integer
+          readOnly: true
+        fee_paise:
+          type: integer
+          readOnly: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - day
+      - earned_paise
+      - fee_paise
+      - id
+      - paid_at
     DaySettlement:
       type: object
       description: |-
@@ -44039,6 +43943,85 @@ components:
         * `AIR_CONDITIONING` - AIR_CONDITIONING
         * `BLUETOOTH` - BLUETOOTH
         * `AIRBAGS` - AIRBAGS
+    FeeDue:
+      type: object
+      properties:
+        total_paise:
+          type: integer
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyFee'
+          description: The unpaid days, oldest first.
+      required:
+      - days
+      - total_paise
+    FeePayment:
+      type: object
+      properties:
+        payment_attempt_id:
+          type: string
+          format: uuid
+          description: Read GET /payment-attempts/{id}/ for the Razorpay order and
+            pay it.
+        amount_paise:
+          type: integer
+      required:
+      - amount_paise
+      - payment_attempt_id
+    FeeSlab:
+      type: object
+      description: 'A day that earned at least `from_paise` pays `fee_paise`: 0, or
+        100 and above.'
+      properties:
+        vehicle_type:
+          allOf:
+          - $ref: '#/components/schemas/VehicleTypeEnum'
+          readOnly: true
+        from_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        fee_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+      required:
+      - fee_paise
+      - from_paise
+      - vehicle_type
+    FeeSlabRequest:
+      type: object
+      description: 'A day that earned at least `from_paise` pays `fee_paise`: 0, or
+        100 and above.'
+      properties:
+        from_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        fee_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+      required:
+      - fee_paise
+      - from_paise
+    FeeSlabsReplaceRequest:
+      type: object
+      description: One vehicle's whole table. An empty list means no fee for that
+        vehicle.
+      properties:
+        slabs:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeeSlabRequest'
+          maxItems: 50
+      required:
+      - slabs
     FinancialAlert:
       type: object
       properties:
@@ -46056,7 +46039,8 @@ components:
       properties:
         reason:
           type: string
-          description: CAPTAIN_OFF, LOCATION_STALE, PASS_EXPIRED, SUSPENDED or OPERATIONS.
+          description: CAPTAIN_OFF, LOCATION_STALE, PASS_EXPIRED, FEE_DUE, SUSPENDED
+            or OPERATIONS.
         ended_at:
           type: string
           format: date-time
@@ -51832,11 +51816,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/CaptainVehicle'
           nullable: true
-        pass_ends_at:
-          type: string
-          format: date-time
-          nullable: true
-          description: When the active pass ends; null without one.
+        fee_due_paise:
+          type: integer
+          default: 0
+          description: Daily fees this captain still has to pay; 0 when none.
         on_duty:
           type: boolean
         rides_completed:
@@ -51865,7 +51848,6 @@ components:
       - name
       - on_duty
       - partner_id
-      - pass_ends_at
       - permit
       - phone_number
       - rating
@@ -56524,6 +56506,25 @@ components:
       - next
       - previous
       - results
+    PaginatedDailyFees:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyFee'
+      required:
+      - next
+      - previous
+      - results
     PaginatedDriverSharedRides:
       type: object
       properties:
@@ -56812,6 +56813,7 @@ components:
       - SHARED_TRIP
       - A9_STAY_SUBSCRIPTION
       - RIDE_CAPTAIN_PASS
+      - RIDE_DAILY_FEE
       - A9_STAY_CONTACT_PLAN
       - A9_STAY_FEATURED_SLOT
       type: string
@@ -56836,6 +56838,7 @@ components:
         * `SHARED_TRIP` - Shared trip
         * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
         * `RIDE_CAPTAIN_PASS` - Ride captain pass
+        * `RIDE_DAILY_FEE` - Ride daily fee
         * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
         * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
     PaperState:
@@ -61844,40 +61847,6 @@ components:
         source:
           $ref: '#/components/schemas/AddressSourceEnum'
         is_default:
-          type: boolean
-    PatchedCaptainPassPlanOpsRequest:
-      type: object
-      description: Operations' view of a plan. `code` is fixed once created.
-      properties:
-        code:
-          type: string
-          minLength: 1
-          maxLength: 80
-          pattern: ^[-a-zA-Z0-9_]+$
-        name:
-          type: string
-          minLength: 1
-          maxLength: 120
-        price_paise:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-        duration_hours:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        vehicle_type:
-          nullable: true
-          oneOf:
-          - $ref: '#/components/schemas/VehicleTypeEnum'
-          - $ref: '#/components/schemas/NullEnum'
-        max_trips:
-          type: integer
-          maximum: 32767
-          minimum: 0
-          nullable: true
-        is_active:
           type: boolean
     PatchedCartItemUpdateRequest:
       type: object
@@ -67612,6 +67581,7 @@ components:
       - SHARED_TRIP
       - A9_STAY_SUBSCRIPTION
       - RIDE_CAPTAIN_PASS
+      - RIDE_DAILY_FEE
       - A9_STAY_CONTACT_PLAN
       - A9_STAY_FEATURED_SLOT
       type: string
@@ -67636,6 +67606,7 @@ components:
         * `SHARED_TRIP` - Shared trip
         * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
         * `RIDE_CAPTAIN_PASS` - Ride captain pass
+        * `RIDE_DAILY_FEE` - Ride daily fee
         * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
         * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
     PushDevice:
@@ -69337,6 +69308,7 @@ components:
             * `SHARED_TRIP` - Shared trip
             * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
             * `RIDE_CAPTAIN_PASS` - Ride captain pass
+            * `RIDE_DAILY_FEE` - Ride daily fee
             * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
             * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
           readOnly: true

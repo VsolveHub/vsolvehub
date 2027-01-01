@@ -34,7 +34,6 @@ from apps.rides.models import (
     CaptainDailyFee,
     CaptainDutySession,
     CaptainPass,
-    CaptainPassPlan,
     CaptainVehicle,
     Ride,
     RideKind,
@@ -71,6 +70,7 @@ class CaptainStatus:
     approval: str
     is_approved: bool
     vehicle: CaptainVehicle | None
+    #: A Daily Pass bought before the daily fee replaced it, still running.
     active_pass: CaptainPass | None
     #: A paid pass waiting for the active one to end (brief §5.8).
     queued_pass: CaptainPass | None
@@ -79,6 +79,8 @@ class CaptainStatus:
     #: Why the captain cannot go on duty, in the order the app should explain them.
     blocked_reasons: list[str]
     server_now: datetime
+    #: Days whose fee is still to be paid, oldest first.
+    fees_due: list[CaptainDailyFee]
     #: The last duty session, while off duty: why and when it ended, so the app can say so.
     last_duty_end: CaptainDutySession | None = None
     #: The commercial permit private outstation trips need. None for a vehicle that can't take them.
@@ -90,23 +92,6 @@ def queued_pass(partner: PartnerProfile) -> CaptainPass | None:
         CaptainPass.objects.select_related("plan")
         .filter(partner=partner, status=CaptainPass.Status.QUEUED)
         .first()
-    )
-
-
-def captain_vehicle_type(partner: PartnerProfile) -> str | None:
-    return (
-        CaptainVehicle.objects.filter(partner=partner)
-        .values_list("vehicle_type", flat=True)
-        .first()
-    )
-
-
-def pass_plans_for(partner: PartnerProfile) -> QuerySet[CaptainPassPlan]:
-    """Active plans this captain may buy: their vehicle's, and plans for every vehicle (A4)."""
-    return (
-        CaptainPassPlan.objects.filter(is_active=True)
-        .filter(Q(vehicle_type__isnull=True) | Q(vehicle_type=captain_vehicle_type(partner)))
-        .order_by("price_paise", "code")
     )
 
 
@@ -142,6 +127,7 @@ def captain_status(partner: PartnerProfile) -> CaptainStatus:
     ).first()
     vehicle = CaptainVehicle.objects.filter(partner=partner).first()
     current_pass = active_pass(partner)
+    fees = list(due_fees().filter(partner=partner).order_by("day"))
     session = open_duty_session(partner)
     approval = application.status if application else NOT_STARTED
     is_approved = approval == PartnerApplication.Status.APPROVED and not account_is_closing(
@@ -155,7 +141,7 @@ def captain_status(partner: PartnerProfile) -> CaptainStatus:
         blocked.append("not_approved")
     if vehicle is None:
         blocked.append("vehicle_missing")
-    if due_fees().filter(partner=partner).exists():
+    if fees:
         blocked.append("fee_due")
 
     return CaptainStatus(
@@ -164,6 +150,7 @@ def captain_status(partner: PartnerProfile) -> CaptainStatus:
         vehicle=vehicle,
         active_pass=current_pass,
         queued_pass=queued_pass(partner),
+        fees_due=fees,
         on_duty=session is not None,
         duty_started_at=session.started_at if session else None,
         blocked_reasons=blocked,
@@ -402,10 +389,8 @@ def captains_for_operations() -> Any:
         .select_related("user", "ride_vehicle")
         .annotate(
             approval=F("application__status"),
-            pass_ends_at=Subquery(
-                CaptainPass.objects.filter(
-                    partner=partner, status=CaptainPass.Status.ACTIVE, ends_at__gt=timezone.now()
-                ).values("ends_at")[:1]
+            fee_due_paise=_scalar(
+                due_fees().filter(partner=partner).values("partner"), Sum("fee_paise")
             ),
             on_duty=Exists(
                 CaptainDutySession.objects.filter(partner=partner, ended_at__isnull=True)
