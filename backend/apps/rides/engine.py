@@ -53,7 +53,6 @@ from apps.rides.models import (
     OPEN_RIDE_STATES,
     ActorKind,
     CaptainDutySession,
-    CaptainPass,
     CaptainVehicle,
     FareQuote,
     ParcelDetails,
@@ -332,11 +331,6 @@ def _eligible_captains(ride: Ride, *, candidate_ids: list[str], now: datetime) -
                 CaptainDutySession.objects.filter(partner=partner, ended_at__isnull=True)
             ),
             models.Exists(
-                CaptainPass.objects.filter(
-                    partner=partner, status=CaptainPass.Status.ACTIVE, ends_at__gt=now
-                )
-            ),
-            models.Exists(
                 PartnerApplication.objects.filter(
                     partner=partner,
                     track=PartnerApplication.Track.RIDE_CAPTAIN,
@@ -346,6 +340,7 @@ def _eligible_captains(ride: Ride, *, candidate_ids: list[str], now: datetime) -
             models.Exists(CaptainVehicle.objects.filter(partner=partner, **vehicle_match)),
             *_permit_needed(ride, partner=partner, now=now),
         )
+        .exclude(models.Exists(selectors.due_fees().filter(partner=partner)))
         .exclude(models.Exists(Ride.objects.filter(captain=partner, state__in=OPEN_RIDE_STATES)))
         .exclude(
             models.Exists(
@@ -633,7 +628,7 @@ def accept_offer(*, partner: PartnerProfile, offer_id: UUID) -> Ride:
         raise RideNoLongerAvailableError
     if selectors.open_duty_session(partner) is None:
         raise NotOnDutyError
-    # Suspended, or the pass ran out, while the offer was on screen: the same gate as duty.
+    # Suspended, or a daily fee fell due, while the offer was on screen: the same gate as duty.
     require_can_drive(partner)
 
     offer.status = RideOffer.Status.ACCEPTED
@@ -873,9 +868,9 @@ def start_trip(*, partner: PartnerProfile, ride_id: UUID, otp: str) -> tuple[Rid
 def _end_pass_if_trip_limit_reached(partner: PartnerProfile, now: datetime) -> None:
     """A pass with `max_trips` ends after the trip that reaches it (Taxi brief A4).
 
-    Only its end time moves: dispatch stops at once, and `expire_passes` expires it, starts a
-    queued pass from that moment and ends duty, as for a pass that ran out of time. Called inside
-    the caller's transaction, after the trip's own transition is written.
+    Only its end time moves: `expire_passes` expires it and starts a queued pass from that moment,
+    as for a pass that ran out of time. Called inside the caller's transaction, after the trip's
+    own transition is written.
     """
     captain_pass = selectors.active_pass(partner, now=now)
     if captain_pass is None or captain_pass.max_trips is None:

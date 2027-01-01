@@ -1068,6 +1068,8 @@ RIDES_PING_MAX_AGE_SECONDS = env.int("RIDES_PING_MAX_AGE_SECONDS", default=30)
 RIDES_MATCHING_MAX_ACCURACY_M = env.int("RIDES_MATCHING_MAX_ACCURACY_M", default=100)
 # A pass purchase still waiting for payment blocks another one for this long (Revision 2).
 RIDES_PASS_PURCHASE_WINDOW_MINUTES = env.int("RIDES_PASS_PURCHASE_WINDOW_MINUTES", default=30)
+# Finished days still checked for a captain's daily fee, so a task that was down catches up.
+RIDES_FEE_LOOKBACK_DAYS = env.int("RIDES_FEE_LOOKBACK_DAYS", default=7)
 # Pick up & Drop (docs/parcel/README.md D4, D23): the value cap shown to customers (₹5,000) and the
 # prohibited-items list, as labels.
 RIDES_PARCEL_VALUE_CAP_PAISE = 500000
@@ -1392,6 +1394,10 @@ CELERY_BEAT_SCHEDULE = {
     },
     "rides-expire-captain-passes": {
         "task": "apps.rides.tasks.expire_captain_passes",
+        "schedule": 60.0,
+    },
+    "rides-settle-daily-fees": {
+        "task": "apps.rides.tasks.settle_captain_daily_fees",
         "schedule": 60.0,
     },
     "rides-sweep-captain-locations": {

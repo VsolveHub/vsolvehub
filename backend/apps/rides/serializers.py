@@ -253,7 +253,7 @@ class CaptainStatusSerializer(serializers.Serializer[CaptainStatus]):
         child=serializers.CharField(),
         help_text=(
             "Why duty cannot start, in display order: suspended or not_approved, "
-            "vehicle_missing, pass_required. Empty when the captain can go on duty."
+            "vehicle_missing, fee_due. Empty when the captain can go on duty."
         ),
     )
 

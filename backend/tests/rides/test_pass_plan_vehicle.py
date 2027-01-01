@@ -13,7 +13,6 @@ from apps.locations.models import ServiceArea
 from apps.partners.models import PartnerProfile
 from apps.rides import engine, selectors
 from apps.rides.models import (
-    CaptainDutySession,
     CaptainPass,
     CaptainPassPlan,
     Ride,
@@ -125,11 +124,9 @@ def test_the_trip_that_reaches_the_limit_ends_the_pass(rider: User, area: Servic
     ride = complete_a_ride(driver, rider, area)
 
     assert pass_of(driver).ends_at == ride.completed_at
-    assert selectors.active_pass(driver) is None  # no more offers: dispatch needs one
+    assert selectors.active_pass(driver) is None
     expire_passes()
     assert pass_of(driver).status == CaptainPass.Status.EXPIRED
-    duty = CaptainDutySession.objects.get(partner=driver)
-    assert duty.end_reason == CaptainDutySession.EndReason.PASS_EXPIRED
 
 
 def test_a_trip_under_the_limit_leaves_the_pass_running(rider: User, area: ServiceArea) -> None:

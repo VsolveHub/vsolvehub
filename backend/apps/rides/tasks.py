@@ -5,13 +5,19 @@ from celery import shared_task
 from apps.rides.engine import redrive_dispatch as redrive_searching_rides
 from apps.rides.engine import run_dispatch_round
 from apps.rides.engine import start_booked_rides as start_due_booked_rides
-from apps.rides.services import expire_passes, sweep_stale_captains
+from apps.rides.services import expire_passes, settle_daily_fees, sweep_stale_captains
 
 
 @shared_task
 def expire_captain_passes() -> int:
-    """End lapsed Daily Passes and take those captains off duty (unless they are on a ride)."""
+    """End lapsed Daily Passes and start the queued ones."""
     return expire_passes()
+
+
+@shared_task
+def settle_captain_daily_fees() -> int:
+    """Every 60 s: work out finished days' fees and end duty for captains who owe one."""
+    return settle_daily_fees()
 
 
 @shared_task

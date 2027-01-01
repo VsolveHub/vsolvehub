@@ -36,11 +36,11 @@ class CaptainNotApprovedError(RidesApiError):
         super().__init__(code="captain_not_approved", message=message)
 
 
-class PassRequiredError(RidesApiError):
+class FeeDueError(RidesApiError):
     status_code = status.HTTP_403_FORBIDDEN
 
     def __init__(self) -> None:
-        super().__init__(code="pass_required", message="Buy a pass to go on duty.")
+        super().__init__(code="fee_due", message="Pay your daily fee to go on duty.")
 
 
 class PassAlreadyActiveError(RidesApiError):

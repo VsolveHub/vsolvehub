@@ -1,6 +1,7 @@
 """Ride requests on the captain's phone: see the current one, accept it, or decline it."""
 
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -12,8 +13,8 @@ from apps.identity.models import User
 from apps.locations.models import ServiceArea
 from apps.partners.models import PartnerApplication, PartnerProfile
 from apps.rides.models import (
+    CaptainDailyFee,
     CaptainDutySession,
-    CaptainPass,
     Ride,
     RideOffer,
     RideRating,
@@ -185,14 +186,20 @@ def test_a_captain_suspended_while_the_offer_is_open_cannot_accept(
     assert Ride.objects.get(pk=ride.pk).state == RideState.SEARCHING
 
 
-def test_a_captain_whose_pass_ran_out_cannot_accept(rider: User, area: ServiceArea) -> None:
+def test_a_captain_who_owes_a_fee_cannot_accept(rider: User, area: ServiceArea) -> None:
     ravi = captain(area, km=0.5)
     ride = dispatch(new_ride(rider, area))
-    CaptainPass.objects.filter(partner=ravi).update(ends_at=timezone.now())
+    CaptainDailyFee.objects.create(
+        partner=ravi,
+        day=timezone.localdate() - timedelta(days=1),
+        vehicle_type="BIKE",
+        earned_paise=8000,
+        fee_paise=900,
+    )
 
     response = accept(ravi, offer_of(ride, ravi))
 
-    assert (response.status_code, error_code(response)) == (403, "pass_required")
+    assert (response.status_code, error_code(response)) == (403, "fee_due")
 
 
 def test_an_expired_offer_cannot_be_accepted(rider: User, area: ServiceArea) -> None:

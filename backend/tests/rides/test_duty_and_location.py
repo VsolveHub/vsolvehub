@@ -19,6 +19,7 @@ from apps.locations.models import ServiceArea
 from apps.partners.models import PartnerApplication
 from apps.rides import services
 from apps.rides.models import (
+    CaptainDailyFee,
     CaptainDutySession,
     CaptainPass,
     CaptainPassPlan,
@@ -28,7 +29,7 @@ from apps.rides.models import (
     RideState,
     RideTrackPoint,
 )
-from apps.rides.services import expire_passes, sweep_stale_captains
+from apps.rides.services import settle_daily_fees, sweep_stale_captains
 from tests.rides.helpers import make_user, ready_captain, set_status
 from tests.rides.ride_world import TEST_REDIS
 
@@ -307,15 +308,19 @@ def test_going_off_duty_clears_the_map(
     assert not live_redis.exists(f"rides:pos:{user.partner_profile.id}")
 
 
-def test_an_expired_pass_clears_the_map(
-    live_redis: Any, django_capture_on_commit_callbacks: Any
-) -> None:
+def test_a_fee_due_clears_the_map(live_redis: Any, django_capture_on_commit_callbacks: Any) -> None:
     user, client = on_duty_captain()
     ping(client)
-    CaptainPass.objects.filter(partner__user=user).update(ends_at=timezone.now())
+    CaptainDailyFee.objects.create(
+        partner=user.partner_profile,
+        day=timezone.localdate() - timedelta(days=1),
+        vehicle_type="BIKE",
+        earned_paise=8000,
+        fee_paise=900,
+    )
 
     with django_capture_on_commit_callbacks(execute=True):
-        expire_passes()
+        settle_daily_fees()
 
     assert geo_members(live_redis) == []
 

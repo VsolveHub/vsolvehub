@@ -11,7 +11,7 @@ from apps.commerce.models import PaymentAttempt
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
 from apps.commerce.services.simulation import attempt_belongs_to
 from apps.partners.models import PartnerApplication
-from apps.rides.models import CaptainDutySession, CaptainPass, CaptainPassPlan
+from apps.rides.models import CaptainPass, CaptainPassPlan
 from apps.rides.services import complete_pass_payment, expire_passes
 from tests.rides.helpers import (
     customer_client,
@@ -188,17 +188,14 @@ def test_history_shows_only_my_passes() -> None:
 # --- expiry -----------------------------------------------------------------------------------
 
 
-def test_expiry_ends_the_pass_and_takes_the_captain_off_duty() -> None:
-    user, client = ready_captain()
+def test_expiry_ends_the_pass() -> None:
+    _, client = ready_captain()
     with freeze_time("2026-11-09 10:00:00"):
         buy(client, plan("launch", 0).id)
-        client.post("/api/v1/partner/rides/duty/start/")
     with freeze_time("2026-11-10 10:00:01"):
         assert expire_passes() == 1
 
     assert CaptainPass.objects.get().status == CaptainPass.Status.EXPIRED
-    session = CaptainDutySession.objects.get(partner__user=user)
-    assert session.end_reason == CaptainDutySession.EndReason.PASS_EXPIRED
 
 
 def test_expiry_leaves_valid_passes_alone() -> None:
@@ -257,9 +254,8 @@ def test_a_payment_captured_during_an_active_pass_is_queued_not_lost() -> None:
 
 
 def test_the_queued_pass_starts_exactly_when_the_active_one_ends() -> None:
-    user, client = ready_captain()
+    _, client = ready_captain()
     paid, free = _paid_pass_captured_during_a_free_one(client)
-    CaptainDutySession.objects.create(partner=paid.partner)
 
     # The expiry task runs a few minutes late; the queued pass still starts at the old end.
     with freeze_time(free.ends_at + timedelta(minutes=3)):
@@ -271,8 +267,6 @@ def test_the_queued_pass_starts_exactly_when_the_active_one_ends() -> None:
     assert paid.status == CaptainPass.Status.ACTIVE
     assert paid.starts_at == free.ends_at
     assert paid.ends_at == free.ends_at + timedelta(hours=24)
-    # The captain had a pass the whole time, so duty did not end.
-    assert CaptainDutySession.objects.filter(partner__user=user, ended_at__isnull=True).exists()
 
 
 def test_no_new_pass_while_one_is_queued() -> None:

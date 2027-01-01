@@ -31,6 +31,7 @@ from apps.rides import location
 from apps.rides.models import (
     KIND_VEHICLE_TYPES,
     TRACKED_RIDE_STATES,
+    CaptainDailyFee,
     CaptainDutySession,
     CaptainPass,
     CaptainPassPlan,
@@ -53,9 +54,11 @@ __all__ = [
     "captain_live",
     "captain_status",
     "captains_for_operations",
+    "due_fees",
     "open_duty_session",
     "queued_pass",
     "recent_drop_places",
+    "ride_earnings_between",
     "rider_rides",
 ]
 
@@ -108,7 +111,7 @@ def pass_plans_for(partner: PartnerProfile) -> QuerySet[CaptainPassPlan]:
 
 
 def active_pass(partner: PartnerProfile, *, now: datetime | None = None) -> CaptainPass | None:
-    """The pass that lets this captain drive right now.
+    """The Daily Pass still running for this captain. Its days carry no daily fee.
 
     A pass past its end is not active, even before the expiry task has caught up with it.
     """
@@ -121,6 +124,11 @@ def active_pass(partner: PartnerProfile, *, now: datetime | None = None) -> Capt
         )
         .first()
     )
+
+
+def due_fees() -> QuerySet[CaptainDailyFee]:
+    """Daily fees still to be paid. A captain with one gets no new rides."""
+    return CaptainDailyFee.objects.filter(fee_paise__gt=0, paid_at__isnull=True)
 
 
 def open_duty_session(partner: PartnerProfile) -> CaptainDutySession | None:
@@ -147,8 +155,8 @@ def captain_status(partner: PartnerProfile) -> CaptainStatus:
         blocked.append("not_approved")
     if vehicle is None:
         blocked.append("vehicle_missing")
-    if current_pass is None:
-        blocked.append("pass_required")
+    if due_fees().filter(partner=partner).exists():
+        blocked.append("fee_due")
 
     return CaptainStatus(
         approval=approval,
@@ -249,21 +257,17 @@ class Earnings:
 FARE_KINDS = (RideKind.RIDE, RideKind.RENTAL, RideKind.OUTSTATION)
 
 
-def captain_earnings(partner: PartnerProfile, *, period: str) -> Earnings:
-    """Completed rides since local midnight (`today`) or since Monday (`week`), in India time.
-
-    `earned_paise` is what riders owed for those rides; `cash_collected_paise` is the part the
-    captain marked as received.
-    """
-    local_now = timezone.localtime()
-    since = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
-    if period == "week":
-        since -= timedelta(days=local_now.weekday())
+def ride_earnings_between(
+    partner: PartnerProfile, *, since: datetime, until: datetime | None = None
+) -> dict[str, int]:
+    """Rides finished from `since` up to (not including) `until`: count, earned and collected."""
     # A ride counts when completed; a parcel also when handed back (it still earned the return leg).
-    rides = Ride.objects.filter(captain=partner).filter(
-        Q(state=RideState.COMPLETED, completed_at__gte=since)
-        | Q(state=RideState.RETURNED, parcel__returned_at__gte=since)
-    )
+    completed = Q(state=RideState.COMPLETED, completed_at__gte=since)
+    handed_back = Q(state=RideState.RETURNED, parcel__returned_at__gte=since)
+    if until is not None:
+        completed &= Q(completed_at__lt=until)
+        handed_back &= Q(parcel__returned_at__lt=until)
+    rides = Ride.objects.filter(captain=partner).filter(completed | handed_back)
     collected = Ride.PaymentStatus.COLLECTED
     # A parcel counts only the money actually collected: the fare (with pickup waiting) and the
     # return leg, each only once marked as received.
@@ -294,12 +298,26 @@ def captain_earnings(partner: PartnerProfile, *, period: str) -> Earnings:
             )
         ),
     )
+    return {name: int(value or 0) for name, value in totals.items()}
+
+
+def captain_earnings(partner: PartnerProfile, *, period: str) -> Earnings:
+    """Completed rides since local midnight (`today`) or since Monday (`week`), in India time.
+
+    `earned_paise` is what riders owed for those rides; `cash_collected_paise` is the part the
+    captain marked as received.
+    """
+    local_now = timezone.localtime()
+    since = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if period == "week":
+        since -= timedelta(days=local_now.weekday())
+    totals = ride_earnings_between(partner, since=since)
     return Earnings(
         period=period,
         since=since,
-        rides=int(totals["count"]),
-        earned_paise=int(totals["earned"] or 0),
-        cash_collected_paise=int(totals["collected"] or 0),
+        rides=totals["count"],
+        earned_paise=totals["earned"],
+        cash_collected_paise=totals["collected"],
     )
 
 
